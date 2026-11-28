@@ -132,7 +132,9 @@ describe("Sprint Planning", () => {
         });
         fireEvent.click(screen.getByRole("button", { name: "Create sprint" }));
 
-        expect(await screen.findByRole("combobox", { name: "Select sprint" })).toHaveTextContent("Sprint 6");
+        await waitFor(() => {
+            expect(screen.getByRole("combobox", { name: "Select sprint" })).toHaveTextContent("Sprint 6");
+        });
         expect(screen.getByText("2 weeks · Planning")).toBeInTheDocument();
         expect(await screen.findByRole("status")).toHaveTextContent("Sprint created successfully.");
 
@@ -148,7 +150,9 @@ describe("Sprint Planning", () => {
         });
         fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
-        expect(await screen.findByRole("combobox", { name: "Select sprint" })).toHaveTextContent("Sprint 6 Updated");
+        await waitFor(() => {
+            expect(screen.getByRole("combobox", { name: "Select sprint" })).toHaveTextContent("Sprint 6 Updated");
+        });
         expect(await screen.findByRole("status")).toHaveTextContent("Sprint updated successfully.");
 
         fireEvent.click(screen.getByRole("button", { name: "Sprint options" }));
@@ -187,7 +191,9 @@ describe("Sprint Planning", () => {
         );
         render(<SprintPlanning />);
 
-        expect(await screen.findByRole("combobox", { name: "Select sprint" })).toHaveTextContent("Sprint 5");
+        await waitFor(() => {
+            expect(screen.getByRole("combobox", { name: "Select sprint" })).toHaveTextContent("Sprint 5");
+        });
         expect(screen.getByText("2 weeks · Active")).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Sprint options" }));
         expect(screen.getByRole("button", { name: "Edit sprint" })).toBeInTheDocument();
