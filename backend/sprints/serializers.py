@@ -25,7 +25,7 @@ class SprintSerializer(serializers.ModelSerializer):
                     {"detail": "Past sprints cannot be edited."}
                 )
             if self.instance.start_date <= today <= self.instance.end_date:
-                if "start_date" in attrs:
+                if "start_date" in attrs and start_date != self.instance.start_date:
                     raise serializers.ValidationError(
                         {"start_date": "The current sprint start date cannot be changed."}
                     )

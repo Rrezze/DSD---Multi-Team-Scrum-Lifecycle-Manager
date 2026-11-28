@@ -172,6 +172,7 @@ class SprintDetailApiTests(APITestCase):
                 f"/api/sprints/{sprint.pk}/",
                 {
                     "name": "Renamed",
+                    "start_date": "2026-01-12",
                     "end_date": "2026-01-21",
                     "goal": "Updated current goal",
                 },
@@ -181,6 +182,7 @@ class SprintDetailApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         sprint.refresh_from_db()
         self.assertEqual(sprint.name, "Renamed")
+        self.assertEqual(sprint.start_date, date(2026, 1, 12))
         self.assertEqual(sprint.end_date, date(2026, 1, 21))
         self.assertEqual(sprint.goal, "Updated current goal")
 
