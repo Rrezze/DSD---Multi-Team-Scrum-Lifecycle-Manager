@@ -29,10 +29,18 @@ class TeamMembershipSerializer(serializers.ModelSerializer):
     """The team a Developer is in for one sprint and their role in it (Developer
     or Scrum Master)."""
 
+    # Not stored: tells the view whether a change is only for this sprint
+    # or also for the following ones.
+    apply_to = serializers.ChoiceField(
+        choices=["sprint", "following"], default="sprint", write_only=True,
+        help_text="sprint: only this sprint. following: this sprint and "
+                  "the sprints after it.",
+    )
+
     class Meta:
         model = TeamMembership
         fields = [
-            "id", "user", "team", "sprint", "role"
+            "id", "user", "team", "sprint", "role", "apply_to"
         ]
         # The "one team per user per sprint" rule is checked in validate(),
         # with a clearer message than Django's default one.
@@ -89,5 +97,5 @@ class TeamCapacitySerializer(serializers.Serializer):
     team = serializers.IntegerField()
     team_name = serializers.CharField()
     capacity_points = serializers.IntegerField()
-    
+
 
