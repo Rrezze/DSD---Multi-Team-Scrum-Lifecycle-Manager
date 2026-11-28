@@ -107,8 +107,9 @@ class TicketDetailView(generics.RetrieveUpdateAPIView):
     """One ticket.
 
     GET returns the ticket. PATCH edits it: type, title, description,
-    estimate_points, parent, status, sprint and teams can be changed
-    (teams: [] puts the ticket back in the shared pool, sprint: null puts it
+    estimate_points, parent, status, sprint, teams and assignees can be
+    changed (teams: [] puts the ticket back in the shared pool, assignees: []
+    removes everyone, only active Developers can be assigned, sprint: null puts it
     back at the bottom of the product backlog). A ticket can't be moved into
     a sprint that has already ended. Priority is changed by reordering the
     backlog, the rest is read-only.

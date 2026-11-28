@@ -2,6 +2,8 @@ from datetime import date
 
 from rest_framework import serializers
 
+from users.models import User
+
 from .models import Ticket
 
 # Which ticket types each type may have as its parent (epic -> story -> task/bug).
@@ -82,14 +84,15 @@ class TicketSerializer(serializers.ModelSerializer):
 
 class TicketUpdateSerializer(TicketSerializer):
     """Used for editing a ticket. Same as TicketSerializer, but status,
-    sprint and teams can be changed too (e.g. moving the ticket on the team
-    board, moving it into a sprint or sharing it with another team).
-    Priority is only changed by reordering the backlog."""
+    sprint, teams and assignees can be changed too (e.g. moving the ticket on
+    the team board, moving it into a sprint, sharing it with another team or
+    assigning it to Developers). Priority is only changed by reordering the
+    backlog."""
 
     class Meta(TicketSerializer.Meta):
         read_only_fields = [
             f for f in TicketSerializer.Meta.read_only_fields
-            if f not in ("status", "sprint", "teams")
+            if f not in ("status", "sprint", "teams", "assignees")
         ]
 
     def validate_sprint(self, sprint):
@@ -109,6 +112,19 @@ class TicketUpdateSerializer(TicketSerializer):
             if not team.is_active and team.pk not in current:
                 raise serializers.ValidationError(f'Team "{team.name}" is not active.')
         return teams
+
+    def validate_assignees(self, users):
+        # An empty list removes everyone. Only active Developers can be
+        # added, but a ticket can keep someone it already has.
+        current = (
+            set(self.instance.assignees.values_list("pk", flat=True)) if self.instance else set()
+        )
+        for user in users:
+            if user.pk in current:
+                continue
+            if not user.is_active or user.role != User.Role.DEVELOPER:
+                raise serializers.ValidationError(f'"{user.username}" is not an active Developer.')
+        return users
 
 
 class ReorderBacklogSerializer(serializers.Serializer):
