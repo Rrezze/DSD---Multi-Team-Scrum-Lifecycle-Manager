@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import Button from "../../../../components/button/Button";
 import Modal from "../../../../components/modal/Modal";
@@ -7,6 +7,7 @@ import {
     addCalendarDays,
     formatSprintDate,
     getSprintDurationDays,
+    getSprintStatus,
     getTodayDateInputValue,
 } from "../../sprintPlanningUtils";
 import styles from "./sprintForm.module.css";
@@ -58,6 +59,21 @@ export default function SprintForm({
     const endDate = startDate && Number.isInteger(durationDays) && durationDays > 0
         ? addCalendarDays(startDate, durationDays - 1)
         : "";
+    const today = getTodayDateInputValue();
+    const isActiveSprint = sprint !== null && getSprintStatus(sprint, today) === "Active";
+
+    useEffect(() => {
+        if (!isOpen) return;
+
+        const resetDuration = sprint ? getSprintDurationDays(sprint) : 14;
+        setName(sprint?.name ?? "");
+        setStartDate(sprint?.startDate ?? getDefaultStartDate(sprints));
+        setDuration(durationOptions.includes(resetDuration) ? String(resetDuration) : "custom");
+        setCustomDuration(durationOptions.includes(resetDuration) ? 14 : resetDuration);
+        setGoal(sprint?.goal ?? "");
+        setError("");
+        setIsSaving(false);
+    }, [isOpen, sprint, sprints]);
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -78,6 +94,11 @@ export default function SprintForm({
         }
         if (durationDays < 1 || durationDays > 365) {
             setError("Sprint duration must be between 1 and 365 days.");
+            return;
+        }
+        const startDateChanged = !sprint || startDate !== sprint.startDate;
+        if (startDateChanged && startDate < today) {
+            setError("Start date must be today or later.");
             return;
         }
 
@@ -141,12 +162,22 @@ export default function SprintForm({
                 <div className={styles.dateFields}>
                     <label className={styles.field}>
                         <span>Start date <span className={styles.required}>*</span></span>
-                        <input
-                            type="date"
-                            value={startDate}
-                            onChange={(event) => setStartDate(event.target.value)}
-                            required
-                        />
+                        <div className={styles.dateInputWrapper}>
+                            <input
+                                type="date"
+                                min={today}
+                                value={startDate}
+                                onChange={(event) => setStartDate(event.target.value)}
+                                disabled={isActiveSprint}
+                                required
+                                aria-label="Start date"
+                            />
+                            {startDate && (
+                                <span className={styles.dateInputDisplay} aria-hidden="true">
+                                    {formatSprintDate(startDate)}
+                                </span>
+                            )}
+                        </div>
                     </label>
                     <label className={styles.field}>
                         <span>Duration</span>
@@ -178,12 +209,14 @@ export default function SprintForm({
                 )}
 
                 <label className={styles.field}>
-                    <span>End date</span>
+                    <span>End date <span className={styles.required}>*</span></span>
                     <input
                         type="text"
                         value={endDate ? formatSprintDate(endDate) : ""}
                         readOnly
                         aria-label="Calculated end date"
+                        aria-required="true"
+                        required
                     />
                     <small>Calculated from the start date and duration.</small>
                 </label>

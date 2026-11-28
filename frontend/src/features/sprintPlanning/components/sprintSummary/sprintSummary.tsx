@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from "react";
+
 import type { PlanningTeam, SprintDraft } from "../../sprintPlanningTypes";
 import {
     formatSprintDate,
@@ -31,6 +33,22 @@ export function SprintSummary({
         ? `${sprintDuration / 7} ${sprintDuration / 7 === 1 ? "week" : "weeks"}`
         : `${sprintDuration} days`;
     const sprintStatus = getSprintStatus(sprint);
+    const [isTeamPickerOpen, setIsTeamPickerOpen] = useState(false);
+    const [teamSearch, setTeamSearch] = useState("");
+    const teamPickerRef = useRef<HTMLDivElement>(null);
+    const filteredTeams = teams.filter((team) =>
+        team.name.toLowerCase().includes(teamSearch.trim().toLowerCase())
+    );
+
+    useEffect(() => {
+        const handlePointerDown = (event: MouseEvent) => {
+            if (!teamPickerRef.current?.contains(event.target as Node)) {
+                setIsTeamPickerOpen(false);
+            }
+        };
+        document.addEventListener("mousedown", handlePointerDown);
+        return () => document.removeEventListener("mousedown", handlePointerDown);
+    }, []);
 
     return (
         <section className={styles.summary} aria-label="Sprint details">
@@ -59,20 +77,74 @@ export function SprintSummary({
                     <span style={{ width: `${workloadPercent}%` }} />
                 </div>
             </div>
-            <div className={styles.teamSelect}>
-                <label htmlFor="team-select">Planning team</label>
-                <select
-                    id="team-select"
-                    value={selectedTeamId ?? ""}
-                    onChange={(event) => onTeamChange(
-                        event.target.value ? Number(event.target.value) : null
-                    )}
+            <div className={styles.teamSelect} ref={teamPickerRef}>
+                <label id="team-picker-label">Planning team</label>
+                <button
+                    type="button"
+                    className={styles.teamPickerButton}
+                    role="combobox"
+                    aria-labelledby="team-picker-label"
+                    aria-haspopup="listbox"
+                    aria-expanded={isTeamPickerOpen}
+                    onClick={() => {
+                        setIsTeamPickerOpen((open) => !open);
+                        setTeamSearch("");
+                    }}
                 >
-                    <option value="">Select a team</option>
-                    {teams.map((team) => (
-                        <option key={team.id} value={team.id}>{team.name}</option>
-                    ))}
-                </select>
+                    {teams.find((team) => team.id === selectedTeamId)?.name ?? "Select a team"}
+                    <span className={styles.teamPickerChevron} aria-hidden="true" />
+                </button>
+                {isTeamPickerOpen && (
+                    <div className={styles.teamPickerMenu}>
+                        <input
+                            type="search"
+                            className={styles.teamSearch}
+                            placeholder="Search teams..."
+                            aria-label="Search teams"
+                            value={teamSearch}
+                            onChange={(event) => setTeamSearch(event.target.value)}
+                            autoFocus
+                        />
+                        <div className={styles.teamOptions} role="listbox" aria-label="Teams">
+                            <button
+                                type="button"
+                                role="option"
+                                aria-selected={selectedTeamId === null}
+                                className={selectedTeamId === null
+                                    ? styles.teamOptionSelected
+                                    : styles.teamOption}
+                                onClick={() => {
+                                    onTeamChange(null);
+                                    setIsTeamPickerOpen(false);
+                                    setTeamSearch("");
+                                }}
+                            >
+                                Select a team
+                            </button>
+                            {filteredTeams.map((team) => (
+                                <button
+                                    key={team.id}
+                                    type="button"
+                                    role="option"
+                                    aria-selected={team.id === selectedTeamId}
+                                    className={team.id === selectedTeamId
+                                        ? styles.teamOptionSelected
+                                        : styles.teamOption}
+                                    onClick={() => {
+                                        onTeamChange(team.id);
+                                        setIsTeamPickerOpen(false);
+                                        setTeamSearch("");
+                                    }}
+                                >
+                                    {team.name}
+                                </button>
+                            ))}
+                            {filteredTeams.length === 0 && (
+                                <p className={styles.noTeamResults}>No teams found</p>
+                            )}
+                        </div>
+                    </div>
+                )}
             </div>
         </section>
     );

@@ -5,7 +5,7 @@ import { http, HttpResponse } from "msw";
 
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
-import { capacityFixtures, sprintFiveFixture, sprintFixtures, teamFixtures } from "./sprintPlanning.fixtures";
+import { capacityFixtures, sprintFiveFixture, teamFixtures } from "./sprintPlanning.fixtures";
 import { createSprintPlanningHandlers } from "./sprintPlanning.handlers";
 import SprintPlanning from "../sprintPlanning";
 import { addCalendarDays, formatSprintDate, getTodayDateInputValue } from "../sprintPlanningUtils";
@@ -23,11 +23,18 @@ describe("Sprint Planning", () => {
 
         const backlog = await screen.findByRole("region", { name: "Backlog items" });
         const sprintSelect = screen.getByRole("combobox", { name: "Select sprint" });
-        expect(within(sprintSelect).getAllByRole("option")).toHaveLength(sprintFixtures.length);
-        fireEvent.change(sprintSelect, { target: { value: "6" } });
+        fireEvent.click(sprintSelect);
+        expect(screen.getByRole("option", { name: /Sprint 6/ })).toHaveTextContent(
+            "14/12/2026 – 27/12/2026"
+        );
+        fireEvent.click(screen.getByRole("option", { name: /Sprint 6/ }));
         expect(screen.getByText("14/12/2026 – 27/12/2026")).toBeInTheDocument();
         await screen.findByRole("button", { name: /Platform/ });
-        fireEvent.change(sprintSelect, { target: { value: "5" } });
+        fireEvent.click(screen.getByRole("combobox", { name: "Select sprint" }));
+        fireEvent.change(screen.getByRole("searchbox", { name: "Search sprints" }), {
+            target: { value: "Sprint 5" },
+        });
+        fireEvent.click(screen.getByRole("option", { name: /Sprint 5/ }));
         await screen.findByRole("button", { name: /Platform/ });
 
         const capacity = screen.getByRole("region", { name: "Team capacity" });
@@ -37,9 +44,8 @@ describe("Sprint Planning", () => {
         expect(
             within(capacity).getByText("Sample team capacities for planning")
         ).toBeInTheDocument();
-        fireEvent.change(screen.getByRole("combobox", { name: "Planning team" }), {
-            target: { value: "" },
-        });
+        fireEvent.click(screen.getByRole("combobox", { name: "Planning team" }));
+        fireEvent.click(screen.getByRole("option", { name: "Select a team" }));
         const ticketHeading = await within(backlog).findByRole("heading", {
             name: "Implement login",
         });
@@ -126,8 +132,7 @@ describe("Sprint Planning", () => {
         });
         fireEvent.click(screen.getByRole("button", { name: "Create sprint" }));
 
-        expect(await screen.findByRole("option", { name: "Sprint 6" })).toBeInTheDocument();
-        expect(screen.getByRole("combobox", { name: "Select sprint" })).toHaveValue("6");
+        expect(await screen.findByRole("combobox", { name: "Select sprint" })).toHaveTextContent("Sprint 6");
         expect(screen.getByText("2 weeks · Planning")).toBeInTheDocument();
         expect(await screen.findByRole("status")).toHaveTextContent("Sprint created successfully.");
 
@@ -143,7 +148,7 @@ describe("Sprint Planning", () => {
         });
         fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
-        expect(await screen.findByRole("option", { name: "Sprint 6 Updated" })).toBeInTheDocument();
+        expect(await screen.findByRole("combobox", { name: "Select sprint" })).toHaveTextContent("Sprint 6 Updated");
         expect(await screen.findByRole("status")).toHaveTextContent("Sprint updated successfully.");
 
         fireEvent.click(screen.getByRole("button", { name: "Sprint options" }));
@@ -162,8 +167,7 @@ describe("Sprint Planning", () => {
         fireEvent.click(within(confirmation).getByRole("button", { name: "Delete sprint" }));
 
         await waitFor(() => {
-            expect(screen.getByRole("combobox", { name: "Select sprint" })).toHaveValue("5");
-            expect(screen.queryByRole("option", { name: "Sprint 6 Updated" })).not.toBeInTheDocument();
+            expect(screen.getByRole("combobox", { name: "Select sprint" })).toHaveTextContent("Sprint 5");
         });
         expect(within(backlog).getByText("Implement login")).toBeInTheDocument();
         expect(await screen.findByRole("status")).toHaveTextContent("Sprint deleted successfully.");
@@ -183,11 +187,70 @@ describe("Sprint Planning", () => {
         );
         render(<SprintPlanning />);
 
-        await screen.findByRole("option", { name: "Sprint 5" });
+        expect(await screen.findByRole("combobox", { name: "Select sprint" })).toHaveTextContent("Sprint 5");
         expect(screen.getByText("2 weeks · Active")).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Sprint options" }));
         expect(screen.getByRole("button", { name: "Edit sprint" })).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Delete sprint" })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Edit sprint" }));
+        expect(screen.getByLabelText(/^Start date/i)).toBeDisabled();
+    });
+
+    it("does not allow past start dates when creating or editing a sprint", async () => {
+        const today = getTodayDateInputValue();
+        const pastDate = addCalendarDays(today, -1);
+        server.use(
+            ...createSprintPlanningHandlers({
+                sprints: [{
+                    ...sprintFiveFixture,
+                    start_date: addCalendarDays(today, 7),
+                    end_date: addCalendarDays(today, 20),
+                }],
+            })
+        );
+        render(<SprintPlanning />);
+
+        fireEvent.click(await screen.findByRole("button", { name: "+ New sprint" }));
+        expect(screen.getByLabelText(/^Start date/i)).toHaveAttribute("min", today);
+        fireEvent.change(screen.getByRole("textbox", { name: /Sprint name/i }), {
+            target: { value: "Past sprint" },
+        });
+        fireEvent.change(screen.getByLabelText(/^Start date/i), {
+            target: { value: pastDate },
+        });
+        const createForm = screen.getByRole("heading", { name: "Create sprint" }).closest("form");
+        if (!createForm) throw new Error("Create sprint form was not rendered.");
+        fireEvent.submit(createForm);
+        expect(await screen.findByRole("alert")).toHaveTextContent("Start date must be today or later.");
+
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        fireEvent.click(screen.getByRole("button", { name: "Sprint options" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Edit sprint" }));
+        expect(screen.getByLabelText(/^Start date/i)).toHaveAttribute("min", today);
+        fireEvent.change(screen.getByLabelText(/^Start date/i), {
+            target: { value: pastDate },
+        });
+        const editForm = screen.getByRole("heading", { name: "Edit sprint" }).closest("form");
+        if (!editForm) throw new Error("Edit sprint form was not rendered.");
+        fireEvent.submit(editForm);
+        expect(await screen.findByRole("alert")).toHaveTextContent("Start date must be today or later.");
+    });
+
+    it("clears unsaved create form data after closing and reopening", async () => {
+        render(<SprintPlanning />);
+
+        fireEvent.click(await screen.findByRole("button", { name: "+ New sprint" }));
+        fireEvent.change(screen.getByRole("textbox", { name: /Sprint name/i }), {
+            target: { value: "Unsaved sprint" },
+        });
+        fireEvent.change(screen.getByRole("textbox", { name: /Sprint goal/i }), {
+            target: { value: "Unsaved goal" },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+        fireEvent.click(screen.getByRole("button", { name: "+ New sprint" }));
+        expect(screen.getByRole("textbox", { name: /Sprint name/i })).toHaveValue("");
+        expect(screen.getByRole("textbox", { name: /Sprint goal/i })).toHaveValue("");
     });
 
     it("shows an error notification when sprint creation fails", async () => {

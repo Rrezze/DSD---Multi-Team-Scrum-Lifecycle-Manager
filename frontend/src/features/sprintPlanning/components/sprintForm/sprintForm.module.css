@@ -56,11 +56,52 @@
     resize: vertical;
 }
 
+.dateInputWrapper {
+    position: relative;
+}
+
+.dateInputWrapper input[type="date"] {
+    position: relative;
+}
+
+.dateInputWrapper input[type="date"]::-webkit-datetime-edit {
+    color: transparent;
+}
+
+.dateInputWrapper input[type="date"]:disabled::-webkit-datetime-edit {
+    color: transparent;
+}
+
+.dateInputDisplay {
+    position: absolute;
+    top: 50%;
+    left: 12px;
+    transform: translateY(-50%);
+    color: var(--color-text-primary);
+    font-size: 14px;
+    font-weight: 400;
+    pointer-events: none;
+}
+
+.dateInputWrapper:has(input:disabled) .dateInputDisplay {
+    color: var(--color-text-secondary);
+}
+
 .field input:focus,
 .field select:focus,
 .field textarea:focus {
     border-color: var(--color-primary);
     outline: 2px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
+}
+
+.field input:disabled,
+.field select:disabled,
+.field textarea:disabled {
+    border-color: var(--color-border-control);
+    background: var(--color-surface-hover);
+    color: var(--color-text-secondary);
+    cursor: not-allowed;
+    opacity: 0.65;
 }
 
 .field small {

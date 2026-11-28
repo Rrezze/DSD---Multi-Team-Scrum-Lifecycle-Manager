@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import Button from "../../components/button/Button";
 import Modal from "../../components/modal/Modal";
@@ -53,6 +53,23 @@ export default function SprintPlanning() {
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
     const [deleteError, setDeleteError] = useState("");
+    const [isSprintPickerOpen, setIsSprintPickerOpen] = useState(false);
+    const [sprintSearch, setSprintSearch] = useState("");
+    const sprintPickerRef = useRef<HTMLDivElement>(null);
+
+    const filteredSprints = sprints.filter((item) =>
+        item.name.toLowerCase().includes(sprintSearch.trim().toLowerCase())
+    );
+
+    useEffect(() => {
+        const handlePointerDown = (event: MouseEvent) => {
+            if (!sprintPickerRef.current?.contains(event.target as Node)) {
+                setIsSprintPickerOpen(false);
+            }
+        };
+        document.addEventListener("mousedown", handlePointerDown);
+        return () => document.removeEventListener("mousedown", handlePointerDown);
+    }, []);
 
     const loadPlanningData = useCallback(async (sprintId: number) => {
         setIsLoading(true);
@@ -271,21 +288,62 @@ export default function SprintPlanning() {
                     <Button type="button" onClick={openCreateForm}>
                         + New sprint
                     </Button>
-                    <div className={styles.sprintPicker}>
-                        <label className={styles.visuallyHidden} htmlFor="sprint-select">
-                            Select sprint
-                        </label>
-                        <select
-                            id="sprint-select"
-                            value={selectedSprintId ?? ""}
+                    <div className={styles.sprintPicker} ref={sprintPickerRef}>
+                        <button
+                            type="button"
+                            className={styles.sprintPickerButton}
+                            role="combobox"
+                            aria-label="Select sprint"
+                            aria-haspopup="listbox"
+                            aria-expanded={isSprintPickerOpen}
                             disabled={isSprintsLoading || sprints.length === 0}
-                            onChange={(event) => setSelectedSprintId(Number(event.target.value))}
+                            onClick={() => {
+                                setIsSprintPickerOpen((open) => !open);
+                                setSprintSearch("");
+                            }}
                         >
-                            {sprints.length === 0 && <option value="">No sprints available</option>}
-                            {sprints.map((item) => (
-                                <option key={item.id} value={item.id}>{item.name}</option>
-                            ))}
-                        </select>
+                            {sprint?.name ?? (isSprintsLoading ? "Loading..." : "No sprints available")}
+                            <span className={styles.sprintPickerChevron} aria-hidden="true" />
+                        </button>
+                        {isSprintPickerOpen && (
+                            <div className={styles.sprintPickerMenu}>
+                                <input
+                                    type="search"
+                                    className={styles.sprintSearch}
+                                    placeholder="Search sprints..."
+                                    aria-label="Search sprints"
+                                    value={sprintSearch}
+                                    onChange={(event) => setSprintSearch(event.target.value)}
+                                    autoFocus
+                                />
+                                <div className={styles.sprintOptions} role="listbox" aria-label="Sprints">
+                                    {filteredSprints.map((item) => (
+                                        <button
+                                            key={item.id}
+                                            type="button"
+                                            role="option"
+                                            aria-selected={item.id === selectedSprintId}
+                                            className={item.id === selectedSprintId
+                                                ? styles.sprintOptionSelected
+                                                : styles.sprintOption}
+                                            onClick={() => {
+                                                setSelectedSprintId(item.id);
+                                                setIsSprintPickerOpen(false);
+                                                setSprintSearch("");
+                                            }}
+                                        >
+                                            {item.name}
+                                            <span className={styles.sprintOptionDates}>
+                                                {formatSprintDate(item.startDate)} – {formatSprintDate(item.endDate)}
+                                            </span>
+                                        </button>
+                                    ))}
+                                    {filteredSprints.length === 0 && (
+                                        <p className={styles.noSprintResults}>No sprints found</p>
+                                    )}
+                                </div>
+                            </div>
+                        )}
                     </div>
                     {sprint && (
                         <div className={styles.menuWrap}>
