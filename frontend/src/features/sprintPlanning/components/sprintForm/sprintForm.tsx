@@ -92,6 +92,10 @@ export default function SprintForm({
             setError("Choose a start date and a valid sprint duration.");
             return;
         }
+        if (endDate < startDate) {
+            setError("End date must be on or after the start date.");
+            return;
+        }
         if (durationDays < 1 || durationDays > 365) {
             setError("Sprint duration must be between 1 and 365 days.");
             return;
