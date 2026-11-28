@@ -16,6 +16,11 @@ class Ticket(models.Model):
         WAITING_FOR_QA = "WAITING_FOR_QA", "Waiting for QA"
         IN_QA = "IN_QA", "In QA"
         DONE = "DONE", "Done"
+    
+    class PriorityLevel(models.TextChoices):
+        HIGH = "HIGH", "High"
+        MEDIUM = "MEDIUM", "Medium"
+        LOW = "LOW", "Low"
 
     type = models.CharField(max_length=16, choices=Type.choices)
     title = models.CharField(max_length=255)
@@ -23,6 +28,13 @@ class Ticket(models.Model):
     estimate_points = models.PositiveSmallIntegerField(null=True, blank=True)
     # lower number = higher in the backlog
     priority = models.PositiveIntegerField()
+    # High / Medium / Low label; many tickets can share it.
+    # The order of the backlog is still `priority`.
+    priority_level = models.CharField(
+        max_length=8,
+        choices=PriorityLevel.choices,
+        default=PriorityLevel.MEDIUM,
+    )
     status = models.CharField(
         max_length=16, choices=Status.choices, default=Status.TODO
     )

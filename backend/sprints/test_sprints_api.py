@@ -1,16 +1,36 @@
+from datetime import date, timedelta
+from unittest.mock import patch
+
+from django.db import IntegrityError, transaction
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from .models import Sprint
 
 
+def next_sprint_start():
+    latest_end = Sprint.objects.order_by("-end_date").values_list(
+        "end_date", flat=True
+    ).first()
+    start = timezone.localdate() + timedelta(days=1)
+    if latest_end is not None and latest_end >= start:
+        start = latest_end + timedelta(days=1)
+    return start
+
+
 class SprintListApiTests(APITestCase):
     def test_lists_sprints_by_start_date(self):
+        earlier_start = next_sprint_start()
         later = Sprint.objects.create(
-            name="Later", start_date="2026-12-14", end_date="2026-12-27"
+            name="Later",
+            start_date=earlier_start + timedelta(days=28),
+            end_date=earlier_start + timedelta(days=41),
         )
         earlier = Sprint.objects.create(
-            name="Earlier", start_date="2026-11-16", end_date="2026-11-29"
+            name="Earlier",
+            start_date=earlier_start,
+            end_date=earlier_start + timedelta(days=13),
         )
         fixed = Sprint.objects.get(name="Sprint 1")
 
@@ -19,7 +39,7 @@ class SprintListApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
             [sprint["id"] for sprint in response.data],
-            [earlier.pk, fixed.pk, later.pk],
+            [fixed.pk, earlier.pk, later.pk],
         )
         self.assertEqual(
             set(response.data[0]),
@@ -27,12 +47,13 @@ class SprintListApiTests(APITestCase):
         )
 
     def test_create_sprint(self):
+        start_date = next_sprint_start()
         response = self.client.post(
             "/api/sprints/",
             {
                 "name": "Sprint 2",
-                "start_date": "2026-12-14",
-                "end_date": "2026-12-27",
+                "start_date": start_date.isoformat(),
+                "end_date": (start_date + timedelta(days=13)).isoformat(),
                 "goal": "Ship the next increment",
             },
             format="json",
@@ -43,13 +64,29 @@ class SprintListApiTests(APITestCase):
         self.assertEqual(sprint.name, "Sprint 2")
         self.assertEqual(sprint.goal, "Ship the next increment")
 
+    def test_create_allows_start_date_in_the_past(self):
+        today = date(2026, 1, 15)
+        with patch("django.utils.timezone.localdate", return_value=today):
+            response = self.client.post(
+                "/api/sprints/",
+                {
+                    "name": "Past start",
+                    "start_date": "2026-01-01",
+                    "end_date": "2026-01-20",
+                },
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
     def test_create_rejects_end_date_before_start_date(self):
+        start_date = next_sprint_start()
         response = self.client.post(
             "/api/sprints/",
             {
                 "name": "Invalid sprint",
-                "start_date": "2026-12-14",
-                "end_date": "2026-12-13",
+                "start_date": start_date.isoformat(),
+                "end_date": (start_date - timedelta(days=1)).isoformat(),
             },
             format="json",
         )
@@ -58,13 +95,51 @@ class SprintListApiTests(APITestCase):
         self.assertIn("end_date", response.data)
         self.assertFalse(Sprint.objects.filter(name="Invalid sprint").exists())
 
+    def test_create_rejects_overlapping_dates(self):
+        start_date = next_sprint_start()
+        Sprint.objects.create(
+            name="Existing",
+            start_date=start_date,
+            end_date=start_date + timedelta(days=13),
+        )
+
+        response = self.client.post(
+            "/api/sprints/",
+            {
+                "name": "Overlapping",
+                "start_date": (start_date + timedelta(days=7)).isoformat(),
+                "end_date": (start_date + timedelta(days=20)).isoformat(),
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("start_date", response.data)
+
+    def test_database_rejects_overlapping_dates(self):
+        start_date = next_sprint_start()
+        Sprint.objects.create(
+            name="Existing",
+            start_date=start_date,
+            end_date=start_date + timedelta(days=13),
+        )
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Sprint.objects.create(
+                    name="Database overlap",
+                    start_date=start_date + timedelta(days=13),
+                    end_date=start_date + timedelta(days=20),
+                )
+
 
 class SprintDetailApiTests(APITestCase):
     def setUp(self):
+        self.start_date = next_sprint_start()
         self.sprint = Sprint.objects.create(
             name="Sprint 2",
-            start_date="2026-12-14",
-            end_date="2026-12-27",
+            start_date=self.start_date,
+            end_date=self.start_date + timedelta(days=13),
             goal="Original goal",
         )
         self.url = f"/api/sprints/{self.sprint.pk}/"
@@ -84,26 +159,124 @@ class SprintDetailApiTests(APITestCase):
         self.assertEqual(self.sprint.goal, "Updated goal")
         self.assertEqual(self.sprint.name, "Sprint 2")
 
+    def test_current_sprint_can_edit_name_end_date_and_goal(self):
+        today = date(2026, 1, 15)
+        sprint = Sprint.objects.create(
+            name="Current",
+            start_date=date(2026, 1, 12),
+            end_date=date(2026, 1, 20),
+        )
+
+        with patch("django.utils.timezone.localdate", return_value=today):
+            response = self.client.patch(
+                f"/api/sprints/{sprint.pk}/",
+                {
+                    "name": "Renamed",
+                    "end_date": "2026-01-21",
+                    "goal": "Updated current goal",
+                },
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        sprint.refresh_from_db()
+        self.assertEqual(sprint.name, "Renamed")
+        self.assertEqual(sprint.end_date, date(2026, 1, 21))
+        self.assertEqual(sprint.goal, "Updated current goal")
+
+    def test_current_sprint_cannot_end_before_today(self):
+        today = date(2026, 1, 15)
+        sprint = Sprint.objects.create(
+            name="Current",
+            start_date=date(2026, 1, 12),
+            end_date=date(2026, 1, 20),
+        )
+
+        with patch("django.utils.timezone.localdate", return_value=today):
+            response = self.client.patch(
+                f"/api/sprints/{sprint.pk}/",
+                {"end_date": "2026-01-14"},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("end_date", response.data)
+
+    def test_current_sprint_start_date_cannot_be_changed(self):
+        today = date(2026, 1, 15)
+        sprint = Sprint.objects.create(
+            name="Current",
+            start_date=date(2026, 1, 12),
+            end_date=date(2026, 1, 20),
+        )
+
+        with patch("django.utils.timezone.localdate", return_value=today):
+            response = self.client.patch(
+                f"/api/sprints/{sprint.pk}/",
+                {"start_date": "2026-01-13"},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("start_date", response.data)
+        sprint.refresh_from_db()
+        self.assertEqual(sprint.start_date, date(2026, 1, 12))
+
+    def test_current_sprint_cannot_be_deleted(self):
+        today = date(2026, 1, 15)
+        sprint = Sprint.objects.create(
+            name="Current",
+            start_date=date(2026, 1, 12),
+            end_date=date(2026, 1, 20),
+        )
+
+        with patch("django.utils.timezone.localdate", return_value=today):
+            response = self.client.delete(f"/api/sprints/{sprint.pk}/")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(Sprint.objects.filter(pk=sprint.pk).exists())
+
+    def test_past_sprints_cannot_be_edited_or_deleted(self):
+        today = date(2026, 1, 15)
+        sprint = Sprint.objects.create(
+            name="Past",
+            start_date=date(2026, 1, 1),
+            end_date=date(2026, 1, 7),
+        )
+
+        with patch("django.utils.timezone.localdate", return_value=today):
+            edit_response = self.client.patch(
+                f"/api/sprints/{sprint.pk}/", {"name": "Changed"}, format="json"
+            )
+            delete_response = self.client.delete(f"/api/sprints/{sprint.pk}/")
+
+        self.assertEqual(edit_response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(delete_response.status_code, status.HTTP_400_BAD_REQUEST)
+        sprint.refresh_from_db()
+        self.assertEqual(sprint.name, "Past")
+
+    def test_future_sprint_can_be_deleted(self):
+        response = self.client.delete(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Sprint.objects.filter(pk=self.sprint.pk).exists())
+
     def test_patch_rejects_invalid_date_range(self):
         response = self.client.patch(
-            self.url, {"start_date": "2026-12-28"}, format="json"
+            self.url,
+            {"start_date": (self.start_date + timedelta(days=14)).isoformat()},
+            format="json",
         )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("end_date", response.data)
         self.sprint.refresh_from_db()
-        self.assertEqual(self.sprint.start_date.isoformat(), "2026-12-14")
+        self.assertEqual(self.sprint.start_date, self.start_date)
 
     def test_put_is_not_allowed(self):
         response = self.client.put(self.url, {}, format="json")
 
         self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
-
-    def test_delete_sprint(self):
-        response = self.client.delete(self.url)
-
-        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
-        self.assertFalse(Sprint.objects.filter(pk=self.sprint.pk).exists())
 
     def test_unknown_sprint_is_404(self):
         response1 = self.client.get("/api/sprints/-1/")

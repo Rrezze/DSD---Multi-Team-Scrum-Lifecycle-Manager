@@ -4,7 +4,6 @@ from rest_framework import serializers
 
 from users.models import User
 
-from .capacity import absent_hours, member_capacity_points
 from .models import Team, TeamMembership
 
 
@@ -27,29 +26,26 @@ class TeamSerializer(serializers.ModelSerializer):
         return value
     
 class TeamMembershipSerializer(serializers.ModelSerializer):
-    """The team a Developer is in for one sprint, their role in it (Developer
-    or Scrum Master) and how many hours they can work in that sprint.
+    """The team a Developer is in for one sprint and their role in it (Developer
+    or Scrum Master)."""
 
-    absent_hours and capacity_points are calculated (read-only)."""
-
-    absent_hours = serializers.SerializerMethodField()
-    capacity_points = serializers.SerializerMethodField()
+    # Not stored: tells the view whether a change is only for this sprint
+    # or also for the following ones.
+    apply_to = serializers.ChoiceField(
+        choices=["sprint", "following"], default="sprint", write_only=True,
+        help_text="sprint: only this sprint. following: this sprint and "
+                  "the sprints after it.",
+    )
 
     class Meta:
         model = TeamMembership
         fields = [
-            "id", "user", "team", "sprint", "role", "available_hours",
-            "absent_hours", "capacity_points",
+            "id", "user", "team", "sprint", "role", "apply_to"
         ]
         # The "one team per user per sprint" rule is checked in validate(),
         # with a clearer message than Django's default one.
         validators = []
 
-    def get_absent_hours(self, obj) -> int:
-        return absent_hours(obj)
-
-    def get_capacity_points(self, obj) -> int:
-        return member_capacity_points(obj)
 
     def validate(self, attrs):
         # On PATCH only the changed fields are sent, so the others are taken
@@ -93,13 +89,6 @@ class TeamMembershipSerializer(serializers.ModelSerializer):
                 {"user": f'This user is already in team "{other.team.name}" in this sprint.'}
             )
         return attrs
-    
-
-
-class MemberCapacitySerializer(serializers.Serializer):
-    membership = serializers.IntegerField()
-    user = serializers.IntegerField()
-    capacity_points = serializers.IntegerField()
 
 
 class TeamCapacitySerializer(serializers.Serializer):
@@ -108,5 +97,5 @@ class TeamCapacitySerializer(serializers.Serializer):
     team = serializers.IntegerField()
     team_name = serializers.CharField()
     capacity_points = serializers.IntegerField()
-    members = MemberCapacitySerializer(many=True)
+
 

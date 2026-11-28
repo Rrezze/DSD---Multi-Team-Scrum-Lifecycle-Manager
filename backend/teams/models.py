@@ -12,8 +12,7 @@ class Team(models.Model):
 
 
 class TeamMembership(models.Model):
-    """Which team a user is in for a sprint, their role in the team and how
-    many hours they can work.
+    """Which team a user is in for a sprint and their role in the team.
 
     Kept per sprint, so changing teams later doesn't change past sprints.
     """
@@ -34,8 +33,6 @@ class TeamMembership(models.Model):
         related_name="team_memberships",
     )
     role = models.CharField(max_length=16, choices=Role.choices, default=Role.DEVELOPER)
-    # 2 weeks x 8h by default
-    available_hours = models.PositiveSmallIntegerField(default=80)
 
     class Meta:
         constraints = [

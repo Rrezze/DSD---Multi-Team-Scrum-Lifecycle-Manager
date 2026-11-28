@@ -1,16 +1,18 @@
-"""Capacity of team members and teams in a sprint (TEAM-7).
+"""Capacity of teams in a sprint (TEAM-7).
 
-Capacity is never stored or typed in, it is calculated from:
-- the member's available_hours in the sprint (default 80 = 2 weeks x 40h),
-- minus their absences that overlap the sprint (TEAM-6),
-and turned into story points with HOURS_PER_POINT.
+Capacity is never stored or typed in, and it is only given for a whole team,
+never per member. For each week of the sprint, a member counts:
+- 1 if available for most of the week (at least 75%),
+- 0.5 if available for about half of it (at least 25%),
+- 0 otherwise,
+based on their absences (TEAM-6). Each full person-week is worth
+POINTS_PER_PERSON_WEEK story points, as agreed with the client.
 """
 
 from datetime import timedelta
 
 HOURS_PER_DAY = 8
-# 1 point per available working day, so a full 2-week sprint is 10 points.
-HOURS_PER_POINT = 8
+POINTS_PER_PERSON_WEEK = 10
 
 
 def working_days(start, end):
@@ -24,19 +26,17 @@ def working_days(start, end):
     return days
 
 
-def absent_hours(membership):
-    """Hours the member is absent during the membership's sprint.
+def absent_hours(user, start, end):
+    """Hours the user is absent between start and end (both included).
 
     An absence with hours set (a partial day) counts those hours. Without
-    hours, every working day of the absence inside the sprint counts as a
-    full day.
+    hours, every working day of the absence in the period counts as a full day.
     """
-    sprint = membership.sprint
     total = 0
-    for absence in membership.user.absences.all():
-        start = max(absence.start_date, sprint.start_date)
-        end = min(absence.end_date, sprint.end_date)
-        days = working_days(start, end) if start <= end else 0
+    for absence in user.absences.all():
+        s = max(absence.start_date, start)
+        e = min(absence.end_date, end)
+        days = working_days(s, e) if s <= e else 0
         if days == 0:
             continue
         if absence.hours is not None:
@@ -46,10 +46,26 @@ def absent_hours(membership):
     return total
 
 
-def member_capacity_hours(membership):
-    return max(membership.available_hours - absent_hours(membership), 0)
+def member_weeks(membership):
+    """How many full weeks the member counts for in the sprint (1, 0.5 or 0
+    per week). Only used to calculate the team capacity."""
+    sprint = membership.sprint
+    total = 0
+    week_start = sprint.start_date
+    while week_start <= sprint.end_date:
+        week_end = min(week_start + timedelta(days=6), sprint.end_date)
+        hours = working_days(week_start, week_end) * HOURS_PER_DAY
+        if hours:
+            free = hours - absent_hours(membership.user, week_start, week_end)
+            ratio = free / hours
+            if ratio >= 0.75:
+                total += 1
+            elif ratio >= 0.25:
+                total += 0.5
+        week_start += timedelta(days=7)
+    return total
 
 
-def member_capacity_points(membership):
-    return member_capacity_hours(membership) // HOURS_PER_POINT
-
+def team_capacity_points(memberships):
+    """Capacity of a team in story points, from its memberships in one sprint."""
+    return int(sum(member_weeks(m) for m in memberships) * POINTS_PER_PERSON_WEEK)

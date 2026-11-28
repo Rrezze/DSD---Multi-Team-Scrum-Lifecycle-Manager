@@ -11,7 +11,7 @@ from rest_framework.views import APIView
 
 from sprints.models import Sprint
 
-from .capacity import member_capacity_points
+from .capacity import team_capacity_points
 from .models import Team, TeamMembership
 from .serializers import (
     TeamCapacitySerializer,
@@ -75,6 +75,13 @@ class TeamDetailView(generics.RetrieveUpdateDestroyAPIView):
                 team=instance, sprint__end_date__gte=date.today()
             ).delete()
 
+def later_memberships(membership):
+    """The same user's memberships in the sprints after this one."""
+    return TeamMembership.objects.filter(
+        user=membership.user,
+        sprint__start_date__gt=membership.sprint.start_date,
+    )
+
 @extend_schema_view(
     get=extend_schema(
         parameters=[
@@ -89,17 +96,18 @@ class TeamDetailView(generics.RetrieveUpdateDestroyAPIView):
         ]
     )
 )
+
 class TeamMembershipListCreateView(generics.ListCreateAPIView):
     """Team memberships: which team a Developer is in for each sprint.
 
     GET returns the memberships, oldest sprint first. Optional filter:
     ?user= (a user id), e.g. to see a user's team history, and ?sprint=
-    (a sprint id). absent_hours and capacity_points are calculated from
-    available_hours and the user's absences, and can't be edited. POST adds a
-    Developer to a team for a sprint: user, team and sprint are required,
-    role (DEVELOPER or SCRUM_MASTER, default DEVELOPER) and
-    available_hours (default 80) are optional. A Developer can be in only
-    one team per sprint, and sprints that have ended can't be changed.
+    (a sprint id). POST adds a Developer to a team for a sprint: user, team
+    and sprint are required, role (DEVELOPER or SCRUM_MASTER, default
+    DEVELOPER) is optional. A Developer can be in only one team per sprint,
+    and sprints that have ended can't be changed. With apply_to=following, 
+    the Developer is also added to the same team in every later sprint where 
+    they aren't in a team yet.
     """
 
     serializer_class = TeamMembershipSerializer
@@ -119,15 +127,51 @@ class TeamMembershipListCreateView(generics.ListCreateAPIView):
                 raise ValidationError({"sprint": "Use a sprint id, e.g. ?sprint=2."})
             queryset = queryset.filter(sprint_id=int(sprint))
         return queryset.order_by("sprint__start_date", "team__name", "user__username")
+    
+    def perform_create(self, serializer):
+        # apply_to isn't a model field, so it's taken out before saving.
+        apply_to = serializer.validated_data.pop("apply_to", "sprint")
+        with transaction.atomic():
+            membership = serializer.save()
+            if apply_to == "following":
+                # Add the Developer to the same team in every later sprint
+                # where they aren't in a team yet.
+                taken = TeamMembership.objects.filter(
+                    user=membership.user
+                ).values("sprint")
+                later_sprints = Sprint.objects.filter(
+                    start_date__gt=membership.sprint.start_date
+                ).exclude(pk__in=taken)
+                TeamMembership.objects.bulk_create([
+                    TeamMembership(
+                        user=membership.user, team=membership.team,
+                        sprint=sprint, role=membership.role,
+                    )
+                    for sprint in later_sprints
+                ])
 
+@extend_schema_view(
+    delete=extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "apply_to", OpenApiTypes.STR, enum=["sprint", "following"],
+                description="sprint (default): only this sprint. following: "
+                            "also remove the Developer from this team in the "
+                            "sprints after it.",
+            ),
+        ]
+    )
+)
 
 class TeamMembershipDetailView(generics.RetrieveUpdateDestroyAPIView):
     """One team membership.
 
     GET returns it. PATCH moves the Developer to another team in the same
-    sprint, or changes their role or available_hours. DELETE removes the
+    sprint, or changes their role. DELETE removes the
     Developer from the team for that sprint ("Not in a team"). Memberships
-    of sprints that have ended can't be changed or deleted.
+    of sprints that have ended can't be changed or deleted. 
+    PATCH and DELETE take apply_to (sprint or following; for DELETE as ?apply_to=): 
+    with following, the same change is made in the sprints after this one.
     """
 
     queryset = TeamMembership.objects.select_related(
@@ -137,22 +181,40 @@ class TeamMembershipDetailView(generics.RetrieveUpdateDestroyAPIView):
     # only partial updates, no PUT
     http_method_names = ["get", "patch", "delete", "head", "options"]
 
+    def perform_update(self, serializer):
+        apply_to = serializer.validated_data.pop("apply_to", "sprint")
+        # The team before the change: only later memberships in that same
+        # team follow, so plans in other teams are kept (like POST and DELETE).
+        old_team = serializer.instance.team
+        with transaction.atomic():
+            membership = serializer.save()
+            if apply_to == "following":
+                later_memberships(membership).filter(team=old_team).update(
+                    team=membership.team, role=membership.role
+                )
+
     def perform_destroy(self, instance):
         if instance.sprint.end_date < date.today():
             raise ValidationError(
                 {"sprint": "This sprint has already ended, so its teams can't be changed."}
             )
-        instance.delete()
-
+        # DELETE has no body, so apply_to comes from the URL.
+        apply_to = self.request.query_params.get("apply_to", "sprint")
+        if apply_to not in ("sprint", "following"):
+            raise ValidationError({"apply_to": "Use sprint or following."})
+        with transaction.atomic():
+            if apply_to == "following":
+                later_memberships(instance).filter(team=instance.team).delete()
+            instance.delete()
 
 
 class TeamCapacityView(APIView):
     """Capacity of every team in a sprint, in story points (TEAM-7).
 
     GET ?sprint= (required, a sprint id) returns each team that has members
-    in that sprint, ordered by name, with its capacity_points (the sum of its
-    members') and each member's capacity_points. Read-only: capacity changes
-    only through the members, their available_hours and their absences.
+    in that sprint, ordered by name, with its capacity_points. Capacity is
+    only given per team, never per member. It is calculated from the
+    members' absences and can't be edited.
     """
 
     @extend_schema(
@@ -174,23 +236,20 @@ class TeamCapacityView(APIView):
             TeamMembership.objects.filter(sprint=sprint)
             .select_related("user", "team", "sprint")
             .prefetch_related("user__absences")
-            .order_by("team__name", "user__username")
+            .order_by("team__name")
         )
-        teams = {}
+        by_team = {}
         for membership in memberships:
-            team = teams.setdefault(membership.team_id, {
-                "team": membership.team_id,
-                "team_name": membership.team.name,
-                "capacity_points": 0,
-                "members": [],
-            })
-            points = member_capacity_points(membership)
-            team["capacity_points"] += points
-            team["members"].append({
-                "membership": membership.pk,
-                "user": membership.user_id,
-                "capacity_points": points,
-            })
-        return Response(TeamCapacitySerializer(list(teams.values()), many=True).data)
+            by_team.setdefault(membership.team, []).append(membership)
+
+        result = [
+            {
+                "team": team.pk,
+                "team_name": team.name,
+                "capacity_points": team_capacity_points(team_memberships),
+            }
+            for team, team_memberships in by_team.items()
+        ]
+        return Response(TeamCapacitySerializer(result, many=True).data)
     
 

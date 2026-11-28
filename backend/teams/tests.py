@@ -21,12 +21,6 @@ class TeamMembershipTests(TestCase):
             name="Sprint 2", start_date="2026-11-16", end_date="2026-11-29"
         )
 
-    def test_default_availability_is_80_hours(self):
-        membership = TeamMembership.objects.create(
-            sprint=self.sprint_1, team=self.team_a, user=self.user
-        )
-        self.assertEqual(membership.available_hours, 80)
-
     def test_default_role_is_developer(self):
         membership = TeamMembership.objects.create(
             sprint=self.sprint_1, team=self.team_a, user=self.user
@@ -51,11 +45,10 @@ class TeamMembershipTests(TestCase):
     def test_changing_team_in_new_sprint_keeps_past_sprint(self):
         TeamMembership.objects.create(sprint=self.sprint_1, team=self.team_a, user=self.user)
         TeamMembership.objects.create(
-            sprint=self.sprint_2, team=self.team_b, user=self.user, available_hours=76
+            sprint=self.sprint_2, team=self.team_b, user=self.user
         )
         past = TeamMembership.objects.get(sprint=self.sprint_1, user=self.user)
         self.assertEqual(past.team, self.team_a)
-        self.assertEqual(past.available_hours, 80)
         self.assertEqual(
             list(self.sprint_2.team_memberships.values_list("team__name", flat=True)), ["Team B"]
         )
