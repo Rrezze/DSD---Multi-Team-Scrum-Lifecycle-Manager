@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from rest_framework import status
@@ -27,11 +27,11 @@ class CapacityApiTestBase(APITestCase):
     Team A with ana and marko, Team B with luka."""
 
     def setUp(self):
-        self.sprint = Sprint.objects.create(
-            name="Test sprint", start_date=date(2026, 11, 30), end_date=date(2026, 12, 13)
-        )
+        self.sprint = Sprint.objects.get(name="Sprint 1")
         self.other_sprint = Sprint.objects.create(
-            name="Next sprint", start_date=date(2026, 12, 14), end_date=date(2026, 12, 27)
+            name="Next sprint",
+            start_date=self.sprint.end_date + timedelta(days=1),
+            end_date=self.sprint.end_date + timedelta(days=14),
         )
         self.team_a = Team.objects.create(name="Team A")
         self.team_b = Team.objects.create(name="Team B")

@@ -1,12 +1,9 @@
-from datetime import date, timedelta
-
 from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from sprints.models import Sprint
-
 from .models import Team, TeamMembership
+from .test_sprint_fixtures import create_lifecycle_sprints
 
 User = get_user_model()
 
@@ -15,22 +12,14 @@ class MembershipApiTestBase(APITestCase):
     """Two teams, a Developer and a past, a current and a future sprint."""
 
     def setUp(self):
-        today = date.today()
         self.team_a = Team.objects.create(name="Team A")
         self.team_b = Team.objects.create(name="Team B")
         self.dev = User.objects.create_user(username="ana")  # role DEVELOPER by default
-        self.past_sprint = Sprint.objects.create(
-            name="Past", start_date=today - timedelta(days=28),
-            end_date=today - timedelta(days=15),
-        )
-        self.current_sprint = Sprint.objects.create(
-            name="Current", start_date=today - timedelta(days=3),
-            end_date=today + timedelta(days=10),
-        )
-        self.future_sprint = Sprint.objects.create(
-            name="Future", start_date=today + timedelta(days=11),
-            end_date=today + timedelta(days=24),
-        )
+        (
+            self.past_sprint,
+            self.current_sprint,
+            self.future_sprint,
+        ) = create_lifecycle_sprints()
 
     def create(self, **data):
         body = {"user": self.dev.pk, "team": self.team_a.pk, "sprint": self.current_sprint.pk}
