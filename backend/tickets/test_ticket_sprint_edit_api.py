@@ -1,11 +1,9 @@
-from datetime import date, timedelta
-
 from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from sprints.models import Sprint
 from teams.models import Team
+from teams.test_sprint_fixtures import create_lifecycle_sprints
 
 from .models import Ticket
 
@@ -16,15 +14,8 @@ class TicketSprintEditApiTests(APITestCase):
         self.a = self.make_ticket("A", 1)
         self.b = self.make_ticket("B", 2)
         self.c = self.make_ticket("C", 3)
-        today = date.today()
-        self.sprint = Sprint.objects.create(
-            name="Current", start_date=today - timedelta(days=3),
-            end_date=today + timedelta(days=10),
-        )
-        self.old_sprint = Sprint.objects.create(
-            name="Old", start_date=today - timedelta(days=30),
-            end_date=today - timedelta(days=17),
-        )
+        # Sprints can't overlap, so the helper picks dates around the fixed sprint.
+        self.old_sprint, self.sprint, _ = create_lifecycle_sprints()
         self.team = Team.objects.create(name="Team A")
 
     def make_ticket(self, title, priority, **kwargs):
