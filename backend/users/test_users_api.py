@@ -219,22 +219,11 @@ class DeleteUserApiTests(APITestCase):
         self.assertTrue(po.is_active)
 
     def test_delete_removes_current_and_future_memberships(self):
-        from datetime import date, timedelta
-
-        from sprints.models import Sprint
         from teams.models import Team, TeamMembership
+        from teams.test_sprint_fixtures import create_lifecycle_sprints
 
-        today = date.today()
         team = Team.objects.create(name="Team A")
-        past = Sprint.objects.create(
-            name="Past", start_date=today - timedelta(days=30), end_date=today - timedelta(days=17)
-        )
-        current = Sprint.objects.create(
-            name="Current", start_date=today - timedelta(days=3), end_date=today + timedelta(days=10)
-        )
-        future = Sprint.objects.create(
-            name="Future", start_date=today + timedelta(days=11), end_date=today + timedelta(days=24)
-        )
+        past, current, future = create_lifecycle_sprints()
         for sprint in (past, current, future):
             TeamMembership.objects.create(user=self.ana, team=team, sprint=sprint)
 
