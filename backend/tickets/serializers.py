@@ -1,3 +1,5 @@
+from datetime import date
+
 from rest_framework import serializers
 
 from .models import Ticket
@@ -79,16 +81,24 @@ class TicketSerializer(serializers.ModelSerializer):
 
 
 class TicketUpdateSerializer(TicketSerializer):
-    """Used for editing a ticket. Same as TicketSerializer, but status and
-    teams can be changed too (e.g. moving the ticket on the team board or
-    sharing it with another team). Priority is only changed by reordering
-    the backlog."""
+    """Used for editing a ticket. Same as TicketSerializer, but status,
+    sprint and teams can be changed too (e.g. moving the ticket on the team
+    board, moving it into a sprint or sharing it with another team).
+    Priority is only changed by reordering the backlog."""
 
     class Meta(TicketSerializer.Meta):
         read_only_fields = [
             f for f in TicketSerializer.Meta.read_only_fields
-            if f not in ("status", "teams")
+            if f not in ("status", "sprint", "teams")
         ]
+
+    def validate_sprint(self, sprint):
+        # null puts the ticket back in the product backlog. A ticket can't be
+        # moved into a sprint that has already ended, but it can stay in one.
+        current = self.instance.sprint if self.instance else None
+        if sprint is not None and sprint != current and sprint.end_date < date.today():
+            raise serializers.ValidationError("This sprint has already ended.")
+        return sprint
 
     def validate_teams(self, teams):
         # An empty list means the ticket goes back to the shared pool.

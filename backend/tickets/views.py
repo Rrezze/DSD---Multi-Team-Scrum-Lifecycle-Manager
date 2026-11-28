@@ -91,15 +91,34 @@ class TicketDetailView(generics.RetrieveUpdateAPIView):
     """One ticket.
 
     GET returns the ticket. PATCH edits it: type, title, description,
-    estimate_points, parent, status and teams can be changed
-    (teams: [] puts the ticket back in the shared pool). Priority is changed
-    by reordering the backlog, the rest is read-only.
+    estimate_points, parent, status, sprint and teams can be changed
+    (teams: [] puts the ticket back in the shared pool, sprint: null puts it
+    back at the bottom of the product backlog). A ticket can't be moved into
+    a sprint that has already ended. Priority is changed by reordering the
+    backlog, the rest is read-only.
     """
 
     queryset = Ticket.objects.all()
     serializer_class = TicketUpdateSerializer
     # only partial updates, no PUT
     http_method_names = ["get", "patch", "head", "options"]
+
+    def perform_update(self, serializer):
+        ticket = serializer.instance
+        back_to_backlog = (
+            "sprint" in serializer.validated_data
+            and serializer.validated_data["sprint"] is None
+            and ticket.sprint_id is not None
+        )
+        with transaction.atomic():
+            if back_to_backlog:
+                # Its old priority could clash with the backlog order, so it
+                # goes to the bottom, like a new ticket.
+                last = Ticket.objects.filter(sprint__isnull=True).aggregate(
+                    m=Max("priority"))["m"]
+                serializer.save(priority=(last or 0) + 1)
+            else:
+                serializer.save()
 
 
 class BacklogReorderView(generics.GenericAPIView):
