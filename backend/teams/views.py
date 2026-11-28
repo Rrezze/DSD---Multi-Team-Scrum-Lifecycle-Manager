@@ -183,10 +183,13 @@ class TeamMembershipDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def perform_update(self, serializer):
         apply_to = serializer.validated_data.pop("apply_to", "sprint")
+        # The team before the change: only later memberships in that same
+        # team follow, so plans in other teams are kept (like POST and DELETE).
+        old_team = serializer.instance.team
         with transaction.atomic():
             membership = serializer.save()
             if apply_to == "following":
-                later_memberships(membership).update(
+                later_memberships(membership).filter(team=old_team).update(
                     team=membership.team, role=membership.role
                 )
 

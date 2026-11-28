@@ -242,6 +242,16 @@ class MembershipApplyToApiTests(MembershipApiTestBase):
         self.assertEqual(self.membership_in(self.future_sprint).team, self.team_b)
         self.assertEqual(self.membership_in(self.past_sprint).team, self.team_a)
 
+    def test_move_following_keeps_other_teams(self):
+        team_c = Team.objects.create(name="Team C")
+        current = TeamMembership.objects.create(
+            sprint=self.current_sprint, team=self.team_a, user=self.dev)
+        TeamMembership.objects.create(sprint=self.future_sprint, team=team_c, user=self.dev)
+        self.client.patch(
+            f"/api/memberships/{current.pk}/",
+            {"team": self.team_b.pk, "apply_to": "following"}, format="json")
+        self.assertEqual(self.membership_in(self.future_sprint).team, team_c)
+
     def test_remove_for_this_sprint_only(self):
         current = TeamMembership.objects.create(
             sprint=self.current_sprint, team=self.team_a, user=self.dev)
