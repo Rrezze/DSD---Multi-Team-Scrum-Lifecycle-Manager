@@ -1,0 +1,100 @@
+import type { BoardSprint, BoardTeam, BoardTicket } from "../../teamBoardsTypes";
+import styles from "./boardSummary.module.css";
+
+interface BoardSummaryProps {
+    team: BoardTeam;
+    sprint: BoardSprint;
+    tickets: BoardTicket[];
+}
+
+export default function BoardSummary({
+    team,
+    sprint,
+    tickets,
+}: BoardSummaryProps) {
+    const plannedPoints = tickets.reduce(
+        (total, ticket) => total + ticket.estimatePoints,
+        0
+    );
+    const donePoints = tickets
+        .filter((ticket) => ticket.status === "DONE")
+        .reduce((total, ticket) => total + ticket.estimatePoints, 0);
+
+    return (
+        <section className={styles.summary} aria-label="Sprint summary">
+            <div className={styles.sprintDates}>
+                <span className={styles.calendarIcon} aria-hidden="true">
+                    ▦
+                </span>
+                <span>
+                    {sprint.startDate} – {sprint.endDate}
+                </span>
+                <span className={styles.separator}>·</span>
+                <span>2 weeks</span>
+                <span className={styles.separator}>·</span>
+                <span className={styles.sprintState}>{sprint.state}</span>
+            </div>
+
+            <div className={styles.metric}>
+                <div className={styles.metricHeading}>
+                    <span>Progress · done / planned</span>
+                    <strong>
+                        {donePoints} / {plannedPoints} pts
+                    </strong>
+                </div>
+                <div
+                    className={styles.progressTrack}
+                    role="progressbar"
+                    aria-label="Sprint progress"
+                    aria-valuemin={0}
+                    aria-valuemax={plannedPoints || 1}
+                    aria-valuenow={donePoints}
+                >
+                    <span
+                        className={styles.progressFill}
+                        style={{
+                            width: plannedPoints
+                                ? `${(donePoints / plannedPoints) * 100}%`
+                                : "0%",
+                        }}
+                    />
+                </div>
+                <span className={styles.metricFootnote}>
+                    {plannedPoints
+                        ? `${Math.round((donePoints / plannedPoints) * 100)}% done`
+                        : "No planned points"}
+                </span>
+            </div>
+
+            <div className={styles.metric}>
+                <div className={styles.metricHeading}>
+                    <span>Capacity · planned / available</span>
+                    <strong>
+                        {plannedPoints} / {team.availablePoints} pts
+                    </strong>
+                </div>
+                <div
+                    className={styles.capacityTrack}
+                    role="progressbar"
+                    aria-label="Team capacity used"
+                    aria-valuemin={0}
+                    aria-valuemax={team.availablePoints}
+                    aria-valuenow={plannedPoints}
+                >
+                    <span
+                        className={styles.capacityFill}
+                        style={{
+                            width: `${Math.min(
+                                100,
+                                (plannedPoints / team.availablePoints) * 100
+                            )}%`,
+                        }}
+                    />
+                </div>
+                <span className={styles.metricFootnote}>
+                    {Math.max(0, team.availablePoints - plannedPoints)} pts free
+                </span>
+            </div>
+        </section>
+    );
+}

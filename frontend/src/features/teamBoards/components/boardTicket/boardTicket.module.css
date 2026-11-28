@@ -1,0 +1,128 @@
+.card {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-surface);
+    color: inherit;
+    text-align: left;
+    cursor: grab;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 5%);
+    transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.card:hover {
+    border-color: #b7c3d5;
+    box-shadow: 0 5px 14px rgb(15 23 42 / 8%);
+    transform: translateY(-1px);
+}
+
+.card:focus-visible {
+    outline: 3px solid rgb(37 99 235 / 25%);
+    outline-offset: 2px;
+}
+
+.card:active {
+    cursor: grabbing;
+}
+
+.cardTop,
+.cardFooter,
+.assignee {
+    display: flex;
+    align-items: center;
+}
+
+.cardTop {
+    gap: 7px;
+}
+
+.typeBadge {
+    padding: 3px 6px;
+    border-radius: 5px;
+    font-size: 9px;
+    font-weight: 700;
+}
+
+.bug {
+    background: var(--color-ticket-bug-background);
+    color: var(--color-ticket-bug-text);
+}
+
+.story {
+    background: var(--color-ticket-story-background);
+    color: var(--color-ticket-story-text);
+}
+
+.task {
+    background: var(--color-ticket-task-background);
+    color: var(--color-ticket-task-text);
+}
+
+.ticketId {
+    color: var(--color-text-muted);
+    font-size: 10px;
+}
+
+.sharedIcon {
+    color: #b17816;
+    font-size: 14px;
+    line-height: 1;
+}
+
+.dragIcon {
+    margin-left: auto;
+    color: var(--color-text-muted);
+    font-size: 17px;
+    line-height: 1;
+}
+
+.title {
+    min-height: 36px;
+    color: var(--color-text-primary);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.cardFooter {
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 2px;
+}
+
+.assignee {
+    min-width: 0;
+    gap: 7px;
+    color: var(--color-text-tertiary);
+    font-size: 10px;
+}
+
+.assignee > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.avatar {
+    display: grid;
+    width: 23px;
+    height: 23px;
+    flex: 0 0 23px;
+    place-items: center;
+    border: 1px solid #cbd5e1;
+    border-radius: 50%;
+    background: #fff;
+    color: #334155;
+    font-size: 8px;
+    font-weight: 700;
+}
+
+.points {
+    flex-shrink: 0;
+    color: var(--color-text-secondary);
+    font-size: 11px;
+}
