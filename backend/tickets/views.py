@@ -39,6 +39,18 @@ DEFAULT_PO_USERNAME = "po"
                 description="Only tickets of this sprint (sprint id). Without it, or "
                             "with 'none', the product backlog is returned.",
             ),
+            OpenApiParameter(
+                "priority_level", OpenApiTypes.STR, enum=Ticket.PriorityLevel.values,
+                description="Only tickets with this priority level.",
+            ),
+            OpenApiParameter(
+                "points_min", OpenApiTypes.INT,
+                description="Only tickets estimated at least this many points.",
+            ),
+            OpenApiParameter(
+                "points_max", OpenApiTypes.INT,
+                description="Only tickets estimated at most this many points.",
+            ),
         ]
     )
 )
@@ -49,8 +61,9 @@ class TicketListCreateView(generics.ListCreateAPIView):
     (top of the backlog first). With ?sprint= (a sprint id) it returns the
     tickets of that sprint instead, e.g. ?sprint=3&team=1 for a team board and
     ?sprint=3&team=none for the sprint tickets no team has taken yet.
-    Optional filters: ?type=, ?status=, ?team= (a team id, or "none" for
-    tickets without a team) and ?search= (title and description,
+    Optional filters: ?type=, ?status=, ?priority_level=, ?team= (a team id,
+    or "none" for tickets without a team), ?points_min= and ?points_max=
+    (estimate in story points) and ?search= (title and description,
     case-insensitive). They can be combined.
 
     POST creates a ticket. It goes to the bottom of the backlog
@@ -74,7 +87,7 @@ class TicketListCreateView(generics.ListCreateAPIView):
                 {"sprint": [f"Unknown sprint '{sprint}'. Use a sprint id or 'none'."]}
             )
         queryset = queryset.prefetch_related("assignees", "teams")
-        for name, choices in (("type", Ticket.Type), ("status", Ticket.Status)):
+        for name, choices in (("type", Ticket.Type), ("status", Ticket.Status), ("priority_level", Ticket.PriorityLevel)):
             value = params.get(name)
             if value is None:
                 continue
@@ -83,7 +96,15 @@ class TicketListCreateView(generics.ListCreateAPIView):
                     {name: f"Unknown {name} '{value}'. Use one of: {', '.join(choices.values)}."}
                 )
             queryset = queryset.filter(**{name: value})
-
+        # Estimate in story points, e.g. to find small tickets that fill a
+        # gap in a sprint. Tickets without an estimate are left out.
+        for name, lookup in (("points_min", "gte"), ("points_max", "lte")):
+            value = params.get(name)
+            if value is None:
+                continue
+            if not value.isdigit():
+                raise ValidationError({name: "Use a whole number, e.g. ?points_max=3."})
+            queryset = queryset.filter(**{f"estimate_points__{lookup}": int(value)})
         team = params.get("team")
         if team is not None:
             if team == "none":
@@ -107,7 +128,7 @@ class TicketDetailView(generics.RetrieveUpdateAPIView):
     """One ticket.
 
     GET returns the ticket. PATCH edits it: type, title, description,
-    estimate_points, parent, status, sprint, teams and assignees can be
+    estimate_points, parent, priority_level,status, sprint, teams and assignees can be
     changed (teams: [] puts the ticket back in the shared pool, assignees: []
     removes everyone, only active Developers can be assigned, sprint: null puts it
     back at the bottom of the product backlog). A ticket can't be moved into
