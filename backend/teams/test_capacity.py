@@ -54,61 +54,61 @@ class CapacityApiTestBase(APITestCase):
     def team(self, response, team):
         return next(t for t in response.data if t["team"] == team.pk)
 
-    def member_points(self):
-        response = self.client.get(f"/api/memberships/{self.ana_membership.pk}/")
-        return response.data["capacity_points"]
+    def team_b_points(self):
+        # Team B only has luka, so its capacity is his alone.
+        return self.team(self.capacity(), self.team_b)["capacity_points"]
 
 
-class MemberCapacityTests(CapacityApiTestBase):
-    def test_full_availability_is_ten_points(self):
-        response = self.client.get(f"/api/memberships/{self.ana_membership.pk}/")
-        self.assertEqual(response.data["absent_hours"], 0)
-        self.assertEqual(response.data["capacity_points"], 10)
 
-    def test_full_day_absence_removes_its_working_days(self):
-        # Wed 2 - Fri 4 Dec: 3 working days
-        self.absent(self.ana, date(2026, 12, 2), date(2026, 12, 4))
-        self.assertEqual(self.member_points(), 7)
+class TeamCapacityFormulaTests(CapacityApiTestBase):
+    """Sprint: week 1 = Mon 30 Nov - Sun 6 Dec, week 2 = Mon 7 - Sun 13 Dec.
+    Each person-week counts 1, 0.5 or 0, and is worth 10 points."""
 
-    def test_weekend_days_of_an_absence_dont_count(self):
-        # Fri 4 - Mon 7 Dec: 2 working days
-        self.absent(self.ana, date(2026, 12, 4), date(2026, 12, 7))
-        self.assertEqual(self.member_points(), 8)
+    def test_full_availability_is_twenty_points(self):
+        self.assertEqual(self.team_b_points(), 20)
+
+    def test_whole_week_off_removes_that_week(self):
+        self.absent(self.luka, date(2026, 11, 30), date(2026, 12, 4))
+        self.assertEqual(self.team_b_points(), 10)
+
+    def test_half_a_week_off_counts_half(self):
+        # Wed 2 - Fri 4 Dec: 3 of 5 days off in week 1
+        self.absent(self.luka, date(2026, 12, 2), date(2026, 12, 4))
+        self.assertEqual(self.team_b_points(), 15)  # strict: 10
+
+    def test_one_day_off_still_counts_the_whole_week(self):
+        self.absent(self.luka, date(2026, 12, 1), date(2026, 12, 1))
+        self.assertEqual(self.team_b_points(), 20)  # strict: 15
+
+    def test_partial_day_absence_counts_its_hours(self):
+        # 4 hours off is less than a day, so the week still counts fully
+        self.absent(self.luka, date(2026, 12, 3), date(2026, 12, 3), hours=4)
+        self.assertEqual(self.team_b_points(), 20)  # strict: 15
+
+    def test_weekend_absence_doesnt_count(self):
+        self.absent(self.luka, date(2026, 12, 5), date(2026, 12, 6))
+        self.assertEqual(self.team_b_points(), 20)
 
     def test_only_the_part_inside_the_sprint_counts(self):
         # Thu 10 - Wed 16 Dec: only Thu 10 and Fri 11 are in the sprint
-        self.absent(self.ana, date(2026, 12, 10), date(2026, 12, 16))
-        self.assertEqual(self.member_points(), 8)
-
-    def test_partial_day_absence_counts_its_hours(self):
-        # 4 hours off: 76 hours left, rounded down to 9 points
-        self.absent(self.ana, date(2026, 12, 3), date(2026, 12, 3), hours=4)
-        response = self.client.get(f"/api/memberships/{self.ana_membership.pk}/")
-        self.assertEqual(response.data["absent_hours"], 4)
-        self.assertEqual(response.data["capacity_points"], 9)
+        self.absent(self.luka, date(2026, 12, 10), date(2026, 12, 16))
+        self.assertEqual(self.team_b_points(), 15)
 
     def test_absence_in_another_sprint_doesnt_count(self):
-        self.absent(self.ana, date(2026, 12, 15), date(2026, 12, 18))
-        self.assertEqual(self.member_points(), 10)
+        self.absent(self.luka, date(2026, 12, 15), date(2026, 12, 18))
+        self.assertEqual(self.team_b_points(), 20)
 
-    def test_fewer_available_hours_means_fewer_points(self):
-        self.ana_membership.available_hours = 40
-        self.ana_membership.save()
-        self.assertEqual(self.member_points(), 5)
+    def test_whole_sprint_off_is_zero(self):
+        self.absent(self.luka, date(2026, 11, 30), date(2026, 12, 13))
+        self.assertEqual(self.team_b_points(), 0)
 
-    def test_capacity_is_never_negative(self):
-        self.ana_membership.available_hours = 16
-        self.ana_membership.save()
-        self.absent(self.ana, date(2026, 11, 30), date(2026, 12, 4))
-        self.assertEqual(self.member_points(), 0)
 
-    def test_capacity_points_cannot_be_edited(self):
-        response = self.client.patch(
-            f"/api/memberships/{self.ana_membership.pk}/",
-            {"capacity_points": 99}, format="json",
-        )
+class MembershipHasNoCapacityTests(CapacityApiTestBase):
+    def test_membership_doesnt_show_capacity(self):
+        response = self.client.get(f"/api/memberships/{self.ana_membership.pk}/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["capacity_points"], 10)
+        for field in ("capacity_points", "absent_hours", "available_hours"):
+            self.assertNotIn(field, response.data)
 
     def test_memberships_can_be_filtered_by_sprint(self):
         TeamMembership.objects.create(user=self.ana, team=self.team_a, sprint=self.other_sprint)
@@ -124,14 +124,18 @@ class MemberCapacityTests(CapacityApiTestBase):
 
 class TeamCapacityApiTests(CapacityApiTestBase):
     def test_team_capacity_is_the_sum_of_its_members(self):
-        self.absent(self.ana, date(2026, 12, 2), date(2026, 12, 4))
+        # ana is off all of week 1: 10 + marko 20 = 30
+        self.absent(self.ana, date(2026, 11, 30), date(2026, 12, 4))
         response = self.capacity()
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         team_a = self.team(response, self.team_a)
         self.assertEqual(team_a["team_name"], "Team A")
-        self.assertEqual(team_a["capacity_points"], 17)
-        self.assertEqual([m["capacity_points"] for m in team_a["members"]], [7, 10])
-        self.assertEqual(self.team(response, self.team_b)["capacity_points"], 10)
+        self.assertEqual(team_a["capacity_points"], 30)
+        self.assertEqual(self.team(response, self.team_b)["capacity_points"], 20)
+
+    def test_capacity_is_only_per_team(self):
+        team_a = self.team(self.capacity(), self.team_a)
+        self.assertEqual(set(team_a.keys()), {"team", "team_name", "capacity_points"})
 
     def test_teams_are_ordered_by_name(self):
         response = self.capacity()

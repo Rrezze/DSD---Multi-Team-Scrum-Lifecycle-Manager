@@ -11,7 +11,7 @@ from rest_framework.views import APIView
 
 from sprints.models import Sprint
 
-from .capacity import member_capacity_points
+from .capacity import team_capacity_points
 from .models import Team, TeamMembership
 from .serializers import (
     TeamCapacitySerializer,
@@ -94,12 +94,10 @@ class TeamMembershipListCreateView(generics.ListCreateAPIView):
 
     GET returns the memberships, oldest sprint first. Optional filter:
     ?user= (a user id), e.g. to see a user's team history, and ?sprint=
-    (a sprint id). absent_hours and capacity_points are calculated from
-    available_hours and the user's absences, and can't be edited. POST adds a
-    Developer to a team for a sprint: user, team and sprint are required,
-    role (DEVELOPER or SCRUM_MASTER, default DEVELOPER) and
-    available_hours (default 80) are optional. A Developer can be in only
-    one team per sprint, and sprints that have ended can't be changed.
+    (a sprint id). POST adds a Developer to a team for a sprint: user, team
+    and sprint are required, role (DEVELOPER or SCRUM_MASTER, default
+    DEVELOPER) is optional. A Developer can be in only one team per sprint,
+    and sprints that have ended can't be changed.
     """
 
     serializer_class = TeamMembershipSerializer
@@ -125,7 +123,7 @@ class TeamMembershipDetailView(generics.RetrieveUpdateDestroyAPIView):
     """One team membership.
 
     GET returns it. PATCH moves the Developer to another team in the same
-    sprint, or changes their role or available_hours. DELETE removes the
+    sprint, or changes their role. DELETE removes the
     Developer from the team for that sprint ("Not in a team"). Memberships
     of sprints that have ended can't be changed or deleted.
     """
@@ -145,14 +143,13 @@ class TeamMembershipDetailView(generics.RetrieveUpdateDestroyAPIView):
         instance.delete()
 
 
-
 class TeamCapacityView(APIView):
     """Capacity of every team in a sprint, in story points (TEAM-7).
 
     GET ?sprint= (required, a sprint id) returns each team that has members
-    in that sprint, ordered by name, with its capacity_points (the sum of its
-    members') and each member's capacity_points. Read-only: capacity changes
-    only through the members, their available_hours and their absences.
+    in that sprint, ordered by name, with its capacity_points. Capacity is
+    only given per team, never per member. It is calculated from the
+    members' absences and can't be edited.
     """
 
     @extend_schema(
@@ -174,23 +171,20 @@ class TeamCapacityView(APIView):
             TeamMembership.objects.filter(sprint=sprint)
             .select_related("user", "team", "sprint")
             .prefetch_related("user__absences")
-            .order_by("team__name", "user__username")
+            .order_by("team__name")
         )
-        teams = {}
+        by_team = {}
         for membership in memberships:
-            team = teams.setdefault(membership.team_id, {
-                "team": membership.team_id,
-                "team_name": membership.team.name,
-                "capacity_points": 0,
-                "members": [],
-            })
-            points = member_capacity_points(membership)
-            team["capacity_points"] += points
-            team["members"].append({
-                "membership": membership.pk,
-                "user": membership.user_id,
-                "capacity_points": points,
-            })
-        return Response(TeamCapacitySerializer(list(teams.values()), many=True).data)
+            by_team.setdefault(membership.team, []).append(membership)
+
+        result = [
+            {
+                "team": team.pk,
+                "team_name": team.name,
+                "capacity_points": team_capacity_points(team_memberships),
+            }
+            for team, team_memberships in by_team.items()
+        ]
+        return Response(TeamCapacitySerializer(result, many=True).data)
     
 

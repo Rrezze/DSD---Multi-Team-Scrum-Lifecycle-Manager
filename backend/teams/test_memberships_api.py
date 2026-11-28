@@ -36,13 +36,11 @@ class MembershipCreateApiTests(MembershipApiTestBase):
         self.assertEqual(membership.team, self.team_a)
         self.assertEqual(membership.sprint, self.current_sprint)
         self.assertEqual(membership.role, TeamMembership.Role.DEVELOPER)
-        self.assertEqual(membership.available_hours, 80)
 
-    def test_add_as_scrum_master_with_fewer_hours(self):
-        response = self.create(role="SCRUM_MASTER", available_hours=60)
+    def test_add_as_scrum_master(self):
+        response = self.create(role="SCRUM_MASTER")
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data["role"], "SCRUM_MASTER")
-        self.assertEqual(response.data["available_hours"], 60)
 
     def test_add_to_future_sprint(self):
         response = self.create(sprint=self.future_sprint.pk)
@@ -97,10 +95,6 @@ class MembershipCreateApiTests(MembershipApiTestBase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("role", response.data)
 
-    def test_negative_hours_are_rejected(self):
-        response = self.create(available_hours=-1)
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("available_hours", response.data)
 
 
 class MembershipListApiTests(MembershipApiTestBase):
@@ -114,8 +108,7 @@ class MembershipListApiTests(MembershipApiTestBase):
         )
         self.assertEqual(
             set(response.data[0].keys()),
-            {"id", "user", "team", "sprint", "role", "available_hours",
-             "absent_hours", "capacity_points"},      
+            {"id", "user", "team", "sprint", "role"},      
         )
 
     def test_filter_by_user(self):
@@ -154,14 +147,11 @@ class MembershipDetailApiTests(MembershipApiTestBase):
         self.membership.refresh_from_db()
         self.assertEqual(self.membership.team, self.team_b)
 
-    def test_make_scrum_master_and_change_hours(self):
-        response = self.client.patch(
-            self.url, {"role": "SCRUM_MASTER", "available_hours": 40}, format="json"
-        )
+    def test_make_scrum_master(self):
+        response = self.client.patch(self.url, {"role": "SCRUM_MASTER"}, format="json")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.membership.refresh_from_db()
         self.assertEqual(self.membership.role, TeamMembership.Role.SCRUM_MASTER)
-        self.assertEqual(self.membership.available_hours, 40)
 
     def test_move_to_deleted_team_is_rejected(self):
         self.team_b.is_active = False
