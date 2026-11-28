@@ -18,7 +18,7 @@ ALLOWED_PARENT_TYPES = {
 class TicketSerializer(serializers.ModelSerializer):
     """Ticket as sent to and returned by the API.
 
-    The client only sends type, title, description, estimate_points and parent.
+    The client only sends type, title, description, estimate_points, parent and priority_level.
     Everything else is set by the backend and is read-only.
     """
 
@@ -32,6 +32,7 @@ class TicketSerializer(serializers.ModelSerializer):
             "estimate_points",
             "parent",
             "priority",
+            "priority_level",
             "status",
             "sprint",
             "assignees",
