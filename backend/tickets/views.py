@@ -7,6 +7,7 @@ from rest_framework import filters, generics
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
+from sprints.models import Sprint
 from teams.models import Team
 
 from .models import Ticket
@@ -33,16 +34,24 @@ DEFAULT_PO_USERNAME = "po"
                 description="Only tickets of this team (team id), or 'none' for the "
                             "shared pool (tickets without a team).",
             ),
+            OpenApiParameter(
+                "sprint", OpenApiTypes.STR,
+                description="Only tickets of this sprint (sprint id). Without it, or "
+                            "with 'none', the product backlog is returned.",
+            ),
         ]
     )
 )
 class TicketListCreateView(generics.ListCreateAPIView):
-    """Product backlog.
+    """Product backlog and sprint tickets.
 
     GET returns the tickets that are not in any sprint, ordered by priority
-    (top of the backlog first). Optional filters: ?type=, ?status=, ?team=
-    (a team id, or "none" for tickets without a team) and ?search= (title and
-    description, case-insensitive). They can be combined.
+    (top of the backlog first). With ?sprint= (a sprint id) it returns the
+    tickets of that sprint instead, e.g. ?sprint=3&team=1 for a team board and
+    ?sprint=3&team=none for the sprint tickets no team has taken yet.
+    Optional filters: ?type=, ?status=, ?team= (a team id, or "none" for
+    tickets without a team) and ?search= (title and description,
+    case-insensitive). They can be combined.
 
     POST creates a ticket. It goes to the bottom of the backlog
     (priority = last + 1), starts in TODO, is not in a sprint and is created
@@ -54,10 +63,17 @@ class TicketListCreateView(generics.ListCreateAPIView):
     search_fields = ["title", "description"]
 
     def get_queryset(self):
-        queryset = Ticket.objects.filter(sprint__isnull=True).prefetch_related(
-            "assignees", "teams"
-        )
         params = self.request.query_params
+        sprint = params.get("sprint", "none")
+        if sprint == "none":
+            queryset = Ticket.objects.filter(sprint__isnull=True)
+        elif sprint.isdigit() and Sprint.objects.filter(pk=int(sprint)).exists():
+            queryset = Ticket.objects.filter(sprint_id=int(sprint))
+        else:
+            raise ValidationError(
+                {"sprint": [f"Unknown sprint '{sprint}'. Use a sprint id or 'none'."]}
+            )
+        queryset = queryset.prefetch_related("assignees", "teams")
         for name, choices in (("type", Ticket.Type), ("status", Ticket.Status)):
             value = params.get(name)
             if value is None:
