@@ -123,6 +123,27 @@ class MembershipListApiTests(MembershipApiTestBase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("user", response.data)
 
+    def test_filter_by_sprint(self):
+        bob = User.objects.create_user(username="bob")
+        TeamMembership.objects.create(sprint=self.current_sprint, team=self.team_a, user=self.dev)
+        TeamMembership.objects.create(sprint=self.future_sprint, team=self.team_b, user=bob)
+        response = self.client.get(f"/api/memberships/?sprint={self.future_sprint.pk}")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual([m["user"] for m in response.data], [bob.pk])
+
+    def test_filter_by_user_and_sprint(self):
+        TeamMembership.objects.create(sprint=self.current_sprint, team=self.team_a, user=self.dev)
+        TeamMembership.objects.create(sprint=self.future_sprint, team=self.team_b, user=self.dev)
+        response = self.client.get(
+            f"/api/memberships/?user={self.dev.pk}&sprint={self.current_sprint.pk}"
+        )
+        self.assertEqual([m["team"] for m in response.data], [self.team_a.pk])
+
+    def test_filter_by_sprint_rejects_non_ids(self):
+        response = self.client.get("/api/memberships/?sprint=current")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("sprint", response.data)
+
 
 class MembershipDetailApiTests(MembershipApiTestBase):
     def setUp(self):
