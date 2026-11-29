@@ -9,6 +9,7 @@ import type { ApiSprint, PlanningTeam, SprintPayload } from "./sprintPlanningTyp
 
 export interface SprintPlanningData {
     tickets: BacklogTicket[];
+    plannedTickets: BacklogTicket[];
     teams: PlanningTeam[];
 }
 
@@ -91,8 +92,9 @@ export async function deleteSprint(sprintId: number): Promise<void> {
 }
 
 export async function getSprintPlanningData(sprintId: number): Promise<SprintPlanningData> {
-    const [tickets, apiTeams, capacities] = await Promise.all([
+    const [tickets, plannedTickets, apiTeams, capacities] = await Promise.all([
         getBacklogTickets(),
+        getBacklogTickets({ sprint: sprintId }),
         getTeams(),
         getTeamCapacities(sprintId),
     ]);
@@ -108,5 +110,5 @@ export async function getSprintPlanningData(sprintId: number): Promise<SprintPla
         capacity_points: capacityByTeamId.get(team.id) ?? null,
     }));
 
-    return { tickets, teams };
+    return { tickets, plannedTickets, teams };
 }

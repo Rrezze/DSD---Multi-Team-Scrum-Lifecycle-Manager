@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { server } from "../../../tests/mocks/server";
+import { updateTicket } from "../../productBacklog/productBacklogApi";
 import { backlogTickets } from "../../productBacklog/tests/productBacklog.fixtures";
 import {
     capacityFixtures,
@@ -66,6 +67,7 @@ describe("sprintPlanningApi", () => {
         const planningData = await getSprintPlanningData(5);
 
         expect(planningData.tickets).toEqual(backlogTickets);
+        expect(planningData.plannedTickets).toEqual([]);
         expect(planningData.teams).toEqual([
             {
                 id: 1,
@@ -82,5 +84,18 @@ describe("sprintPlanningApi", () => {
                 capacity_points: 25,
             },
         ]);
+    });
+
+    it("moves a ticket into a sprint and reloads it from that sprint", async () => {
+        const [ticket] = backlogTickets;
+
+        await expect(updateTicket(ticket.id, { sprint: 5 })).resolves.toMatchObject({
+            id: ticket.id,
+            sprint: 5,
+        });
+
+        const planningData = await getSprintPlanningData(5);
+        expect(planningData.tickets.map(({ id }) => id)).not.toContain(ticket.id);
+        expect(planningData.plannedTickets.map(({ id }) => id)).toContain(ticket.id);
     });
 });

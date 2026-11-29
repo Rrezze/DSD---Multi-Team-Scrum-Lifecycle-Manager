@@ -15,6 +15,7 @@ import {
     getSprints,
     updateSprint,
 } from "./sprintPlanningApi";
+import { updateTicket } from "../productBacklog/productBacklogApi";
 import type { PlannedTicket, PlanningTeam, SprintDraft } from "./sprintPlanningTypes";
 import type { SprintPayload } from "./sprintPlanningTypes";
 import {
@@ -78,6 +79,13 @@ export default function SprintPlanning() {
             const data = await getSprintPlanningData(sprintId);
             setTickets(data.tickets);
             setTeams(data.teams);
+            setPlannedBySprint((current) => ({
+                ...current,
+                [sprintId]: data.plannedTickets.map((ticket) => ({
+                    ticket,
+                    teamIds: ticket.teams,
+                })),
+            }));
             setSelectedTeamId((current) =>
                 current
                     ?? data.teams.find((team) => team.is_active)?.id
@@ -129,26 +137,32 @@ export default function SprintPlanning() {
     }, [loadPlanningData, selectedSprintId]);
 
     const sprint = sprints.find((item) => item.id === selectedSprintId) ?? null;
-    const plannedTickets = selectedSprintId === null ? [] : plannedBySprint[selectedSprintId] ?? [];
+    const plannedTickets = (selectedSprintId === null ? [] : plannedBySprint[selectedSprintId] ?? [])
+        .slice()
+        .sort((a, b) =>
+            a.ticket.priority - b.ticket.priority || a.ticket.id - b.ticket.id
+        );
     const usingSampleTeams = teams.length === 0 && !isLoading;
     const availableTeams = usingSampleTeams ? sampleTeams : teams;
     const activeTeams = availableTeams.filter((team) => team.is_active);
     const visiblePlannedTickets = selectedTeamId === null
         ? plannedTickets
-        : plannedTickets.filter((planned) => planned.teamId === selectedTeamId);
+        : plannedTickets.filter((planned) => planned.teamIds.includes(selectedTeamId));
     const plannedTicketIds = new Set(plannedTickets.map(({ ticket }) => ticket.id));
     const selectedTeam = availableTeams.find((team) => team.id === selectedTeamId);
-    const backlogTickets = tickets.filter((ticket) => {
-        if (plannedTicketIds.has(ticket.id)) return false;
-        const searchTerm = search.trim().toLowerCase();
-        return !searchTerm
-            || ticket.title.toLowerCase().includes(searchTerm)
-            || ticket.description.toLowerCase().includes(searchTerm);
-    });
+    const backlogTickets = tickets
+        .filter((ticket) => {
+            if (plannedTicketIds.has(ticket.id)) return false;
+            const searchTerm = search.trim().toLowerCase();
+            return !searchTerm
+                || ticket.title.toLowerCase().includes(searchTerm)
+                || ticket.description.toLowerCase().includes(searchTerm);
+        })
+        .sort((a, b) => a.priority - b.priority || a.id - b.id);
     const selectedTeamPoints = selectedTeamId === null
         ? 0
         : plannedTickets
-            .filter((planned) => planned.teamId === selectedTeamId)
+            .filter((planned) => planned.teamIds.includes(selectedTeamId))
             .reduce((total, planned) => total + planned.ticket.estimate_points, 0);
     const teamCapacity = selectedTeam?.capacity_points ?? null;
     const canDeleteSprint = sprint !== null
@@ -162,26 +176,79 @@ export default function SprintPlanning() {
         }));
     };
 
-    const addTicket = (ticket: (typeof tickets)[number]) => {
-        updatePlannedTickets((current) =>
-            current.some((item) => item.ticket.id === ticket.id)
-                ? current
-                : [...current, { ticket, teamId: selectedTeamId }]
-        );
+    const moveTicket = async (
+        ticketId: number,
+        sprintId: number | null,
+        teamIds?: number[]
+    ) => {
+        if (selectedSprintId === null) return;
+        if (sprintId !== null && (!teamIds || teamIds.length === 0)) {
+            setNotification({
+                type: "error",
+                message: "Select at least one team before adding a ticket to the sprint.",
+            });
+            return;
+        }
+        const currentPlanned = plannedBySprint[selectedSprintId] ?? [];
+        const ticket = tickets.find((item) => item.id === ticketId)
+            ?? currentPlanned.find((item) => item.ticket.id === ticketId)?.ticket;
+        if (!ticket) return;
+        if (sprintId !== null && currentPlanned.some((item) => item.ticket.id === ticketId)) return;
+
+        setIsLoading(true);
+        setNotification(null);
+        try {
+            const payload = teamIds === undefined
+                ? { sprint: sprintId }
+                : { sprint: sprintId, teams: teamIds };
+            const updatedTicket = await updateTicket(ticketId, payload);
+            if (sprintId === null) {
+                setTickets((current) => [
+                    ...current.filter((item) => item.id !== ticketId),
+                    updatedTicket,
+                ].sort((a, b) => a.priority - b.priority));
+                updatePlannedTickets((current) =>
+                    current.filter((item) => item.ticket.id !== ticketId)
+                );
+                setNotification({ type: "success", message: "Ticket returned to backlog." });
+            } else {
+                setTickets((current) => current.filter((item) => item.id !== ticketId));
+                updatePlannedTickets((current) => [
+                    ...current.filter((item) => item.ticket.id !== ticketId),
+                    { ticket: updatedTicket, teamIds: updatedTicket.teams },
+                ]);
+                setNotification({ type: "success", message: "Ticket added to sprint." });
+            }
+        } catch (moveError) {
+            setNotification({
+                type: "error",
+                message: moveError instanceof Error
+                    ? moveError.message
+                    : "Unable to update the ticket sprint.",
+            });
+        } finally {
+            setIsLoading(false);
+        }
     };
 
     const addTicketById = (ticketId: number) => {
         const ticket = tickets.find((item) => item.id === ticketId);
         if (!ticket) return false;
-        addTicket(ticket);
+        if (selectedSprintId === null) return false;
+        const selectedTeam = teams.find((team) => team.id === selectedTeamId);
+        if (!selectedTeam) {
+            setNotification({
+                type: "error",
+                message: "Select a team before adding a ticket to the sprint.",
+            });
+            return false;
+        }
+        const teamIds = [selectedTeam.id];
+        void moveTicket(ticketId, selectedSprintId, teamIds);
         return true;
     };
 
-    const removeTicket = (ticketId: number) => {
-        updatePlannedTickets((current) =>
-            current.filter((item) => item.ticket.id !== ticketId)
-        );
-    };
+    const removeTicket = (ticketId: number) => void moveTicket(ticketId, null);
 
     const openCreateForm = () => {
         setNotification(null);
@@ -243,7 +310,12 @@ export default function SprintPlanning() {
         setDeleteError("");
         setNotification(null);
         try {
+            const plannedTicketsToReturn = plannedBySprint[selectedSprintId] ?? [];
             await deleteSprint(selectedSprintId);
+            setTickets((current) => [
+                ...current,
+                ...plannedTicketsToReturn.map(({ ticket }) => ({ ...ticket, sprint: null })),
+            ].sort((a, b) => a.priority - b.priority));
             const remaining = sprints.filter((item) => item.id !== selectedSprintId);
             setSprints(remaining);
             setPlannedBySprint((current) => {
@@ -459,11 +531,15 @@ export default function SprintPlanning() {
                         />
                         <BacklogItems
                             tickets={backlogTickets}
-                            teams={availableTeams}
+                            teams={teams}
                             search={search}
                             isLoading={isLoading}
                             onSearchChange={setSearch}
-                            onAddTicket={addTicket}
+                            onAddTicket={(ticket, teamIds) => {
+                                if (selectedSprintId !== null) {
+                                    void moveTicket(ticket.id, selectedSprintId, teamIds);
+                                }
+                            }}
                             onDropTicket={removeTicket}
                         />
                     </div>

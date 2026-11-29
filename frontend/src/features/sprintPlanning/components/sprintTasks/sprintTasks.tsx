@@ -70,11 +70,11 @@ export function SprintTasks({
             ) : (
                 <>
                     <div className={styles.ticketList}>
-                        {tickets.map(({ ticket, teamId }) => (
+                        {tickets.map(({ ticket, teamIds }) => (
                             <SprintTickets
                                 key={ticket.id}
                                 ticket={ticket}
-                                team={teams.find((team) => team.id === teamId)}
+                                teams={teams.filter((team) => teamIds.includes(team.id))}
                                 isRecentlyAdded={ticket.id === recentlyAddedTicketId}
                                 onRemove={() => onRemoveTicket(ticket.id)}
                             />
