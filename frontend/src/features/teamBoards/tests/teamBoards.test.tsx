@@ -5,10 +5,19 @@ import { http, HttpResponse } from "msw";
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
 import TeamBoards from "../teamBoards";
+import { membershipsFixture, usersFixture } from "./teamBoards.fixtures";
 import {
     resetTeamBoardsApiState,
     teamBoardsHandlers,
 } from "./teamBoards.handlers";
+
+async function openTicketEditor() {
+    fireEvent.click(await screen.findByRole("button", {
+        name: "#233 Fix token refresh error, 3 points",
+    }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Ticket" }));
+    return screen.findByRole("dialog");
+}
 
 describe("Team Boards", () => {
     beforeEach(() => {
@@ -212,12 +221,7 @@ describe("Team Boards", () => {
     it("opens the edit form and persists ticket changes", async () => {
         render(<TeamBoards />);
 
-        fireEvent.click(await screen.findByRole("button", {
-            name: "#233 Fix token refresh error, 3 points",
-        }));
-        fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
-
-        const dialog = screen.getByRole("dialog");
+        const dialog = await openTicketEditor();
         fireEvent.change(within(dialog).getByLabelText("Title *"), {
             target: { value: "Fix token refresh handling" },
         });
@@ -225,6 +229,134 @@ describe("Team Boards", () => {
 
         expect(await screen.findByText("Fix token refresh handling")).toBeInTheDocument();
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("keeps a valid existing assignee selected", async () => {
+        render(<TeamBoards />);
+
+        const dialog = await openTicketEditor();
+
+        expect(within(dialog).getByText("Emma Rivera")).toBeInTheDocument();
+        expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+        expect(within(dialog).getByRole("button", { name: "Save" })).toBeEnabled();
+    });
+
+    it("warns and prevents saving when changing teams makes an existing assignee ineligible", async () => {
+        const patchTicket = vi.fn();
+        server.use(
+            http.patch(API_ENDPOINTS.TICKET_DETAIL(233), async ({ request }) => {
+                patchTicket(await request.json());
+                return HttpResponse.json({});
+            })
+        );
+        render(<TeamBoards />);
+
+        const dialog = await openTicketEditor();
+        fireEvent.click(within(dialog).getByRole("button", { name: "Remove Platform" }));
+
+        const warning = await within(dialog).findByRole("alert");
+        expect(warning).toHaveTextContent("Emma Rivera");
+        expect(warning).toHaveTextContent("active Developers");
+
+        const saveButton = within(dialog).getByRole("button", { name: "Save" });
+        expect(saveButton).toBeDisabled();
+        const form = saveButton.closest("form");
+        expect(form).not.toBeNull();
+        if (form) fireEvent.submit(form);
+        expect(patchTicket).not.toHaveBeenCalled();
+    });
+
+    it("allows saving after removing an ineligible existing assignee", async () => {
+        render(<TeamBoards />);
+
+        const dialog = await openTicketEditor();
+        fireEvent.click(within(dialog).getByRole("button", { name: "Remove Platform" }));
+        expect(await within(dialog).findByRole("alert")).toHaveTextContent("Emma Rivera");
+
+        fireEvent.click(within(dialog).getByRole("button", { name: "Remove Emma Rivera" }));
+
+        expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+        await waitFor(() => {
+            expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        });
+    });
+
+    it("combines eligible developers from multiple teams without duplicate options", async () => {
+        server.use(
+            http.get(API_ENDPOINTS.USERS, () => HttpResponse.json([
+                ...usersFixture,
+                {
+                    ...usersFixture[0],
+                    id: 107,
+                    username: "inactive.dev",
+                    first_name: "Inactive",
+                    last_name: "Developer",
+                    is_active: false,
+                },
+                {
+                    ...usersFixture[0],
+                    id: 108,
+                    username: "active.manager",
+                    first_name: "Active",
+                    last_name: "Manager",
+                    role: "ENGINEERING_MANAGER",
+                },
+            ])),
+            http.get("/api/memberships/", ({ request }) => {
+                const sprint = Number(new URL(request.url).searchParams.get("sprint"));
+                return HttpResponse.json([
+                    ...membershipsFixture,
+                    { id: 9, user: 107, team: 10, sprint: 5, role: "DEVELOPER" },
+                    { id: 10, user: 108, team: 20, sprint: 5, role: "DEVELOPER" },
+                ].filter((membership) => membership.sprint === sprint));
+            })
+        );
+        render(<TeamBoards />);
+
+        const dialog = await openTicketEditor();
+        fireEvent.change(within(dialog).getByLabelText("Add team"), {
+            target: { value: "20" },
+        });
+
+        const assigneeSelect = within(dialog).getByLabelText("Add assignee");
+        expect(within(assigneeSelect).getByRole("option", { name: "Sofia Park" }))
+            .toBeInTheDocument();
+        expect(within(assigneeSelect).getAllByRole("option", { name: "Owen Brooks" }))
+            .toHaveLength(1);
+        expect(within(assigneeSelect).getByRole("option", { name: "Ava Patel" }))
+            .toBeInTheDocument();
+        expect(within(assigneeSelect).queryByRole("option", { name: "Inactive Developer" }))
+            .not.toBeInTheDocument();
+        expect(within(assigneeSelect).queryByRole("option", { name: "Active Manager" }))
+            .not.toBeInTheDocument();
+        expect(within(assigneeSelect).queryByRole("option", { name: "Emma Rivera" }))
+            .not.toBeInTheDocument();
+    });
+
+    it("does not exclude a team member for an absence overlapping the sprint", async () => {
+        const absenceRequest = vi.fn();
+        server.use(
+            http.get(API_ENDPOINTS.USER_ABSENCES(102), () => {
+                absenceRequest();
+                return HttpResponse.json([{
+                    id: 1,
+                    user: 102,
+                    start_date: "2026-11-20",
+                    end_date: "2026-11-26",
+                    reason: "Leave",
+                    hours: null,
+                }]);
+            })
+        );
+        render(<TeamBoards />);
+
+        const dialog = await openTicketEditor();
+        expect(
+            within(within(dialog).getByLabelText("Add assignee"))
+                .getByRole("option", { name: "Sofia Park" })
+        ).toBeInTheDocument();
+        expect(absenceRequest).not.toHaveBeenCalled();
     });
 
     it("confirms ticket deletion and refreshes the board", async () => {

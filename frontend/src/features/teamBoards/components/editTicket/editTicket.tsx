@@ -4,7 +4,7 @@ import Button from "../../../../components/button/Button";
 import Modal from "../../../../components/modal/Modal";
 import type { ApiMembership } from "../../../teams/teamsApi";
 import type { ApiTeam } from "../../../teams/teamsTypes";
-import type { ApiUser } from "../../../users/usersTypes";
+import { UserRole, type ApiUser } from "../../../users/usersTypes";
 import type {
     BoardTicket,
     BoardTicketType,
@@ -83,18 +83,32 @@ export default function EditTicket({
         );
     }, [ticket?.id, tickets, type]);
 
-    const availableAssignees = useMemo(() => {
-        const eligibleIds = new Set(
-            memberships
-                .filter(
-                    (membership) =>
-                        membership.sprint === sprintId &&
-                        teamIds.includes(membership.team)
-                )
-                .map((membership) => membership.user)
-        );
-        return users.filter((user) => eligibleIds.has(user.id));
-    }, [memberships, sprintId, teamIds, users]);
+    const eligibleAssigneeIds = useMemo(
+        () =>
+            new Set(
+                memberships
+                    .filter(
+                        (membership) =>
+                            membership.sprint === sprintId &&
+                            teamIds.includes(membership.team)
+                    )
+                    .map((membership) => membership.user)
+            ),
+        [memberships, sprintId, teamIds]
+    );
+    const availableAssignees = useMemo(
+        () =>
+            users.filter(
+                (user) =>
+                    user.is_active &&
+                    user.role === UserRole.DEVELOPER &&
+                    eligibleAssigneeIds.has(user.id)
+            ),
+        [eligibleAssigneeIds, users]
+    );
+    const availableAssigneeIds = new Set(
+        availableAssignees.map((user) => user.id)
+    );
 
     const selectedAssignees = assigneeIds.map((id) => {
         const user = users.find((item) => item.id === id);
@@ -103,6 +117,9 @@ export default function EditTicket({
             name: user ? getUserName(user) : `User #${id}`,
         };
     });
+    const invalidAssignees = selectedAssignees.filter(
+        (assignee) => !availableAssigneeIds.has(assignee.id)
+    );
     const assigneesToAdd = availableAssignees.filter(
         (user) => !assigneeIds.includes(user.id)
     );
@@ -144,7 +161,7 @@ export default function EditTicket({
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        if (!ticket) return;
+        if (!ticket || invalidAssignees.length > 0) return;
 
         const trimmedTitle = title.trim();
         const estimateValue = estimate.trim() === "" ? null : Number(estimate);
@@ -383,6 +400,14 @@ export default function EditTicket({
                                 </div>
                             </div>
                         </div>
+                        {invalidAssignees.length > 0 && (
+                            <p className={styles.error} role="alert">
+                                Remove ineligible assignees before saving:{" "}
+                                {invalidAssignees.map(({ name }) => name).join(", ")}.
+                                They must be active Developers who belong to a selected team
+                                for this sprint.
+                            </p>
+                        )}
                         {error && <p className={styles.error} role="alert">{error}</p>}
                         <footer className={styles.actions}>
                             <Button
@@ -404,7 +429,11 @@ export default function EditTicket({
                                 </Button>
                                 <Button
                                     type="submit"
-                                    disabled={isSubmitting || isDeleting}
+                                    disabled={
+                                        isSubmitting ||
+                                        isDeleting ||
+                                        invalidAssignees.length > 0
+                                    }
                                 >
                                     {isSubmitting ? "Saving..." : "Save"}
                                 </Button>
