@@ -31,6 +31,7 @@ import type { ApiTeam } from "../../../teams/teamsTypes";
 
 interface ProductBacklogTableProps {
     tickets: BacklogTicket[];
+    canReorder: boolean;
     parentTickets: BacklogTicket[];
     teams: ApiTeam[];
     onTicketClick: (ticket: BacklogTicket) => void;
@@ -38,6 +39,7 @@ interface ProductBacklogTableProps {
 
 interface SortableTicketRowProps {
     ticket: BacklogTicket;
+    canReorder: boolean;
     parentTickets: BacklogTicket[];
     teams: ApiTeam[];
     onTicketClick: (ticket: BacklogTicket) => void;
@@ -47,10 +49,11 @@ interface SortableTicketRowProps {
  */
 function SortableTicketRow({
     ticket,
+    canReorder,
     parentTickets,
     teams,
     onTicketClick,
-}: SortableTicketRowProps)  {
+}: SortableTicketRowProps) {
     const {
         attributes,
         listeners,
@@ -60,6 +63,7 @@ function SortableTicketRow({
         isDragging,
     } = useSortable({
         id: ticket.id,
+        disabled: !canReorder,
     });
 
     const rowStyle: React.CSSProperties = {
@@ -79,17 +83,19 @@ function SortableTicketRow({
                         {ticket.id}
                     </span>
 
-                    <button
-                        type="button"
-                        className={styles.dragHandle}
-                        aria-label={`Drag ticket ${ticket.id} to reorder`}
-                        title="Drag to reorder"
-                        onClick={(event) => event.stopPropagation()}
-                        {...attributes}
-                        {...listeners}
-                    >
-                        ⠿
-                    </button>
+                    {canReorder && (
+                        <button
+                            type="button"
+                            className={styles.dragHandle}
+                            aria-label={`Drag ticket ${ticket.id} to reorder`}
+                            title="Drag to reorder"
+                            onClick={(event) => event.stopPropagation()}
+                            {...attributes}
+                            {...listeners}
+                        >
+                            ⠿
+                        </button>
+                    )}
                 </div>
             </td>
 
@@ -156,6 +162,7 @@ function SortableTicketRow({
 
 export default function ProductBacklogTable({
     tickets,
+    canReorder,
     parentTickets,
     teams,
     onTicketClick
@@ -197,7 +204,7 @@ export default function ProductBacklogTable({
 
         const { active, over } = event;
 
-        if (!over || active.id === over.id || isSavingOrder) {
+        if (!canReorder || !over || active.id === over.id || isSavingOrder) {
             return;
         }
 
@@ -286,7 +293,7 @@ export default function ProductBacklogTable({
             )}
 
             <DndContext
-                sensors={sensors}
+                sensors={canReorder ? sensors : []}
                 collisionDetection={closestCenter}
                 onDragEnd={handleDragEnd}
             >
@@ -313,6 +320,7 @@ export default function ProductBacklogTable({
                             {orderedTickets.map((ticket) => (
                                 <SortableTicketRow
                                     key={ticket.id}
+                                    canReorder={canReorder}
                                     ticket={ticket}
                                     parentTickets={parentTickets}
                                     teams={teams}

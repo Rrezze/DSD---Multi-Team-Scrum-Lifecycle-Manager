@@ -6,6 +6,9 @@ import { http, HttpResponse } from "msw";
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
 import { UserRole } from "../usersTypes";
+import { AuthProvider } from "../../authentication/authContext";
+import { saveSessionUser } from "../../authentication/authenticationSession";
+import { loginUser } from "../../authentication/tests/authentication.fixtures";
 import Users from "../users";
 import { createUsersHandlers } from "./users.handlers";
 import {
@@ -16,12 +19,13 @@ import {
 } from "./users.fixtures";
 
 beforeEach(() => {
+    saveSessionUser({ ...loginUser, role: "ENGINEERING_MANAGER" });
     server.resetHandlers();
     server.use(...createUsersHandlers());
 });
 
 async function renderUsers() {
-    render(<Users />);
+    render(<Users />, { wrapper: AuthProvider });
     await screen.findByText("No users have been added yet.");
 }
 
@@ -56,6 +60,16 @@ function dateOffset(offset: number) {
 }
 
 describe("Users", () => {
+    it.each(["PRODUCT_OWNER", "DEVELOPER"] as const)(
+        "allows %s to view the directory without the Create User action",
+        async (role) => {
+            saveSessionUser({ ...loginUser, role });
+            await renderUsers();
+            expect(screen.getByRole("heading", { name: "Users" })).toBeVisible();
+            expect(screen.queryByRole("button", { name: "+ Create User" })).toBeNull();
+        }
+    );
+
     it("loads users from the API, creates a user, shows its details, and allows editing", async () => {
         server.use(
             http.get(API_ENDPOINTS.USERS, () =>
@@ -79,7 +93,7 @@ describe("Users", () => {
                 });
             })
         );
-        render(<Users />);
+        render(<Users />, { wrapper: AuthProvider });
 
         expect(await screen.findByText("Existing User")).toBeInTheDocument();
         expect(
@@ -153,7 +167,7 @@ describe("Users", () => {
             HttpResponse.json(sampleAnaAbsences)
             )
         );
-        render(<Users />);
+        render(<Users />, { wrapper: AuthProvider });
 
         expect(
             await screen.findByRole("row", { name: "View Ana Dev" })
@@ -169,7 +183,7 @@ describe("Users", () => {
                 ])
             )
         );
-        render(<Users />);
+        render(<Users />, { wrapper: AuthProvider });
 
         await screen.findByRole("row", { name: "View Low ID" });
         expect(
@@ -194,7 +208,7 @@ describe("Users", () => {
             HttpResponse.json([{ ...sampleAna, id: 44, email: "" }])
             )
         );
-        render(<Users />);
+        render(<Users />, { wrapper: AuthProvider });
 
         const row = await screen.findByRole("row", { name: "View Ana Dev" });
         fireEvent.click(screen.getByRole("button", { name: "Delete ana" }));
@@ -242,7 +256,7 @@ describe("Users", () => {
                 ])
             )
         );
-        render(<Users />);
+        render(<Users />, { wrapper: AuthProvider });
 
         fireEvent.click(await screen.findByRole("row", { name: "View Ana Dev" }));
 

@@ -5,12 +5,12 @@ import { http, HttpResponse } from "msw";
 
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
+import { backlogTickets } from "../../productBacklog/tests/productBacklog.fixtures";
 import { capacityFixtures, sprintFiveFixture, teamFixtures } from "./sprintPlanning.fixtures";
 import { createSprintPlanningHandlers } from "./sprintPlanning.handlers";
 import SprintPlanning from "../sprintPlanning";
 import { addCalendarDays, formatSprintDate, getTodayDateInputValue } from "../sprintPlanningUtils";
 import dropStyles from "../components/sprintTasks/sprintTasks.module.css";
-import ticketStyles from "../components/sprintTickets/sprintTickets.module.css";
 
 describe("Sprint Planning", () => {
     beforeEach(() => {
@@ -18,7 +18,7 @@ describe("Sprint Planning", () => {
         server.use(...createSprintPlanningHandlers());
     });
 
-    it("adds a backlog ticket when dropped into the sprint without a team selected", async () => {
+    it("does not move a ticket into a sprint when no team is selected", async () => {
         render(<SprintPlanning />);
 
         const backlog = await screen.findByRole("region", { name: "Backlog items" });
@@ -69,9 +69,115 @@ describe("Sprint Planning", () => {
             { dataTransfer }
         );
 
-        expect(within(sprintTasks).getByRole("article")).toHaveClass(ticketStyles.newlyAdded);
-        expect(within(sprintTasks).getByText("Implement login")).toBeInTheDocument();
-        expect(within(backlog).queryByText("Implement login")).not.toBeInTheDocument();
+        expect(await screen.findByRole("alert")).toHaveTextContent(
+            "Select a team before adding a ticket to the sprint."
+        );
+        expect(within(sprintTasks).queryByRole("article")).not.toBeInTheDocument();
+        expect(within(backlog).getByText("Implement login")).toBeInTheDocument();
+    });
+
+    it("assigns a dragged ticket to only the selected team", async () => {
+        server.use(
+            ...createSprintPlanningHandlers({
+                sprints: [sprintFiveFixture],
+                teams: teamFixtures,
+                capacities: capacityFixtures,
+                tickets: [
+                    { ...backlogTickets[0], teams: [1, 2] },
+                    backlogTickets[1],
+                ],
+            })
+        );
+        render(<SprintPlanning />);
+
+        const backlog = await screen.findByRole("region", { name: "Backlog items" });
+        const card = (await within(backlog).findByRole("heading", {
+            name: "Implement login",
+        })).closest("article");
+        if (!card) throw new Error("Backlog ticket card was not rendered.");
+
+        const storedData = new Map<string, string>();
+        const dataTransfer = {
+            setData: (type: string, value: string) => storedData.set(type, value),
+            getData: (type: string) => storedData.get(type) ?? "",
+            effectAllowed: "move",
+        };
+        fireEvent.dragStart(card, { dataTransfer });
+        const sprintTasks = screen.getByRole("region", { name: "Sprint tasks" });
+        fireEvent.drop(sprintTasks, { dataTransfer });
+
+        const sprintCard = await within(sprintTasks).findByRole("article");
+        expect(sprintCard).toHaveTextContent("Platform");
+        expect(sprintCard).not.toHaveTextContent("Integration");
+    });
+
+    it("keeps backlog tickets ordered by priority", async () => {
+        server.use(
+            ...createSprintPlanningHandlers({
+                tickets: [...backlogTickets].reverse(),
+            })
+        );
+        render(<SprintPlanning />);
+
+        const backlog = await screen.findByRole("region", { name: "Backlog items" });
+        await within(backlog).findByRole("heading", { name: "Implement login" });
+        const visibleTitles = within(backlog)
+            .getAllByRole("heading", { level: 3 })
+            .map((heading) => heading.textContent);
+
+        expect(visibleTitles).toEqual(["Implement login", "Set up CI pipeline"]);
+    });
+
+    it("keeps sprint tickets and returned backlog tickets ordered by priority", async () => {
+        server.use(
+            ...createSprintPlanningHandlers({
+                sprints: [sprintFiveFixture],
+                teams: teamFixtures,
+            })
+        );
+        render(<SprintPlanning />);
+
+        const backlog = await screen.findByRole("region", { name: "Backlog items" });
+        const sprintTasks = screen.getByRole("region", { name: "Sprint tasks" });
+        await within(backlog).findByRole("heading", { name: "Implement login" });
+        fireEvent.click(screen.getByRole("combobox", { name: "Planning team" }));
+        fireEvent.click(screen.getByRole("option", { name: "Select a team" }));
+
+        fireEvent.click(await within(backlog).findByRole("button", {
+            name: "Add Set up CI pipeline to sprint",
+        }));
+        fireEvent.click(screen.getByRole("button", { name: "Add to sprint" }));
+        await within(sprintTasks).findByText("Set up CI pipeline");
+        fireEvent.click(within(backlog).getByRole("button", {
+            name: "Add Implement login to sprint",
+        }));
+        fireEvent.click(screen.getByRole("button", { name: "Add to sprint" }));
+        await within(sprintTasks).findByText("Implement login");
+
+        const sprintTitles = within(sprintTasks)
+            .getAllByRole("heading", { level: 3 })
+            .map((heading) => heading.textContent);
+        expect(sprintTitles).toEqual(["Implement login", "Set up CI pipeline"]);
+
+        fireEvent.click(
+            within(sprintTasks).getByRole("button", { name: "Remove Implement login from sprint" })
+        );
+        await waitFor(() => {
+            const backlogTitles = within(backlog)
+                .getAllByRole("heading", { level: 3 })
+                .map((heading) => heading.textContent);
+            expect(backlogTitles).toEqual(["Implement login"]);
+        });
+
+        fireEvent.click(
+            within(sprintTasks).getByRole("button", { name: "Remove Set up CI pipeline from sprint" })
+        );
+        await waitFor(() => {
+            const backlogTitles = within(backlog)
+                .getAllByRole("heading", { level: 3 })
+                .map((heading) => heading.textContent);
+            expect(backlogTitles).toEqual(["Implement login", "Set up CI pipeline"]);
+        });
     });
 
     it("loads team capacity and moves backlog tickets into and out of the draft", async () => {
@@ -88,18 +194,78 @@ describe("Sprint Planning", () => {
         fireEvent.click(
             await within(backlog).findByRole("button", { name: "Add Implement login to sprint" })
         );
+        fireEvent.click(screen.getByRole("button", { name: "Add to sprint" }));
 
         const sprintTasks = screen.getByRole("region", { name: "Sprint tasks" });
-        expect(within(sprintTasks).getByText("Implement login")).toBeInTheDocument();
+        expect(await within(sprintTasks).findByText("Implement login")).toBeInTheDocument();
         expect(screen.getByText("5 / 30 pts")).toBeInTheDocument();
         expect(within(backlog).queryByText("Implement login")).not.toBeInTheDocument();
+        expect(await screen.findByRole("status")).toHaveTextContent("Ticket added to sprint.");
 
         fireEvent.click(
             within(sprintTasks).getByRole("button", { name: "Remove Implement login from sprint" })
         );
 
-        expect(within(backlog).getByText("Implement login")).toBeInTheDocument();
+        expect(await within(backlog).findByText("Implement login")).toBeInTheDocument();
         expect(screen.getByText("0 / 30 pts")).toBeInTheDocument();
+        expect(await screen.findByRole("status")).toHaveTextContent("Ticket returned to backlog.");
+    });
+
+    it("searches teams and assigns a ticket to multiple teams from the Add picker", async () => {
+        server.use(
+            ...createSprintPlanningHandlers({
+                sprints: [sprintFiveFixture],
+                teams: teamFixtures,
+                capacities: capacityFixtures,
+            })
+        );
+        render(<SprintPlanning />);
+
+        const backlog = await screen.findByRole("region", { name: "Backlog items" });
+        fireEvent.click(
+            await within(backlog).findByRole("button", { name: "Add Implement login to sprint" })
+        );
+
+        const integrationSearch = screen.getByRole("searchbox", {
+            name: "Search teams for Implement login",
+        });
+        fireEvent.change(integrationSearch, { target: { value: "Integration" } });
+        const integrationCheckbox = screen.getByRole("checkbox", { name: "Integration" });
+        expect(integrationCheckbox).toBeInTheDocument();
+        fireEvent.click(integrationCheckbox);
+        fireEvent.click(screen.getByRole("button", { name: "Add to sprint" }));
+
+        const sprintTasks = screen.getByRole("region", { name: "Sprint tasks" });
+        const card = await within(sprintTasks).findByRole("article");
+        expect(card).toHaveTextContent("Platform");
+        expect(card).toHaveTextContent("Integration");
+
+        fireEvent.click(screen.getByRole("combobox", { name: "Planning team" }));
+        fireEvent.click(screen.getByRole("option", { name: "Integration" }));
+        expect(await within(sprintTasks).findByText("Implement login")).toBeInTheDocument();
+    });
+
+    it("does not allow adding a ticket when no teams are checked", async () => {
+        server.use(
+            ...createSprintPlanningHandlers({
+                sprints: [sprintFiveFixture],
+                teams: teamFixtures,
+            })
+        );
+        render(<SprintPlanning />);
+
+        const backlog = await screen.findByRole("region", { name: "Backlog items" });
+        fireEvent.click(
+            await within(backlog).findByRole("button", { name: "Add Implement login to sprint" })
+        );
+        fireEvent.click(screen.getByRole("checkbox", { name: "Platform" }));
+
+        expect(screen.getByText("Select at least one team to continue.")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Add to sprint" })).toBeDisabled();
+        expect(within(backlog).getByText("Implement login")).toBeInTheDocument();
+        expect(
+            within(screen.getByRole("region", { name: "Sprint tasks" })).queryByRole("article")
+        ).not.toBeInTheDocument();
     });
 
     it("creates, edits, and deletes a sprint", async () => {
@@ -116,6 +282,8 @@ describe("Sprint Planning", () => {
                     end_date: existingEndDate,
                     goal: "Ship the release",
                 }],
+                teams: teamFixtures,
+                capacities: capacityFixtures,
             })
         );
         render(<SprintPlanning />);
@@ -142,6 +310,7 @@ describe("Sprint Planning", () => {
         fireEvent.click(
             await within(backlog).findByRole("button", { name: "Add Implement login to sprint" })
         );
+        fireEvent.click(screen.getByRole("button", { name: "Add to sprint" }));
 
         fireEvent.click(screen.getByRole("button", { name: "Sprint options" }));
         fireEvent.click(await screen.findByRole("button", { name: "Edit sprint" }));
