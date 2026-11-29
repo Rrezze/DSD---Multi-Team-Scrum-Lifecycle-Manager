@@ -52,6 +52,11 @@
     color: var(--color-ticket-bug-text);
 }
 
+.epic {
+    background: var(--color-surface-hover);
+    color: var(--color-text-secondary);
+}
+
 .story {
     background: var(--color-ticket-story-background);
     color: var(--color-ticket-story-text);

@@ -13,26 +13,32 @@ export default function BoardSummary({
     tickets,
 }: BoardSummaryProps) {
     const plannedPoints = tickets.reduce(
-        (total, ticket) => total + ticket.estimatePoints,
+        (total, ticket) => total + (ticket.estimatePoints ?? 0),
         0
     );
     const donePoints = tickets
         .filter((ticket) => ticket.status === "DONE")
-        .reduce((total, ticket) => total + ticket.estimatePoints, 0);
+        .reduce((total, ticket) => total + (ticket.estimatePoints ?? 0), 0);
+    const capacityLimit = Math.max(team.availablePoints, 1);
+    const durationLabel = sprint.durationDays % 7 === 0
+        ? `${sprint.durationDays / 7} ${sprint.durationDays === 7 ? "week" : "weeks"}`
+        : `${sprint.durationDays} ${sprint.durationDays === 1 ? "day" : "days"}`;
 
     return (
         <section className={styles.summary} aria-label="Sprint summary">
-            <div className={styles.sprintDates}>
-                <span className={styles.calendarIcon} aria-hidden="true">
-                    ▦
-                </span>
-                <span>
-                    {sprint.startDate} – {sprint.endDate}
-                </span>
-                <span className={styles.separator}>·</span>
-                <span>2 weeks</span>
-                <span className={styles.separator}>·</span>
-                <span className={styles.sprintState}>{sprint.state}</span>
+            <div className={styles.sprintDetails}>
+                <div className={styles.sprintDates}>
+                    <span className={styles.calendarIcon} aria-hidden="true">
+                        ▦
+                    </span>
+                    <span>
+                        {sprint.startDate} – {sprint.endDate}
+                    </span>
+                    <span className={styles.separator}>·</span>
+                    <span>{durationLabel}</span>
+                    <span className={styles.separator}>·</span>
+                    <span className={styles.sprintState}>{sprint.state}</span>
+                </div>
             </div>
 
             <div className={styles.metric}>
@@ -78,16 +84,15 @@ export default function BoardSummary({
                     role="progressbar"
                     aria-label="Team capacity used"
                     aria-valuemin={0}
-                    aria-valuemax={team.availablePoints}
-                    aria-valuenow={plannedPoints}
+                    aria-valuemax={capacityLimit}
+                    aria-valuenow={Math.min(plannedPoints, capacityLimit)}
                 >
                     <span
                         className={styles.capacityFill}
                         style={{
-                            width: `${Math.min(
-                                100,
-                                (plannedPoints / team.availablePoints) * 100
-                            )}%`,
+                            width: team.availablePoints
+                                ? `${Math.min(100, (plannedPoints / team.availablePoints) * 100)}%`
+                                : "0%",
                         }}
                     />
                 </div>

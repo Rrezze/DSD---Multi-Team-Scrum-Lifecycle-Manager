@@ -18,6 +18,10 @@
     font-size: 13px;
 }
 
+.sprintDetails {
+    min-width: 0;
+}
+
 .calendarIcon {
     margin-right: 3px;
     color: var(--color-text-muted);
@@ -89,7 +93,7 @@
         grid-template-columns: 1fr 1fr;
     }
 
-    .sprintDates {
+    .sprintDetails {
         grid-column: 1 / -1;
     }
 }
@@ -101,7 +105,4 @@
         padding: 15px;
     }
 
-    .sprintDates {
-        grid-column: auto;
-    }
 }

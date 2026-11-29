@@ -12,8 +12,8 @@ export default function BoardTicketCard({
     onSelect,
     onDragStart,
 }: BoardTicketProps) {
-    const initials = ticket.assignee
-        .split(" ")
+    const initials = (ticket.assigneeNames[0] ?? "Unassigned")
+        .split(/\s+/)
         .map((part) => part[0])
         .join("");
 
@@ -24,7 +24,11 @@ export default function BoardTicketCard({
             draggable
             onClick={() => onSelect(ticket)}
             onDragStart={() => onDragStart(ticket.id)}
-            aria-label={`#${ticket.id} ${ticket.title}, ${ticket.estimatePoints} points`}
+            aria-label={`#${ticket.id} ${ticket.title}, ${
+                ticket.estimatePoints === null
+                    ? "not estimated"
+                    : `${ticket.estimatePoints} points`
+            }`}
         >
             <span className={styles.cardTop}>
                 <span className={`${styles.typeBadge} ${styles[ticket.type.toLowerCase()]}`}>
@@ -55,7 +59,9 @@ export default function BoardTicketCard({
                     <span>{ticket.assignee}</span>
                 </span>
                 <strong className={styles.points}>
-                    {ticket.estimatePoints} pts
+                    {ticket.estimatePoints === null
+                        ? "Not estimated"
+                        : `${ticket.estimatePoints} pts`}
                 </strong>
             </span>
         </button>
