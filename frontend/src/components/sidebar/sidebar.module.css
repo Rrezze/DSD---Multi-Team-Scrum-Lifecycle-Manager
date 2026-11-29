@@ -102,6 +102,11 @@
     gap: 10px;
 }
 
+.logout {
+    width: 100%;
+    gap: 8px;
+}
+
 .workspace-avatar {
     width: 30px;
     height: 30px;
@@ -135,11 +140,73 @@
         padding: 12px 5px;
     }
 
+    .logoutLabel {
+        display: none;
+    }
+
     .sidebar-footer {
         padding: 12px;
     }
 
     .workspace-info {
         justify-content: center;
+    }
+}
+
+.sidebar-footer {
+    display: grid;
+    gap: 8px;
+    margin-top: auto;
+}
+
+.sidebar-footer .footerButton,
+.footerUser {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+}
+
+.footerIcon {
+    width: 19px;
+    height: 19px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.footerUser {
+    margin-top: 4px;
+    border-top: 1px solid #292d42;
+    color: white;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.userName {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 650px) {
+    .sidebar-footer .footerButton,
+    .footerUser {
+        justify-content: center;
+        padding-inline: 0;
+    }
+
+    .footerLabel,
+    .userName {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
     }
 }

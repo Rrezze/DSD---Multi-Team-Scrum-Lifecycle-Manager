@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { useAuth } from "../authentication/authContext";
 import Button from "../../components/button/Button";
 import { getUserAbsences, getUsers } from "./usersApi";
 import CreateUser from "./components/createUser/createUser";
@@ -26,6 +27,7 @@ function toUser(apiUser: ApiUser): User {
 }
 
 export default function Users() {
+    const { permissions } = useAuth();
     const [users, setUsers] = useState<User[]>([]);
     const [isLoadingUsers, setIsLoadingUsers] = useState(true);
     const [userFetchError, setUserFetchError] = useState("");
@@ -130,7 +132,7 @@ export default function Users() {
                         Manage users, their roles, and availability.
                     </p>
                 </div>
-                <CreateUser onCreated={handleUserCreated} />
+                {permissions.canCreateUsers && <CreateUser onCreated={handleUserCreated} />}
             </div>
 
             <section

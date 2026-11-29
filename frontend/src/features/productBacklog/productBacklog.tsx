@@ -15,7 +15,7 @@
  * Ticket forms and their validation remain within their own components.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import styles from "./productBacklog.module.css";
 
@@ -32,7 +32,21 @@ import { getTeams } from "../teams/teamsApi";
 import type { BacklogTicket } from "./productBacklogTypes";
 import type { ApiTeam } from "../teams/teamsTypes";
 
-export default function ProductBacklog() {
+import { useAuth } from "../authentication/authContext";
+
+interface ProductBacklogProps {
+    focusHeading?: boolean;
+}
+
+export default function ProductBacklog({ focusHeading = false }: ProductBacklogProps) {
+    const { permissions } = useAuth();
+    const heading = useRef<HTMLHeadingElement>(null);
+
+    useEffect(() => {
+        document.title = "Product Backlog | ScrumFlow";
+        if (focusHeading) heading.current?.focus();
+    }, [focusHeading]);
+
     const [tickets, setTickets] = useState<BacklogTicket[]>([]);
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedType, setSelectedType] = useState("");
@@ -174,7 +188,7 @@ export default function ProductBacklog() {
             {/* Page Header */}
             <div className={styles.header}>
                 <div>
-                    <h1 className={styles.title}>
+                    <h1 ref={heading} tabIndex={-1} className={styles.title}>
                         Product Backlog
                     </h1>
 
@@ -183,12 +197,11 @@ export default function ProductBacklog() {
                     </p>
                 </div>
 
-                <Button
-                    type="button"
-                    onClick={handleCreateTicketModalOpen}
-                >
-                    + Create Ticket
-                </Button>
+                {permissions.canCreateTickets && (
+                    <Button type="button" onClick={handleCreateTicketModalOpen}>
+                        + Create Ticket
+                    </Button>
+                )}
             </div>
 
             {/* Success Notification */}
@@ -324,6 +337,7 @@ export default function ProductBacklog() {
                 <p>Loading backlog tickets...</p>
             ) : !ticketFetchError ? (
                 <ProductBacklogTable
+                    canReorder={permissions.canReorderTickets}
                     tickets={tickets}
                     parentTickets={allTickets}
                     teams={teams}
@@ -332,12 +346,14 @@ export default function ProductBacklog() {
             ) : null}
 
             {/* Create Ticket */}
-            <CreateTicket
-                isOpen={isCreateTicketModalOpen}
-                onClose={() => setIsCreateTicketModalOpen(false)}
-                onSuccess={handleTicketCreated}
-                tickets={allTickets}
-            />
+            {permissions.canCreateTickets && (
+                <CreateTicket
+                    isOpen={isCreateTicketModalOpen}
+                    onClose={() => setIsCreateTicketModalOpen(false)}
+                    onSuccess={handleTicketCreated}
+                    tickets={allTickets}
+                />
+            )}
 
             {/* View Ticket */}
             <ViewTicket

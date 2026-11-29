@@ -1,25 +1,35 @@
-
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, Navigate, useLocation } from "react-router-dom";
+import PageNotFound from "./components/pageNotFound/pagenotFound";
+import { AuthProvider } from "./features/authentication/authContext";
+import { LoginRoute, ProtectedRoute } from "./features/authentication/sessionRoutes";
 import ProductBacklog from "./features/productBacklog/productBacklog";
-import { MainLayout } from "./layouts/mainLayout/mainLayout";
+import SprintPlanning from "./features/sprintPlanning/sprintPlanning";
 import Teams from "./features/teams/teams";
 import Users from "./features/users/users";
-import SprintPlanning from "./features/sprintPlanning/sprintPlanning";
-import PageNotFound from "./components/pageNotFound/pagenotFound";
+import { MainLayout } from "./layouts/mainLayout/mainLayout";
 
-export const routes = [
+function BacklogPage() {
+    const location = useLocation();
+    return <ProductBacklog focusHeading={location.state?.fromLogin === true} />;
+}
 
-    {
-        path: "/", element: <MainLayout />,
-        children: [
-            { index: true, element: <ProductBacklog /> },
-            { path: "/productbacklog", element: <ProductBacklog /> },
-            { path: "/users", element: <Users /> },
-            { path: "/sprints", element: <SprintPlanning /> },
-            { path: "/teams", element: <Teams /> },
-            { path: "*", element: <PageNotFound /> },
-        ]
-    },
-];
+export const routes = [{
+    path: "/",
+    element: <AuthProvider><MainLayout /></AuthProvider>,
+    children: [
+        { path: "login", element: <LoginRoute /> },
+        {
+            element: <ProtectedRoute />,
+            children: [
+                { index: true, element: <Navigate to="/productbacklog" replace /> },
+                { path: "productbacklog", element: <BacklogPage /> },
+                { path: "users", element: <Users /> },
+                { path: "sprints", element: <SprintPlanning /> },
+                { path: "teams", element: <Teams /> },
+                { path: "*", element: <PageNotFound /> },
+            ],
+        },
+    ],
+}];
 
 export const router = createBrowserRouter(routes);
