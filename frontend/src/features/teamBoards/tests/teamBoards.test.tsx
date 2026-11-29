@@ -91,6 +91,22 @@ describe("Team Boards", () => {
         expect(screen.queryByText("Team members")).not.toBeInTheDocument();
     });
 
+    it("shows an empty placeholder in each column when the selected board has no tickets", async () => {
+        render(<TeamBoards />);
+
+        fireEvent.change(await screen.findByLabelText("Team"), {
+            target: { value: "20" },
+        });
+        expect(await screen.findByText("Improve API rate limiting")).toBeInTheDocument();
+        fireEvent.change(await screen.findByLabelText("Sprint"), {
+            target: { value: "4" },
+        });
+
+        await waitFor(() => {
+            expect(screen.getAllByText("No tickets here")).toHaveLength(5);
+        });
+    });
+
     it("shows an empty state when the teams API returns no teams", async () => {
         server.use(
             http.get(API_ENDPOINTS.TEAMS, () => HttpResponse.json([]))

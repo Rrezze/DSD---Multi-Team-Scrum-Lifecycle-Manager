@@ -67,9 +67,8 @@ export async function getBacklogTickets(
     if (filters.team) {
         params.set("team", filters.team);
     }
-
     if (filters.sprint !== undefined) {
-        params.set("sprint", String(filters.sprint));
+    params.set("sprint", String(filters.sprint));
     }
 
     const queryString = params.toString();

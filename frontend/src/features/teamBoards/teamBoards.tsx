@@ -283,7 +283,6 @@ export default function TeamBoards() {
                             {apiTeams.map((team) => (
                                 <option key={team.id} value={team.id}>
                                     {team.name.toUpperCase()}
-                                    {team.id === apiTeams[0]?.id ? " (YOUR TEAM)" : ""}
                                 </option>
                             ))}
                         </select>

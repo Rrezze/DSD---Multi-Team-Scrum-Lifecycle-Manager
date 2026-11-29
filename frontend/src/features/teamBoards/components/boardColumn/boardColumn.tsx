@@ -60,13 +60,8 @@ export default function BoardColumn({
                         onDragStart={onTicketDragStart}
                     />
                 ))}
-                {status === "DONE" && tickets.length === 0 && (
-                    <div className={styles.dropHint}>
-                        <span className={styles.dropArrow} aria-hidden="true">
-                            ↓
-                        </span>
-                        <span>Drop a card here when it is done</span>
-                    </div>
+                {tickets.length === 0 && (
+                    <div className={styles.emptyState}>No tickets here</div>
                 )}
             </div>
         </section>
