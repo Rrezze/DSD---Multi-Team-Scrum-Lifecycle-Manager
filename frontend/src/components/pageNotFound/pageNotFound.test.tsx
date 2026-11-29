@@ -1,8 +1,8 @@
 import "@testing-library/jest-dom/vitest";
 import { render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
-import { saveSessionUser, clearSessionUser } from "../../features/authentication/loginSession";
-import { loginUser } from "../../features/authentication/tests/login.fixtures";
+import { saveSessionUser, clearSessionUser } from "../../features/authentication/authenticationSession";
+import { loginUser } from "../../features/authentication/tests/authentication.fixtures";
 import { afterEach, describe, expect, it } from "vitest";
 import { routes } from "../../router";
 

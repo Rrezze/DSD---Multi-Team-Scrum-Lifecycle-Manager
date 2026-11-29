@@ -1,12 +1,14 @@
-import type { LoginUser } from "./loginTypes";
+import type { LoginUser } from "./authenticationTypes";
 
-export interface BacklogPermissions {
+export interface RolePermissions {
+    canCreateUsers: boolean;
     canCreateTickets: boolean;
     canReorderTickets: boolean;
 }
 
-export function getBacklogPermissions(role: LoginUser["role"]): BacklogPermissions {
+export function getRolePermissions(role: LoginUser["role"]): RolePermissions {
     return {
+        canCreateUsers: role === "ENGINEERING_MANAGER",
         canCreateTickets: role === "ENGINEERING_MANAGER",
         canReorderTickets: role === "PRODUCT_OWNER",
     };

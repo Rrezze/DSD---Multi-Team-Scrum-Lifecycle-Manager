@@ -1,4 +1,4 @@
-import type { BacklogPermissions } from "./rolePermissions";
+import type { RolePermissions } from "./rolePermissions";
 
 export interface LoginUser {
     username: string;
@@ -10,7 +10,7 @@ export interface LoginUser {
 export interface SessionUser {
     username: string;
     name: string;
-    permissions: BacklogPermissions;
+    permissions: RolePermissions;
     role: LoginUser["role"];
 }
 

@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { render, fireEvent, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import Login from "../components/login/login";
+import Login from "../components/login/authentication";
 import { AuthProvider } from "../authContext";
 
 function openLogin() {
@@ -45,7 +45,7 @@ describe("Login", () => {
         expect(await screen.findByRole("heading", { name: "Product Backlog" })).toBeVisible();
         expect(JSON.parse(sessionStorage.getItem("scrumflow.user")!)).toEqual({
             username: "ana", name: "Ana Dev", role: "DEVELOPER",
-            permissions: { canCreateTickets: false, canReorderTickets: false },
+            permissions: { canCreateUsers: false, canCreateTickets: false, canReorderTickets: false },
         });
     });
 });

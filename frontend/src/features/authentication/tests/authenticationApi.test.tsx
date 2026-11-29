@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
-import { login } from "../loginApi";
-import { loginUser } from "./login.fixtures";
+import { login } from "../authenticationApi";
+import { loginUser } from "./authentication.fixtures";
 
 describe("login API", () => {
     it("posts only the trimmed username and returns the database user", async () => {

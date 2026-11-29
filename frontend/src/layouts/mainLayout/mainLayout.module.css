@@ -1,8 +1,18 @@
+
 :global(*) {
     box-sizing: border-box;
 }
 
+:global(html),
+:global(body),
+:global(#root) {
+    width: 100%;
+    min-height: 100%;
+    margin: 0;
+}
+
 .app-layout {
+    width: 100%;
     min-height: 100vh;
     display: grid;
     grid-template-columns: 228px minmax(0, 1fr);
@@ -37,8 +47,17 @@
     overflow-wrap: anywhere;
 }
 
+/* Both columns start below the shared header. */
+.app-layout > aside {
+    grid-column: 1;
+    grid-row: 2;
+}
+
 .workspace {
+    grid-column: 2;
+    grid-row: 2;
     min-width: 0;
+    min-height: 0;
     display: flex;
     flex-direction: column;
 }
@@ -46,6 +65,7 @@
 .page-content {
     flex: 1;
     min-width: 0;
+    min-height: 0;
     padding: 32px 36px;
     overflow-y: auto;
 }

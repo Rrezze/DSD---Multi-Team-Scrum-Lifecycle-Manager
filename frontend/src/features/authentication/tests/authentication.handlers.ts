@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
-import { loginUser } from "./login.fixtures";
+import { loginUser } from "./authentication.fixtures";
 
 export const loginHandlers = [
     http.post(API_ENDPOINTS.LOGIN, async ({ request }) => {

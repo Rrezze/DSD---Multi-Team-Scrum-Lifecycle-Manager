@@ -1,4 +1,8 @@
+from datetime import date
+
 from rest_framework import serializers
+
+from users.models import User
 
 from .models import Ticket
 
@@ -14,7 +18,7 @@ ALLOWED_PARENT_TYPES = {
 class TicketSerializer(serializers.ModelSerializer):
     """Ticket as sent to and returned by the API.
 
-    The client only sends type, title, description, estimate_points and parent.
+    The client only sends type, title, description, estimate_points, parent and priority_level.
     Everything else is set by the backend and is read-only.
     """
 
@@ -28,6 +32,7 @@ class TicketSerializer(serializers.ModelSerializer):
             "estimate_points",
             "parent",
             "priority",
+            "priority_level",
             "status",
             "sprint",
             "assignees",
@@ -79,16 +84,25 @@ class TicketSerializer(serializers.ModelSerializer):
 
 
 class TicketUpdateSerializer(TicketSerializer):
-    """Used for editing a ticket. Same as TicketSerializer, but status and
-    teams can be changed too (e.g. moving the ticket on the team board or
-    sharing it with another team). Priority is only changed by reordering
-    the backlog."""
+    """Used for editing a ticket. Same as TicketSerializer, but status,
+    sprint, teams and assignees can be changed too (e.g. moving the ticket on
+    the team board, moving it into a sprint, sharing it with another team or
+    assigning it to Developers). Priority is only changed by reordering the
+    backlog."""
 
     class Meta(TicketSerializer.Meta):
         read_only_fields = [
             f for f in TicketSerializer.Meta.read_only_fields
-            if f not in ("status", "teams")
+            if f not in ("status", "sprint", "teams", "assignees")
         ]
+
+    def validate_sprint(self, sprint):
+        # null puts the ticket back in the product backlog. A ticket can't be
+        # moved into a sprint that has already ended, but it can stay in one.
+        current = self.instance.sprint if self.instance else None
+        if sprint is not None and sprint != current and sprint.end_date < date.today():
+            raise serializers.ValidationError("This sprint has already ended.")
+        return sprint
 
     def validate_teams(self, teams):
         # An empty list means the ticket goes back to the shared pool.
@@ -99,6 +113,19 @@ class TicketUpdateSerializer(TicketSerializer):
             if not team.is_active and team.pk not in current:
                 raise serializers.ValidationError(f'Team "{team.name}" is not active.')
         return teams
+
+    def validate_assignees(self, users):
+        # An empty list removes everyone. Only active Developers can be
+        # added, but a ticket can keep someone it already has.
+        current = (
+            set(self.instance.assignees.values_list("pk", flat=True)) if self.instance else set()
+        )
+        for user in users:
+            if user.pk in current:
+                continue
+            if not user.is_active or user.role != User.Role.DEVELOPER:
+                raise serializers.ValidationError(f'"{user.username}" is not an active Developer.')
+        return users
 
 
 class ReorderBacklogSerializer(serializers.Serializer):

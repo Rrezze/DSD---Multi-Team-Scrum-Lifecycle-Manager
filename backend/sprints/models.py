@@ -1,4 +1,7 @@
+from django.contrib.postgres.constraints import ExclusionConstraint
+from django.contrib.postgres.fields import RangeOperators
 from django.db import models
+from django.db.models import F, Func, Value
 
 
 class Sprint(models.Model):
@@ -11,6 +14,22 @@ class Sprint(models.Model):
 
     class Meta:
         ordering = ["start_date"]
+        constraints = [
+            ExclusionConstraint(
+                name="sprints_no_overlapping_dates",
+                expressions=[
+                    (
+                        Func(
+                            F("start_date"),
+                            F("end_date"),
+                            Value("[]"),
+                            function="DATERANGE",
+                        ),
+                        RangeOperators.OVERLAPS,
+                    )
+                ],
+            )
+        ]
 
     def __str__(self):
         return self.name

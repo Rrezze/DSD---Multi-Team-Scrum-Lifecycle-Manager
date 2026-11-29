@@ -1,6 +1,6 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "./authContext";
-import Login from "./components/login/login";
+import Login from "./components/login/authentication";
 
 export function LoginRoute() {
     const { user } = useAuth();

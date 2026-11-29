@@ -27,11 +27,13 @@ import { reorderBacklogTickets } from "../../productBacklogApi";
 import Notification from "../../../../components/notification/notification";
 
 import styles from "./productBacklogTable.module.css";
+import type { ApiTeam } from "../../../teams/teamsTypes";
 
 interface ProductBacklogTableProps {
     tickets: BacklogTicket[];
     canReorder: boolean;
     parentTickets: BacklogTicket[];
+    teams: ApiTeam[];
     onTicketClick: (ticket: BacklogTicket) => void;
 }
 
@@ -39,12 +41,19 @@ interface SortableTicketRowProps {
     ticket: BacklogTicket;
     canReorder: boolean;
     parentTickets: BacklogTicket[];
+    teams: ApiTeam[];
     onTicketClick: (ticket: BacklogTicket) => void;
 }
 /**
  * A single sortable ticket row.
  */
-function SortableTicketRow({ canReorder, ticket, parentTickets, onTicketClick }: SortableTicketRowProps) {
+function SortableTicketRow({
+    ticket,
+    canReorder,
+    parentTickets,
+    teams,
+    onTicketClick,
+}: SortableTicketRowProps) {
     const {
         attributes,
         listeners,
@@ -121,12 +130,20 @@ function SortableTicketRow({ canReorder, ticket, parentTickets, onTicketClick }:
         : "-"}
             </td>
 
-            {/* Assigned team */}
-            <td>
-                {ticket.teams.length > 0
-                    ? ticket.teams.join(", ")
-                    : "-"}
-            </td>
+            {/* Assigned team names */}
+        <td>
+        {ticket.teams.length > 0
+            ? ticket.teams
+                .map((teamId) => {
+                    const team = teams.find(
+                        (item) => item.id === teamId
+                    );
+
+                    return team ? team.name : teamId;
+                })
+                .join(", ")
+            : "-"}
+        </td>
 
             {/* Estimate points */}
             <td className={styles.pointsCell}>
@@ -147,6 +164,7 @@ export default function ProductBacklogTable({
     tickets,
     canReorder,
     parentTickets,
+    teams,
     onTicketClick
 }: ProductBacklogTableProps) {
     const [orderedTickets, setOrderedTickets] =
@@ -305,6 +323,7 @@ export default function ProductBacklogTable({
                                     canReorder={canReorder}
                                     ticket={ticket}
                                     parentTickets={parentTickets}
+                                    teams={teams}
                                     onTicketClick={onTicketClick}
                                 />
                             ))}

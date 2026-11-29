@@ -4,9 +4,9 @@ import { useNavigate } from "react-router-dom";
 
 import Button from "../../../../components/button/Button";
 import Notification from "../../../../components/notification/notification";
-import { login } from "../../loginApi";
+import { login } from "../../authenticationApi";
 import { useAuth } from "../../authContext";
-import styles from "./login.module.css";
+import styles from "./authentication.module.css";
 
 export default function Login() {
     const { signIn } = useAuth();

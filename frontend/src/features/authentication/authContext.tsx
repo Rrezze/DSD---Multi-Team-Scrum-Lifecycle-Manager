@@ -1,18 +1,18 @@
 import { createContext, useContext, useState } from "react";
 import type { ReactNode } from "react";
-import { clearSessionUser, readSessionUser, saveSessionUser } from "./loginSession";
-import type { LoginUser, SessionUser } from "./loginTypes";
-import type { BacklogPermissions } from "./rolePermissions";
+import { clearSessionUser, readSessionUser, saveSessionUser } from "./authenticationSession";
+import type { LoginUser, SessionUser } from "./authenticationTypes";
+import type { RolePermissions } from "./rolePermissions";
 
 interface AuthState {
     user: SessionUser | null;
-    permissions: BacklogPermissions;
+    permissions: RolePermissions;
     signIn: (user: LoginUser) => void;
     signOut: () => void;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
-const guestPermissions = { canCreateTickets: false, canReorderTickets: false };
+const guestPermissions: RolePermissions = { canCreateUsers: false, canCreateTickets: false, canReorderTickets: false };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState(readSessionUser);

@@ -5,8 +5,8 @@ import "@testing-library/jest-dom/vitest";
 import { http, HttpResponse } from "msw";
 
 import { AuthProvider } from "../../authentication/authContext";
-import { saveSessionUser } from "../../authentication/loginSession";
-import { loginUser } from "../../authentication/tests/login.fixtures";
+import { saveSessionUser } from "../../authentication/authenticationSession";
+import { loginUser } from "../../authentication/tests/authentication.fixtures";
 import ProductBacklog from "../productBacklog";
 import { server } from "../../../tests/mocks/server";
 import API_ENDPOINTS from "../../../constants/apiEndPoints";

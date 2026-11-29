@@ -27,9 +27,10 @@ import EditTicket from "./components/editTicket/editTicket";
 import ViewTicket from "./components/viewTicket/viewTicket";
 import ProductBacklogTable from "./components/productBacklogTable/productBacklogTable";
 
-import { getBacklogTickets, getTeams } from "./productBacklogApi";
-
-import type { BacklogTicket, Team} from "./productBacklogTypes";
+import { getBacklogTickets } from "./productBacklogApi";
+import { getTeams } from "../teams/teamsApi";
+import type { BacklogTicket } from "./productBacklogTypes";
+import type { ApiTeam } from "../teams/teamsTypes";
 
 import { useAuth } from "../authentication/authContext";
 
@@ -50,7 +51,7 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedType, setSelectedType] = useState("");
     const [selectedStatus, setSelectedStatus] = useState("");
-    const [teams, setTeams] = useState<Team[]>([]);
+    const [teams, setTeams] = useState<ApiTeam[]>([]);
     const [selectedTeam, setSelectedTeam] = useState("");
     const [isLoadingTeams, setIsLoadingTeams] = useState(true);
     const [teamFetchError, setTeamFetchError] = useState("");
@@ -339,6 +340,7 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
                     canReorder={permissions.canReorderTickets}
                     tickets={tickets}
                     parentTickets={allTickets}
+                    teams={teams}
                     onTicketClick={handleTicketClick}
                 />
             ) : null}

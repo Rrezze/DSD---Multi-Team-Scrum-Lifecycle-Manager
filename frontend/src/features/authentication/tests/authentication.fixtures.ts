@@ -1,4 +1,4 @@
-import type { LoginUser } from "../loginTypes";
+import type { LoginUser } from "../authenticationTypes";
 
 export const loginUser = {
     id: 1,

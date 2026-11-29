@@ -1,8 +1,8 @@
 import API_ENDPOINTS from "../../constants/apiEndPoints";
 import apiClient from "../../services/apiClient";
 import { getApiErrorMessage } from "../../utils/apiErrorHandler";
-import { isUserRole } from "./loginTypes";
-import type { LoginUser } from "./loginTypes";
+import { isUserRole } from "./authenticationTypes";
+import type { LoginUser } from "./authenticationTypes";
 
 function isLoginUser(data: unknown): data is LoginUser {
     if (!data || typeof data !== "object") return false;

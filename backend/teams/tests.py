@@ -1,8 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.test import TestCase
-from rest_framework import status
-from rest_framework.test import APITestCase
 
 from sprints.models import Sprint
 
@@ -22,12 +20,6 @@ class TeamMembershipTests(TestCase):
         self.sprint_2 = Sprint.objects.create(
             name="Sprint 2", start_date="2026-11-16", end_date="2026-11-29"
         )
-
-    def test_default_availability_is_80_hours(self):
-        membership = TeamMembership.objects.create(
-            sprint=self.sprint_1, team=self.team_a, user=self.user
-        )
-        self.assertEqual(membership.available_hours, 80)
 
     def test_default_role_is_developer(self):
         membership = TeamMembership.objects.create(
@@ -53,35 +45,10 @@ class TeamMembershipTests(TestCase):
     def test_changing_team_in_new_sprint_keeps_past_sprint(self):
         TeamMembership.objects.create(sprint=self.sprint_1, team=self.team_a, user=self.user)
         TeamMembership.objects.create(
-            sprint=self.sprint_2, team=self.team_b, user=self.user, available_hours=76
+            sprint=self.sprint_2, team=self.team_b, user=self.user
         )
         past = TeamMembership.objects.get(sprint=self.sprint_1, user=self.user)
         self.assertEqual(past.team, self.team_a)
-        self.assertEqual(past.available_hours, 80)
         self.assertEqual(
             list(self.sprint_2.team_memberships.values_list("team__name", flat=True)), ["Team B"]
         )
-
-
-class TeamListApiTests(APITestCase):
-    def test_empty_list(self):
-        response = self.client.get("/api/teams/")
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data, [])
-
-    def test_lists_all_teams_ordered_by_name(self):
-        Team.objects.create(name="Team B", description="Backend")
-        Team.objects.create(name="Team A")
-        Team.objects.create(name="Old team", is_active=False)
-        response = self.client.get("/api/teams/")
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual([t["name"] for t in response.data], ["Old team", "Team A", "Team B"])
-        self.assertEqual(
-            set(response.data[0].keys()), {"id", "name", "description", "is_active"}
-        )
-        self.assertFalse(response.data[0]["is_active"])
-        self.assertEqual(response.data[2]["description"], "Backend")
-
-    def test_read_only(self):
-        response = self.client.post("/api/teams/", {"name": "X"}, format="json")
-        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)

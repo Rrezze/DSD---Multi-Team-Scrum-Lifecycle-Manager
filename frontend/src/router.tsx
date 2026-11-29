@@ -3,6 +3,7 @@ import PageNotFound from "./components/pageNotFound/pagenotFound";
 import { AuthProvider } from "./features/authentication/authContext";
 import { LoginRoute, ProtectedRoute } from "./features/authentication/sessionRoutes";
 import ProductBacklog from "./features/productBacklog/productBacklog";
+import SprintPlanning from "./features/sprintPlanning/sprintPlanning";
 import Teams from "./features/teams/teams";
 import Users from "./features/users/users";
 import { MainLayout } from "./layouts/mainLayout/mainLayout";
@@ -23,6 +24,7 @@ export const routes = [{
                 { index: true, element: <Navigate to="/productbacklog" replace /> },
                 { path: "productbacklog", element: <BacklogPage /> },
                 { path: "users", element: <Users /> },
+                { path: "sprints", element: <SprintPlanning /> },
                 { path: "teams", element: <Teams /> },
                 { path: "*", element: <PageNotFound /> },
             ],

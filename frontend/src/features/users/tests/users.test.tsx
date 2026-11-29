@@ -1,8 +1,55 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { http, HttpResponse } from "msw";
 
+import API_ENDPOINTS from "../../../constants/apiEndPoints";
+import { server } from "../../../tests/mocks/server";
+import { UserRole } from "../usersTypes";
+import { AuthProvider } from "../../authentication/authContext";
+import { saveSessionUser } from "../../authentication/authenticationSession";
+import { loginUser } from "../../authentication/tests/authentication.fixtures";
 import Users from "../users";
+import { createUsersHandlers } from "./users.handlers";
+import {
+    existingUser,
+    existingUserAbsence,
+    sampleAna,
+    sampleAnaAbsences,
+} from "./users.fixtures";
+
+beforeEach(() => {
+    saveSessionUser({ ...loginUser, role: "ENGINEERING_MANAGER" });
+    server.resetHandlers();
+    server.use(...createUsersHandlers());
+});
+
+async function renderUsers() {
+    render(<Users />, { wrapper: AuthProvider });
+    await screen.findByText("No users have been added yet.");
+}
+
+function fillCreateUser(username: string, firstName: string) {
+    fireEvent.click(screen.getByRole("button", { name: "+ Create User" }));
+    fireEvent.change(screen.getByLabelText(/^Username \*$/), {
+        target: { value: username },
+    });
+    fireEvent.change(screen.getByLabelText("First name"), {
+        target: { value: firstName },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create User" }));
+}
+
+async function openUserDetails(name: string) {
+    fireEvent.click(
+        await screen.findByRole("row", { name: `View ${name}` })
+    );
+    await waitFor(() => {
+        expect(
+            screen.getByRole("button", { name: "Manage Unavailability" })
+        ).toBeEnabled();
+    });
+}
 
 function dateOffset(offset: number) {
     const date = new Date();
@@ -13,44 +60,97 @@ function dateOffset(offset: number) {
 }
 
 describe("Users", () => {
-    it("creates a user, shows its details, and allows editing", () => {
-        render(<Users />);
+    it.each(["PRODUCT_OWNER", "DEVELOPER"] as const)(
+        "allows %s to view the directory without the Create User action",
+        async (role) => {
+            saveSessionUser({ ...loginUser, role });
+            await renderUsers();
+            expect(screen.getByRole("heading", { name: "Users" })).toBeVisible();
+            expect(screen.queryByRole("button", { name: "+ Create User" })).toBeNull();
+        }
+    );
 
-        expect(screen.getByText("No users have been added yet.")).toBeInTheDocument();
-        expect(screen.queryByText("Showing 0 of 0 users")).not.toBeInTheDocument();
+    it("loads users from the API, creates a user, shows its details, and allows editing", async () => {
+        server.use(
+            http.get(API_ENDPOINTS.USERS, () =>
+            HttpResponse.json([existingUser])
+            ),
+            http.get("/api/users/:userId/absences/", ({ params }) =>
+                Number(params.userId) === 12
+                ? HttpResponse.json([existingUserAbsence])
+                    : HttpResponse.json([])
+            ),
+            http.patch("/api/users/:userId/", async ({ params, request }) => {
+                const payload = await request.json() as Record<string, unknown>;
+                return HttpResponse.json({
+                    id: Number(params.userId),
+                    username: "ada",
+                    email: payload.email,
+                    first_name: payload.first_name,
+                    last_name: payload.last_name,
+                    role: UserRole.DEVELOPER,
+                    is_active: true,
+                });
+            })
+        );
+        render(<Users />, { wrapper: AuthProvider });
+
+        expect(await screen.findByText("Existing User")).toBeInTheDocument();
         expect(
-            screen.getByRole("heading", { name: "Total members" })
-        ).toBeInTheDocument();
-        expect(screen.getByText("0", { selector: "strong" })).toBeInTheDocument();
-
+            screen.getByRole("row", { name: "View Existing User" })
+        ).toHaveTextContent("existing");
+        expect(
+            screen.getByRole("row", { name: "View Existing User" })
+        ).toHaveTextContent("1 period (2 days)");
+        expect(screen.queryByRole("columnheader", { name: "ID" })).not.toBeInTheDocument();
+        expect(screen.getByRole("columnheader", { name: "USERNAME" })).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "+ Create User" }));
-        fireEvent.change(screen.getByLabelText(/Name/i), {
-            target: { value: "Ada Lovelace" },
+        expect(
+            within(screen.getByRole("dialog")).getByLabelText("Role")
+        ).toBeDisabled();
+        fireEvent.change(screen.getByLabelText(/^Username \*$/), {
+            target: { value: "ada" },
         });
-        expect(screen.getByLabelText(/^Role \*$/)).toBeDisabled();
+        fireEvent.change(screen.getByLabelText("First name"), {
+            target: { value: "Ada" },
+        });
+        fireEvent.change(screen.getByLabelText("Last name"), {
+            target: { value: "Lovelace" },
+        });
         fireEvent.click(screen.getByRole("button", { name: "Create User" }));
 
-        expect(screen.getByText("User created successfully!")).toBeInTheDocument();
+        expect(await screen.findByText("User created successfully!")).toBeInTheDocument();
         expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
         expect(
             screen.getByRole("row", { name: "View Ada Lovelace" })
         ).toHaveTextContent("Developer");
-        expect(screen.getByText("1", { selector: "strong" })).toBeInTheDocument();
         expect(
-            screen.queryByRole("columnheader", { name: "ACTIONS" })
-        ).not.toBeInTheDocument();
+            screen.getByRole("row", { name: "View Ada Lovelace" })
+        ).toHaveTextContent("ada");
+        expect(
+            screen.getByRole("columnheader", { name: "ACTIONS" })
+        ).toBeInTheDocument();
+        expect(screen.getByText("2", { selector: "strong" })).toBeInTheDocument();
 
-        fireEvent.click(screen.getByRole("row", { name: "View Ada Lovelace" }));
+        await openUserDetails("Ada Lovelace");
         expect(screen.getByRole("dialog")).toHaveTextContent("Developer");
 
         fireEvent.click(screen.getByRole("button", { name: "Edit User" }));
-        fireEvent.change(screen.getByLabelText(/Name/i), {
-            target: { value: "Ada Byron" },
+        expect(
+            screen.getByLabelText("Role", { selector: "#edit-user-role" })
+        ).toBeDisabled();
+        fireEvent.change(screen.getByLabelText("First name"), {
+            target: { value: "Ada" },
         });
-        expect(screen.getByLabelText(/^Role \*$/)).toBeDisabled();
+        fireEvent.change(screen.getByLabelText("Last name"), {
+            target: { value: "Byron" },
+        });
+        fireEvent.change(screen.getByLabelText("Email"), {
+            target: { value: "ada.byron@example.com" },
+        });
         fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 
-        expect(screen.getByText("User updated successfully!")).toBeInTheDocument();
+        expect(await screen.findByText("User updated successfully!")).toBeInTheDocument();
         expect(screen.getByText("Ada Byron")).toBeInTheDocument();
         expect(
             screen.getByRole("row", { name: "View Ada Byron" })
@@ -58,26 +158,125 @@ describe("Users", () => {
         expect(screen.queryByText("Ada Lovelace")).not.toBeInTheDocument();
     });
 
-    it("requires a name before creating a user", () => {
-        render(<Users />);
+    it("shows total unavailable days across all periods in the table", async () => {
+        server.use(
+            http.get(API_ENDPOINTS.USERS, () =>
+            HttpResponse.json([sampleAna])
+            ),
+            http.get("/api/users/:userId/absences/", () =>
+            HttpResponse.json(sampleAnaAbsences)
+            )
+        );
+        render(<Users />, { wrapper: AuthProvider });
 
-        fireEvent.click(screen.getByRole("button", { name: "+ Create User" }));
-        fireEvent.click(screen.getByRole("button", { name: "Create User" }));
-
-        expect(screen.getByText("Name is required.")).toBeInTheDocument();
+        expect(
+            await screen.findByRole("row", { name: "View Ana Dev" })
+        ).toHaveTextContent("2 periods (14 days)");
     });
 
-    it("closes both user dialogs from the Manage Unavailability close button", () => {
-        render(<Users />);
+    it("sorts users by ascending ID without showing the ID column", async () => {
+        server.use(
+            http.get(API_ENDPOINTS.USERS, () =>
+                HttpResponse.json([
+                { ...sampleAna, id: 10, username: "high-id", first_name: "High", last_name: "ID" },
+                { ...sampleAna, id: 2, username: "low-id", first_name: "Low", last_name: "ID" },
+                ])
+            )
+        );
+        render(<Users />, { wrapper: AuthProvider });
+
+        await screen.findByRole("row", { name: "View Low ID" });
+        expect(
+            screen.getAllByRole("row")
+                .slice(1)
+                .map((row) => row.getAttribute("aria-label"))
+        ).toEqual(["View Low ID", "View High ID"]);
+    });
+
+    it("requires a username before creating a user", async () => {
+        await renderUsers();
 
         fireEvent.click(screen.getByRole("button", { name: "+ Create User" }));
-        fireEvent.change(screen.getByLabelText(/Name/i), {
-            target: { value: "Ada Lovelace" },
-        });
         fireEvent.click(screen.getByRole("button", { name: "Create User" }));
-        fireEvent.click(screen.getByRole("row", { name: "View Ada Lovelace" }));
+
+        expect(screen.getByText("Username is required.")).toBeInTheDocument();
+    });
+
+    it("confirms user deletion before removing the user from the table", async () => {
+        server.use(
+            http.get(API_ENDPOINTS.USERS, () =>
+            HttpResponse.json([{ ...sampleAna, id: 44, email: "" }])
+            )
+        );
+        render(<Users />, { wrapper: AuthProvider });
+
+        const row = await screen.findByRole("row", { name: "View Ana Dev" });
+        fireEvent.click(screen.getByRole("button", { name: "Delete ana" }));
+
+        expect(
+            screen.getByText(
+                (_, element) =>
+                    element?.tagName === "P" &&
+                    element.textContent?.replace(/\s+/g, " ").trim() ===
+                        "Are you sure you want to delete ana?"
+            )
+        ).toBeInTheDocument();
+        expect(row).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        expect(row).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "Delete ana" }));
         fireEvent.click(
-            screen.getByRole("button", { name: "Manage Availability" })
+            screen.getByRole("button", { name: /^Delete$/ })
+        );
+
+        await waitFor(() => {
+            expect(
+                screen.queryByRole("row", { name: "View Ana Dev" })
+            ).not.toBeInTheDocument();
+        });
+    });
+
+    it("loads existing absences for the selected user", async () => {
+        server.use(
+            http.get(API_ENDPOINTS.USERS, () =>
+            HttpResponse.json([sampleAna])
+            ),
+            http.get("/api/users/:userId/absences/", () =>
+                HttpResponse.json([
+                    {
+                        id: 31,
+                        user: 21,
+                        start_date: dateOffset(3),
+                        end_date: dateOffset(4),
+                        reason: "Holiday",
+                        hours: null,
+                    },
+                ])
+            )
+        );
+        render(<Users />, { wrapper: AuthProvider });
+
+        fireEvent.click(await screen.findByRole("row", { name: "View Ana Dev" }));
+
+        expect(await screen.findByText("Unavailability (1)")).toBeInTheDocument();
+        expect(screen.getByText("Holiday")).toBeInTheDocument();
+        const dialog = screen.getByRole("dialog");
+        expect(within(dialog).getByText("ana")).toBeInTheDocument();
+        expect(within(dialog).getByText("Ana", { selector: "p" })).toBeInTheDocument();
+        expect(within(dialog).getByText("Dev", { selector: "p" })).toBeInTheDocument();
+        expect(within(dialog).getByText("ana@example.com")).toBeInTheDocument();
+    });
+
+    it("closes both user dialogs from the Manage Unavailability close button", async () => {
+        await renderUsers();
+
+        fillCreateUser("ada", "Ada");
+        await screen.findByText("Ada");
+        await openUserDetails("Ada");
+        fireEvent.click(
+            screen.getByRole("button", { name: "Manage Unavailability" })
         );
 
         expect(
@@ -95,23 +294,27 @@ describe("Users", () => {
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
-    it("searches users by name or role and clears the search", () => {
-        render(<Users />);
+    it("searches users by name or role and clears the search", async () => {
+        await renderUsers();
 
-        const createUser = (name: string) => {
-            fireEvent.click(screen.getByRole("button", { name: "+ Create User" }));
-            fireEvent.change(screen.getByLabelText(/Name/i), {
-                target: { value: name },
-            });
-            fireEvent.click(screen.getByRole("button", { name: "Create User" }));
-        };
-
-        createUser("Ada Lovelace");
-        createUser("Grace Hopper");
+        fillCreateUser("ada", "Ada Lovelace");
+        await screen.findByText("Ada Lovelace");
+        fillCreateUser("grace", "Grace Hopper");
+        await screen.findByText("Grace Hopper");
 
         const searchInput = screen.getByRole("textbox", {
             name: "Search users",
         });
+        const roleFilter = screen.getByLabelText("Role");
+
+        fireEvent.change(roleFilter, {
+            target: { value: UserRole.ENGINEERING_MANAGER },
+        });
+        expect(
+            screen.getByText("No users match these filters.")
+        ).toBeInTheDocument();
+
+        fireEvent.change(roleFilter, { target: { value: "" } });
 
         fireEvent.change(searchInput, { target: { value: "developer" } });
         expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
@@ -126,18 +329,15 @@ describe("Users", () => {
         expect(screen.getByText("Grace Hopper")).toBeInTheDocument();
     });
 
-    it("adds multiple upcoming unavailability periods and removes a selected period", () => {
+    it("adds multiple upcoming unavailability periods and removes a selected period", async () => {
         const consoleLog = vi.spyOn(console, "log").mockImplementation(() => {});
-        render(<Users />);
+        await renderUsers();
 
-        fireEvent.click(screen.getByRole("button", { name: "+ Create User" }));
-        fireEvent.change(screen.getByLabelText(/Name/i), {
-            target: { value: "Ada Lovelace" },
-        });
-        fireEvent.click(screen.getByRole("button", { name: "Create User" }));
-        fireEvent.click(screen.getByRole("row", { name: "View Ada Lovelace" }));
+        fillCreateUser("ada", "Ada Lovelace");
+        await screen.findByText("Ada Lovelace");
+        await openUserDetails("Ada Lovelace");
         fireEvent.click(
-            screen.getByRole("button", { name: "Manage Availability" })
+            screen.getByRole("button", { name: "Manage Unavailability" })
         );
 
         const firstStart = dateOffset(2);
@@ -150,14 +350,16 @@ describe("Users", () => {
         });
         fireEvent.click(screen.getByRole("button", { name: "+ Add Period" }));
 
-        expect(
-            screen.queryByRole("heading", {
-                name: "Manage Unavailability",
-            })
-        ).not.toBeInTheDocument();
+        await waitFor(() => {
+            expect(
+                screen.queryByRole("heading", {
+                    name: "Manage Unavailability",
+                })
+            ).not.toBeInTheDocument();
+        });
 
         fireEvent.click(
-            screen.getByRole("button", { name: "Manage Availability" })
+            screen.getByRole("button", { name: "Manage Unavailability" })
         );
         const secondStart = dateOffset(8);
         const secondEnd = dateOffset(10);
@@ -169,6 +371,14 @@ describe("Users", () => {
         });
         fireEvent.click(screen.getByRole("button", { name: "+ Add Period" }));
 
+        await waitFor(() => {
+            expect(
+                screen.queryByRole("heading", {
+                    name: "Manage Unavailability",
+                })
+            ).not.toBeInTheDocument();
+        });
+
         expect(
             screen.getByRole("button", {
                 name: `Remove unavailability ${firstStart} to ${firstEnd}`,
@@ -186,11 +396,13 @@ describe("Users", () => {
             })
         );
 
-        expect(
-            screen.queryByRole("button", {
-                name: `Remove unavailability ${firstStart} to ${firstEnd}`,
-            })
-        ).not.toBeInTheDocument();
+        await waitFor(() => {
+            expect(
+                screen.queryByRole("button", {
+                    name: `Remove unavailability ${firstStart} to ${firstEnd}`,
+                })
+            ).not.toBeInTheDocument();
+        });
         expect(
             screen.getByRole("button", {
                 name: `Remove unavailability ${secondStart} to ${secondEnd}`,
@@ -198,7 +410,13 @@ describe("Users", () => {
         ).toBeInTheDocument();
         expect(consoleLog).toHaveBeenLastCalledWith(
             "User unavailability periods:",
-            [{ id: 2, startDate: secondStart, endDate: secondEnd }]
+            [{
+                id: 2,
+                startDate: secondStart,
+                endDate: secondEnd,
+                reason: "",
+                hours: null,
+            }]
         );
         consoleLog.mockRestore();
     });
