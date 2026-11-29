@@ -77,16 +77,7 @@ export default function EditTeam({
             ...team,
             name: trimmedName,
             description: description.trim(),
-            members: selectedMembers.map((user) => {
-                const existingMember = team.members.find(
-                    (member) => member.user.id === user.id
-                );
-
-                return {
-                    user,
-                    capacityPoints: existingMember?.capacityPoints,
-                };
-            }),
+            members: selectedMembers.map((user) => ({ user })),
             memberCount: selectedMembers.length,
         };
 

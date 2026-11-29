@@ -46,22 +46,12 @@ const membership: ApiMembership = {
     team: 1,
     sprint: 1,
     role: "DEVELOPER",
-    available_hours: 80,
-    absent_hours: 0,
-    capacity_points: 10,
 };
 
 const capacity: ApiTeamCapacity = {
     team: 1,
     team_name: "Platform Team",
     capacity_points: 10,
-    members: [
-        {
-            membership: 10,
-            user: 4,
-            capacity_points: 10,
-        },
-    ],
 };
 
 const createTeamPayload: CreateTeamPayload = {
@@ -76,9 +66,9 @@ const createMembershipPayload: CreateMembershipPayload = {
 };
 
 const updateMembershipPayload: UpdateMembershipPayload = {
-    available_hours: 72,
+    team: 2,
+    apply_to: "sprint",
 };
-
 describe("teamsApi", () => {
     beforeEach(() => {
         server.resetHandlers();
@@ -202,7 +192,7 @@ describe("teamsApi", () => {
         expect(receivedUrl?.search).toBe("");
     });
 
-    it("fetches calculated team capacities for a sprint", async () => {
+    it("fetches total team capacities for a sprint", async () => {
         let receivedUrl: URL | undefined;
 
         server.use(
@@ -255,7 +245,6 @@ describe("teamsApi", () => {
                     return HttpResponse.json({
                         ...membership,
                         id: Number(params.membershipId),
-                        available_hours: 72,
                     });
                 }
             )
@@ -263,10 +252,7 @@ describe("teamsApi", () => {
 
         await expect(
             updateMembership(10, updateMembershipPayload)
-        ).resolves.toMatchObject({
-            id: 10,
-            available_hours: 72,
-        });
+        ).resolves.toEqual(membership);
 
         expect(receivedMethod).toBe("PATCH");
         expect(receivedPayload).toEqual(updateMembershipPayload);
@@ -396,7 +382,7 @@ describe("teamsApi", () => {
     it("rejects a malformed response when updating a membership", async () => {
         server.use(
             http.patch("/api/memberships/:membershipId/", () =>
-                HttpResponse.json({ available_hours: 72 })
+                HttpResponse.json({})
             )
         );
 

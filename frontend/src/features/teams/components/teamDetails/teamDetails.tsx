@@ -224,8 +224,6 @@ export default function TeamDetails({
                         <div className={styles.tableHeader}>
                             <span>MEMBER</span>
                             <span>ROLE</span>
-                            <span>CAPACITY</span>
-
                             <span />
                         </div>
 
@@ -249,13 +247,6 @@ export default function TeamDetails({
                             {/* Member role */}
                             <span className={styles.memberRole}>
                                 {member.user.role}
-                            </span>
-
-                            {/* Individual capacity points */}
-                            <span className={styles.memberCapacity}>
-                                {member.capacityPoints !== undefined
-                                    ? `${member.capacityPoints} PTS`
-                                    : "—"}
                             </span>
 
                             {/* Remove member action */}
