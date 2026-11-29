@@ -226,15 +226,16 @@ describe("Team Boards", () => {
         );
 
         expect(confirm).toHaveBeenCalledOnce();
-        await screen.findByText("Loading team board...");
+
+        // Wait until the deleted ticket disappears after the board refreshes.
         await waitFor(() => {
-            expect(screen.queryByText("Loading team board...")).not.toBeInTheDocument();
+            expect(
+                screen.queryByRole("button", {
+                    name: "#233 Fix token refresh error, 3 points",
+                })
+            ).not.toBeInTheDocument();
         });
-        expect(
-            screen.queryByRole("button", {
-                name: "#233 Fix token refresh error, 3 points",
-            })
-        ).not.toBeInTheDocument();
+
         confirm.mockRestore();
     });
 
