@@ -121,8 +121,8 @@ describe("Sprint Planning", () => {
         firstRender.unmount();
         renderSprintPlanning(<SprintPlanning />);
 
-        expect(await screen.findByRole("combobox", { name: "Select sprint" }))
-            .toHaveTextContent("Sprint 5");
+        const restoredSprintPicker = await screen.findByRole("combobox", { name: "Select sprint" });
+        await waitFor(() => expect(restoredSprintPicker).toHaveTextContent("Sprint 5"));
         const restoredTeamPicker = await screen.findByRole("combobox", { name: "Planning team" });
         await waitFor(() => expect(restoredTeamPicker).toHaveTextContent("Integration"));
     });
