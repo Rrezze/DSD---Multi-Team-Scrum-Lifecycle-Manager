@@ -8,6 +8,7 @@ import { SprintSummary } from "./components/sprintSummary/sprintSummary";
 import { SprintTasks } from "./components/sprintTasks/sprintTasks";
 import { TeamCapacity } from "./components/teamCapacity/teamCapacity";
 import SprintForm from "./components/sprintForm/sprintForm";
+import { useAuth } from "../authentication/authContext";
 import {
     createSprint,
     deleteSprint,
@@ -33,13 +34,29 @@ const sampleTeams: PlanningTeam[] = [
     { id: -5, name: "Mobile", description: "", is_active: true, capacity_points: 36 },
 ];
 
+const SELECTED_SPRINT_STORAGE_KEY = "scrumflow.sprintPlanning.selectedSprintId";
+const SELECTED_TEAM_STORAGE_KEY = "scrumflow.sprintPlanning.selectedTeamId";
+
+function getStoredSelection(key: string): number | null {
+    const storedValue = sessionStorage.getItem(key);
+    if (!storedValue) return null;
+    const selectedId = Number(storedValue);
+    return Number.isSafeInteger(selectedId) ? selectedId : null;
+}
+
 export default function SprintPlanning() {
+    const { user } = useAuth();
+    const canCreateSprint = user?.role !== "DEVELOPER";
     const [tickets, setTickets] = useState<Awaited<ReturnType<typeof getSprintPlanningData>>["tickets"]>([]);
     const [teams, setTeams] = useState<Awaited<ReturnType<typeof getSprintPlanningData>>["teams"]>([]);
     const [sprints, setSprints] = useState<SprintDraft[]>([]);
-    const [selectedSprintId, setSelectedSprintId] = useState<number | null>(null);
+    const [selectedSprintId, setSelectedSprintId] = useState<number | null>(
+        () => getStoredSelection(SELECTED_SPRINT_STORAGE_KEY)
+    );
     const [plannedBySprint, setPlannedBySprint] = useState<Record<number, PlannedTicket[]>>({});
-    const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null);
+    const [selectedTeamId, setSelectedTeamId] = useState<number | null>(
+        () => getStoredSelection(SELECTED_TEAM_STORAGE_KEY)
+    );
     const [search, setSearch] = useState("");
     const [isLoading, setIsLoading] = useState(true);
     const [isSprintsLoading, setIsSprintsLoading] = useState(true);
@@ -86,10 +103,13 @@ export default function SprintPlanning() {
                     teamIds: ticket.teams,
                 })),
             }));
+            const selectableTeams = data.teams.length === 0
+                ? sampleTeams
+                : data.teams.filter((team) => team.is_active);
             setSelectedTeamId((current) =>
-                current
-                    ?? data.teams.find((team) => team.is_active)?.id
-                    ?? (data.teams.length === 0 ? sampleTeams[0].id : null)
+                selectableTeams.some((team) => team.id === current)
+                    ? current
+                    : selectableTeams[0]?.id ?? null
             );
         } catch (loadError) {
             setError(
@@ -132,9 +152,31 @@ export default function SprintPlanning() {
     }, [loadSprints]);
 
     useEffect(() => {
-        if (selectedSprintId === null) return;
+        if (selectedSprintId === null) {
+            sessionStorage.removeItem(SELECTED_SPRINT_STORAGE_KEY);
+            return;
+        }
+        sessionStorage.setItem(SELECTED_SPRINT_STORAGE_KEY, String(selectedSprintId));
+    }, [selectedSprintId]);
+
+    useEffect(() => {
+        if (selectedTeamId === null) {
+            sessionStorage.removeItem(SELECTED_TEAM_STORAGE_KEY);
+            return;
+        }
+        sessionStorage.setItem(SELECTED_TEAM_STORAGE_KEY, String(selectedTeamId));
+    }, [selectedTeamId]);
+
+    useEffect(() => {
+        if (
+            isSprintsLoading
+            || selectedSprintId === null
+            || !sprints.some((item) => item.id === selectedSprintId)
+        ) {
+            return;
+        }
         void loadPlanningData(selectedSprintId);
-    }, [loadPlanningData, selectedSprintId]);
+    }, [isSprintsLoading, loadPlanningData, selectedSprintId, sprints]);
 
     const sprint = sprints.find((item) => item.id === selectedSprintId) ?? null;
     const plannedTickets = (selectedSprintId === null ? [] : plannedBySprint[selectedSprintId] ?? [])
@@ -239,7 +281,7 @@ export default function SprintPlanning() {
         if (!selectedTeam) {
             setNotification({
                 type: "error",
-                message: "Select a team before adding a ticket to the sprint.",
+                message: "No teams are available to assign tickets.",
             });
             return false;
         }
@@ -251,6 +293,7 @@ export default function SprintPlanning() {
     const removeTicket = (ticketId: number) => void moveTicket(ticketId, null);
 
     const openCreateForm = () => {
+        if (!canCreateSprint) return;
         setNotification(null);
         setEditingSprint(null);
         setIsFormOpen(true);
@@ -357,9 +400,11 @@ export default function SprintPlanning() {
                     </p>
                 </div>
                 <div className={styles.headerActions}>
-                    <Button type="button" onClick={openCreateForm}>
-                        + New sprint
-                    </Button>
+                    {canCreateSprint && (
+                        <Button type="button" onClick={openCreateForm}>
+                            + New sprint
+                        </Button>
+                    )}
                     <div className={styles.sprintPicker} ref={sprintPickerRef}>
                         <button
                             type="button"
@@ -522,7 +567,7 @@ export default function SprintPlanning() {
                         <SprintTasks
                             key={selectedSprintId}
                             sprintName={sprint.name}
-                            teamName={selectedTeam?.name ?? "Select a team"}
+                            teamName={selectedTeam?.name ?? "No teams available"}
                             tickets={visiblePlannedTickets}
                             teams={availableTeams}
                             isLoading={isLoading}

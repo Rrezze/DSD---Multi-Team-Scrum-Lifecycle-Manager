@@ -30,7 +30,7 @@
 
 .legend {
     color: var(--color-text-subtle);
-    font-size: 9px;
+    font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.06em;
 }
@@ -81,7 +81,7 @@
 .capacityCardHeading strong {
     overflow: hidden;
     color: var(--color-text-heading);
-    font-size: 11px;
+    font-size: 12px;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -113,7 +113,7 @@
     display: block;
     margin-top: 6px;
     color: var(--color-text-muted);
-    font-size: 9px;
+    font-size: 10px;
 }
 
 .overCapacity {

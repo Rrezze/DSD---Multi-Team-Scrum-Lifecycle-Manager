@@ -5,13 +5,68 @@ import { useAuth } from "../../features/authentication/authContext";
 import styles from "./sidebar.module.css";
 
 const navigationItems = [
-  
-    { label: "Product Backlog", path: "/productbacklog", icon: "☷" },
-    { label: "Sprint Planning", path: "/sprints", icon: "▣" },
-    { label: "Team Boards", path: "/boards", icon: "◫" },
-    { label: "Teams", path: "/teams", icon: "♧" },
-    { label: "Users", path: "/users", icon: "♧" },
-    { label: "Cross-Team Overview", path: "/overview", icon: "◇" }
+    {
+        label: "Product Backlog",
+        path: "/productbacklog",
+        icon: (
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="4" cy="6" r="1" />
+                <circle cx="4" cy="12" r="1" />
+                <circle cx="4" cy="18" r="1" />
+                <path d="M9 6h11M9 12h11M9 18h11" />
+            </svg>
+        ),
+    },
+    {
+        label: "Sprint Planning",
+        path: "/sprints",
+        icon: (
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="17" rx="2" />
+                <path d="M8 2v4m8-4v4M3 10h18" />
+                <path d="m8 15 2 2 4-4" />
+            </svg>
+        ),
+    },
+    {
+        label: "Team Boards",
+        path: "/boards",
+        icon: (
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="17" rx="2" />
+                <path d="M9 4v17m6-17v17M6 8h1m5 0h1m5 0h1" />
+            </svg>
+        ),
+    },
+    {
+        label: "Teams",
+        path: "/teams",
+        icon: (
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="9" cy="8" r="3" />
+                <path d="M3 20v-1a6 6 0 0 1 12 0v1m1-14a3 3 0 0 1 0 6m2 2a5 5 0 0 1 3 4.6V20" />
+            </svg>
+        ),
+    },
+    {
+        label: "Users",
+        path: "/users",
+        icon: (
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="8" r="3.5" />
+                <path d="M5 21v-1a7 7 0 0 1 14 0v1" />
+            </svg>
+        ),
+    },
+    {
+        label: "Cross-Team Overview",
+        path: "/overview",
+        icon: (
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 3v18h18m-14-7 4-4 3 3 6-7m-3 0h3v3" />
+            </svg>
+        ),
+    },
 ];
 
 export function Sidebar() {
@@ -28,30 +83,30 @@ export function Sidebar() {
             <div className={styles["sidebar-brand"]}>
                 <div className={styles["sidebar-logo"]}>▥</div>
                 <div>
-                    <strong>ScrumFlow</strong>
+                    <strong>Multi-Team Scrum</strong>
                     <span>Lifecycle Manager</span>
                 </div>
             </div>
 
             {user && (
                 <div className={styles["sidebar-navigation"]}>
-                    <span className={styles["sidebar-section-title"]}>WORKSPACE</span>
-
                     <nav>
-                        {navigationItems.map((item) => (
-                            <NavLink
-                                key={item.path}
-                                to={item.path}
-                                aria-label={item.label}
-                                end={item.path === "/"}
-                                className={({ isActive }) =>
-                                    `${styles["sidebar-link"]} ${isActive ? styles.active : ""}`
-                                }
-                            >
-                                <span className={styles["sidebar-link-icon"]}>{item.icon}</span>
-                                <span>{item.label}</span>
-                            </NavLink>
-                        ))}
+                        {navigationItems
+                            .filter((item) => item.path !== "/users" || user.role !== "DEVELOPER")
+                            .map((item) => (
+                                <NavLink
+                                    key={item.path}
+                                    to={item.path}
+                                    aria-label={item.label}
+                                    end={item.path === "/"}
+                                    className={({ isActive }) =>
+                                        `${styles["sidebar-link"]} ${isActive ? styles.active : ""}`
+                                    }
+                                >
+                                    <span className={styles["sidebar-link-icon"]}>{item.icon}</span>
+                                    <span>{item.label}</span>
+                                </NavLink>
+                            ))}
                     </nav>
                 </div>
             )}

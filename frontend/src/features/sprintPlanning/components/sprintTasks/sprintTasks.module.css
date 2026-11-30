@@ -31,7 +31,7 @@
 .panelHeading p {
     margin: 4px 0 0;
     color: var(--color-text-muted);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .countBadge {

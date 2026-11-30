@@ -33,6 +33,7 @@ import type { ApiSprint } from "../sprintPlanning/sprintPlanningTypes";
 import { formatSprintDate } from "../sprintPlanning/sprintPlanningUtils";
 
 import type { User } from "../../types/userTypes";
+import { useAuth } from "../authentication/authContext";
 
 import { getUsers } from "../users/usersApi";
 import { UserRole, type ApiUser } from "../users/usersTypes";
@@ -88,6 +89,9 @@ function mapMembershipsToTeamMembers(
 }
 
 export default function Teams() {
+    const { user } = useAuth();
+    const isReadOnly = user?.role === "DEVELOPER";
+
     // Stores teams retrieved from the backend.
     const [teams, setTeams] = useState<Team[]>([]);
     const [sprints, setSprints] = useState<ApiSprint[]>([]);
@@ -771,29 +775,31 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
             <header className={styles.pageHeader}>
                 <div>
                     <h1>Teams</h1>
-                    <p>Manage teams and their members.</p>
+                    <p>{isReadOnly ? "View teams and their members." : "Manage teams and their members."}</p>
                 </div>
 
                 <div className={styles.pageActions}>
-                    <Button
-                        type="button"
-                        onClick={() => setIsCreateTeamOpen(true)}
-                        disabled={
-                            teams.length >= MAX_TEAMS
-                            || selectedSprintId === null
-                            || isLoading
-                            || isSprintsLoading
-                        }
-                        title={
-                            teams.length >= MAX_TEAMS
-                                ? `Maximum of ${MAX_TEAMS} teams reached`
-                                : selectedSprintId === null
-                                    ? "Select a sprint to create a team"
-                                    : "Create a new team"
-                        }
-                    >
-                        + New Team
-                    </Button>
+                    {!isReadOnly && (
+                        <Button
+                            type="button"
+                            onClick={() => setIsCreateTeamOpen(true)}
+                            disabled={
+                                teams.length >= MAX_TEAMS
+                                || selectedSprintId === null
+                                || isLoading
+                                || isSprintsLoading
+                            }
+                            title={
+                                teams.length >= MAX_TEAMS
+                                    ? `Maximum of ${MAX_TEAMS} teams reached`
+                                    : selectedSprintId === null
+                                        ? "Select a sprint to create a team"
+                                        : "Create a new team"
+                            }
+                        >
+                            + New Team
+                        </Button>
+                    )}
                     <div className={styles.sprintPicker} ref={sprintPickerRef}>
                         <button
                             type="button"
@@ -903,11 +909,13 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                         onDeleteTeam={handleDeleteTeam}
                         onRemoveMember={handleRemoveMember}
                         onAddMembers={setAddingMembersTeam}
+                        readOnly={isReadOnly}
                     />
 
                     <MemberPool
                         users={availableDevelopers}
                         title="Not in a Team"
+                        readOnly={isReadOnly}
                     />
                 </div>
                 <DragOverlay>
@@ -922,7 +930,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
             )}
 
             {/* Create Team modal */}
-            {isCreateTeamOpen && (
+            {!isReadOnly && isCreateTeamOpen && (
                 <CreateTeam
                     isOpen={isCreateTeamOpen}
                     availableDevelopers={availableDevelopers}
@@ -933,7 +941,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
             )}
 
             {/* Edit Team modal */}
-            {editingTeam && (
+            {!isReadOnly && editingTeam && (
                 <EditTeam
                     isOpen={true}
                     team={editingTeam}
@@ -944,7 +952,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
             )}
 
             {/* Add Members modal opened from Team Details */}
-            {addingMembersTeam && (
+            {!isReadOnly && addingMembersTeam && (
                 <AddMembers
                     teamName={addingMembersTeam.name}
                     availableDevelopers={availableDevelopers}

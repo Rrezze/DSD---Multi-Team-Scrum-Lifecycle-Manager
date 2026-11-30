@@ -45,7 +45,7 @@ describe("Login", () => {
         expect(await screen.findByRole("heading", { name: "Product Backlog" })).toBeVisible();
         expect(JSON.parse(sessionStorage.getItem("scrumflow.user")!)).toEqual({
             username: "ana", name: "Ana Dev", role: "DEVELOPER",
-            permissions: { canCreateUsers: false, canCreateTickets: false, canReorderTickets: false },
+            permissions: { canCreateUsers: false, canCreateTickets: true, canReorderTickets: false },
         });
     });
 });

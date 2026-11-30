@@ -3,6 +3,7 @@
     flex-direction: column;
     gap: 16px;
     padding: 30px;
+    font-family: inherit;
 }
 
 .header {
@@ -39,7 +40,6 @@
 }
 
 .field input,
-.field select,
 .field textarea {
     width: 100%;
     min-height: 42px;
@@ -56,46 +56,97 @@
     resize: vertical;
 }
 
-.dateInputWrapper {
+.durationPicker {
     position: relative;
 }
 
-.dateInputWrapper input[type="date"] {
-    position: relative;
+.durationPickerButton {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 180px;
+    width: 100%;
+    min-height: 36px;
+    gap: 16px;
+    padding: 0 12px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 9px;
+    background: var(--color-surface);
+    color: var(--color-text-heading);
+    font: inherit;
+    font-size: 0.75rem;
+    cursor: pointer;
 }
 
-.dateInputWrapper input[type="date"]::-webkit-datetime-edit {
-    color: transparent;
+.durationPickerButton:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
+    outline-offset: 1px;
 }
 
-.dateInputWrapper input[type="date"]:disabled::-webkit-datetime-edit {
-    color: transparent;
+.durationPickerChevron {
+    width: 6px;
+    height: 6px;
+    border-right: 1.5px solid var(--color-text-heading);
+    border-bottom: 1.5px solid var(--color-text-heading);
+    transform: rotate(45deg) translateY(-1px);
+    flex: 0 0 auto;
 }
 
-.dateInputDisplay {
+.durationPickerMenu {
     position: absolute;
-    top: 50%;
-    left: 12px;
-    transform: translateY(-50%);
-    color: var(--color-text-primary);
-    font-size: 14px;
-    font-weight: 400;
-    pointer-events: none;
+    z-index: 5;
+    top: calc(100% + 6px);
+    right: 0;
+    width: 100%;
+    min-width: 180px;
+    box-sizing: border-box;
+    padding: 8px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-surface);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
 }
 
-.dateInputWrapper:has(input:disabled) .dateInputDisplay {
-    color: var(--color-text-secondary);
+.durationOptions {
+    display: flex;
+    flex-direction: column;
+    max-height: 220px;
+    gap: 3px;
+    overflow-y: auto;
+}
+
+.durationOption,
+.durationOptionSelected {
+    width: 100%;
+    padding: 9px 10px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--color-text-primary);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 400;
+    text-align: left;
+    cursor: pointer;
+}
+
+.durationOption:hover {
+    background: var(--color-surface-hover);
+}
+
+.durationOptionSelected,
+.durationOptionSelected:hover {
+    background: var(--color-primary-surface);
+    color: var(--color-primary);
 }
 
 .field input:focus,
-.field select:focus,
 .field textarea:focus {
     border-color: var(--color-primary);
     outline: 2px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
 }
 
 .field input:disabled,
-.field select:disabled,
 .field textarea:disabled {
     border-color: var(--color-border-control);
     background: var(--color-surface-hover);

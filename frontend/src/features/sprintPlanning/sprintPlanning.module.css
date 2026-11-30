@@ -8,6 +8,15 @@
     min-height: 0;
     overflow: hidden;
     color: var(--color-text-primary);
+    font-family: inherit;
+    font-size: 14px;
+}
+
+.page button,
+.page input,
+.page select,
+.page textarea {
+    font-family: inherit;
 }
 
 .pageHeader,
@@ -33,7 +42,7 @@
 .description {
     margin: 6px 0 0;
     color: var(--color-text-primary);
-    font-size: 16px;
+    font-size: 14px;
     font-weight: 400;
 }
 

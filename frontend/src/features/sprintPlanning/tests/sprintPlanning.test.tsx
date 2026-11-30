@@ -1,79 +1,130 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactElement } from "react";
 import "@testing-library/jest-dom/vitest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
 
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
+import { AuthProvider } from "../../authentication/authContext";
+import { saveSessionUser } from "../../authentication/authenticationSession";
 import { backlogTickets } from "../../productBacklog/tests/productBacklog.fixtures";
-import { capacityFixtures, sprintFiveFixture, teamFixtures } from "./sprintPlanning.fixtures";
+import {
+    capacityFixtures,
+    sprintFiveFixture,
+    sprintFixtures,
+    teamFixtures,
+} from "./sprintPlanning.fixtures";
 import { createSprintPlanningHandlers } from "./sprintPlanning.handlers";
 import SprintPlanning from "../sprintPlanning";
 import { addCalendarDays, formatSprintDate, getTodayDateInputValue } from "../sprintPlanningUtils";
-import dropStyles from "../components/sprintTasks/sprintTasks.module.css";
+
+const renderSprintPlanning = (element: ReactElement) =>
+    render(element, { wrapper: AuthProvider });
 
 describe("Sprint Planning", () => {
     beforeEach(() => {
         server.resetHandlers();
         server.use(...createSprintPlanningHandlers());
+        sessionStorage.removeItem("scrumflow.user");
+        sessionStorage.removeItem("scrumflow.sprintPlanning.selectedSprintId");
+        sessionStorage.removeItem("scrumflow.sprintPlanning.selectedTeamId");
     });
 
-    it("does not move a ticket into a sprint when no team is selected", async () => {
-        render(<SprintPlanning />);
-
-        const backlog = await screen.findByRole("region", { name: "Backlog items" });
-        const sprintSelect = screen.getByRole("combobox", { name: "Select sprint" });
-        fireEvent.click(sprintSelect);
-        expect(screen.getByRole("option", { name: /Sprint 6/ })).toHaveTextContent(
-            "14/12/2026 – 27/12/2026"
-        );
-        fireEvent.click(screen.getByRole("option", { name: /Sprint 6/ }));
-        expect(screen.getByText("14/12/2026 – 27/12/2026")).toBeInTheDocument();
-        await screen.findByRole("button", { name: /Platform/ });
-        fireEvent.click(screen.getByRole("combobox", { name: "Select sprint" }));
-        fireEvent.change(screen.getByRole("searchbox", { name: "Search sprints" }), {
-            target: { value: "Sprint 5" },
+    it("does not allow developers to create sprints", async () => {
+        saveSessionUser({
+            username: "developer",
+            first_name: "Dev",
+            last_name: "User",
+            role: "DEVELOPER",
         });
+        renderSprintPlanning(<SprintPlanning />);
+
+        const sprintPicker = await screen.findByRole("combobox", { name: "Select sprint" });
+        expect(sprintPicker).toHaveTextContent("Sprint 3");
+        expect(screen.queryByRole("button", { name: "+ New sprint" }))
+            .not.toBeInTheDocument();
+    });
+
+    it("defaults to the first team and lists only teams in the planning team dropdown", async () => {
+        server.use(
+            ...createSprintPlanningHandlers({
+                sprints: [sprintFiveFixture],
+                teams: teamFixtures,
+                capacities: capacityFixtures,
+            })
+        );
+        renderSprintPlanning(<SprintPlanning />);
+
+        await screen.findByRole("region", { name: "Backlog items" });
+        const teamPicker = screen.getByRole("combobox", { name: "Planning team" });
+        await waitFor(() => expect(teamPicker).toHaveTextContent("Platform"));
+
+        fireEvent.click(teamPicker);
+        const teamOptions = within(screen.getByRole("listbox", { name: "Teams" }))
+            .getAllByRole("option")
+            .map((option) => option.textContent);
+
+        expect(teamOptions).toEqual(["Platform", "Integration"]);
+        expect(screen.queryByRole("option", { name: "Select a team" })).toBeNull();
+    });
+
+    it("shows sprint duration choices in a styled dropdown", async () => {
+        renderSprintPlanning(<SprintPlanning />);
+
+        fireEvent.click(await screen.findByRole("button", { name: "+ New sprint" }));
+        const durationPicker = screen.getByRole("combobox", { name: "Duration" });
+        expect(durationPicker).toHaveTextContent("2 weeks");
+
+        fireEvent.click(durationPicker);
+        const durationOptions = within(
+            screen.getByRole("listbox", { name: "Sprint duration" })
+        );
+        expect(durationOptions.getAllByRole("option").map((option) => option.textContent))
+            .toEqual(["1 week", "2 weeks", "3 weeks", "4 weeks", "Custom"]);
+        expect(durationOptions.getByRole("option", { name: "2 weeks" }))
+            .toHaveAttribute("aria-selected", "true");
+
+        fireEvent.click(durationOptions.getByRole("option", { name: "3 weeks" }));
+        expect(durationPicker).toHaveTextContent("3 weeks");
+        expect(durationPicker).toHaveAttribute("aria-expanded", "false");
+
+        fireEvent.click(durationPicker);
+        fireEvent.click(
+            within(screen.getByRole("listbox", { name: "Sprint duration" }))
+                .getByRole("option", { name: "Custom" })
+        );
+        expect(screen.getByRole("spinbutton", { name: "Duration in days" })).toHaveValue(14);
+    });
+
+    it("restores the selected sprint and team after remounting", async () => {
+        server.use(
+            ...createSprintPlanningHandlers({
+                sprints: sprintFixtures,
+                teams: teamFixtures,
+                capacities: capacityFixtures,
+            })
+        );
+        const firstRender = renderSprintPlanning(<SprintPlanning />);
+
+        const sprintPicker = await screen.findByRole("combobox", { name: "Select sprint" });
+        await waitFor(() => expect(sprintPicker).toHaveTextContent("Sprint 3"));
+        fireEvent.click(sprintPicker);
         fireEvent.click(screen.getByRole("option", { name: /Sprint 5/ }));
-        await screen.findByRole("button", { name: /Platform/ });
 
-        const capacity = screen.getByRole("region", { name: "Team capacity" });
-        expect(
-            within(capacity).getByRole("button", { name: /Platform/ })
-        ).toHaveTextContent("0 / 37");
-        expect(
-            within(capacity).getByText("Sample team capacities for planning")
-        ).toBeInTheDocument();
-        fireEvent.click(screen.getByRole("combobox", { name: "Planning team" }));
-        fireEvent.click(screen.getByRole("option", { name: "Select a team" }));
-        const ticketHeading = await within(backlog).findByRole("heading", {
-            name: "Implement login",
-        });
-        const ticketCard = ticketHeading.closest("article");
-        if (!ticketCard) throw new Error("Backlog ticket card was not rendered.");
+        const teamPicker = await screen.findByRole("combobox", { name: "Planning team" });
+        await waitFor(() => expect(teamPicker).toHaveTextContent("Platform"));
+        fireEvent.click(teamPicker);
+        fireEvent.click(screen.getByRole("option", { name: "Integration" }));
+        await waitFor(() => expect(teamPicker).toHaveTextContent("Integration"));
 
-        const storedData = new Map<string, string>();
-        const dataTransfer = {
-            setData: (type: string, value: string) => storedData.set(type, value),
-            getData: (type: string) => storedData.get(type) ?? "",
-            effectAllowed: "move",
-        };
-        fireEvent.dragStart(ticketCard, { dataTransfer });
+        firstRender.unmount();
+        renderSprintPlanning(<SprintPlanning />);
 
-        const sprintTasks = screen.getByRole("region", { name: "Sprint tasks" });
-        const dropTarget = within(sprintTasks).getByText(/Drop a backlog ticket here/);
-        fireEvent.dragEnter(sprintTasks, { dataTransfer });
-        expect(dropTarget).toHaveClass(dropStyles.dropActive);
-        fireEvent.drop(
-            dropTarget,
-            { dataTransfer }
-        );
-
-        expect(await screen.findByRole("alert")).toHaveTextContent(
-            "Select a team before adding a ticket to the sprint."
-        );
-        expect(within(sprintTasks).queryByRole("article")).not.toBeInTheDocument();
-        expect(within(backlog).getByText("Implement login")).toBeInTheDocument();
+        const restoredSprintPicker = await screen.findByRole("combobox", { name: "Select sprint" });
+        await waitFor(() => expect(restoredSprintPicker).toHaveTextContent("Sprint 5"));
+        const restoredTeamPicker = await screen.findByRole("combobox", { name: "Planning team" });
+        await waitFor(() => expect(restoredTeamPicker).toHaveTextContent("Integration"));
     });
 
     it("assigns a dragged ticket to only the selected team", async () => {
@@ -88,7 +139,7 @@ describe("Sprint Planning", () => {
                 ],
             })
         );
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         const backlog = await screen.findByRole("region", { name: "Backlog items" });
         const card = (await within(backlog).findByRole("heading", {
@@ -117,7 +168,7 @@ describe("Sprint Planning", () => {
                 tickets: [...backlogTickets].reverse(),
             })
         );
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         const backlog = await screen.findByRole("region", { name: "Backlog items" });
         await within(backlog).findByRole("heading", { name: "Implement login" });
@@ -135,17 +186,15 @@ describe("Sprint Planning", () => {
                 teams: teamFixtures,
             })
         );
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         const backlog = await screen.findByRole("region", { name: "Backlog items" });
         const sprintTasks = screen.getByRole("region", { name: "Sprint tasks" });
         await within(backlog).findByRole("heading", { name: "Implement login" });
-        fireEvent.click(screen.getByRole("combobox", { name: "Planning team" }));
-        fireEvent.click(screen.getByRole("option", { name: "Select a team" }));
-
         fireEvent.click(await within(backlog).findByRole("button", {
             name: "Add Set up CI pipeline to sprint",
         }));
+        fireEvent.click(screen.getByRole("checkbox", { name: "Platform" }));
         fireEvent.click(screen.getByRole("button", { name: "Add to sprint" }));
         await within(sprintTasks).findByText("Set up CI pipeline");
         fireEvent.click(within(backlog).getByRole("button", {
@@ -188,7 +237,7 @@ describe("Sprint Planning", () => {
                 capacities: capacityFixtures,
             })
         );
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         const backlog = await screen.findByRole("region", { name: "Backlog items" });
         fireEvent.click(
@@ -219,7 +268,7 @@ describe("Sprint Planning", () => {
                 capacities: capacityFixtures,
             })
         );
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         const backlog = await screen.findByRole("region", { name: "Backlog items" });
         fireEvent.click(
@@ -252,7 +301,7 @@ describe("Sprint Planning", () => {
                 teams: teamFixtures,
             })
         );
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         const backlog = await screen.findByRole("region", { name: "Backlog items" });
         fireEvent.click(
@@ -286,7 +335,7 @@ describe("Sprint Planning", () => {
                 capacities: capacityFixtures,
             })
         );
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         fireEvent.click(await screen.findByRole("button", { name: "+ New sprint" }));
         fireEvent.change(screen.getByRole("textbox", { name: /Sprint name/i }), {
@@ -358,7 +407,7 @@ describe("Sprint Planning", () => {
                 }],
             })
         );
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         await waitFor(() => {
             expect(screen.getByRole("combobox", { name: "Select sprint" })).toHaveTextContent("Sprint 5");
@@ -383,7 +432,7 @@ describe("Sprint Planning", () => {
                 }],
             })
         );
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         fireEvent.click(await screen.findByRole("button", { name: "+ New sprint" }));
         expect(screen.getByLabelText(/^Start date/i)).toHaveAttribute("min", today);
@@ -412,7 +461,7 @@ describe("Sprint Planning", () => {
     });
 
     it("clears unsaved create form data after closing and reopening", async () => {
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         fireEvent.click(await screen.findByRole("button", { name: "+ New sprint" }));
         fireEvent.change(screen.getByRole("textbox", { name: /Sprint name/i }), {
@@ -435,7 +484,7 @@ describe("Sprint Planning", () => {
                 HttpResponse.json({ detail: "Sprint creation failed." }, { status: 500 })
             )
         );
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         fireEvent.click(await screen.findByRole("button", { name: "+ New sprint" }));
         fireEvent.change(screen.getByRole("textbox", { name: /Sprint name/i }), {

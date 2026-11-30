@@ -9,7 +9,7 @@ export interface RolePermissions {
 export function getRolePermissions(role: LoginUser["role"]): RolePermissions {
     return {
         canCreateUsers: role === "ENGINEERING_MANAGER",
-        canCreateTickets: role === "ENGINEERING_MANAGER",
+        canCreateTickets: true,
         canReorderTickets: role === "PRODUCT_OWNER",
     };
 }

@@ -86,12 +86,13 @@ export function SprintSummary({
                     aria-labelledby="team-picker-label"
                     aria-haspopup="listbox"
                     aria-expanded={isTeamPickerOpen}
+                    disabled={teams.length === 0}
                     onClick={() => {
                         setIsTeamPickerOpen((open) => !open);
                         setTeamSearch("");
                     }}
                 >
-                    {teams.find((team) => team.id === selectedTeamId)?.name ?? "Select a team"}
+                    {teams.find((team) => team.id === selectedTeamId)?.name ?? "No teams available"}
                     <span className={styles.teamPickerChevron} aria-hidden="true" />
                 </button>
                 {isTeamPickerOpen && (
@@ -106,21 +107,6 @@ export function SprintSummary({
                             autoFocus
                         />
                         <div className={styles.teamOptions} role="listbox" aria-label="Teams">
-                            <button
-                                type="button"
-                                role="option"
-                                aria-selected={selectedTeamId === null}
-                                className={selectedTeamId === null
-                                    ? styles.teamOptionSelected
-                                    : styles.teamOption}
-                                onClick={() => {
-                                    onTeamChange(null);
-                                    setIsTeamPickerOpen(false);
-                                    setTeamSearch("");
-                                }}
-                            >
-                                Select a team
-                            </button>
                             {filteredTeams.map((team) => (
                                 <button
                                     key={team.id}
