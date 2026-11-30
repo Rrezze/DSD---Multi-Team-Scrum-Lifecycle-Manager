@@ -6,6 +6,10 @@ from django.db import models
 # its role and stay active.
 DEFAULT_PO_USERNAME = "po"
 
+# Created by the users.0005_create_default_em migration, so there is always
+# an EM account to log in with. Like the PO, it keeps its username and role.
+DEFAULT_EM_USERNAME = "em"
+
 
 class User(AbstractUser):
 

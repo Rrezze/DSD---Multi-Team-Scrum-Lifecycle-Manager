@@ -8,8 +8,8 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import DEFAULT_PO_USERNAME, Absence, User
-from .serializers import AbsenceSerializer, LoginSerializer, UserSerializer
+from .models import Absence, User
+from .serializers import DEFAULT_ACCOUNTS, AbsenceSerializer, LoginSerializer, UserSerializer
 from django.db import transaction
 from teams.models import TeamMembership
 
@@ -84,8 +84,9 @@ class UserDetailView(generics.RetrieveUpdateDestroyAPIView):
     http_method_names = ["get", "patch", "delete", "head", "options"]
 
     def perform_destroy(self, instance):
-        if instance.username == DEFAULT_PO_USERNAME:
-            raise ValidationError({"detail": "The default Product Owner can't be deleted."})
+        if instance.username in DEFAULT_ACCOUNTS:
+            label = DEFAULT_ACCOUNTS[instance.username][1]
+            raise ValidationError({"detail": f"The default {label} can't be deleted."})
         with transaction.atomic():
             instance.is_active = False
             instance.save(update_fields=["is_active"])
