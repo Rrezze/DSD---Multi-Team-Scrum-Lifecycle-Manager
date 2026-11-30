@@ -82,30 +82,4 @@ export const teamBoardsHandlers = [
         }
     ),
 
-    http.delete(
-        `${API_ENDPOINTS.TICKETS}:ticketId/`,
-        ({ params }) => {
-            const ticketId = Number(params.ticketId);
-            if (!tickets.some((ticket) => ticket.id === ticketId)) {
-                return HttpResponse.json(
-                    { detail: "Ticket not found." },
-                    { status: 404 }
-                );
-            }
-
-            const idsToDelete = new Set([ticketId]);
-            let foundChild = true;
-            while (foundChild) {
-                foundChild = false;
-                tickets.forEach((ticket) => {
-                    if (ticket.parent !== null && idsToDelete.has(ticket.parent)) {
-                        idsToDelete.add(ticket.id);
-                        foundChild = true;
-                    }
-                });
-            }
-            tickets = tickets.filter((ticket) => !idsToDelete.has(ticket.id));
-            return new HttpResponse(null, { status: 204 });
-        }
-    ),
 ];

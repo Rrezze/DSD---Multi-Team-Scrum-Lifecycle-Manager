@@ -21,7 +21,6 @@ interface EditTicketProps {
     sprintId: number;
     onClose: () => void;
     onSave: (ticketId: number, payload: UpdateTeamBoardTicketPayload) => Promise<void>;
-    onDelete: (ticketId: number) => Promise<void>;
 }
 
 const ticketTypes: BoardTicketType[] = ["EPIC", "STORY", "TASK", "BUG"];
@@ -45,7 +44,6 @@ export default function EditTicket({
     sprintId,
     onClose,
     onSave,
-    onDelete,
 }: EditTicketProps) {
     const [type, setType] = useState<BoardTicketType>("STORY");
     const [title, setTitle] = useState("");
@@ -58,7 +56,6 @@ export default function EditTicket({
     const [assigneeToAdd, setAssigneeToAdd] = useState("");
     const [error, setError] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [isDeleting, setIsDeleting] = useState(false);
 
     useEffect(() => {
         if (!ticket) return;
@@ -197,28 +194,6 @@ export default function EditTicket({
             );
         } finally {
             setIsSubmitting(false);
-        }
-    };
-
-    const handleDelete = async () => {
-        if (!ticket || !window.confirm(
-            "Delete this ticket and its child tickets? This action cannot be undone."
-        )) {
-            return;
-        }
-
-        setError("");
-        setIsDeleting(true);
-        try {
-            await onDelete(ticket.id);
-        } catch (deleteError) {
-            setError(
-                deleteError instanceof Error
-                    ? deleteError.message
-                    : "Unable to delete the ticket."
-            );
-        } finally {
-            setIsDeleting(false);
         }
     };
 
@@ -410,20 +385,12 @@ export default function EditTicket({
                         )}
                         {error && <p className={styles.error} role="alert">{error}</p>}
                         <footer className={styles.actions}>
-                            <Button
-                                type="button"
-                                variant="danger"
-                                onClick={() => void handleDelete()}
-                                disabled={isSubmitting || isDeleting}
-                            >
-                                {isDeleting ? "Deleting..." : "Delete Ticket"}
-                            </Button>
                             <div className={styles.actionGroup}>
                                 <Button
                                     type="button"
                                     variant="secondary"
                                     onClick={onClose}
-                                    disabled={isSubmitting || isDeleting}
+                                    disabled={isSubmitting}
                                 >
                                     Cancel
                                 </Button>
@@ -431,7 +398,6 @@ export default function EditTicket({
                                     type="submit"
                                     disabled={
                                         isSubmitting ||
-                                        isDeleting ||
                                         invalidAssignees.length > 0
                                     }
                                 >

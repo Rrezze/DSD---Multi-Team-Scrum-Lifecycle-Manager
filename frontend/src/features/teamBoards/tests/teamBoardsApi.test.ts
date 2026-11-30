@@ -3,7 +3,6 @@ import { http, HttpResponse } from "msw";
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
 import {
-    deleteTeamBoardTicket,
     getTeamBoardTickets,
     updateTeamBoardTicket,
     updateTeamBoardTicketStatus,
@@ -91,19 +90,6 @@ describe("teamBoardsApi", () => {
             teams: [10, 20],
         });
         expect(receivedPayload).not.toHaveProperty("status");
-    });
-
-    it("deletes a ticket", async () => {
-        let receivedMethod = "";
-        server.use(
-            http.delete(API_ENDPOINTS.TICKET_DETAIL(233), ({ request }) => {
-                receivedMethod = request.method;
-                return new HttpResponse(null, { status: 204 });
-            })
-        );
-
-        await expect(deleteTeamBoardTicket(233)).resolves.toBeUndefined();
-        expect(receivedMethod).toBe("DELETE");
     });
 
     it("surfaces API errors when updating ticket status", async () => {

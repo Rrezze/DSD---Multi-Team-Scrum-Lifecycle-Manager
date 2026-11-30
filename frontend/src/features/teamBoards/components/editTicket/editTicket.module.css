@@ -185,7 +185,7 @@
 .actions {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: 12px;
     margin: 0 -28px -28px;
     padding: 16px 28px 20px;
@@ -226,7 +226,6 @@
         padding: 14px 18px 18px;
     }
 
-    .actions > button,
     .actionGroup button {
         width: 100%;
     }

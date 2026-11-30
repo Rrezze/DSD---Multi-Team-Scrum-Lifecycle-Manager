@@ -169,6 +169,13 @@ describe("Team Boards", () => {
     });
 
     it("saves a dragged ticket's status to the API", async () => {
+        let receivedPayload: unknown;
+        server.use(
+            http.patch(API_ENDPOINTS.TICKET_DETAIL(233), async ({ request }) => {
+                receivedPayload = await request.json();
+                return HttpResponse.json({ id: 233, status: "IN_PROGRESS" });
+            })
+        );
         render(<TeamBoards />);
 
         const ticket = await screen.findByRole("button", {
@@ -185,7 +192,42 @@ describe("Team Boards", () => {
                 name: "#233 Fix token refresh error, 3 points",
             })
         ).toBeInTheDocument();
+        expect(await screen.findByText("Ticket #233 moved to In Progress."))
+            .toHaveAttribute("role", "status");
+        expect(receivedPayload).toEqual({ status: "IN_PROGRESS" });
         expect(screen.getByText("0 / 21 pts")).toBeInTheDocument();
+    });
+
+    it("shows progress while a ticket status update is pending", async () => {
+        const updateControl: { finish?: () => void } = {};
+        server.use(
+            http.patch(API_ENDPOINTS.TICKET_DETAIL(233), () =>
+                new Promise((resolve) => {
+                    updateControl.finish = () =>
+                        resolve(HttpResponse.json({ id: 233, status: "IN_PROGRESS" }));
+                })
+            )
+        );
+        render(<TeamBoards />);
+
+        const ticket = await screen.findByRole("button", {
+            name: "#233 Fix token refresh error, 3 points",
+        });
+        const inProgress = screen.getByRole("region", { name: "In Progress" });
+        fireEvent.dragStart(ticket);
+        fireEvent.dragOver(inProgress);
+        fireEvent.drop(inProgress);
+
+        try {
+            await waitFor(() => expect(updateControl.finish).toBeDefined());
+            expect(screen.getByText("Updating ticket status..."))
+                .toHaveAttribute("role", "status");
+        } finally {
+            updateControl.finish?.();
+        }
+
+        expect(await screen.findByText("Ticket #233 moved to In Progress."))
+            .toBeInTheDocument();
     });
 
     it("restores the previous ticket status and reports an error when saving fails", async () => {
@@ -359,32 +401,18 @@ describe("Team Boards", () => {
         expect(absenceRequest).not.toHaveBeenCalled();
     });
 
-    it("confirms ticket deletion and refreshes the board", async () => {
-        const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    it("does not offer ticket deletion in the edit form", async () => {
         render(<TeamBoards />);
 
         fireEvent.click(await screen.findByRole("button", {
             name: "#233 Fix token refresh error, 3 points",
         }));
         fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
-        fireEvent.click(
-            within(screen.getByRole("dialog")).getByRole("button", {
+        expect(
+            within(screen.getByRole("dialog")).queryByRole("button", {
                 name: "Delete Ticket",
             })
-        );
-
-        expect(confirm).toHaveBeenCalledOnce();
-
-        // Wait until the deleted ticket disappears after the board refreshes.
-        await waitFor(() => {
-            expect(
-                screen.queryByRole("button", {
-                    name: "#233 Fix token refresh error, 3 points",
-                })
-            ).not.toBeInTheDocument();
-        });
-
-        confirm.mockRestore();
+        ).not.toBeInTheDocument();
     });
 
     it("displays an API error when tickets cannot be loaded", async () => {

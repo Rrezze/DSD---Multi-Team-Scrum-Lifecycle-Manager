@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
+import Notification from "../../components/notification/notification";
 import { getMemberships, getTeamCapacities, getTeams } from "../teams/teamsApi";
 import type { ApiMembership, ApiTeamCapacity } from "../teams/teamsApi";
 import { getSprints } from "../sprintPlanning/sprintPlanningApi";
@@ -10,7 +11,6 @@ import BoardSummary from "./components/boardSummary/boardSummary";
 import TicketDetails from "./components/ticketDetails/ticketDetails";
 import EditTicket from "./components/editTicket/editTicket";
 import {
-    deleteTeamBoardTicket,
     getTeamBoardTickets,
     updateTeamBoardTicket,
     updateTeamBoardTicketStatus,
@@ -42,7 +42,7 @@ export default function TeamBoards() {
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState("");
     const [statusError, setStatusError] = useState("");
-    const error = loadError || statusError;
+    const [statusSuccess, setStatusSuccess] = useState("");
     const [updatingTicketIds, setUpdatingTicketIds] = useState<Set<number>>(
         () => new Set()
     );
@@ -104,6 +104,7 @@ export default function TeamBoards() {
             setIsLoading(true);
             setLoadError("");
             setStatusError("");
+            setStatusSuccess("");
             setMemberships([]);
             setCapacities([]);
             setTickets([]);
@@ -191,6 +192,7 @@ export default function TeamBoards() {
 
         setUpdatingTicketIds((current) => new Set(current).add(ticketId));
         setStatusError("");
+        setStatusSuccess("");
         setTickets((current) =>
             current.map((item) =>
                 item.id === ticketId ? { ...item, status } : item
@@ -206,6 +208,10 @@ export default function TeamBoards() {
                         : item
                 )
             );
+            const statusLabel = boardColumns.find(
+                (column) => column.status === updatedTicket.status
+            )?.label ?? updatedTicket.status;
+            setStatusSuccess(`Ticket #${ticketId} moved to ${statusLabel}.`);
         } catch (updateError) {
             setTickets((current) =>
                 current.map((item) =>
@@ -219,6 +225,7 @@ export default function TeamBoards() {
                     ? updateError.message
                     : "Failed to update ticket status."
             );
+            setStatusSuccess("");
         } finally {
             setUpdatingTicketIds((current) => {
                 const next = new Set(current);
@@ -252,13 +259,6 @@ export default function TeamBoards() {
         payload: UpdateTeamBoardTicketPayload
     ) => {
         await updateTeamBoardTicket(ticketId, payload);
-        setSelectedTicketId(null);
-        setIsEditingTicket(false);
-        setRefreshKey((current) => current + 1);
-    };
-
-    const handleTicketDelete = async (ticketId: number) => {
-        await deleteTeamBoardTicket(ticketId);
         setSelectedTicketId(null);
         setIsEditingTicket(false);
         setRefreshKey((current) => current + 1);
@@ -306,7 +306,14 @@ export default function TeamBoards() {
                 </div>
             </header>
 
-            {error && <p className={styles.error} role="alert">{error}</p>}
+            {loadError && <p className={styles.error} role="alert">{loadError}</p>}
+            {updatingTicketIds.size > 0 && (
+                <p className={styles.message} role="status">
+                    Updating ticket status...
+                </p>
+            )}
+            {statusSuccess && <Notification type="success" message={statusSuccess} />}
+            {statusError && <Notification type="error" message={statusError} />}
             {isLoading && <p className={styles.message} role="status">Loading team board...</p>}
             {!isLoading && !loadError && apiTeams.length === 0 && (
                 <p className={styles.message} role="status">No active teams are available.</p>
@@ -359,7 +366,6 @@ export default function TeamBoards() {
                 sprintId={selectedSprintId ?? -1}
                 onClose={() => setIsEditingTicket(false)}
                 onSave={handleTicketSave}
-                onDelete={handleTicketDelete}
             />
         </main>
     );

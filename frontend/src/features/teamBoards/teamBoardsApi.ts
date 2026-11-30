@@ -157,12 +157,3 @@ export async function updateTeamBoardTicket(
 
     return data;
 }
-
-export async function deleteTeamBoardTicket(ticketId: number): Promise<void> {
-    const response = await apiClient.request(
-        API_ENDPOINTS.TICKET_DETAIL(ticketId),
-        { method: "DELETE" }
-    );
-    const data = await readResponseData(response);
-    throwForError(data, response);
-}
