@@ -38,7 +38,6 @@ import {
 import {
     createTeamsHandlers,
     resetTeamsApiState,
-    teamsHandlers,
 } from "./teams.handlers";
 
 /* -------------------------------------------------------------------------- */
@@ -130,7 +129,6 @@ describe("Teams", () => {
         });
 
         resetTeamsApiState();
-        server.use(...teamsHandlers);
     });
 
     afterEach(() => {
