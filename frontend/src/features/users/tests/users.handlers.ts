@@ -96,3 +96,5 @@ export function createUsersHandlers() {
         }),
     ];
 }
+
+export const usersHandlers = createUsersHandlers();
