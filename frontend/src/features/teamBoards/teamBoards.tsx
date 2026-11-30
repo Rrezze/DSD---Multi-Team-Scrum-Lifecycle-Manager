@@ -10,7 +10,6 @@ import BoardSummary from "./components/boardSummary/boardSummary";
 import TicketDetails from "./components/ticketDetails/ticketDetails";
 import EditTicket from "./components/editTicket/editTicket";
 import {
-    deleteTeamBoardTicket,
     getTeamBoardTickets,
     updateTeamBoardTicket,
     updateTeamBoardTicketStatus,
@@ -257,13 +256,6 @@ export default function TeamBoards() {
         setRefreshKey((current) => current + 1);
     };
 
-    const handleTicketDelete = async (ticketId: number) => {
-        await deleteTeamBoardTicket(ticketId);
-        setSelectedTicketId(null);
-        setIsEditingTicket(false);
-        setRefreshKey((current) => current + 1);
-    };
-
     return (
         <main className={styles.page}>
             <header className={styles.header}>
@@ -359,7 +351,6 @@ export default function TeamBoards() {
                 sprintId={selectedSprintId ?? -1}
                 onClose={() => setIsEditingTicket(false)}
                 onSave={handleTicketSave}
-                onDelete={handleTicketDelete}
             />
         </main>
     );

@@ -228,6 +228,8 @@ describe("Team Boards", () => {
         render(<TeamBoards />);
 
         const dialog = await openTicketEditor();
+        expect(within(dialog).queryByRole("button", { name: "Delete Ticket" }))
+            .not.toBeInTheDocument();
         fireEvent.change(within(dialog).getByLabelText("Title *"), {
             target: { value: "Fix token refresh handling" },
         });
@@ -363,34 +365,6 @@ describe("Team Boards", () => {
                 .getByRole("option", { name: "Sofia Park" })
         ).toBeInTheDocument();
         expect(absenceRequest).not.toHaveBeenCalled();
-    });
-
-    it("confirms ticket deletion and refreshes the board", async () => {
-        const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-        render(<TeamBoards />);
-
-        fireEvent.click(await screen.findByRole("button", {
-            name: "#233 Fix token refresh error, 3 points",
-        }));
-        fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
-        fireEvent.click(
-            within(screen.getByRole("dialog")).getByRole("button", {
-                name: "Delete Ticket",
-            })
-        );
-
-        expect(confirm).toHaveBeenCalledOnce();
-
-        // Wait until the deleted ticket disappears after the board refreshes.
-        await waitFor(() => {
-            expect(
-                screen.queryByRole("button", {
-                    name: "#233 Fix token refresh error, 3 points",
-                })
-            ).not.toBeInTheDocument();
-        });
-
-        confirm.mockRestore();
     });
 
     it("displays an API error when tickets cannot be loaded", async () => {
