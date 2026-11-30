@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
 import TeamBoards from "../teamBoards";
+import { getTeamBoardTickets } from "../teamBoardsApi";
 import { membershipsFixture, usersFixture } from "./teamBoards.fixtures";
 import {
     resetTeamBoardsApiState,
@@ -186,6 +187,11 @@ describe("Team Boards", () => {
             })
         ).toBeInTheDocument();
         expect(screen.getByText("0 / 21 pts")).toBeInTheDocument();
+        await waitFor(async () => {
+            const updatedTickets = await getTeamBoardTickets(10, 5);
+            expect(updatedTickets.find((item) => item.id === 233)?.status)
+                .toBe("IN_PROGRESS");
+        });
     });
 
     it("restores the previous ticket status and reports an error when saving fails", async () => {
@@ -211,7 +217,7 @@ describe("Team Boards", () => {
             "Unable to update ticket status."
         );
         expect(
-            within(screen.getByRole("region", { name: "To Do" })).getByRole(
+            await within(screen.getByRole("region", { name: "To Do" })).findByRole(
                 "button",
                 { name: "#233 Fix token refresh error, 3 points" }
             )

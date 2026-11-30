@@ -18,7 +18,7 @@ export default function Login() {
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
-        document.title = "Log in | ScrumFlow";
+        document.title = "Log in | Multi-Team Scrum";
     }, []);
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import Button from "../../../../components/button/Button";
 import Modal from "../../../../components/modal/Modal";
@@ -54,6 +54,8 @@ export default function SprintForm({
     const [goal, setGoal] = useState(sprint?.goal ?? "");
     const [error, setError] = useState("");
     const [isSaving, setIsSaving] = useState(false);
+    const [isDurationOpen, setIsDurationOpen] = useState(false);
+    const durationPickerRef = useRef<HTMLDivElement>(null);
 
     const durationDays = duration === "custom" ? customDuration : Number(duration);
     const endDate = startDate && Number.isInteger(durationDays) && durationDays > 0
@@ -61,6 +63,16 @@ export default function SprintForm({
         : "";
     const today = getTodayDateInputValue();
     const isActiveSprint = sprint !== null && getSprintStatus(sprint, today) === "Active";
+
+    useEffect(() => {
+        const handlePointerDown = (event: MouseEvent) => {
+            if (!durationPickerRef.current?.contains(event.target as Node)) {
+                setIsDurationOpen(false);
+            }
+        };
+        document.addEventListener("mousedown", handlePointerDown);
+        return () => document.removeEventListener("mousedown", handlePointerDown);
+    }, []);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -73,6 +85,7 @@ export default function SprintForm({
         setGoal(sprint?.goal ?? "");
         setError("");
         setIsSaving(false);
+        setIsDurationOpen(false);
     }, [isOpen, sprint, sprints]);
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -166,37 +179,76 @@ export default function SprintForm({
                 <div className={styles.dateFields}>
                     <label className={styles.field}>
                         <span>Start date <span className={styles.required}>*</span></span>
-                        <div className={styles.dateInputWrapper}>
-                            <input
-                                type="date"
-                                min={today}
-                                value={startDate}
-                                onChange={(event) => setStartDate(event.target.value)}
-                                disabled={isActiveSprint}
-                                required
-                                aria-label="Start date"
-                            />
-                            {startDate && (
-                                <span className={styles.dateInputDisplay} aria-hidden="true">
-                                    {formatSprintDate(startDate)}
-                                </span>
+                        <input
+                            type="date"
+                            min={today}
+                            value={startDate}
+                            onChange={(event) => setStartDate(event.target.value)}
+                            disabled={isActiveSprint}
+                            required
+                            aria-label="Start date"
+                        />
+                    </label>
+                    <div className={styles.field}>
+                        <label id="duration-picker-label">Duration</label>
+                        <div className={styles.durationPicker} ref={durationPickerRef}>
+                            <button
+                                type="button"
+                                className={styles.durationPickerButton}
+                                role="combobox"
+                                aria-labelledby="duration-picker-label"
+                                aria-haspopup="listbox"
+                                aria-expanded={isDurationOpen}
+                                onClick={() => setIsDurationOpen((open) => !open)}
+                            >
+                                {duration === "custom"
+                                    ? "Custom"
+                                    : `${Number(duration) / 7} ${Number(duration) === 7 ? "week" : "weeks"}`}
+                                <span className={styles.durationPickerChevron} aria-hidden="true" />
+                            </button>
+                            {isDurationOpen && (
+                                <div className={styles.durationPickerMenu}>
+                                    <div
+                                        className={styles.durationOptions}
+                                        role="listbox"
+                                        aria-label="Sprint duration"
+                                    >
+                                        {durationOptions.map((days) => (
+                                            <button
+                                                key={days}
+                                                type="button"
+                                                role="option"
+                                                aria-selected={duration === String(days)}
+                                                className={duration === String(days)
+                                                    ? styles.durationOptionSelected
+                                                    : styles.durationOption}
+                                                onClick={() => {
+                                                    setDuration(String(days));
+                                                    setIsDurationOpen(false);
+                                                }}
+                                            >
+                                                {days / 7} {days === 7 ? "week" : "weeks"}
+                                            </button>
+                                        ))}
+                                        <button
+                                            type="button"
+                                            role="option"
+                                            aria-selected={duration === "custom"}
+                                            className={duration === "custom"
+                                                ? styles.durationOptionSelected
+                                                : styles.durationOption}
+                                            onClick={() => {
+                                                setDuration("custom");
+                                                setIsDurationOpen(false);
+                                            }}
+                                        >
+                                            Custom
+                                        </button>
+                                    </div>
+                                </div>
                             )}
                         </div>
-                    </label>
-                    <label className={styles.field}>
-                        <span>Duration</span>
-                        <select
-                            value={duration}
-                            onChange={(event) => setDuration(event.target.value)}
-                        >
-                            {durationOptions.map((days) => (
-                                <option key={days} value={days}>
-                                    {days / 7} {days === 7 ? "week" : "weeks"}
-                                </option>
-                            ))}
-                            <option value="custom">Custom</option>
-                        </select>
-                    </label>
+                    </div>
                 </div>
 
                 {duration === "custom" && (

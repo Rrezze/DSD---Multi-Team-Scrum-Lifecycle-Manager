@@ -43,7 +43,7 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
     const heading = useRef<HTMLHeadingElement>(null);
 
     useEffect(() => {
-        document.title = "Product Backlog | ScrumFlow";
+        document.title = "Product Backlog | Multi-Team Scrum";
         if (focusHeading) heading.current?.focus();
     }, [focusHeading]);
 
@@ -197,11 +197,9 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
                     </p>
                 </div>
 
-                {permissions.canCreateTickets && (
-                    <Button type="button" onClick={handleCreateTicketModalOpen}>
-                        + Create Ticket
-                    </Button>
-                )}
+                <Button type="button" onClick={handleCreateTicketModalOpen}>
+                    + Create Ticket
+                </Button>
             </div>
 
             {/* Success Notification */}
@@ -346,14 +344,12 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
             ) : null}
 
             {/* Create Ticket */}
-            {permissions.canCreateTickets && (
-                <CreateTicket
-                    isOpen={isCreateTicketModalOpen}
-                    onClose={() => setIsCreateTicketModalOpen(false)}
-                    onSuccess={handleTicketCreated}
-                    tickets={allTickets}
-                />
-            )}
+            <CreateTicket
+                isOpen={isCreateTicketModalOpen}
+                onClose={() => setIsCreateTicketModalOpen(false)}
+                onSuccess={handleTicketCreated}
+                tickets={allTickets}
+            />
 
             {/* View Ticket */}
             <ViewTicket

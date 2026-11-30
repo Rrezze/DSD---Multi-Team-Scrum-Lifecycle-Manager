@@ -18,7 +18,7 @@ interface TeamDetailsProps {
     onDeleteTeam: (team: Team) => void;
     onRemoveMember: (teamId: number, userId: number) => void;
     onAddMembers: (team: Team) => void;
-
+    readOnly?: boolean;
 }
 
 /**
@@ -65,6 +65,7 @@ export default function TeamDetails({
     onDeleteTeam,
     onRemoveMember,
     onAddMembers,
+    readOnly = false,
 }: TeamDetailsProps) {
     // Controls the visibility of the three-dot actions menu.
     const [menuOpen, setMenuOpen] = useState(false);
@@ -72,6 +73,7 @@ export default function TeamDetails({
     // Register the developer drop zone with the drag-and-drop system.
     const { setNodeRef, isOver } = useDroppable({
         id: "team-drop-zone",
+        disabled: readOnly,
     });
 
     if (!team) {
@@ -101,74 +103,74 @@ export default function TeamDetails({
                 </div>
 
                 {/* Three-dot team actions */}
-                <div className={styles.menuContainer}>
-                    <button
-                        type="button"
-                        className={styles.menuButton}
-                        onClick={() => setMenuOpen((open) => !open)}
-                        aria-label="Team actions"
-                        aria-expanded={menuOpen}
-                        aria-haspopup="true"
-                    >
-                        <span aria-hidden="true">•••</span>
-                    </button>
+                {!readOnly && (
+                    <div className={styles.menuContainer}>
+                        <button
+                            type="button"
+                            className={styles.menuButton}
+                            onClick={() => setMenuOpen((open) => !open)}
+                            aria-label="Team actions"
+                            aria-expanded={menuOpen}
+                            aria-haspopup="true"
+                        >
+                            <span aria-hidden="true">•••</span>
+                        </button>
 
-                    {menuOpen && (
-                        <div className={styles.actionMenu}>
-                            {/* Edit team */}
-                            <button
-                                type="button"
-                                className={styles.iconAction}
-                                onClick={() => {
-                                    setMenuOpen(false);
-                                    onEditTeam(team);
-                                }}
-                                aria-label="Edit team"
-                                title="Edit team"
-                            >
-                                <svg
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="1.9"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    aria-hidden="true"
+                        {menuOpen && (
+                            <div className={styles.actionMenu}>
+                                <button
+                                    type="button"
+                                    className={styles.iconAction}
+                                    onClick={() => {
+                                        setMenuOpen(false);
+                                        onEditTeam(team);
+                                    }}
+                                    aria-label="Edit team"
+                                    title="Edit team"
                                 >
-                                    <path d="M12 20h9" />
-                                    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
-                                </svg>
-                            </button>
+                                    <svg
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="1.9"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="M12 20h9" />
+                                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
+                                    </svg>
+                                </button>
 
-                            {/* Delete team */}
-                            <button
-                                type="button"
-                                className={`${styles.iconAction} ${styles.deleteAction}`}
-                                onClick={() => {
-                                    setMenuOpen(false);
-                                    onDeleteTeam(team);
-                                }}
-                                aria-label="Delete team"
-                                title="Delete team"
-                            >
-                                <svg
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="1.9"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    aria-hidden="true"
+                                <button
+                                    type="button"
+                                    className={`${styles.iconAction} ${styles.deleteAction}`}
+                                    onClick={() => {
+                                        setMenuOpen(false);
+                                        onDeleteTeam(team);
+                                    }}
+                                    aria-label="Delete team"
+                                    title="Delete team"
                                 >
-                                    <path d="M3 6h18" />
-                                    <path d="M8 6V4h8v2" />
-                                    <path d="m19 6-1 14H6L5 6" />
-                                    <path d="M10 11v5M14 11v5" />
-                                </svg>
-                            </button>
-                        </div>
-                    )}
-                </div>
+                                    <svg
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="1.9"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="M3 6h18" />
+                                        <path d="M8 6V4h8v2" />
+                                        <path d="m19 6-1 14H6L5 6" />
+                                        <path d="M10 11v5M14 11v5" />
+                                    </svg>
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
 
             {/* Total team capacity */}
@@ -209,14 +211,16 @@ export default function TeamDetails({
                         <h3>Team Members</h3>
                     </div>
 
-                    <button
-                        type="button"
-                        className={styles.addMembersButton}
-                        onClick={() => onAddMembers(team)}
-                        title="Use drag and drop to add developers"
-                    >
-                        + Add Members
-                    </button>
+                    {!readOnly && (
+                        <button
+                            type="button"
+                            className={styles.addMembersButton}
+                            onClick={() => onAddMembers(team)}
+                            title="Use drag and drop to add developers"
+                        >
+                            + Add Members
+                        </button>
+                    )}
                 </div>
 
                 {team.members.length > 0 ? (
@@ -250,17 +254,19 @@ export default function TeamDetails({
                             </span>
 
                             {/* Remove member action */}
-                            <button
-                                type="button"
-                                className={styles.removeMemberButton}
-                                onClick={() =>
-                                    onRemoveMember(team.id, member.user.id)
-                                }
-                                aria-label={`Remove ${member.user.name} from ${team.name}`}
-                                title="Remove member"
-                            >
-                                ×
-                            </button>
+                            {!readOnly && (
+                                <button
+                                    type="button"
+                                    className={styles.removeMemberButton}
+                                    onClick={() =>
+                                        onRemoveMember(team.id, member.user.id)
+                                    }
+                                    aria-label={`Remove ${member.user.name} from ${team.name}`}
+                                    title="Remove member"
+                                >
+                                    ×
+                                </button>
+                            )}
                         </div>
                     ))}
 
@@ -273,22 +279,24 @@ export default function TeamDetails({
             </div>
 
             {/* Developer drop zone */}
-            <div
-                ref={setNodeRef}
-                className={`${styles.dropZone} ${
-                    isOver ? styles.dropZoneActive : ""
-                }`}
-            >
-                <span className={styles.dropIcon} aria-hidden="true">
-                    ↓
-                </span>
+            {!readOnly && (
+                <div
+                    ref={setNodeRef}
+                    className={`${styles.dropZone} ${
+                        isOver ? styles.dropZoneActive : ""
+                    }`}
+                >
+                    <span className={styles.dropIcon} aria-hidden="true">
+                        ↓
+                    </span>
 
-                <span>
-                    {isOver
-                        ? "Release to add developer to team"
-                        : "Drop developers here to add to team"}
-                </span>
-            </div>
+                    <span>
+                        {isOver
+                            ? "Release to add developer to team"
+                            : "Drop developers here to add to team"}
+                    </span>
+                </div>
+            )}
         </section>
     );
 }

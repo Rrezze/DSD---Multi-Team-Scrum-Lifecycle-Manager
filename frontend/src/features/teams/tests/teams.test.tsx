@@ -22,6 +22,8 @@ import { http, HttpResponse } from "msw";
 
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
+import { AuthProvider } from "../../authentication/authContext";
+import { saveSessionUser } from "../../authentication/authenticationSession";
 
 import Teams from "../teams";
 import {
@@ -47,7 +49,7 @@ import {
  * Renders the Teams page and waits for the first team to appear.
  */
 async function renderTeams() {
-    render(<Teams />);
+    render(<Teams />, { wrapper: AuthProvider });
 
     await screen.findByRole("heading", {
         name: teamOne.name,
@@ -119,6 +121,14 @@ async function createTeamThroughUI(name: string) {
 describe("Teams", () => {
     beforeEach(() => {
         server.resetHandlers();
+        sessionStorage.clear();
+        saveSessionUser({
+            username: "teams-manager",
+            first_name: "Team",
+            last_name: "Manager",
+            role: "ENGINEERING_MANAGER",
+        });
+
         resetTeamsApiState();
         server.use(...teamsHandlers);
     });
@@ -172,6 +182,35 @@ describe("Teams", () => {
         expect(
             screen.getByText("Total Team Capacity")
         ).toBeInTheDocument();
+    });
+
+    it("allows developers to view teams without mutation controls", async () => {
+        saveSessionUser({
+            username: "teams-developer",
+            first_name: "Team",
+            last_name: "Developer",
+            role: "DEVELOPER",
+        });
+
+        await renderTeams();
+
+        expect(screen.getByText("View teams and their members.")).toBeVisible();
+        expect(screen.queryByRole("button", { name: /New Team/i })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Team actions" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "+ Add Members" })).toBeNull();
+        expect(
+            screen.queryByRole("button", {
+                name: `Remove ${developerName(developerOne)} from ${teamOne.name}`,
+            })
+        ).toBeNull();
+        expect(screen.getByText(developerName(developerOne))).toBeVisible();
+        expect(screen.getByText(developerName(developerTwo))).toBeVisible();
+        expect(
+            screen.queryByRole("button", {
+                name: `Drag ${developerName(developerTwo)} to assign to a team`,
+            })
+        ).toBeNull();
+        expect(screen.queryByText("Drop developers here to add to team")).toBeNull();
     });
 
     it("displays only active developers", async () => {
@@ -249,7 +288,7 @@ describe("Teams", () => {
 
     it("shows an empty state when the sprint endpoint returns no sprints", async () => {
         server.use(...createTeamsHandlers([]));
-        render(<Teams />);
+        render(<Teams />, { wrapper: AuthProvider });
 
         expect(
             await screen.findByText("No sprints available. Create a sprint to view team members.")
@@ -264,7 +303,7 @@ describe("Teams", () => {
             )
         );
 
-        render(<Teams />);
+        render(<Teams />, { wrapper: AuthProvider });
 
         expect(
             await screen.findByText("No team selected")
@@ -281,7 +320,7 @@ describe("Teams", () => {
             )
         );
 
-        render(<Teams />);
+        render(<Teams />, { wrapper: AuthProvider });
 
         await waitFor(() => {
             expect(
@@ -304,7 +343,7 @@ describe("Teams", () => {
             )
         );
 
-        render(<Teams />);
+        render(<Teams />, { wrapper: AuthProvider });
 
         expect(
             await screen.findByText(

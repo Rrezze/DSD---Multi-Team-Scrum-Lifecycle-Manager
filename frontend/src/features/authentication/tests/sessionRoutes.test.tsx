@@ -20,11 +20,11 @@ describe("Login session routing", () => {
         server.use(http.get(API_ENDPOINTS.TEAMS, () => HttpResponse.json([])));
     });
 
-    it("keeps the shared shell across login and navigation to another protected page", async () => {
+    it("keeps the shared sidebar across login and navigation without a workspace header", async () => {
         openRoute("/teams");
         const username = await screen.findByRole("textbox", { name: "Username" });
-        const header = screen.getByRole("banner", { name: "Workspace" });
         const sidebar = screen.getByRole("complementary");
+        expect(screen.queryByRole("banner", { name: "Workspace" })).toBeNull();
         expect(screen.queryByRole("navigation")).toBeNull();
         expect(screen.queryByText("WORKSPACE")).toBeNull();
         expect(screen.queryByRole("button", { name: "Log out" })).toBeNull();
@@ -32,11 +32,10 @@ describe("Login session routing", () => {
         fireEvent.click(screen.getByRole("button", { name: "Log in" }));
         await screen.findByRole("heading", { name: "Product Backlog" });
         fireEvent.click(screen.getByRole("link", { name: "Teams" }));
-        expect(screen.getByRole("banner", { name: "Workspace" })).toBe(header);
+        expect(screen.queryByRole("banner", { name: "Workspace" })).toBeNull();
+        expect(screen.queryByText("WORKSPACE")).toBeNull();
         expect(screen.getByRole("complementary")).toBe(sidebar);
         expect(sidebar).toContainElement(screen.getByRole("button", { name: "Log out" }));
-        // expect(header).toHaveTextContent("Ana Dev · Developer");
-        expect(header).toHaveTextContent("Multi-Team Scrum Lifecycle Manager");
         expect(within(sidebar).getByText("Ana Dev", { exact: true })).toBeVisible();
         fireEvent.click(screen.getByRole("button", { name: "Log out" }));
         expect(await screen.findByRole("textbox", { name: "Username" })).toBeVisible();
@@ -52,21 +51,25 @@ describe("Login session routing", () => {
     );
 
     it.each([
-        ["PRODUCT_OWNER", false, true],
-        ["ENGINEERING_MANAGER", true, false],
-        ["DEVELOPER", false, false],
-    ] as const)("restores %s controls from a previous session", async (role, create, reorder) => {
+        ["PRODUCT_OWNER", true],
+        ["ENGINEERING_MANAGER", false],
+        ["DEVELOPER", false],
+    ] as const)("restores %s controls from a previous session", async (role, reorder) => {
         sessionStorage.setItem("scrumflow.user", JSON.stringify({ username: "ana", name: "Ana", role }));
         const page = openRoute("/productbacklog");
         await screen.findByText("Implement login");
-        expect(Boolean(screen.queryByRole("button", { name: "+ Create Ticket" }))).toBe(create);
+        const createTicketButton = screen.getByRole("button", { name: "+ Create Ticket" });
+        expect(createTicketButton).toBeVisible();
+        expect(Boolean(screen.queryByRole("link", { name: "Users" }))).toBe(role !== "DEVELOPER");
         expect(Boolean(screen.queryAllByRole("button", { name: /Drag ticket/ }).length)).toBe(reorder);
+        fireEvent.click(createTicketButton);
+        expect(await screen.findByRole("dialog")).toBeVisible();
         const session = JSON.parse(sessionStorage.getItem("scrumflow.user")!);
-        expect(session.permissions).toEqual({ canCreateUsers: role === "ENGINEERING_MANAGER", canCreateTickets: create, canReorderTickets: reorder });
+        expect(session.permissions).toEqual({ canCreateUsers: role === "ENGINEERING_MANAGER", canCreateTickets: true, canReorderTickets: reorder });
         page.unmount();
         openRoute("/productbacklog");
         await screen.findByText("Implement login");
-        expect(Boolean(screen.queryByRole("button", { name: "+ Create Ticket" }))).toBe(create);
+        expect(screen.getByRole("button", { name: "+ Create Ticket" })).toBeVisible();
         expect(Boolean(screen.queryAllByRole("button", { name: /Drag ticket/ }).length)).toBe(reorder);
     });
 
@@ -75,8 +78,7 @@ describe("Login session routing", () => {
         const page = openRoute("/login");
         const sidebar = screen.getByRole("complementary");
         expect(await within(sidebar).findByText("Ana Dev", { exact: true })).toBeVisible();
-        // expect(await screen.findByText("Ana Dev · Developer")).toBeVisible();
-        expect(screen.getAllByRole("banner")).toHaveLength(1);
+        expect(screen.queryByRole("banner", { name: "Workspace" })).toBeNull();
         expect(screen.getByRole("heading", { name: "Product Backlog" })).toBeVisible();
         fireEvent.click(screen.getByRole("button", { name: "Log out" }));
         expect(await screen.findByRole("heading", { name: "Log in" })).toBeVisible();

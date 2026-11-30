@@ -31,7 +31,7 @@
 .panelHeading p {
     margin: 4px 0 0;
     color: var(--color-text-muted);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .countBadge {
@@ -70,7 +70,7 @@
     background: transparent;
     color: var(--color-text-primary);
     font: inherit;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .searchBox:focus-within {
@@ -122,7 +122,7 @@
     flex-direction: column;
     gap: 4px;
     color: var(--color-text-secondary);
-    font-size: 10px;
+    font-size: 11px;
 }
 
 .teamSearchBox input {
@@ -148,13 +148,13 @@
     align-items: center;
     gap: 6px;
     color: var(--color-text-secondary);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .noTeams {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .teamPickerActions {
@@ -171,7 +171,7 @@
     color: var(--color-text-secondary);
     cursor: pointer;
     font: inherit;
-    font-size: 10px;
+    font-size: 11px;
 }
 
 .teamPickerActions button:last-child {
@@ -191,5 +191,5 @@
     align-self: center;
     margin-right: auto;
     color: var(--color-danger);
-    font-size: 10px;
+    font-size: 11px;
 }

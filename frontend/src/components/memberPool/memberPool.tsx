@@ -17,6 +17,7 @@ interface MemberPoolProps {
     users: User[];
     title?: string;
     onSelectMember?: (user: User) => void;
+    readOnly?: boolean;
 }
 
 /**
@@ -28,9 +29,11 @@ interface MemberPoolProps {
 function DraggableDeveloper({
     user,
     onSelectMember,
+    readOnly,
 }: {
     user: User;
     onSelectMember?: (user: User) => void;
+    readOnly: boolean;
 }) {
     const {
         attributes,
@@ -40,6 +43,7 @@ function DraggableDeveloper({
         isDragging,
     } = useDraggable({
         id: `developer-${user.id}`,
+        disabled: readOnly,
         data: {
             user,
         },
@@ -51,7 +55,7 @@ function DraggableDeveloper({
             ? `translate3d(${transform.x}px, ${transform.y}px, 0)`
             : undefined,
         opacity: isDragging ? 0 : 1,
-        cursor: isDragging ? "grabbing" : "grab",
+        cursor: readOnly ? "default" : isDragging ? "grabbing" : "grab",
     };
 
     return (
@@ -59,12 +63,14 @@ function DraggableDeveloper({
             ref={setNodeRef}
             className={styles.memberCard}
             style={dragStyle}
-            {...attributes}
-            {...listeners}
-            role="button"
-            tabIndex={0}
-            onClick={() => onSelectMember?.(user)}
-            aria-label={`Drag ${user.name} to assign to a team`}
+            {...(!readOnly ? attributes : {})}
+            {...(!readOnly ? listeners : {})}
+            role={readOnly ? undefined : "button"}
+            tabIndex={readOnly ? undefined : 0}
+            onClick={() => {
+                if (!readOnly) onSelectMember?.(user);
+            }}
+            aria-label={readOnly ? user.name : `Drag ${user.name} to assign to a team`}
         >
             <div className={styles.avatar}>
                 {user.name
@@ -92,6 +98,7 @@ export default function MemberPool({
     users,
     title = "Available Developers",
     onSelectMember,
+    readOnly = false,
 }: MemberPoolProps) {
     // Stores the search text entered by the user.
     const [searchTerm, setSearchTerm] = useState("");
@@ -157,6 +164,7 @@ export default function MemberPool({
                             key={user.id}
                             user={user}
                             onSelectMember={onSelectMember}
+                            readOnly={readOnly}
                         />
                     ))
                 ) : (
