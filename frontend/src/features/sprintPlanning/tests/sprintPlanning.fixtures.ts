@@ -44,12 +44,10 @@ export const capacityFixtures: ApiTeamCapacity[] = [
         team: 1,
         team_name: "Platform",
         capacity_points: 30,
-        members: [],
     },
     {
         team: 2,
         team_name: "Integration",
         capacity_points: 25,
-        members: [],
     },
 ];

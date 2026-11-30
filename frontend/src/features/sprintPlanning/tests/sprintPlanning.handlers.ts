@@ -1,6 +1,8 @@
 import { http, HttpResponse } from "msw";
 
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
+import { backlogTickets } from "../../productBacklog/tests/productBacklog.fixtures";
+import type { BacklogTicket } from "../../productBacklog/productBacklogTypes";
 import type { ApiTeam, ApiTeamCapacity } from "../../teams/teamsApi";
 import type { ApiSprint, SprintPayload } from "../sprintPlanningTypes";
 import { sprintFixtures } from "./sprintPlanning.fixtures";
@@ -9,14 +11,17 @@ interface SprintPlanningHandlerOptions {
     sprints?: ApiSprint[];
     teams?: ApiTeam[];
     capacities?: ApiTeamCapacity[];
+    tickets?: BacklogTicket[];
 }
 
 export function createSprintPlanningHandlers({
     sprints: initialSprints = sprintFixtures,
     teams = [],
     capacities = [],
+    tickets: initialTickets = backlogTickets,
 }: SprintPlanningHandlerOptions = {}) {
     let sprints = initialSprints.map((sprint) => ({ ...sprint }));
+    let tickets = initialTickets.map((ticket) => ({ ...ticket }));
 
     return [
         http.get(API_ENDPOINTS.SPRINTS, () => HttpResponse.json(sprints)),
@@ -48,7 +53,35 @@ export function createSprintPlanningHandlers({
             }
 
             sprints = sprints.filter((sprint) => sprint.id !== sprintId);
+            tickets = tickets.map((ticket) =>
+                ticket.sprint === sprintId ? { ...ticket, sprint: null } : ticket
+            );
             return new HttpResponse(null, { status: 204 });
+        }),
+        http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+            const sprintId = new URL(request.url).searchParams.get("sprint");
+            return HttpResponse.json(sprintId === null
+                ? tickets.filter((ticket) => ticket.sprint === null)
+                : tickets.filter((ticket) => ticket.sprint === Number(sprintId)));
+        }),
+        http.patch("/api/tickets/:ticketId/", async ({ params, request }) => {
+            const ticketId = Number(params.ticketId);
+            const ticket = tickets.find((item) => item.id === ticketId);
+            if (!ticket) {
+                return HttpResponse.json({ detail: "Ticket not found." }, { status: 404 });
+            }
+
+            const payload = await request.json() as {
+                sprint?: number | null;
+                teams?: number[];
+            };
+            const updatedTicket: BacklogTicket = {
+                ...ticket,
+                sprint: payload.sprint === undefined ? ticket.sprint : payload.sprint,
+                teams: payload.teams === undefined ? ticket.teams : payload.teams,
+            };
+            tickets = tickets.map((item) => item.id === ticketId ? updatedTicket : item);
+            return HttpResponse.json(updatedTicket);
         }),
         http.get(API_ENDPOINTS.TEAMS, () => HttpResponse.json(teams)),
         http.get(`${API_ENDPOINTS.TEAMS}capacity/`, () =>

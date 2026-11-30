@@ -1,0 +1,69 @@
+import type { BoardTicket } from "../../teamBoardsTypes";
+import styles from "./boardTicket.module.css";
+
+interface BoardTicketProps {
+    ticket: BoardTicket;
+    onSelect: (ticket: BoardTicket) => void;
+    onDragStart: (ticketId: number) => void;
+}
+
+export default function BoardTicketCard({
+    ticket,
+    onSelect,
+    onDragStart,
+}: BoardTicketProps) {
+    const initials = (ticket.assigneeNames[0] ?? "Unassigned")
+        .split(/\s+/)
+        .map((part) => part[0])
+        .join("");
+
+    return (
+        <button
+            type="button"
+            className={styles.card}
+            draggable
+            onClick={() => onSelect(ticket)}
+            onDragStart={() => onDragStart(ticket.id)}
+            aria-label={`#${ticket.id} ${ticket.title}, ${
+                ticket.estimatePoints === null
+                    ? "not estimated"
+                    : `${ticket.estimatePoints} points`
+            }`}
+        >
+            <span className={styles.cardTop}>
+                <span className={`${styles.typeBadge} ${styles[ticket.type.toLowerCase()]}`}>
+                    {ticket.type}
+                </span>
+                <span className={styles.ticketId}>#{ticket.id}</span>
+                {ticket.teamNames.length > 1 && (
+                    <span
+                        className={styles.sharedIcon}
+                        aria-label="Shared with multiple teams"
+                        title={`Shared with ${ticket.teamNames.join(" and ")}`}
+                    >
+                        ✳
+                    </span>
+                )}
+                <span className={styles.dragIcon} aria-hidden="true">
+                    ⠿
+                </span>
+            </span>
+
+            <span className={styles.title}>{ticket.title}</span>
+
+            <span className={styles.cardFooter}>
+                <span className={styles.assignee}>
+                    <span className={styles.avatar} aria-hidden="true">
+                        {initials}
+                    </span>
+                    <span>{ticket.assignee}</span>
+                </span>
+                <strong className={styles.points}>
+                    {ticket.estimatePoints === null
+                        ? "Not estimated"
+                        : `${ticket.estimatePoints} pts`}
+                </strong>
+            </span>
+        </button>
+    );
+}

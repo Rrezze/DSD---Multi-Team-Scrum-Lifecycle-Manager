@@ -3,7 +3,7 @@
  * Teams Overview Page
 
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DndContext, DragOverlay, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 
 import TeamList from "./components/teamList/teamList";
@@ -14,6 +14,7 @@ import AddMembers from "./components/addMembers/addMembers";
 
 import MemberPool from "../../components/memberPool/memberPool";
 import Notification from "../../components/notification/notification";
+import Button from "../../components/button/Button";
 
 import {
     getTeams,
@@ -25,7 +26,11 @@ import {
     updateTeam,
     deleteTeam,
 } from "./teamsApi";
-import type { ApiTeam, Team } from "./teamsTypes";
+import type { ApiMembership } from "./teamsApi";
+import type { ApiTeam, Team, TeamMember } from "./teamsTypes";
+import { getSprints } from "../sprintPlanning/sprintPlanningApi";
+import type { ApiSprint } from "../sprintPlanning/sprintPlanningTypes";
+import { formatSprintDate } from "../sprintPlanning/sprintPlanningUtils";
 
 import type { User } from "../../types/userTypes";
 
@@ -33,16 +38,13 @@ import { getUsers } from "../users/usersApi";
 import { UserRole, type ApiUser } from "../users/usersTypes";
 
 import styles from "./teams.module.css";
-// Temporary fixed sprint ID created by the backend migration.
-// We can make this dynamic when sprint selection is implemented.
-const SPRINT_ID = 1;
 const MAX_TEAMS = 10;
 type NotificationType = "success" | "error" | "warning" | "info";
 
-    interface TeamsNotification {
-        type: NotificationType;
-        message: string;
-    }
+interface TeamsNotification {
+    type: NotificationType;
+    message: string;
+}
 
 /**
  * Converts the backend team response into the structure
@@ -73,9 +75,28 @@ function mapApiUserToUser(apiUser: ApiUser): User {
     };
 }
 
+function mapMembershipsToTeamMembers(
+    memberships: ApiMembership[],
+    users: User[]
+): TeamMember[] {
+    const usersById = new Map(users.map((user) => [user.id, user]));
+
+    return memberships.flatMap((membership) => {
+        const user = usersById.get(membership.user);
+        return user ? [{ user }] : [];
+    });
+}
+
 export default function Teams() {
     // Stores teams retrieved from the backend.
     const [teams, setTeams] = useState<Team[]>([]);
+    const [sprints, setSprints] = useState<ApiSprint[]>([]);
+    const [selectedSprintId, setSelectedSprintId] = useState<number | null>(null);
+    const [isSprintsLoading, setIsSprintsLoading] = useState(true);
+    const [isSprintListLoaded, setIsSprintListLoaded] = useState(false);
+    const [isSprintPickerOpen, setIsSprintPickerOpen] = useState(false);
+    const [sprintSearch, setSprintSearch] = useState("");
+    const sprintPickerRef = useRef<HTMLDivElement>(null);
 
     // Tracks whether the initial team request is still running.
     const [isLoading, setIsLoading] = useState(true);
@@ -100,105 +121,127 @@ export default function Teams() {
     const [notification, setNotification] =
         useState<TeamsNotification | null>(null);
 
-        /**
-         * Loads active teams when the Teams page is mounted.
-         *
-         * The cancelled flag prevents state updates if the component
-         * unmounts before the API request finishes.
-         */
+    useEffect(() => {
+        const handlePointerDown = (event: MouseEvent) => {
+            if (!sprintPickerRef.current?.contains(event.target as Node)) {
+                setIsSprintPickerOpen(false);
+            }
+        };
+        document.addEventListener("mousedown", handlePointerDown);
+        return () => document.removeEventListener("mousedown", handlePointerDown);
+    }, []);
 
-        useEffect(() => {
-            let cancelled = false;
+    useEffect(() => {
+        let cancelled = false;
 
-            async function loadTeamsPage() {
-                try {
-                    setIsLoading(true);
+        async function loadTeamsPage() {
+            try {
+                const [apiTeams, apiUsers, loadedSprints] = await Promise.all([
+                    getTeams(),
+                    getUsers({ role: UserRole.DEVELOPER }),
+                    getSprints(),
+                ]);
+                if (cancelled) return;
 
-                    // Fetch teams, developers, memberships and capacity together.
-                    const [
-                        apiTeams,
-                        apiUsers,
-                        apiMemberships,
-                        apiCapacities,
-                    ] = await Promise.all([
-                        getTeams(),
-                        getUsers({ role: UserRole.DEVELOPER }),
-                        getMemberships(undefined, SPRINT_ID),
-                        getTeamCapacities(SPRINT_ID),
-                    ]);
+                const mappedUsers = apiUsers
+                    .filter((user) => user.is_active)
+                    .map(mapApiUserToUser);
+                const mappedTeams = apiTeams.map(mapApiTeamToTeam);
 
-                    if (cancelled) return;
-
-                    // Convert active backend developers into frontend User objects.
-                    const mappedUsers = apiUsers
-                        .filter((user) => user.is_active)
-                        .map(mapApiUserToUser);
-
-                    // Create a lookup so memberships can be matched to developers.
-                    const usersById = new Map(
-                        mappedUsers.map((user) => [user.id, user])
-                    );
-
-                    // Convert backend teams and attach their sprint-specific members
-                    // and calculated capacity.
-                    const mappedTeams = apiTeams.map((apiTeam) => {
-                        const teamMemberships = apiMemberships.filter(
-                            (membership) => membership.team === apiTeam.id
-                        );
-
-                        const teamMembers = teamMemberships.flatMap((membership) => {
-                            const user = usersById.get(membership.user);
-
-                            // Ignore memberships whose developer is not available.
-                            return user
-                                ? [{
-                                    user,
-                                    capacityPoints: membership.capacity_points,
-                                }]
-                                : [];
-                        });
-
-
-                        const teamCapacity = apiCapacities.find(
-                            (capacity) => capacity.team === apiTeam.id
-                        );
-                        return {
-                            ...mapApiTeamToTeam(apiTeam),
-                            members: teamMembers,
-                            memberCount: teamMembers.length,
-                            capacityPoints: teamCapacity?.capacity_points,
-                        };
-                    });
-
-                    setTeams(mappedTeams);
-                    setUsers(mappedUsers);
-
-                    // Select the first team automatically.
-                    setSelectedTeamId(mappedTeams[0]?.id ?? null);
-
-                } catch (error) {
-                    if (cancelled) return;
-
-                    setNotification({
-                        type: "error",
-                        message:
-                            error instanceof Error
-                                ? error.message
-                                : "Failed to load Teams data.",
-                    });
-                } finally {
-                    if (!cancelled) {
-                        setIsLoading(false);
-                    }
+                setTeams(mappedTeams);
+                setUsers(mappedUsers);
+                setSprints(loadedSprints);
+                setSelectedSprintId(loadedSprints[0]?.id ?? null);
+                setSelectedTeamId(mappedTeams[0]?.id ?? null);
+            } catch (error) {
+                if (cancelled) return;
+                setNotification({
+                    type: "error",
+                    message: error instanceof Error
+                        ? error.message
+                        : "Failed to load Teams data.",
+                });
+            } finally {
+                if (!cancelled) {
+                    setIsSprintsLoading(false);
+                    setIsSprintListLoaded(true);
                 }
             }
+        }
 
-            loadTeamsPage();
+        void loadTeamsPage();
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
-            return () => {
-                cancelled = true;
-            };
-        }, []);
+    useEffect(() => {
+        if (!isSprintListLoaded) return;
+
+        let cancelled = false;
+
+        async function loadSprintMemberships() {
+            setIsLoading(true);
+            setTeams((currentTeams) => currentTeams.map((team) => ({
+                ...team,
+                members: [],
+                memberCount: 0,
+                capacityPoints: undefined,
+            })));
+            try {
+                if (selectedSprintId === null) {
+                    return;
+                }
+
+                const [apiMemberships, apiCapacities] = await Promise.all([
+                    getMemberships(undefined, selectedSprintId),
+                    getTeamCapacities(selectedSprintId),
+                ]);
+                if (cancelled) return;
+
+                setTeams((currentTeams) => currentTeams.map((team) => {
+                    const teamMemberships = apiMemberships.filter(
+                        (membership) => membership.team === team.id
+                    );
+                    const teamMembers = mapMembershipsToTeamMembers(
+                        teamMemberships,
+                        users
+                    );
+                    const teamCapacity = apiCapacities.find(
+                        (capacity) => capacity.team === team.id
+                    );
+                    return {
+                        ...team,
+                        members: teamMembers,
+                        memberCount: teamMembers.length,
+                        capacityPoints: teamCapacity?.capacity_points,
+                    };
+                }));
+            } catch (error) {
+                if (cancelled) return;
+                setNotification({
+                    type: "error",
+                    message: error instanceof Error
+                        ? error.message
+                        : "Failed to load team members for this sprint.",
+                });
+            } finally {
+                if (!cancelled) setIsLoading(false);
+            }
+        }
+
+        void loadSprintMemberships();
+        return () => {
+            cancelled = true;
+        };
+    }, [isSprintListLoaded, selectedSprintId, users]);
+
+    const filteredSprints = sprints.filter((sprint) =>
+        sprint.name.toLowerCase().includes(sprintSearch.trim().toLowerCase())
+    );
+    const selectedSprint = sprints.find(
+        (sprint) => sprint.id === selectedSprintId
+    ) ?? null;
 
 
     // Find the currently selected team.
@@ -239,6 +282,9 @@ const handleSaveTeam = async (
     updatedTeam: Team,
     newUsers: User[]
 ) => {
+    const sprintId = selectedSprintId;
+    if (sprintId === null) throw new Error("Select a sprint before updating team members.");
+
     try {
         // Update the team's name and description in the backend.
         await updateTeam(updatedTeam.id, {
@@ -249,7 +295,7 @@ const handleSaveTeam = async (
         // Find the team's existing memberships for this sprint.
         const existingMemberships = await getMemberships(
             undefined,
-            SPRINT_ID
+            sprintId
         );
 
         const teamMemberships = existingMemberships.filter(
@@ -286,33 +332,25 @@ const handleSaveTeam = async (
                 createMembership({
                     user: user.id,
                     team: updatedTeam.id,
-                    sprint: SPRINT_ID,
+                    sprint: sprintId,
                 })
             )
         );
 
         // Fetch the latest memberships and capacity.
         const [apiMemberships, apiCapacities] = await Promise.all([
-            getMemberships(undefined, SPRINT_ID),
-            getTeamCapacities(SPRINT_ID),
+            getMemberships(undefined, sprintId),
+            getTeamCapacities(sprintId),
         ]);
 
         const updatedMemberships = apiMemberships.filter(
             (membership) => membership.team === updatedTeam.id
         );
 
-        const updatedMembers = updatedMemberships.flatMap((membership) => {
-            const user = users.find(
-                (existingUser) => existingUser.id === membership.user
-            );
-
-            return user
-                ? [{
-                    user,
-                    capacityPoints: membership.capacity_points,
-                }]
-                : [];
-        });
+        const updatedMembers = mapMembershipsToTeamMembers(
+            updatedMemberships,
+            users
+        );
 
         const teamCapacity = apiCapacities.find(
             (capacity) => capacity.team === updatedTeam.id
@@ -400,9 +438,12 @@ const handleDeleteTeam = async (team: Team) => {
  * membership record from the backend.
  */
 const handleRemoveMember = async (teamId: number, userId: number) => {
+    const sprintId = selectedSprintId;
+    if (sprintId === null) return;
+
     try {
         // Find the actual membership record for this team, user and sprint.
-        const memberships = await getMemberships(undefined, SPRINT_ID);
+        const memberships = await getMemberships(undefined, sprintId);
 
         const membership = memberships.find(
             (item) => item.team === teamId && item.user === userId
@@ -421,8 +462,8 @@ const handleRemoveMember = async (teamId: number, userId: number) => {
 
         // Retrieve updated memberships and team capacities.
         const [updatedMemberships, updatedCapacities] = await Promise.all([
-            getMemberships(undefined, SPRINT_ID),
-            getTeamCapacities(SPRINT_ID),
+            getMemberships(undefined, sprintId),
+            getTeamCapacities(sprintId),
         ]);
 
         // Rebuild the selected team's members from backend data.
@@ -430,18 +471,10 @@ const handleRemoveMember = async (teamId: number, userId: number) => {
             (item) => item.team === teamId
         );
 
-        const teamMembers = teamMemberships.flatMap((item) => {
-            const user = users.find(
-                (existingUser) => existingUser.id === item.user
-            );
-
-            return user
-                ? [{
-                    user,
-                    capacityPoints: item.capacity_points,
-                }]
-                : [];
-        });
+        const teamMembers = mapMembershipsToTeamMembers(
+            teamMemberships,
+            users
+        );
 
         const teamCapacity = updatedCapacities.find(
             (capacity) => capacity.team === teamId
@@ -491,9 +524,10 @@ const handleRemoveMember = async (teamId: number, userId: number) => {
 // Assign a dragged developer to the selected team and save the membership.
 const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event;
+    const sprintId = selectedSprintId;
 
     // Continue only when the developer is dropped in the team drop zone.
-    if (!over || over.id !== "team-drop-zone") return;
+    if (sprintId === null || !over || over.id !== "team-drop-zone") return;
 
     const draggedUser = active.data.current?.user as User | undefined;
 
@@ -511,13 +545,13 @@ const handleDragEnd = async (event: DragEndEvent) => {
         await createMembership({
             user: draggedUser.id,
             team: selectedTeam.id,
-            sprint: SPRINT_ID,
+            sprint: sprintId,
         });
 
         // Fetch the latest membership and capacity information.
         const [apiMemberships, apiCapacities] = await Promise.all([
-            getMemberships(undefined, SPRINT_ID),
-            getTeamCapacities(SPRINT_ID),
+            getMemberships(undefined, sprintId),
+            getTeamCapacities(sprintId),
         ]);
 
         // Find all members belonging to the selected team.
@@ -526,18 +560,10 @@ const handleDragEnd = async (event: DragEndEvent) => {
         );
 
         // Match each membership with its frontend user.
-        const teamMembers = teamMemberships.flatMap((membership) => {
-            const user = users.find(
-                (existingUser) => existingUser.id === membership.user
-            );
-
-            return user
-                ? [{
-                    user,
-                    capacityPoints: membership.capacity_points,
-                }]
-                : [];
-        });
+        const teamMembers = mapMembershipsToTeamMembers(
+            teamMemberships,
+            users
+        );
 
         // Get the newly calculated total team capacity.
         const teamCapacity = apiCapacities.find(
@@ -580,6 +606,9 @@ const handleCreateTeam = async (teamData: {
     description: string;
     members: User[];
 }) => {
+    const sprintId = selectedSprintId;
+    if (sprintId === null) throw new Error("Select a sprint before creating a team.");
+
     // Prevent creating more than the allowed number of active teams.
     if (teams.length >= MAX_TEAMS) {
         throw new Error(
@@ -600,15 +629,15 @@ const handleCreateTeam = async (teamData: {
             createMembership({
                 user: member.id,
                 team: createdApiTeam.id,
-                sprint: SPRINT_ID,
+                sprint: sprintId,
             })
         )
     );
 
     // Retrieve the saved memberships and updated team capacity.
     const [apiMemberships, apiCapacities] = await Promise.all([
-        getMemberships(undefined, SPRINT_ID),
-        getTeamCapacities(SPRINT_ID),
+        getMemberships(undefined, sprintId),
+        getTeamCapacities(sprintId),
     ]);
 
     // Match the selected developers with their saved memberships.
@@ -616,18 +645,10 @@ const handleCreateTeam = async (teamData: {
         (membership) => membership.team === createdApiTeam.id
     );
 
-    const teamMembers = teamMemberships.flatMap((membership) => {
-        const user = teamData.members.find(
-            (member) => member.id === membership.user
-        );
-
-        return user
-            ? [{
-                user,
-                capacityPoints: membership.capacity_points,
-            }]
-            : [];
-    });
+    const teamMembers = mapMembershipsToTeamMembers(
+        teamMemberships,
+        teamData.members
+    );
 
     const teamCapacity = apiCapacities.find(
         (capacity) => capacity.team === createdApiTeam.id
@@ -667,6 +688,8 @@ const handleCreateTeam = async (teamData: {
 
 const handleAddMembersToTeam = async (addedMembers: User[]) => {
     if (!addingMembersTeam) return;
+    const sprintId = selectedSprintId;
+    if (sprintId === null) return;
 
     try {
         // Save each selected developer as a membership in the backend.
@@ -675,15 +698,15 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                 createMembership({
                     user: user.id,
                     team: addingMembersTeam.id,
-                    sprint: SPRINT_ID,
+                    sprint: sprintId,
                 })
             )
         );
 
         // Fetch the latest memberships and calculated capacities.
         const [apiMemberships, apiCapacities] = await Promise.all([
-            getMemberships(undefined, SPRINT_ID),
-            getTeamCapacities(SPRINT_ID),
+            getMemberships(undefined, sprintId),
+            getTeamCapacities(sprintId),
         ]);
 
         // Find all memberships belonging to the selected team.
@@ -692,18 +715,10 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
         );
 
         // Map backend memberships to frontend team members.
-        const teamMembers = teamMemberships.flatMap((membership) => {
-            const user = users.find(
-                (existingUser) => existingUser.id === membership.user
-            );
-
-            return user
-                ? [{
-                    user,
-                    capacityPoints: membership.capacity_points,
-                }]
-                : [];
-        });
+        const teamMembers = mapMembershipsToTeamMembers(
+            teamMemberships,
+            users
+        );
 
         // Retrieve the updated total team capacity.
         const teamCapacity = apiCapacities.find(
@@ -760,29 +775,90 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                 </div>
 
                 <div className={styles.pageActions}>
-                    <label htmlFor="sprint-select">Sprint</label>
-
-                    <select
-                        id="sprint-select"
-                        defaultValue="sprint-5"
-                        disabled
-                    >
-                        <option value="sprint-5">Sprint 5</option>
-                    </select>
-
-                    <button
+                    <Button
                         type="button"
-                        className={styles.newTeamButton}
                         onClick={() => setIsCreateTeamOpen(true)}
-                        disabled={teams.length >= MAX_TEAMS}
+                        disabled={
+                            teams.length >= MAX_TEAMS
+                            || selectedSprintId === null
+                            || isLoading
+                            || isSprintsLoading
+                        }
                         title={
                             teams.length >= MAX_TEAMS
                                 ? `Maximum of ${MAX_TEAMS} teams reached`
-                                : "Create a new team"
+                                : selectedSprintId === null
+                                    ? "Select a sprint to create a team"
+                                    : "Create a new team"
                         }
                     >
                         + New Team
-                    </button>
+                    </Button>
+                    <div className={styles.sprintPicker} ref={sprintPickerRef}>
+                        <button
+                            type="button"
+                            id="sprint-select"
+                            className={styles.sprintPickerButton}
+                            role="combobox"
+                            aria-label="Select sprint"
+                            aria-haspopup="listbox"
+                            aria-expanded={isSprintPickerOpen}
+                            disabled={isSprintsLoading || sprints.length === 0}
+                            onClick={() => {
+                                setIsSprintPickerOpen((open) => !open);
+                                setSprintSearch("");
+                            }}
+                        >
+                            {selectedSprint?.name
+                                ?? (isSprintsLoading ? "Loading..." : "No sprints available")}
+                            <span className={styles.sprintPickerChevron} aria-hidden="true" />
+                        </button>
+                        {isSprintPickerOpen && (
+                            <div className={styles.sprintPickerMenu}>
+                                <input
+                                    type="search"
+                                    className={styles.sprintSearch}
+                                    placeholder="Search sprints..."
+                                    aria-label="Search sprints"
+                                    value={sprintSearch}
+                                    onChange={(event) => setSprintSearch(event.target.value)}
+                                    autoFocus
+                                />
+                                <div className={styles.sprintOptions} role="listbox" aria-label="Sprints">
+                                    {filteredSprints.map((sprint) => (
+                                        <button
+                                            key={sprint.id}
+                                            type="button"
+                                            role="option"
+                                            aria-selected={sprint.id === selectedSprintId}
+                                            className={sprint.id === selectedSprintId
+                                                ? styles.sprintOptionSelected
+                                                : styles.sprintOption}
+                                            onClick={() => {
+                                                setSelectedSprintId(sprint.id);
+                                                setIsSprintPickerOpen(false);
+                                                setSprintSearch("");
+                                                setNotification(null);
+                                                setIsCreateTeamOpen(false);
+                                                setEditingTeam(null);
+                                                setAddingMembersTeam(null);
+                                                setActiveUser(null);
+                                            }}
+                                        >
+                                            {sprint.name}
+                                            <span className={styles.sprintOptionDates}>
+                                                {formatSprintDate(sprint.start_date)} –{" "}
+                                                {formatSprintDate(sprint.end_date)}
+                                            </span>
+                                        </button>
+                                    ))}
+                                    {filteredSprints.length === 0 && (
+                                        <p className={styles.noSprintResults}>No sprints found</p>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </header>
 
@@ -798,9 +874,14 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                 Loading teams...
             </p>
             )}
+            {!isLoading && selectedSprintId === null && (
+                <p className={styles.loadingMessage} role="status">
+                    No sprints available. Create a sprint to view team members.
+                </p>
+            )}
 
             {/* Team list, team details and unassigned developers */}
-            {!isLoading && (
+            {!isLoading && selectedSprintId !== null && (
             <DndContext
                 onDragStart={handleDragStart}
                 onDragEnd={(event) => {

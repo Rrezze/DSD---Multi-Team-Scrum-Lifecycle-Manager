@@ -39,40 +39,28 @@ export interface ApiMembership {
     team: number;
     sprint: number;
     role: "DEVELOPER" | "SCRUM_MASTER";
-    available_hours: number;
-    absent_hours: number;
-    capacity_points: number;
-}
-/**
- * Capacity information for an individual team member.
- */
-export interface ApiMemberCapacity {
-    membership: number;
-    user: number;
-    capacity_points: number;
 }
 
 /**
- * Calculated capacity for a team in a particular sprint.
+ * Calculated total capacity for a team in a particular sprint.
  */
 export interface ApiTeamCapacity {
     team: number;
     team_name: string;
     capacity_points: number;
-    members: ApiMemberCapacity[];
 }
 /**
  * Data required to create a team membership.
  *
- * Role and available hours are optional because
- * the backend provides defaults for both fields.
+ * The backend defaults the role to DEVELOPER
+ * and apply_to to sprint when they are omitted.
  */
 export interface CreateMembershipPayload {
     user: number;
     team: number;
     sprint: number;
     role?: "DEVELOPER" | "SCRUM_MASTER";
-    available_hours?: number;
+    apply_to?: "sprint" | "following";
 }
 
 /**
@@ -81,7 +69,7 @@ export interface CreateMembershipPayload {
 export interface UpdateMembershipPayload {
     team?: number;
     role?: "DEVELOPER" | "SCRUM_MASTER";
-    available_hours?: number;
+    apply_to?: "sprint" | "following";
 }
 
 /**
@@ -298,10 +286,10 @@ export async function getMemberships(
     return data as ApiMembership[];
 }
 /**
- * Fetches calculated team and member capacities for a sprint.
+ * Fetches calculated team capacities for a sprint.
  *
  * @param sprintId - ID of the sprint.
- * @returns Capacity information for teams and their members.
+ * @returns Total capacity information for each team.
  */
 export async function getTeamCapacities(
     sprintId: number

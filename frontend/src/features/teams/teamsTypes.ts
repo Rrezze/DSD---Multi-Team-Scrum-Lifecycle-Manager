@@ -12,7 +12,6 @@ import type { User } from "../../types/userTypes";
  */
 export interface TeamMember {
     user: User;
-    capacityPoints?: number;
 }
 
 /**

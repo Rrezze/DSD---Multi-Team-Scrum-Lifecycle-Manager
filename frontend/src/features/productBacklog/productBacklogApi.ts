@@ -44,6 +44,7 @@ interface BacklogTicketFilters {
     type?: string;
     status?: string;
     team?: string;
+    sprint?: number;
 }
 
 export async function getBacklogTickets(
@@ -65,6 +66,9 @@ export async function getBacklogTickets(
 
     if (filters.team) {
         params.set("team", filters.team);
+    }
+    if (filters.sprint !== undefined) {
+    params.set("sprint", String(filters.sprint));
     }
 
     const queryString = params.toString();

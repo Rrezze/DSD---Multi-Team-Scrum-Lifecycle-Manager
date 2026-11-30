@@ -23,310 +23,21 @@ import { http, HttpResponse } from "msw";
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
 
-import { UserRole } from "../../users/usersTypes";
 import Teams from "../teams";
-
-import type { ApiTeam } from "../teamsTypes";
-import type {
-    ApiMembership,
-    ApiTeamCapacity,
-} from "../teamsApi";
-
-/* -------------------------------------------------------------------------- */
-/* Test data generation                                                       */
-/* -------------------------------------------------------------------------- */
-
-// Generate unique IDs so tests do not depend on fixed database records.
-const createTestId = () =>
-    Math.floor(Math.random() * 1_000_000) + 1;
-
-// Generate a unique name for each test team.
-const createTestTeam = (id: number): ApiTeam => ({
-    id,
-    name: `Test Team ${crypto.randomUUID()}`,
-    description: `Description ${crypto.randomUUID()}`,
-    is_active: true,
-});
-
-// Generate a developer with unique identifying information.
-const createTestUser = (id: number) => ({
-    id,
-    username: `developer-${crypto.randomUUID()}`,
-    email: `${crypto.randomUUID()}@example.test`,
-    first_name: "Developer",
-    last_name: crypto.randomUUID(),
-    role: UserRole.DEVELOPER,
-    is_active: true,
-});
-
-// Generate all initial test records.
-const teamOne = createTestTeam(createTestId());
-const teamTwo = createTestTeam(createTestId());
-
-const developerOne = createTestUser(createTestId());
-const developerTwo = createTestUser(createTestId());
-
-const inactiveDeveloper = {
-    ...createTestUser(createTestId()),
-    is_active: false,
-};
-
-const developerName = (user: typeof developerOne) =>
-    `${user.first_name} ${user.last_name}`;
-
-const initialTeams: ApiTeam[] = [teamOne, teamTwo];
-
-const users = [
+import {
+    developerName,
     developerOne,
     developerTwo,
+    initialCapacityPoints,
     inactiveDeveloper,
-];
-
-const initialCapacityPoints = createTestId() % 50 + 1;
-
-const initialMemberships: ApiMembership[] = [
-    {
-        id: createTestId(),
-        user: developerOne.id,
-        team: teamOne.id,
-        sprint: createTestId(),
-        role: "DEVELOPER",
-        available_hours: 80,
-        absent_hours: 0,
-        capacity_points: initialCapacityPoints,
-    },
-];
-
-const initialCapacities: ApiTeamCapacity[] = [
-    {
-        team: teamOne.id,
-        team_name: teamOne.name,
-        capacity_points: initialCapacityPoints,
-        members: [
-            {
-                membership: initialMemberships[0].id,
-                user: developerOne.id,
-                capacity_points: initialCapacityPoints,
-            },
-        ],
-    },
-    {
-        team: teamTwo.id,
-        team_name: teamTwo.name,
-        capacity_points: 0,
-        members: [],
-    },
-];
-
-/* -------------------------------------------------------------------------- */
-/* In-memory backend state for UI tests                                       */
-/* -------------------------------------------------------------------------- */
-
-let teams: ApiTeam[] = [];
-let memberships: ApiMembership[] = [];
-let capacities: ApiTeamCapacity[] = [];
-
-let nextTeamId = 0;
-let nextMembershipId = 0;
-
-const defaultCapacityPoints = createTestId() % 50 + 1;
-
-/**
- * Recalculates team capacities after membership changes.
- * This simulates the capacity information returned by the backend.
- */
-function refreshCapacities() {
-    capacities = teams.map((team) => {
-        const teamMemberships = memberships.filter(
-            (membership) => membership.team === team.id
-        );
-
-        return {
-            team: team.id,
-            team_name: team.name,
-            capacity_points: teamMemberships.reduce(
-                (total, membership) =>
-                    total + membership.capacity_points,
-                0
-            ),
-            members: teamMemberships.map((membership) => ({
-                membership: membership.id,
-                user: membership.user,
-                capacity_points: membership.capacity_points,
-            })),
-        };
-    });
-}
-
-/* -------------------------------------------------------------------------- */
-/* MSW API handlers                                                           */
-/* -------------------------------------------------------------------------- */
-
-/**
- * Registers test-only API handlers.
- *
- * The handlers simulate backend responses and update the in-memory state
- * after create, update and delete requests.
- */
-function registerTeamsApiHandlers() {
-    server.use(
-        // Return active teams.
-        http.get(API_ENDPOINTS.TEAMS, () => {
-            return HttpResponse.json(
-                teams.filter((team) => team.is_active)
-            );
-        }),
-
-        // Return developers.
-        http.get(API_ENDPOINTS.USERS, () => {
-            return HttpResponse.json(users);
-        }),
-
-        // Return memberships.
-        // The API tests separately verify the sprint and user filters.
-        http.get("/api/memberships/", ({ request }) => {
-            const url = new URL(request.url);
-            const user = url.searchParams.get("user");
-
-            let result = [...memberships];
-
-            if (user) {
-                result = result.filter(
-                    (membership) =>
-                        membership.user === Number(user)
-                );
-            }
-
-            return HttpResponse.json(result);
-        }),
-
-        // Return calculated team capacities.
-        http.get(`${API_ENDPOINTS.TEAMS}capacity/`, () => {
-            return HttpResponse.json(capacities);
-        }),
-
-        // Create a team.
-        http.post(API_ENDPOINTS.TEAMS, async ({ request }) => {
-            const payload = await request.json() as {
-                name: string;
-                description?: string;
-            };
-
-            const createdTeam: ApiTeam = {
-                id: nextTeamId++,
-                name: payload.name,
-                description: payload.description ?? "",
-                is_active: true,
-            };
-
-            teams.push(createdTeam);
-            refreshCapacities();
-
-            return HttpResponse.json(createdTeam, {
-                status: 201,
-            });
-        }),
-
-        // Update a team.
-        http.patch(
-            `${API_ENDPOINTS.TEAMS}:teamId/`,
-            async ({ params, request }) => {
-                const teamId = Number(params.teamId);
-
-                const payload = await request.json() as Partial<ApiTeam>;
-
-                const existingTeam = teams.find(
-                    (team) => team.id === teamId
-                );
-
-                if (!existingTeam) {
-                    return HttpResponse.json(
-                        { detail: "Team not found." },
-                        { status: 404 }
-                    );
-                }
-
-                Object.assign(existingTeam, payload);
-                refreshCapacities();
-
-                return HttpResponse.json(existingTeam);
-            }
-        ),
-
-        // Deactivate a team.
-        http.delete(
-            `${API_ENDPOINTS.TEAMS}:teamId/`,
-            ({ params }) => {
-                const teamId = Number(params.teamId);
-
-                teams = teams.map((team) =>
-                    team.id === teamId
-                        ? { ...team, is_active: false }
-                        : team
-                );
-
-                memberships = memberships.filter(
-                    (membership) => membership.team !== teamId
-                );
-
-                refreshCapacities();
-
-                return new HttpResponse(null, {
-                    status: 204,
-                });
-            }
-        ),
-
-        // Create a membership.
-        http.post(
-            "/api/memberships/",
-            async ({ request }) => {
-                const payload = await request.json() as {
-                    user: number;
-                    team: number;
-                    sprint: number;
-                };
-
-                const createdMembership: ApiMembership = {
-                    id: nextMembershipId++,
-                    user: payload.user,
-                    team: payload.team,
-                    sprint: payload.sprint,
-                    role: "DEVELOPER",
-                    available_hours: 80,
-                    absent_hours: 0,
-                    capacity_points: defaultCapacityPoints,
-                };
-
-                memberships.push(createdMembership);
-                refreshCapacities();
-
-                return HttpResponse.json(createdMembership, {
-                    status: 201,
-                });
-            }
-        ),
-
-        // Delete a membership.
-        http.delete(
-            "/api/memberships/:membershipId/",
-            ({ params }) => {
-                const membershipId = Number(params.membershipId);
-
-                memberships = memberships.filter(
-                    (membership) =>
-                        membership.id !== membershipId
-                );
-
-                refreshCapacities();
-
-                return new HttpResponse(null, {
-                    status: 204,
-                });
-            }
-        )
-    );
-}
+    teamOne,
+    teamTwo,
+} from "./teams.fixtures";
+import {
+    createTeamsHandlers,
+    resetTeamsApiState,
+    teamsHandlers,
+} from "./teams.handlers";
 
 /* -------------------------------------------------------------------------- */
 /* Reusable UI test helpers                                                   */
@@ -408,27 +119,8 @@ async function createTeamThroughUI(name: string) {
 describe("Teams", () => {
     beforeEach(() => {
         server.resetHandlers();
-
-        teams = initialTeams.map((team) => ({
-            ...team,
-        }));
-
-        memberships = initialMemberships.map(
-            (membership) => ({ ...membership })
-        );
-
-        capacities = initialCapacities.map((capacity) => ({
-            ...capacity,
-            members: capacity.members.map(
-                (member) => ({ ...member })
-            ),
-        }));
-
-        // Start generated IDs beyond the initial records.
-        nextTeamId = createTestId();
-        nextMembershipId = createTestId();
-
-        registerTeamsApiHandlers();
+        resetTeamsApiState();
+        server.use(...teamsHandlers);
     });
 
     afterEach(() => {
@@ -442,6 +134,12 @@ describe("Teams", () => {
     it("loads teams, selects the first team and displays its members and capacity", async () => {
         await renderTeams();
 
+        const newTeamButton = screen.getByRole("button", { name: "+ New Team" });
+        const sprintPicker = screen.getByRole("combobox", { name: "Select sprint" });
+        expect(screen.queryByText("Sprint", { exact: true })).not.toBeInTheDocument();
+        expect(newTeamButton.parentElement?.firstElementChild).toBe(newTeamButton);
+        expect(newTeamButton.parentElement?.lastElementChild?.contains(sprintPicker)).toBe(true);
+
         expect(
             screen.getByRole("heading", {
                 name: "Team Members",
@@ -453,8 +151,16 @@ describe("Teams", () => {
         ).toBeInTheDocument();
 
         expect(
-    screen.getAllByText(`${initialCapacityPoints} PTS`)
-).toHaveLength(2);
+            screen.getByText(`${initialCapacityPoints} PTS`)
+        ).toBeInTheDocument();
+
+        expect(
+            screen.getAllByText(`${initialCapacityPoints} PTS`)
+        ).toHaveLength(1);
+
+        expect(
+            screen.queryByText("CAPACITY", { exact: true })
+        ).not.toBeInTheDocument();
 
         expect(
             screen.getByRole("button", {
@@ -492,6 +198,63 @@ describe("Teams", () => {
         expect(
             screen.getByText(developerName(developerTwo))
         ).toBeInTheDocument();
+
+        expect(
+            screen.queryByRole("button", {
+                name: `Remove ${developerName(developerTwo)} from ${teamOne.name}`,
+            })
+        ).not.toBeInTheDocument();
+    });
+
+    it("searches sprints and displays memberships for the selected sprint", async () => {
+        await renderTeams();
+
+        expect(
+            screen.getByRole("button", {
+                name: `Remove ${developerName(developerOne)} from ${teamOne.name}`,
+            })
+        ).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("combobox", { name: "Select sprint" }));
+        fireEvent.change(screen.getByRole("searchbox", { name: "Search sprints" }), {
+            target: { value: "Sprint 2" },
+        });
+        expect(screen.getByRole("option", { name: /Sprint 2/ })).toBeInTheDocument();
+        expect(screen.queryByRole("option", { name: /Sprint 1/ })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole("option", { name: /Sprint 2/ }));
+
+        expect(
+            await screen.findByRole("button", {
+                name: `Remove ${developerName(developerTwo)} from ${teamOne.name}`,
+            })
+        ).toBeInTheDocument();
+        expect(
+            screen.queryByRole("button", {
+                name: `Remove ${developerName(developerOne)} from ${teamOne.name}`,
+            })
+        ).not.toBeInTheDocument();
+    });
+
+    it("shows a no-results message when no sprint matches the search", async () => {
+        await renderTeams();
+
+        fireEvent.click(screen.getByRole("combobox", { name: "Select sprint" }));
+        fireEvent.change(screen.getByRole("searchbox", { name: "Search sprints" }), {
+            target: { value: "Unknown sprint" },
+        });
+
+        expect(screen.getByText("No sprints found")).toBeInTheDocument();
+        expect(screen.queryByRole("option")).not.toBeInTheDocument();
+    });
+
+    it("shows an empty state when the sprint endpoint returns no sprints", async () => {
+        server.use(...createTeamsHandlers([]));
+        render(<Teams />);
+
+        expect(
+            await screen.findByText("No sprints available. Create a sprint to view team members.")
+        ).toBeInTheDocument();
+        expect(screen.getByRole("combobox", { name: "Select sprint" })).toBeDisabled();
     });
 
     it("shows the empty state when the backend returns no teams", async () => {

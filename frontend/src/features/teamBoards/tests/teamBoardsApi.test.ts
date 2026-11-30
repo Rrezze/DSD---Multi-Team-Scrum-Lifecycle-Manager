@@ -1,0 +1,123 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { http, HttpResponse } from "msw";
+import API_ENDPOINTS from "../../../constants/apiEndPoints";
+import { server } from "../../../tests/mocks/server";
+import {
+    deleteTeamBoardTicket,
+    getTeamBoardTickets,
+    updateTeamBoardTicket,
+    updateTeamBoardTicketStatus,
+} from "../teamBoardsApi";
+import { ticketsFixture } from "./teamBoards.fixtures";
+
+describe("teamBoardsApi", () => {
+    beforeEach(() => {
+        server.resetHandlers();
+    });
+
+    it("fetches tickets filtered by team and sprint", async () => {
+        let receivedUrl: URL | undefined;
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                receivedUrl = new URL(request.url);
+                return HttpResponse.json([ticketsFixture[0]]);
+            })
+        );
+
+        await expect(getTeamBoardTickets(10, 5)).resolves.toEqual([
+            ticketsFixture[0],
+        ]);
+        expect(receivedUrl?.searchParams.get("team")).toBe("10");
+        expect(receivedUrl?.searchParams.get("sprint")).toBe("5");
+    });
+
+    it("rejects malformed ticket responses", async () => {
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, () =>
+                HttpResponse.json([{ id: 1, title: "Incomplete ticket" }])
+            )
+        );
+
+        await expect(getTeamBoardTickets(10, 5)).rejects.toThrow(
+            "Invalid team board tickets response."
+        );
+    });
+
+    it("patches only the ticket status", async () => {
+        let receivedPayload: unknown;
+        server.use(
+            http.patch(API_ENDPOINTS.TICKET_DETAIL(233), async ({ request }) => {
+                receivedPayload = await request.json();
+                return HttpResponse.json({ id: 233, status: "DONE" });
+            })
+        );
+
+        await expect(updateTeamBoardTicketStatus(233, "DONE")).resolves.toEqual({
+            id: 233,
+            status: "DONE",
+        });
+        expect(receivedPayload).toEqual({ status: "DONE" });
+    });
+
+    it("patches editable ticket fields without changing status", async () => {
+        let receivedPayload: unknown;
+        server.use(
+            http.patch(API_ENDPOINTS.TICKET_DETAIL(233), async ({ request }) => {
+                receivedPayload = await request.json();
+                return HttpResponse.json({
+                    ...ticketsFixture[0],
+                    title: "Updated ticket title",
+                });
+            })
+        );
+
+        await expect(updateTeamBoardTicket(233, {
+            type: "BUG",
+            title: "Updated ticket title",
+            description: "Updated description",
+            estimate_points: null,
+            parent: null,
+            assignees: [101, 102],
+            teams: [10, 20],
+        })).resolves.toMatchObject({ title: "Updated ticket title" });
+
+        expect(receivedPayload).toEqual({
+            type: "BUG",
+            title: "Updated ticket title",
+            description: "Updated description",
+            estimate_points: null,
+            parent: null,
+            assignees: [101, 102],
+            teams: [10, 20],
+        });
+        expect(receivedPayload).not.toHaveProperty("status");
+    });
+
+    it("deletes a ticket", async () => {
+        let receivedMethod = "";
+        server.use(
+            http.delete(API_ENDPOINTS.TICKET_DETAIL(233), ({ request }) => {
+                receivedMethod = request.method;
+                return new HttpResponse(null, { status: 204 });
+            })
+        );
+
+        await expect(deleteTeamBoardTicket(233)).resolves.toBeUndefined();
+        expect(receivedMethod).toBe("DELETE");
+    });
+
+    it("surfaces API errors when updating ticket status", async () => {
+        server.use(
+            http.patch(API_ENDPOINTS.TICKET_DETAIL(233), () =>
+                HttpResponse.json(
+                    { detail: "Ticket status cannot be changed." },
+                    { status: 400 }
+                )
+            )
+        );
+
+        await expect(updateTeamBoardTicketStatus(233, "DONE")).rejects.toThrow(
+            "Ticket status cannot be changed."
+        );
+    });
+});

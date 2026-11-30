@@ -1,0 +1,108 @@
+.summary {
+    display: grid;
+    grid-template-columns: minmax(230px, 1.15fr) minmax(200px, 1fr) minmax(200px, 1fr);
+    align-items: center;
+    gap: 24px;
+    padding: 18px 20px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-surface);
+}
+
+.sprintDates {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+}
+
+.sprintDetails {
+    min-width: 0;
+}
+
+.calendarIcon {
+    margin-right: 3px;
+    color: var(--color-text-muted);
+    font-size: 18px;
+}
+
+.separator {
+    color: var(--color-text-subtle);
+}
+
+.sprintState {
+    color: var(--color-success);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.metric {
+    display: grid;
+    gap: 8px;
+}
+
+.metricHeading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--color-text-muted);
+    font-size: 10px;
+    text-transform: uppercase;
+}
+
+.metricHeading strong {
+    flex-shrink: 0;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.progressTrack,
+.capacityTrack {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--color-surface-hover);
+}
+
+.progressFill,
+.capacityFill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    transition: width 180ms ease;
+}
+
+.progressFill {
+    background: #45a778;
+}
+
+.capacityFill {
+    background: #4653a9;
+}
+
+.metricFootnote {
+    color: var(--color-text-muted);
+    font-size: 10px;
+}
+
+@media (max-width: 900px) {
+    .summary {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .sprintDetails {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 540px) {
+    .summary {
+        grid-template-columns: 1fr;
+        gap: 16px;
+        padding: 15px;
+    }
+
+}

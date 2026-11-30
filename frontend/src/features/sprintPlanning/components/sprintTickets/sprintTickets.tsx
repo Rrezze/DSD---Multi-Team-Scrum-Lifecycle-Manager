@@ -6,7 +6,7 @@ import styles from "./sprintTickets.module.css";
 
 interface SprintTicketsProps {
     ticket: BacklogTicket;
-    team?: PlanningTeam;
+    teams?: PlanningTeam[];
     variant?: "sprint" | "backlog";
     onRemove?: () => void;
     onAdd?: () => void;
@@ -15,7 +15,7 @@ interface SprintTicketsProps {
 
 export function SprintTickets({
     ticket,
-    team,
+    teams = [],
     variant = "sprint",
     onRemove,
     onAdd,
@@ -42,7 +42,7 @@ export function SprintTickets({
                 </div>
                 <div className={styles.ticketMeta}>
                     <span>#{ticket.id}</span>
-                    {team && <span>{team.name}</span>}
+                    {teams.map((team) => <span key={team.id}>{team.name}</span>)}
                     <span className={styles.statusBadge}>
                         {ticket.status.replace(/_/g, " ")}
                     </span>

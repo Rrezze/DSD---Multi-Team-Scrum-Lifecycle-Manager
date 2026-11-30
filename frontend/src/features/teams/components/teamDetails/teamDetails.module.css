@@ -285,11 +285,10 @@
     grid-template-columns:
         minmax(150px, 1.6fr)
         minmax(120px, 1.2fr)
-        minmax(95px, 0.8fr)
         36px;
     align-items: center;
     column-gap: 12px;
-    min-width: 520px;
+    min-width: 400px;
     padding: 12px 16px;
     box-sizing: border-box;
 }
@@ -455,10 +454,4 @@
     .capacityValue {
         font-size: 16px;
     }
-}
-.memberCapacity {
-    color: var(--color-text-primary);
-    font-size: 12px;
-    font-weight: 700;
-    white-space: nowrap;
 }

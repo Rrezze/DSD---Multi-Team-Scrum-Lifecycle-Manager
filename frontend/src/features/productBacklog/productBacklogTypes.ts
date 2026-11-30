@@ -57,12 +57,12 @@ export interface BacklogTicket {
  * Data that can be updated when editing an existing ticket.
  */
 export interface UpdateTicketPayload {
-    type: TicketType;
-    title: string;
-    description: string;
-    estimate_points: number;
-    status: string;
-    parent: number | null;
-    teams: number[];
-
+    type?: TicketType;
+    title?: string;
+    description?: string;
+    estimate_points?: number;
+    status?: string;
+    parent?: number | null;
+    sprint?: number | null;
+    teams?: number[];
 }

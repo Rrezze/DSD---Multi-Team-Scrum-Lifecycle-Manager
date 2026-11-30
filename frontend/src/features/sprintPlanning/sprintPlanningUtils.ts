@@ -53,6 +53,6 @@ export function getSprintStatus(
 
 export function plannedPoints(tickets: PlannedTicket[], teamId: number) {
     return tickets
-        .filter((planned) => planned.teamId === teamId)
+        .filter((planned) => planned.teamIds.includes(teamId))
         .reduce((total, planned) => total + planned.ticket.estimate_points, 0);
 }

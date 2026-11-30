@@ -33,6 +33,6 @@ export interface PlanningTeam {
 
 export interface PlannedTicket {
     ticket: BacklogTicket;
-    teamId: number | null;
+    teamIds: number[];
 }
 
