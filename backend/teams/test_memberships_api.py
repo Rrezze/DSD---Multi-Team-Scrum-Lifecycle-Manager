@@ -70,7 +70,7 @@ class MembershipCreateApiTests(MembershipApiTestBase):
 
     def test_only_developers_can_be_added(self):
         po = User.objects.create_user(username="po2", role=User.Role.PRODUCT_OWNER)
-        em = User.objects.create_user(username="em", role=User.Role.ENGINEERING_MANAGER)
+        em = User.objects.get(username="em")  # default EM from the migration
         for user in (po, em):
             response = self.create(user=user.pk)
             self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)

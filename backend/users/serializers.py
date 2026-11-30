@@ -2,11 +2,18 @@ import re
 
 from rest_framework import serializers
 
-from .models import DEFAULT_PO_USERNAME, Absence, User
+from .models import DEFAULT_EM_USERNAME, DEFAULT_PO_USERNAME, Absence, User
 
 
 # Usernames are short names like "ana.petrovic", not emails.
 USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9._]+$")
+
+
+# Accounts created by migrations: username -> (role, label for messages)
+DEFAULT_ACCOUNTS = {
+    DEFAULT_PO_USERNAME: (User.Role.PRODUCT_OWNER, "Product Owner"),
+    DEFAULT_EM_USERNAME: (User.Role.ENGINEERING_MANAGER, "Engineering Manager"),
+}
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -44,17 +51,18 @@ class UserSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
-        # The default PO can be renamed (first/last name, email), but its
-        # username and role must stay, the backend relies on them.
+        # The default PO and EM can be renamed (first/last name, email), but
+        # their username and role must stay.
         user = self.instance
-        if user is not None and user.username == DEFAULT_PO_USERNAME:
+        if user is not None and user.username in DEFAULT_ACCOUNTS:
+            role, label = DEFAULT_ACCOUNTS[user.username]
             if attrs.get("username", user.username) != user.username:
                 raise serializers.ValidationError(
-                    {"username": "The default Product Owner's username can't be changed."}
+                    {"username": f"The default {label}'s username can't be changed."}
                 )
-            if attrs.get("role", user.role) != User.Role.PRODUCT_OWNER:
+            if attrs.get("role", user.role) != role:
                 raise serializers.ValidationError(
-                    {"role": "The default Product Owner's role can't be changed."}
+                    {"role": f"The default {label}'s role can't be changed."}
                 )
         return attrs
 

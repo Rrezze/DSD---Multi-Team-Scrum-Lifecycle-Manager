@@ -15,7 +15,7 @@ class TicketAssigneesEditApiTests(APITestCase):
         )
         self.ana = User.objects.create_user(username="ana", role=User.Role.DEVELOPER)
         self.marko = User.objects.create_user(username="marko", role=User.Role.DEVELOPER)
-        self.em = User.objects.create_user(username="em", role=User.Role.ENGINEERING_MANAGER)
+        self.em = User.objects.get(username="em")  # default EM from the migration
         self.url = f"/api/tickets/{self.ticket.pk}/"
 
     def patch(self, **data):

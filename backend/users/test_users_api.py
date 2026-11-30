@@ -112,10 +112,10 @@ class ListUsersApiTests(APITestCase):
         return [u["username"] for u in response.data]
 
     def test_lists_active_users_ordered_by_username(self):
-        self.assertEqual(self.usernames(), ["ana", "marko", "po"])
+        self.assertEqual(self.usernames(), ["ana", "em", "marko", "po"])
 
     def test_filter_by_role(self):
-        self.assertEqual(self.usernames("?role=ENGINEERING_MANAGER"), ["marko"])
+        self.assertEqual(self.usernames("?role=ENGINEERING_MANAGER"), ["em", "marko"])
         self.assertEqual(self.usernames("?role=PRODUCT_OWNER"), ["po"])
 
     def test_unknown_role_filter(self):
@@ -326,3 +326,42 @@ class DefaultProductOwnerApiTests(APITestCase):
         response = self.client.patch(detail(ana), {"username": "anna",
                                                    "role": "PRODUCT_OWNER"}, format="json")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+
+class DefaultEngineeringManagerApiTests(APITestCase):
+    def setUp(self):
+        self.em = User.objects.get(username="em")
+
+    def patch(self, **data):
+        return self.client.patch(detail(self.em), data, format="json")
+
+    def test_default_em_exists(self):
+        self.assertEqual(self.em.role, User.Role.ENGINEERING_MANAGER)
+        self.assertTrue(self.em.is_active)
+        self.assertFalse(self.em.has_usable_password())
+
+    def test_default_em_can_log_in(self):
+        response = self.client.post("/api/auth/login/", {"username": "em"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["role"], "ENGINEERING_MANAGER")
+
+    def test_default_em_can_be_renamed(self):
+        response = self.patch(first_name="Rreze", last_name="Rexhepi")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_default_em_username_and_role_cannot_change(self):
+        response = self.patch(username="manager")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual([str(e) for e in response.data["username"]],
+                         ["The default Engineering Manager's username can't be changed."])
+        response = self.patch(role="DEVELOPER")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("role", response.data)
+        self.em.refresh_from_db()
+        self.assertEqual((self.em.username, self.em.role), ("em", User.Role.ENGINEERING_MANAGER))
+
+    def test_default_em_cannot_be_deleted(self):
+        response = self.client.delete(detail(self.em))
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.em.refresh_from_db()
+        self.assertTrue(self.em.is_active)
