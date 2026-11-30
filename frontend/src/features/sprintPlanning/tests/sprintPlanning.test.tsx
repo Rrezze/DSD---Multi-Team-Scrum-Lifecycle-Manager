@@ -1,10 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactElement } from "react";
 import "@testing-library/jest-dom/vitest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
 
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
+import { AuthProvider } from "../../authentication/authContext";
+import { saveSessionUser } from "../../authentication/authenticationSession";
 import { backlogTickets } from "../../productBacklog/tests/productBacklog.fixtures";
 import {
     capacityFixtures,
@@ -16,12 +19,31 @@ import { createSprintPlanningHandlers } from "./sprintPlanning.handlers";
 import SprintPlanning from "../sprintPlanning";
 import { addCalendarDays, formatSprintDate, getTodayDateInputValue } from "../sprintPlanningUtils";
 
+const renderSprintPlanning = (element: ReactElement) =>
+    render(element, { wrapper: AuthProvider });
+
 describe("Sprint Planning", () => {
     beforeEach(() => {
         server.resetHandlers();
         server.use(...createSprintPlanningHandlers());
+        sessionStorage.removeItem("scrumflow.user");
         sessionStorage.removeItem("scrumflow.sprintPlanning.selectedSprintId");
         sessionStorage.removeItem("scrumflow.sprintPlanning.selectedTeamId");
+    });
+
+    it("does not allow developers to create sprints", async () => {
+        saveSessionUser({
+            username: "developer",
+            first_name: "Dev",
+            last_name: "User",
+            role: "DEVELOPER",
+        });
+        renderSprintPlanning(<SprintPlanning />);
+
+        const sprintPicker = await screen.findByRole("combobox", { name: "Select sprint" });
+        expect(sprintPicker).toHaveTextContent("Sprint 3");
+        expect(screen.queryByRole("button", { name: "+ New sprint" }))
+            .not.toBeInTheDocument();
     });
 
     it("defaults to the first team and lists only teams in the planning team dropdown", async () => {
@@ -32,7 +54,7 @@ describe("Sprint Planning", () => {
                 capacities: capacityFixtures,
             })
         );
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         await screen.findByRole("region", { name: "Backlog items" });
         const teamPicker = screen.getByRole("combobox", { name: "Planning team" });
@@ -48,7 +70,7 @@ describe("Sprint Planning", () => {
     });
 
     it("shows sprint duration choices in a styled dropdown", async () => {
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         fireEvent.click(await screen.findByRole("button", { name: "+ New sprint" }));
         const durationPicker = screen.getByRole("combobox", { name: "Duration" });
@@ -83,7 +105,7 @@ describe("Sprint Planning", () => {
                 capacities: capacityFixtures,
             })
         );
-        const firstRender = render(<SprintPlanning />);
+        const firstRender = renderSprintPlanning(<SprintPlanning />);
 
         const sprintPicker = await screen.findByRole("combobox", { name: "Select sprint" });
         await waitFor(() => expect(sprintPicker).toHaveTextContent("Sprint 3"));
@@ -97,7 +119,7 @@ describe("Sprint Planning", () => {
         await waitFor(() => expect(teamPicker).toHaveTextContent("Integration"));
 
         firstRender.unmount();
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         expect(await screen.findByRole("combobox", { name: "Select sprint" }))
             .toHaveTextContent("Sprint 5");
@@ -117,7 +139,7 @@ describe("Sprint Planning", () => {
                 ],
             })
         );
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         const backlog = await screen.findByRole("region", { name: "Backlog items" });
         const card = (await within(backlog).findByRole("heading", {
@@ -146,7 +168,7 @@ describe("Sprint Planning", () => {
                 tickets: [...backlogTickets].reverse(),
             })
         );
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         const backlog = await screen.findByRole("region", { name: "Backlog items" });
         await within(backlog).findByRole("heading", { name: "Implement login" });
@@ -164,7 +186,7 @@ describe("Sprint Planning", () => {
                 teams: teamFixtures,
             })
         );
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         const backlog = await screen.findByRole("region", { name: "Backlog items" });
         const sprintTasks = screen.getByRole("region", { name: "Sprint tasks" });
@@ -215,7 +237,7 @@ describe("Sprint Planning", () => {
                 capacities: capacityFixtures,
             })
         );
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         const backlog = await screen.findByRole("region", { name: "Backlog items" });
         fireEvent.click(
@@ -246,7 +268,7 @@ describe("Sprint Planning", () => {
                 capacities: capacityFixtures,
             })
         );
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         const backlog = await screen.findByRole("region", { name: "Backlog items" });
         fireEvent.click(
@@ -279,7 +301,7 @@ describe("Sprint Planning", () => {
                 teams: teamFixtures,
             })
         );
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         const backlog = await screen.findByRole("region", { name: "Backlog items" });
         fireEvent.click(
@@ -313,7 +335,7 @@ describe("Sprint Planning", () => {
                 capacities: capacityFixtures,
             })
         );
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         fireEvent.click(await screen.findByRole("button", { name: "+ New sprint" }));
         fireEvent.change(screen.getByRole("textbox", { name: /Sprint name/i }), {
@@ -385,7 +407,7 @@ describe("Sprint Planning", () => {
                 }],
             })
         );
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         await waitFor(() => {
             expect(screen.getByRole("combobox", { name: "Select sprint" })).toHaveTextContent("Sprint 5");
@@ -410,7 +432,7 @@ describe("Sprint Planning", () => {
                 }],
             })
         );
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         fireEvent.click(await screen.findByRole("button", { name: "+ New sprint" }));
         expect(screen.getByLabelText(/^Start date/i)).toHaveAttribute("min", today);
@@ -439,7 +461,7 @@ describe("Sprint Planning", () => {
     });
 
     it("clears unsaved create form data after closing and reopening", async () => {
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         fireEvent.click(await screen.findByRole("button", { name: "+ New sprint" }));
         fireEvent.change(screen.getByRole("textbox", { name: /Sprint name/i }), {
@@ -462,7 +484,7 @@ describe("Sprint Planning", () => {
                 HttpResponse.json({ detail: "Sprint creation failed." }, { status: 500 })
             )
         );
-        render(<SprintPlanning />);
+        renderSprintPlanning(<SprintPlanning />);
 
         fireEvent.click(await screen.findByRole("button", { name: "+ New sprint" }));
         fireEvent.change(screen.getByRole("textbox", { name: /Sprint name/i }), {

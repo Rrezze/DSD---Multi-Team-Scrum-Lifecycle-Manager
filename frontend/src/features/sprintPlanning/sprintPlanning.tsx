@@ -8,6 +8,7 @@ import { SprintSummary } from "./components/sprintSummary/sprintSummary";
 import { SprintTasks } from "./components/sprintTasks/sprintTasks";
 import { TeamCapacity } from "./components/teamCapacity/teamCapacity";
 import SprintForm from "./components/sprintForm/sprintForm";
+import { useAuth } from "../authentication/authContext";
 import {
     createSprint,
     deleteSprint,
@@ -44,6 +45,8 @@ function getStoredSelection(key: string): number | null {
 }
 
 export default function SprintPlanning() {
+    const { user } = useAuth();
+    const canCreateSprint = user?.role !== "DEVELOPER";
     const [tickets, setTickets] = useState<Awaited<ReturnType<typeof getSprintPlanningData>>["tickets"]>([]);
     const [teams, setTeams] = useState<Awaited<ReturnType<typeof getSprintPlanningData>>["teams"]>([]);
     const [sprints, setSprints] = useState<SprintDraft[]>([]);
@@ -290,6 +293,7 @@ export default function SprintPlanning() {
     const removeTicket = (ticketId: number) => void moveTicket(ticketId, null);
 
     const openCreateForm = () => {
+        if (!canCreateSprint) return;
         setNotification(null);
         setEditingSprint(null);
         setIsFormOpen(true);
@@ -396,9 +400,11 @@ export default function SprintPlanning() {
                     </p>
                 </div>
                 <div className={styles.headerActions}>
-                    <Button type="button" onClick={openCreateForm}>
-                        + New sprint
-                    </Button>
+                    {canCreateSprint && (
+                        <Button type="button" onClick={openCreateForm}>
+                            + New sprint
+                        </Button>
+                    )}
                     <div className={styles.sprintPicker} ref={sprintPickerRef}>
                         <button
                             type="button"
