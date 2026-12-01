@@ -284,3 +284,81 @@ class SprintDetailApiTests(APITestCase):
         response1 = self.client.get("/api/sprints/-1/")
 
         self.assertEqual(response1.status_code, status.HTTP_404_NOT_FOUND)
+
+class SprintCreateCopiesTeamsTests(APITestCase):
+    """A new sprint starts with the teams of the sprint before it."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from teams.models import Team, TeamMembership
+
+        User = get_user_model()
+        self.Membership = TeamMembership
+        self.previous = Sprint.objects.get(name="Sprint 1")
+        self.team = Team.objects.create(name="Backend")
+        self.ana = User.objects.create_user(username="ana")
+        self.ben = User.objects.create_user(username="ben")
+        TeamMembership.objects.create(
+            user=self.ana, team=self.team, sprint=self.previous,
+            role=TeamMembership.Role.SCRUM_MASTER,
+        )
+        TeamMembership.objects.create(user=self.ben, team=self.team, sprint=self.previous)
+
+    def create_next_sprint(self):
+        start = next_sprint_start()
+        response = self.client.post(
+            "/api/sprints/",
+            {
+                "name": "Next",
+                "start_date": start.isoformat(),
+                "end_date": (start + timedelta(days=13)).isoformat(),
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        return Sprint.objects.get(pk=response.data["id"])
+
+    def test_new_sprint_copies_teams_and_roles(self):
+        sprint = self.create_next_sprint()
+
+        copied = {
+            (m.user.username, m.team.name, m.role)
+            for m in self.Membership.objects.filter(sprint=sprint)
+        }
+        self.assertEqual(copied, {
+            ("ana", "Backend", "SCRUM_MASTER"),
+            ("ben", "Backend", "DEVELOPER"),
+        })
+        # The previous sprint is not changed.
+        self.assertEqual(self.Membership.objects.filter(sprint=self.previous).count(), 2)
+
+    def test_inactive_users_and_teams_are_not_copied(self):
+        self.ben.is_active = False
+        self.ben.save()
+
+        sprint = self.create_next_sprint()
+
+        self.assertEqual(
+            list(self.Membership.objects.filter(sprint=sprint).values_list("user__username", flat=True)),
+            ["ana"],
+        )
+
+    def test_copies_from_the_sprint_right_before(self):
+        # A newer sprint with different teams: the next sprint copies that one.
+        middle = self.create_next_sprint()
+        self.Membership.objects.filter(sprint=middle, user=self.ben).delete()
+
+        sprint = self.create_next_sprint()
+
+        self.assertEqual(
+            list(self.Membership.objects.filter(sprint=sprint).values_list("user__username", flat=True)),
+            ["ana"],
+        )
+
+    def test_first_sprint_starts_without_teams(self):
+        self.Membership.objects.all().delete()
+        Sprint.objects.all().delete()
+
+        sprint = self.create_next_sprint()
+
+        self.assertFalse(self.Membership.objects.filter(sprint=sprint).exists())

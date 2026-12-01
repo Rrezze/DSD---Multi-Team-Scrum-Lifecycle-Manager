@@ -1,19 +1,53 @@
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
+
+from teams.models import TeamMembership
 
 from .models import Sprint
 from .serializers import SprintSerializer
 
 
 class SprintListCreateView(generics.ListCreateAPIView):
-    """List sprints in start-date order or create a sprint."""
+    """List sprints in start-date order or create a sprint.
+
+    A new sprint starts with the same teams as the sprint before it:
+    every membership of that sprint is copied (only active Developers in
+    active teams), so stable teams don't have to be set up again.
+    """
 
     serializer_class = SprintSerializer
 
     def get_queryset(self):
         return Sprint.objects.all().order_by("start_date")
+
+    def perform_create(self, serializer):
+        with transaction.atomic():
+            sprint = serializer.save()
+            previous = (
+                Sprint.objects.filter(start_date__lt=sprint.start_date)
+                .order_by("-start_date")
+                .first()
+            )
+            if previous is None:
+                return
+            memberships = TeamMembership.objects.filter(
+                sprint=previous,
+                user__is_active=True,
+                user__role="DEVELOPER",
+                team__is_active=True,
+            )
+            TeamMembership.objects.bulk_create([
+                TeamMembership(
+                    user_id=membership.user_id,
+                    team_id=membership.team_id,
+                    sprint=sprint,
+                    role=membership.role,
+                )
+                for membership in memberships
+            ])
 
 
 class SprintDetailView(generics.RetrieveUpdateDestroyAPIView):
