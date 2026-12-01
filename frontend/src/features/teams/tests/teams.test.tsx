@@ -645,7 +645,6 @@ describe("Teams", () => {
                 name: "Edit Team",
             })
         ).toBeInTheDocument();
-
         const updatedName =
             `Updated-${crypto.randomUUID()}`;
 
@@ -689,7 +688,7 @@ describe("Teams", () => {
         ).toBeInTheDocument();
     });
 
-    it("validates that at least one developer remains when editing a team", async () => {
+    it("does not show team members in the Edit Team modal", async () => {
         await renderTeams();
 
         fireEvent.click(
@@ -704,23 +703,13 @@ describe("Teams", () => {
             })
         );
 
-        fireEvent.click(
-            screen.getByRole("button", {
+        const dialog = screen.getByRole("dialog");
+        expect(within(dialog).queryByText("Team Members")).not.toBeInTheDocument();
+        expect(
+            within(dialog).queryByRole("button", {
                 name: `Remove ${developerName(developerOne)}`,
             })
-        );
-
-        fireEvent.click(
-            screen.getByRole("button", {
-                name: "Save Changes",
-            })
-        );
-
-        expect(
-            screen.getByRole("alert")
-        ).toHaveTextContent(
-            "Please assign at least one developer."
-        );
+        ).not.toBeInTheDocument();
     });
 
     /* ---------------------------------------------------------------------- */

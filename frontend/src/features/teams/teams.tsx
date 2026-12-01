@@ -945,7 +945,6 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                 <EditTeam
                     isOpen={true}
                     team={editingTeam}
-                    availableDevelopers={availableDevelopers}
                     onClose={() => setEditingTeam(null)}
                     onSave={handleSaveTeam}
                 />

@@ -2,8 +2,7 @@
 /**
  * Edit Team Component
  *
- * Allows the Engineering Manager to rename a team,
- * update its description, view its members and remove members.
+ * Allows the Engineering Manager to rename a team and update its description.
  */
 
 import { useEffect, useState } from "react";
@@ -19,7 +18,6 @@ import styles from "./editTeam.module.css";
 interface EditTeamProps {
     isOpen: boolean;
     team: Team;
-    availableDevelopers: User[];
     onClose: () => void;
     onSave: (updatedTeam: Team, newUsers: User[]) => Promise<void>;
 }
@@ -32,9 +30,6 @@ export default function EditTeam({
 }: EditTeamProps) {
     const [teamName, setTeamName] = useState(team.name);
     const [description, setDescription] = useState(team.description);
-    const [selectedMembers, setSelectedMembers] = useState<User[]>(
-        team.members.map((member) => member.user)
-    );
 
     const [error, setError] = useState("");
     const [isSaving, setIsSaving] = useState(false);
@@ -43,19 +38,9 @@ export default function EditTeam({
     useEffect(() => {
         setTeamName(team.name);
         setDescription(team.description);
-        setSelectedMembers(team.members.map((member) => member.user));
         setError("");
         setIsSaving(false);
     }, [team]);
-
-    // Remove a developer from the temporary member selection.
-    const handleRemoveMember = (userId: number) => {
-        setSelectedMembers((currentMembers) =>
-            currentMembers.filter((member) => member.id !== userId)
-        );
-
-        setError("");
-    };
 
     // Validate and save the updated team.
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -68,17 +53,10 @@ export default function EditTeam({
             return;
         }
 
-        if (selectedMembers.length === 0) {
-            setError("Please assign at least one developer.");
-            return;
-        }
-
         const updatedTeam: Team = {
             ...team,
             name: trimmedName,
             description: description.trim(),
-            members: selectedMembers.map((user) => ({ user })),
-            memberCount: selectedMembers.length,
         };
 
         try {
@@ -102,9 +80,7 @@ export default function EditTeam({
             <div className={styles.editTeamPage}>
                 <header className={styles.pageHeader}>
                     <h1 id="edit-team-title">Edit Team</h1>
-                    <p>
-                        Update team information and view assigned developers.
-                    </p>
+                    <p>Update team information.</p>
                 </header>
 
                 <form className={styles.form} onSubmit={handleSubmit}>
@@ -142,47 +118,6 @@ export default function EditTeam({
                             rows={3}
                             disabled={isSaving}
                         />
-                    </div>
-
-                    {/* Current team members */}
-                    <div className={styles.formGroup}>
-                        <div className={styles.memberSectionHeader}>
-                            <label>
-                                Team Members ({selectedMembers.length})
-                            </label>
-                        </div>
-
-                        <div className={styles.selectedMembers}>
-                            {selectedMembers.length > 0 ? (
-                                selectedMembers.map((user) => (
-                                    <div
-                                        key={user.id}
-                                        className={styles.memberChip}
-                                    >
-                                        <div className={styles.memberInfo}>
-                                            <strong>{user.name}</strong>
-                                            <small>{user.role}</small>
-                                        </div>
-
-                                        <button
-                                            type="button"
-                                            className={styles.removeButton}
-                                            aria-label={`Remove ${user.name}`}
-                                            onClick={() =>
-                                                handleRemoveMember(user.id)
-                                            }
-                                            disabled={isSaving}
-                                        >
-                                            ×
-                                        </button>
-                                    </div>
-                                ))
-                            ) : (
-                                <p className={styles.emptyState}>
-                                    No developers assigned yet.
-                                </p>
-                            )}
-                        </div>
                     </div>
 
                     {error && (

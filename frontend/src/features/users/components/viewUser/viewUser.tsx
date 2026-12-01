@@ -286,10 +286,6 @@ export default function ViewUser({
 
                         <div className={styles.details}>
                             <div className={styles.field}>
-                                <label>User ID</label>
-                                <p>{user.id}</p>
-                            </div>
-                            <div className={styles.field}>
                                 <label>Username</label>
                                 <p>{user.username}</p>
                             </div>
@@ -379,7 +375,6 @@ export default function ViewUser({
                 isOpen={user !== null && isUpdateModalOpen && !isLoadingAbsences && !absenceFetchError}
                 onClose={() => {
                     setIsUpdateModalOpen(false);
-                    onClose();
                 }}
                 labelledBy="update-unavailability-title"
             >

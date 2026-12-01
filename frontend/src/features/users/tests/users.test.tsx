@@ -263,13 +263,14 @@ describe("Users", () => {
         expect(await screen.findByText("Unavailability (1)")).toBeInTheDocument();
         expect(screen.getByText("Holiday")).toBeInTheDocument();
         const dialog = screen.getByRole("dialog");
+        expect(within(dialog).queryByText("User ID")).not.toBeInTheDocument();
         expect(within(dialog).getByText("ana")).toBeInTheDocument();
         expect(within(dialog).getByText("Ana", { selector: "p" })).toBeInTheDocument();
         expect(within(dialog).getByText("Dev", { selector: "p" })).toBeInTheDocument();
         expect(within(dialog).getByText("ana@example.com")).toBeInTheDocument();
     });
 
-    it("closes both user dialogs from the Manage Unavailability close button", async () => {
+    it("returns to the selected user's details when Manage Unavailability closes", async () => {
         await renderUsers();
 
         fillCreateUser("ada", "Ada");
@@ -290,6 +291,23 @@ describe("Users", () => {
 
         expect(
             screen.queryByRole("heading", { name: "Manage Unavailability" })
+        ).not.toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Ada" })).toBeInTheDocument();
+    });
+
+    it("returns to the users list when Edit User closes", async () => {
+        await renderUsers();
+
+        fillCreateUser("ada", "Ada");
+        await screen.findByText("Ada");
+        await openUserDetails("Ada");
+        fireEvent.click(screen.getByRole("button", { name: "Edit User" }));
+
+        expect(screen.getByRole("heading", { name: "Edit User" })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+        expect(
+            screen.queryByRole("heading", { name: "Edit User" })
         ).not.toBeInTheDocument();
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
