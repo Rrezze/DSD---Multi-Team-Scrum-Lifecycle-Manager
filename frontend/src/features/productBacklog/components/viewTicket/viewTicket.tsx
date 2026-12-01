@@ -2,17 +2,20 @@
 import Modal from "../../../../components/modal/Modal";
 import Button from "../../../../components/button/Button";
 import type { BacklogTicket } from "../../productBacklogTypes";
+import type { ApiTeam } from "../../../teams/teamsTypes";
 
 import styles from "./viewTicket.module.css";
 
 interface TicketDetailsProps {
     ticket: BacklogTicket | null;
+    teams: ApiTeam[];
     onClose: () => void;
     onEdit: (ticket: BacklogTicket) => void;
 }
 
 export default function TicketDetails({
     ticket,
+    teams,
     onClose,
     onEdit
 }: TicketDetailsProps) {
@@ -78,9 +81,10 @@ export default function TicketDetails({
 
                             <div className={styles.teamList}>
                                 {ticket.teams.length > 0 ? (
-                                    ticket.teams.map((team) => (
-                                        <span key={team} className={styles.teamBadge}>
-                                            Team #{team}
+                                    ticket.teams.map((teamId) => (
+                                        <span key={teamId} className={styles.teamBadge}>
+                                            {teams.find((team) => team.id === teamId)?.name
+                                                ?? "Team name unavailable"}
                                         </span>
                                     ))
                                 ) : (

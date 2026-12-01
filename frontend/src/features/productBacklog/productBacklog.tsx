@@ -157,7 +157,7 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
                 setIsLoadingTeams(true);
                 setTeamFetchError("");
 
-                const data = await getTeams();
+                const data = await getTeams({ includeInactive: true });
 
                 if (isMounted) {
                     setTeams(data);
@@ -296,7 +296,7 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
                             <option value="">All Teams</option>
                             <option value="none">Unassigned</option>
 
-                            {teams.map((team) => (
+                            {teams.filter((team) => team.is_active).map((team) => (
                                 <option key={team.id} value={String(team.id)}>
                                     {team.name}
                                 </option>
@@ -354,6 +354,7 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
             {/* View Ticket */}
             <ViewTicket
                 ticket={selectedTicket}
+                teams={teams}
                 onClose={() => setSelectedTicket(null)}
                 onEdit={handleEditTicket}
             />

@@ -196,6 +196,43 @@ describe("ProductBacklog", () => {
             expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
         });
 
+        it("shows assigned team names in the view and edit dialogs", async () => {
+            server.use(
+                http.get(API_ENDPOINTS.TEAMS, () =>
+                    HttpResponse.json([
+                        {
+                            id: 1,
+                            name: "Platform Team",
+                            description: "",
+                            is_active: true,
+                        },
+                        {
+                            id: 2,
+                            name: "Legacy Team",
+                            description: "",
+                            is_active: false,
+                        },
+                    ])
+                )
+            );
+
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+            fireEvent.click(await screen.findByText("Implement login"));
+
+            const detailsDialog = screen.getByRole("dialog");
+            expect(detailsDialog).toHaveTextContent("Platform Team");
+            expect(detailsDialog).not.toHaveTextContent("Team #1");
+            expect(screen.queryByText("Team #1")).not.toBeInTheDocument();
+
+            fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
+
+            expect(
+                await screen.findByRole("checkbox", { name: "Platform Team" })
+            ).toBeChecked();
+            expect(screen.getByRole("checkbox", { name: /Legacy Team/ })).toBeInTheDocument();
+            expect(screen.queryByText("Team #1")).not.toBeInTheDocument();
+        });
+
     });
 
     describe("Modal behaviour", () => {

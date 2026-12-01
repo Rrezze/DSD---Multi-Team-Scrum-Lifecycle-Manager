@@ -75,7 +75,7 @@ export default function EditTicket({
             setIsLoadingTeams(true);
             setTeamsError("");
 
-            const data = await getTeams();
+            const data = await getTeams({ includeInactive: true });
 
             if (isMounted) {
                 setAvailableTeams(data);

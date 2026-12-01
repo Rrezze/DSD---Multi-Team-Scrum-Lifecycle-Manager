@@ -135,13 +135,17 @@ async function handleEmptyResponse(response: Response): Promise<void> {
 // ============================================================
 
 /**
- * Fetches all active teams from the backend.
+ * Fetches active teams by default, or all teams when includeInactive is true.
  *
  * @returns A list of active teams.
  */
-export async function getTeams(): Promise<ApiTeam[]> {
+export async function getTeams(
+    options: { includeInactive?: boolean } = {}
+): Promise<ApiTeam[]> {
     const response = await apiClient.request(
-        `${API_ENDPOINTS.TEAMS}?active=true`,
+        options.includeInactive
+            ? API_ENDPOINTS.TEAMS
+            : `${API_ENDPOINTS.TEAMS}?active=true`,
         {
             method: "GET",
         }

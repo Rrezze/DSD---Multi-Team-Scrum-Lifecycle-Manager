@@ -89,6 +89,24 @@ describe("teamsApi", () => {
         expect(receivedUrl?.searchParams.get("active")).toBe("true");
     });
 
+    it("fetches all teams when inactive teams are requested", async () => {
+        let receivedUrl: URL | undefined;
+
+        server.use(
+            http.get(API_ENDPOINTS.TEAMS, ({ request }) => {
+                receivedUrl = new URL(request.url);
+                return HttpResponse.json([team, secondTeam]);
+            })
+        );
+
+        await expect(getTeams({ includeInactive: true })).resolves.toEqual([
+            team,
+            secondTeam,
+        ]);
+
+        expect(receivedUrl?.searchParams.has("active")).toBe(false);
+    });
+
     it("creates a team using the supplied payload", async () => {
         let receivedPayload: unknown;
 
