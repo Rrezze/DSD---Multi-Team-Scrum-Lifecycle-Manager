@@ -222,10 +222,11 @@
 /* Team members section */
 
 .membersSection {
+    display: flex;
+    flex-direction: column;
     flex: 1;
     min-height: 0;
     margin-top: 20px;
-    overflow-y: auto;
 }
 
 .membersHeader {
@@ -233,6 +234,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
+    flex-shrink: 0;
     margin-bottom: 12px;
 }
 
@@ -274,7 +276,8 @@
 
 .membersTable {
     width: 100%;
-    overflow-x: auto;
+    min-height: 0;
+    overflow: auto;
     border: 1px solid var(--color-border);
     border-radius: 8px;
 }
@@ -294,6 +297,9 @@
 }
 
 .tableHeader {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     background: var(--color-surface-subtle);
     color: var(--color-text-secondary);
     font-size: 11px;
