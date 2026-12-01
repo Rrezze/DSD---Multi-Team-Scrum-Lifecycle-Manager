@@ -50,6 +50,11 @@ export interface ApiTeamCapacity {
     capacity_points: number;
 }
 /**
+ * Whether a membership change is only for the selected sprint
+ * or also for the sprints after it.
+ */
+export type ApplyTo = "sprint" | "following";
+/**
  * Data required to create a team membership.
  *
  * The backend defaults the role to DEVELOPER
@@ -60,7 +65,7 @@ export interface CreateMembershipPayload {
     team: number;
     sprint: number;
     role?: "DEVELOPER" | "SCRUM_MASTER";
-    apply_to?: "sprint" | "following";
+    apply_to?: ApplyTo;
 }
 
 /**
@@ -69,7 +74,7 @@ export interface CreateMembershipPayload {
 export interface UpdateMembershipPayload {
     team?: number;
     role?: "DEVELOPER" | "SCRUM_MASTER";
-    apply_to?: "sprint" | "following";
+    apply_to?: ApplyTo;
 }
 
 /**
@@ -383,12 +388,17 @@ export async function updateMembership(
  * Removes a developer from a team membership.
  *
  * @param membershipId - ID of the membership to remove.
+ * @param applyTo - "following" also removes the developer from this team
+ * in the sprints after it.
  */
 export async function deleteMembership(
-    membershipId: number
+    membershipId: number,
+    applyTo: ApplyTo = "sprint"
 ): Promise<void> {
+    // DELETE has no body, so apply_to is sent in the URL.
+    const query = applyTo === "following" ? "?apply_to=following" : "";
     const response = await apiClient.request(
-        `/api/memberships/${membershipId}/`,
+        `/api/memberships/${membershipId}/${query}`,
         {
             method: "DELETE",
         }

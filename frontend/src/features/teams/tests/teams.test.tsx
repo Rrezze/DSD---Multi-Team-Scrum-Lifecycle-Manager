@@ -92,6 +92,17 @@ async function selectDeveloper(
 }
 
 /**
+ * Answers the "only this sprint or also the following ones?" question.
+ */
+async function chooseApplyTo(
+    answer: "Only this sprint" | "This and following sprints" = "Only this sprint"
+) {
+    fireEvent.click(
+        await screen.findByRole("button", { name: answer })
+    );
+}
+
+/**
  * Creates a team through the user interface.
  */
 async function createTeamThroughUI(name: string) {
@@ -111,6 +122,7 @@ async function createTeamThroughUI(name: string) {
             name: "Create Team",
         })
     );
+    await chooseApplyTo();
 }
 
 /* -------------------------------------------------------------------------- */
@@ -573,6 +585,8 @@ describe("Teams", () => {
             })
         );
 
+        await chooseApplyTo();
+
         expect(
             await screen.findByRole("heading", {
                 name: newTeamName,
@@ -613,6 +627,8 @@ describe("Teams", () => {
                 name: "Create Team",
             })
         );
+
+        await chooseApplyTo();
 
         expect(
             await screen.findByRole("alert")
@@ -725,6 +741,8 @@ describe("Teams", () => {
 
         fireEvent.click(removeButton);
 
+        await chooseApplyTo();
+
         expect(
             await screen.findByText(
                 "Team member removed successfully!"
@@ -774,6 +792,8 @@ describe("Teams", () => {
             })
         );
 
+        await chooseApplyTo();
+
         expect(
             await screen.findByText(
                 "Team members added successfully!"
@@ -783,6 +803,100 @@ describe("Teams", () => {
         expect(
             screen.getByText(developerName(developerTwo))
         ).toBeInTheDocument();
+    });
+
+    it("sends apply_to=following when members are added for the following sprints", async () => {
+        let receivedApplyTo: unknown;
+
+        server.use(
+            http.post("/api/memberships/", async ({ request }) => {
+                const payload = await request.json() as { apply_to?: string };
+                receivedApplyTo = payload.apply_to;
+                return HttpResponse.json(
+                    { id: 999, user: developerTwo.id, team: teamOne.id, sprint: 1, role: "DEVELOPER" },
+                    { status: 201 }
+                );
+            })
+        );
+
+        await renderTeams();
+
+        fireEvent.click(screen.getByRole("button", { name: "+ Add Members" }));
+        fireEvent.click(
+            screen.getByRole("checkbox", {
+                name: new RegExp(developerName(developerTwo), "i"),
+            })
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Confirm Assignment" }));
+
+        await chooseApplyTo("This and following sprints");
+
+        await waitFor(() => expect(receivedApplyTo).toBe("following"));
+    });
+
+    it("does not add members when the apply_to question is cancelled", async () => {
+        let postCalls = 0;
+
+        server.use(
+            http.post("/api/memberships/", () => {
+                postCalls += 1;
+                return HttpResponse.json({}, { status: 201 });
+            })
+        );
+
+        await renderTeams();
+
+        fireEvent.click(screen.getByRole("button", { name: "+ Add Members" }));
+        fireEvent.click(
+            screen.getByRole("checkbox", {
+                name: new RegExp(developerName(developerTwo), "i"),
+            })
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Confirm Assignment" }));
+
+        await screen.findByRole("button", { name: "This and following sprints" });
+
+        // The question is the last modal opened, so its close button is the last one.
+        const closeButtons = screen.getAllByRole("button", { name: "Close modal" });
+        fireEvent.click(closeButtons[closeButtons.length - 1]);
+
+        await waitFor(() =>
+            expect(
+                screen.queryByRole("button", { name: "This and following sprints" })
+            ).not.toBeInTheDocument()
+        );
+        expect(postCalls).toBe(0);
+    });
+
+    it("removes a developer also from the following sprints", async () => {
+        let receivedUrl = "";
+
+        server.use(
+            http.delete("/api/memberships/:membershipId/", ({ request }) => {
+                receivedUrl = request.url;
+                return new HttpResponse(null, { status: 204 });
+            })
+        );
+
+        await renderTeams();
+
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: `Remove ${developerName(developerOne)} from ${teamOne.name}`,
+            })
+        );
+
+        expect(
+            await screen.findByRole("heading", {
+                name: `Remove ${developerName(developerOne)} from ${teamOne.name}`,
+            })
+        ).toBeInTheDocument();
+
+        await chooseApplyTo("This and following sprints");
+
+        await waitFor(() =>
+            expect(receivedUrl).toContain("?apply_to=following")
+        );
     });
 
     it("closes the Add Members modal without changing membership when cancelled", async () => {

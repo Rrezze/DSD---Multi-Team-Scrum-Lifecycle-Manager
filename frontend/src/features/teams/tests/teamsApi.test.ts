@@ -295,6 +295,24 @@ describe("teamsApi", () => {
         expect(receivedMethod).toBe("DELETE");
     });
 
+    it("sends apply_to=following in the URL when deleting a membership", async () => {
+        let receivedUrl = "";
+
+        server.use(
+            http.delete(
+                "/api/memberships/:membershipId/",
+                ({ request }) => {
+                    receivedUrl = request.url;
+                    return new HttpResponse(null, { status: 204 });
+                }
+            )
+        );
+
+        await deleteMembership(10, "following");
+
+        expect(new URL(receivedUrl).searchParams.get("apply_to")).toBe("following");
+    });
+
     it("throws the backend validation message when team creation fails", async () => {
         server.use(
             http.post(API_ENDPOINTS.TEAMS, () =>
