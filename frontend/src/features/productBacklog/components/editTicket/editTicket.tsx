@@ -1,10 +1,17 @@
 
-import { useEffect, useState, type FormEvent } from "react";
+import {
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+    type FormEvent,
+} from "react";
 
 import Button from "../../../../components/button/Button";
 import Modal from "../../../../components/modal/Modal";
 
 import { updateTicket } from "../../productBacklogApi";
+import { truncateBacklogTitle } from "../../productBacklogUtils";
 import { getTeams } from "../../../teams/teamsApi";
 import type {
     BacklogTicket,
@@ -14,6 +21,8 @@ import type {
 } from "../../productBacklogTypes";
 import type { ApiTeam } from "../../../teams/teamsTypes";
 import styles from "./editTicket.module.css";
+
+const MAX_PARENT_OPTION_CHARACTERS = 60;
 
 interface EditTicketProps {
     ticket: BacklogTicket | null;
@@ -34,7 +43,6 @@ export default function EditTicket({
     const [title, setTitle] = useState("");
     const [description, setDescription] = useState("");
     const [estimatePoints, setEstimatePoints] = useState("");
-    const [status, setStatus] = useState("TODO");
     const [parent, setParent] = useState("");
     const [errors, setErrors] = useState<TicketFormErrors>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -43,6 +51,7 @@ export default function EditTicket({
     const [selectedTeamIds, setSelectedTeamIds] = useState<number[]>([]);
     const [isLoadingTeams, setIsLoadingTeams] = useState(false);
     const [teamsError, setTeamsError] = useState("");
+    const titleTextarea = useRef<HTMLTextAreaElement>(null);
 
     // 2. Populate the form when a ticket is selected
     useEffect(() => {
@@ -56,7 +65,6 @@ export default function EditTicket({
                 ? String(ticket.estimate_points)
                 : ""
         );
-        setStatus(ticket.status);
         setSelectedTeamIds(ticket.teams ?? []);
         setParent(
             ticket.parent !== null ? String(ticket.parent) : ""
@@ -65,6 +73,14 @@ export default function EditTicket({
         setErrors({});
         setApiError("");
     }, [ticket]);
+
+    useLayoutEffect(() => {
+        const textarea = titleTextarea.current;
+        if (!textarea) return;
+
+        textarea.style.height = "auto";
+        textarea.style.height = `${textarea.scrollHeight}px`;
+    }, [ticket, title]);
 
     // Fetch available teams when the Edit Ticket component loads.
     useEffect(() => {
@@ -75,7 +91,7 @@ export default function EditTicket({
             setIsLoadingTeams(true);
             setTeamsError("");
 
-            const data = await getTeams({ includeInactive: true });
+            const data = await getTeams();
 
             if (isMounted) {
                 setAvailableTeams(data);
@@ -183,7 +199,6 @@ export default function EditTicket({
             title: title.trim(),
             description: description.trim(),
             estimate_points: Number(estimatePoints),
-            status,
             parent: parent ? Number(parent) : null,
             teams: selectedTeamIds,
 
@@ -241,13 +256,15 @@ export default function EditTicket({
                                     Title *
                                 </label>
 
-                                <input
+                                <textarea
                                     id="edit-title"
-                                    type="text"
+                                    ref={titleTextarea}
+                                    className={styles.titleTextarea}
                                     value={title}
                                     onChange={(e) =>
                                         setTitle(e.target.value)
                                     }
+                                    rows={1}
                                     placeholder="Enter ticket title"
                                 />
 
@@ -322,29 +339,17 @@ export default function EditTicket({
                                 />
                             </div>
 
-                            {/* Status */}
-                            <div className={styles.formGroup}>
-                                <label htmlFor="edit-status">
-                                    Status
-                                </label>
-
-                                <select
+                            <div
+                                className={styles.formGroup}
+                                title="Editable only in Team Boards"
+                            >
+                                <label htmlFor="edit-status">Status</label>
+                                <input
                                     id="edit-status"
-                                    value={status}
-                                    onChange={(e) =>
-                                        setStatus(e.target.value)
-                                    }
-                                >
-                                    <option value="TODO">To Do</option>
-                                    <option value="IN_PROGRESS">
-                                        In Progress
-                                    </option>
-                                    <option value="WAITING_FOR_QA">
-                                        Waiting for QA
-                                    </option>
-                                    <option value="IN_QA">In QA</option>
-                                    <option value="DONE">Done</option>
-                                </select>
+                                    type="text"
+                                    value={ticket.status.replace(/_/g, " ")}
+                                    disabled
+                                />
                             </div>
 
                             {/* Parent Ticket */}
@@ -366,16 +371,27 @@ export default function EditTicket({
                                         </option>
 
                                         {availableParentTickets.map(
-                                            (parentTicket) => (
-                                                <option
-                                                    key={parentTicket.id}
-                                                    value={parentTicket.id}
-                                                >
-                                                    {parentTicket.title} (
-                                                    #{parentTicket.id} -{" "}
-                                                    {parentTicket.type})
-                                                </option>
-                                            )
+                                            (parentTicket) => {
+                                                const suffix = ` (#${parentTicket.id} - ${parentTicket.type})`;
+                                                const fullLabel = `${parentTicket.title}${suffix}`;
+                                                const titleLimit =
+                                                    MAX_PARENT_OPTION_CHARACTERS -
+                                                    Array.from(suffix).length;
+
+                                                return (
+                                                    <option
+                                                        key={parentTicket.id}
+                                                        value={parentTicket.id}
+                                                        title={fullLabel}
+                                                        aria-label={fullLabel}
+                                                    >
+                                                        {truncateBacklogTitle(
+                                                            parentTicket.title,
+                                                            titleLimit
+                                                        )}{suffix}
+                                                    </option>
+                                                );
+                                            }
                                         )}
                                     </select>
                                 </div>

@@ -1,4 +1,3 @@
-
 import * as React from "react";
 
 import {
@@ -23,6 +22,7 @@ import { CSS } from "@dnd-kit/utilities";
 
 import type { BacklogTicket } from "../../productBacklogTypes";
 import { reorderBacklogTickets } from "../../productBacklogApi";
+import { truncateBacklogTitle } from "../../productBacklogUtils";
 
 import Notification from "../../../../components/notification/notification";
 
@@ -110,8 +110,12 @@ function SortableTicketRow({
 
             {/* Ticket title */}
             <td>
-                <span className={styles.ticketTitle}>
-                    {ticket.title}
+                <span
+                    className={styles.ticketTitle}
+                    title={ticket.title}
+                    aria-label={ticket.title}
+                >
+                    {truncateBacklogTitle(ticket.title)}
                 </span>
             </td>
 
@@ -124,7 +128,14 @@ function SortableTicketRow({
             );
 
             return parentTicket
-                ? `${parentTicket.id} — ${parentTicket.title}`
+                ? (
+                    <span
+                        title={parentTicket.title}
+                        aria-label={`${parentTicket.id} — ${parentTicket.title}`}
+                    >
+                        {parentTicket.id} — {truncateBacklogTitle(parentTicket.title, 40)}
+                    </span>
+                )
                 : `#${ticket.parent}`;
         })()
         : "-"}

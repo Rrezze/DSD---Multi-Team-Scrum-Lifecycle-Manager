@@ -98,6 +98,12 @@
     resize: vertical;
 }
 
+.formGroup textarea.titleTextarea {
+    min-height: 0;
+    overflow-y: hidden;
+    resize: none;
+}
+
 .error {
     color: #dc2626;
     font-size: 12px;

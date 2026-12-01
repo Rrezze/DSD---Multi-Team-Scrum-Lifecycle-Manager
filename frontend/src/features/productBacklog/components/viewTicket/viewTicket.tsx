@@ -33,7 +33,7 @@ export default function TicketDetails({
                                 VIEW TICKET
                             </p>
                             <h2 id="ticket-details-title" className={styles.title}>
-                                Ticket #{ticket.id} · {ticket.title}
+                                Ticket #{ticket.id}
                             </h2>
                         </div>
                         <Button type="button" onClick={() => onEdit(ticket)}>

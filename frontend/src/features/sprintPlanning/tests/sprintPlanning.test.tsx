@@ -179,6 +179,26 @@ describe("Sprint Planning", () => {
         expect(visibleTitles).toEqual(["Implement login", "Set up CI pipeline"]);
     });
 
+    it("truncates long ticket titles in backlog items", async () => {
+        const fullTitle = "T".repeat(90);
+        server.use(
+            ...createSprintPlanningHandlers({
+                tickets: [{ ...backlogTickets[0], title: fullTitle }],
+            })
+        );
+        renderSprintPlanning(<SprintPlanning />);
+
+        const backlog = await screen.findByRole("region", { name: "Backlog items" });
+        const titleHeading = await within(backlog).findByRole("heading", {
+            level: 3,
+            name: fullTitle,
+        });
+
+        expect(titleHeading.textContent).toBe(`${"T".repeat(69)}…`);
+        expect(titleHeading.textContent).toHaveLength(70);
+        expect(titleHeading).toHaveAttribute("title", fullTitle);
+    });
+
     it("keeps sprint tickets and returned backlog tickets ordered by priority", async () => {
         server.use(
             ...createSprintPlanningHandlers({

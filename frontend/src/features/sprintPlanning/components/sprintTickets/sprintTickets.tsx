@@ -1,6 +1,7 @@
 import type { DragEvent } from "react";
 
 import type { BacklogTicket } from "../../../productBacklog/productBacklogTypes";
+import { truncateBacklogTitle } from "../../../productBacklog/productBacklogUtils";
 import type { PlanningTeam } from "../../sprintPlanningTypes";
 import styles from "./sprintTickets.module.css";
 
@@ -38,7 +39,14 @@ export function SprintTickets({
                     <span className={`${styles.typeBadge} ${styles[ticket.type.toLowerCase()]}`}>
                         {ticket.type}
                     </span>
-                    <h3>{ticket.title}</h3>
+                    <h3
+                        title={variant === "backlog" ? ticket.title : undefined}
+                        aria-label={variant === "backlog" ? ticket.title : undefined}
+                    >
+                        {variant === "backlog"
+                            ? truncateBacklogTitle(ticket.title)
+                            : ticket.title}
+                    </h3>
                 </div>
                 <div className={styles.ticketMeta}>
                     <span>#{ticket.id}</span>

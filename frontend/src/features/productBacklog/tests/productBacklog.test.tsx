@@ -1,6 +1,12 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+    within,
+} from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { http, HttpResponse } from "msw";
 
@@ -94,6 +100,96 @@ describe("ProductBacklog", () => {
             expect(screen.getByText("IN PROGRESS")).toBeInTheDocument();
         });
 
+        it("truncates long titles in the backlog table but keeps the full title in details", async () => {
+            const fullTitle = "A".repeat(80);
+            const visibleTitle = `${"A".repeat(69)}…`;
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, () =>
+                    HttpResponse.json([
+                        { ...backlogTickets[0], title: fullTitle },
+                    ])
+                )
+            );
+
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            const titleCell = await screen.findByText(visibleTitle);
+            expect(titleCell.textContent).toHaveLength(70);
+            expect(titleCell).toHaveAttribute("title", fullTitle);
+            expect(titleCell).toHaveAttribute("aria-label", fullTitle);
+
+            fireEvent.click(titleCell);
+            expect(screen.getByRole("dialog")).toHaveTextContent(fullTitle);
+        });
+
+        it("truncates long parent names in the backlog table", async () => {
+            const fullParentTitle = "P".repeat(80);
+            const visibleParentTitle = `1 — ${"P".repeat(39)}…`;
+            const parentTicket = {
+                ...backlogTickets[0],
+                title: fullParentTitle,
+            };
+            const childTicket = {
+                ...backlogTickets[1],
+                parent: parentTicket.id,
+            };
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, () =>
+                    HttpResponse.json([parentTicket, childTicket])
+                )
+            );
+
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            const parentCell = await screen.findByText(visibleParentTitle);
+            expect(parentCell).toHaveAttribute("title", fullParentTitle);
+            expect(parentCell).toHaveAttribute(
+                "aria-label",
+                `1 — ${fullParentTitle}`
+            );
+        });
+
+        it("truncates long parent ticket options without changing their ID", async () => {
+            const fullParentTitle = "E".repeat(80);
+            const parentTicket = {
+                ...backlogTickets[0],
+                type: "EPIC" as const,
+                title: fullParentTitle,
+            };
+            const ticketToEdit = {
+                ...backlogTickets[1],
+                parent: null,
+            };
+            const suffix = ` (#${parentTicket.id} - ${parentTicket.type})`;
+            const expectedLabel =
+                `${"E".repeat(60 - Array.from(suffix).length - 1)}…${suffix}`;
+
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, () =>
+                    HttpResponse.json([parentTicket, ticketToEdit])
+                )
+            );
+
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+            fireEvent.click(await screen.findByText(ticketToEdit.title));
+            fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
+
+            const parentField = screen.getByLabelText("Parent Ticket");
+            const parentOption = parentField.querySelector(
+                `option[value="${parentTicket.id}"]`
+            );
+            if (!(parentOption instanceof HTMLOptionElement)) {
+                throw new Error("Expected the parent ticket option to exist.");
+            }
+            expect(parentOption).toHaveTextContent(expectedLabel);
+            expect(parentOption.textContent).toHaveLength(60);
+            expect(parentOption).toHaveAttribute("value", String(parentTicket.id));
+            expect(parentOption).toHaveAttribute(
+                "aria-label",
+                `${fullParentTitle}${suffix}`
+            );
+        });
+
         it("should display an empty state when the backlog has no tickets", async () => {
             server.use(
                 http.get(API_ENDPOINTS.TICKETS, () => {
@@ -181,9 +277,12 @@ describe("ProductBacklog", () => {
             expect(dialog).toHaveTextContent("Ticket #1");
             expect(
                 screen.getByRole("heading", {
-                    name: "Ticket #1 · Implement login",
+                    name: "Ticket #1",
                 })
             ).toBeInTheDocument();
+            expect(dialog).toHaveTextContent("Implement login");
+            const titleField = screen.queryByRole("textbox", { name: "Title" });
+            expect(titleField).not.toBeInTheDocument();
             expect(dialog).toHaveTextContent(
                 "Implement user authentication"
             );
@@ -198,8 +297,8 @@ describe("ProductBacklog", () => {
 
         it("shows assigned team names in the view and edit dialogs", async () => {
             server.use(
-                http.get(API_ENDPOINTS.TEAMS, () =>
-                    HttpResponse.json([
+                http.get(API_ENDPOINTS.TEAMS, ({ request }) => {
+                    const teams = [
                         {
                             id: 1,
                             name: "Platform Team",
@@ -212,8 +311,15 @@ describe("ProductBacklog", () => {
                             description: "",
                             is_active: false,
                         },
-                    ])
-                )
+                    ];
+                    const activeFilter = new URL(request.url).searchParams.get("active");
+
+                    return HttpResponse.json(
+                        activeFilter === "true"
+                            ? teams.filter((team) => team.is_active)
+                            : teams
+                    );
+                })
             );
 
             render(<ProductBacklog />, { wrapper: AuthProvider });
@@ -229,8 +335,54 @@ describe("ProductBacklog", () => {
             expect(
                 await screen.findByRole("checkbox", { name: "Platform Team" })
             ).toBeChecked();
-            expect(screen.getByRole("checkbox", { name: /Legacy Team/ })).toBeInTheDocument();
+            expect(
+                screen.queryByRole("checkbox", { name: /Legacy Team/ })
+            ).not.toBeInTheDocument();
             expect(screen.queryByText("Team #1")).not.toBeInTheDocument();
+
+            const titleTextarea = screen.getByRole("textbox", { name: "Title *" });
+            expect(titleTextarea.tagName).toBe("TEXTAREA");
+            if (!(titleTextarea instanceof HTMLTextAreaElement)) {
+                throw new Error("Expected the title field to be a textarea.");
+            }
+            expect(titleTextarea).toHaveAttribute("rows", "1");
+            expect(titleTextarea).toHaveValue("Implement login");
+
+            Object.defineProperty(titleTextarea, "scrollHeight", {
+                configurable: true,
+                get: () => (titleTextarea.value.length > 40 ? 100 : 38),
+            });
+            fireEvent.change(titleTextarea, {
+                target: { value: "A".repeat(80) },
+            });
+            expect(titleTextarea).toHaveStyle({ height: "100px" });
+        });
+
+        it("shows ticket status read-only and does not submit it", async () => {
+            let receivedPayload: unknown;
+            server.use(
+                http.patch("/api/tickets/:ticketId/", async ({ request }) => {
+                    receivedPayload = await request.json();
+                    return HttpResponse.json(backlogTickets[0]);
+                })
+            );
+
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+            fireEvent.click(await screen.findByText("Implement login"));
+            fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
+
+            const editDialog = screen.getByRole("dialog");
+            const statusField = within(editDialog).getByLabelText("Status");
+            expect(statusField).toHaveValue("TODO");
+            expect(statusField).toBeDisabled();
+            expect(statusField.parentElement).toHaveAttribute(
+                "title",
+                "Editable only in Team Boards"
+            );
+
+            fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+            await waitFor(() => expect(receivedPayload).toBeDefined());
+            expect(receivedPayload).not.toHaveProperty("status");
         });
 
     });
