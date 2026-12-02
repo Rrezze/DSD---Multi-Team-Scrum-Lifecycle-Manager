@@ -14,22 +14,34 @@ import { AuthProvider } from "../../authentication/authContext";
 import { saveSessionUser } from "../../authentication/authenticationSession";
 import { loginUser } from "../../authentication/tests/authentication.fixtures";
 import ProductBacklog from "../productBacklog";
-import { getBacklogDropPlacement } from "../productBacklogUtils";
+import { reorderBacklogTicketsToDropIndex } from "../productBacklogUtils";
 import { server } from "../../../tests/mocks/server";
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { backlogTickets } from "./productBacklog.fixtures";
 
-describe("getBacklogDropPlacement", () => {
-    it("uses before for the upper half of the target row", () => {
-        expect(getBacklogDropPlacement(10, 0, 40, "after")).toBe("before");
+describe("reorderBacklogTicketsToDropIndex", () => {
+    it("moves a ticket below the row the pointer was over when dragging down", () => {
+        const tickets = [{ id: 1 }, { id: 2 }, { id: 3 }];
+
+        expect(reorderBacklogTicketsToDropIndex(tickets, 0, 2)).toEqual({
+            tickets: [{ id: 2 }, { id: 3 }, { id: 1 }],
+            placement: "after",
+        });
     });
 
-    it("uses after for the lower half of the target row", () => {
-        expect(getBacklogDropPlacement(30, 0, 40, "before")).toBe("after");
+    it("moves a ticket above the row the pointer was over when dragging up", () => {
+        const tickets = [{ id: 1 }, { id: 2 }, { id: 3 }];
+
+        expect(reorderBacklogTicketsToDropIndex(tickets, 2, 0)).toEqual({
+            tickets: [{ id: 3 }, { id: 1 }, { id: 2 }],
+            placement: "before",
+        });
     });
 
-    it("uses the supplied fallback when pointer coordinates are unavailable", () => {
-        expect(getBacklogDropPlacement(null, 0, 40, "after")).toBe("after");
+    it("does not reorder when the drop target is the active ticket", () => {
+        const tickets = [{ id: 1 }, { id: 2 }, { id: 3 }];
+
+        expect(reorderBacklogTicketsToDropIndex(tickets, 1, 1)).toBeNull();
     });
 });
 
