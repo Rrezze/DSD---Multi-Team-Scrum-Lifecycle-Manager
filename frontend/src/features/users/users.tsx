@@ -12,6 +12,7 @@ import type {
 } from "./usersTypes";
 import { toUnavailabilityPeriod } from "./usersTypes";
 import styles from "./users.module.css";
+import { UsersIcon } from "../../components/icons/Icons";
 
 function toUser(apiUser: ApiUser): User {
     const name = [apiUser.first_name, apiUser.last_name]
@@ -125,14 +126,16 @@ export default function Users() {
 
     return (
         <main className={styles.page}>
-            <div className={styles.panelHeader}>
-                <div>
-                    <h1 className={styles.title}>Users</h1>
-                    <p className={styles.description}>
+            <div className={styles.pageHeader}>
+                <div className="page-title">
+                    <h1>Users</h1>
+                    <p className="page-description">
                         Manage users, their roles, and availability.
                     </p>
                 </div>
-                {permissions.canCreateUsers && <CreateUser onCreated={handleUserCreated} />}
+
+                {permissions.canCreateUsers &&
+                    <CreateUser onCreated={handleUserCreated} />}
             </div>
 
             <section
@@ -140,11 +143,7 @@ export default function Users() {
                 aria-labelledby="member-summary-title"
             >
                 <span className={styles.memberSummaryIcon} aria-hidden="true">
-                    <svg viewBox="0 0 24 24">
-                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                        <circle cx="9" cy="7" r="4" />
-                        <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-                    </svg>
+                    <UsersIcon size={22} />
                 </span>
                 <div>
                     <h2
@@ -154,7 +153,7 @@ export default function Users() {
                         Total members
                     </h2>
                     <p className={styles.memberSummaryDetails}>
-                        <strong>{users.length}</strong>                        
+                        <strong>{users.length}</strong>
                     </p>
                 </div>
             </section>

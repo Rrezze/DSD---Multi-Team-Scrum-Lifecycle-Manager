@@ -21,6 +21,7 @@ import type {
 } from "../../productBacklogTypes";
 import type { ApiTeam } from "../../../teams/teamsTypes";
 import styles from "./editTicket.module.css";
+import { formatLabel } from "../../../../utils/stringUtils";
 
 const MAX_PARENT_OPTION_CHARACTERS = 60;
 
@@ -84,39 +85,39 @@ export default function EditTicket({
 
     // Fetch available teams when the Edit Ticket component loads.
     useEffect(() => {
-    let isMounted = true;
+        let isMounted = true;
 
-    const fetchTeams = async () => {
-        try {
-            setIsLoadingTeams(true);
-            setTeamsError("");
+        const fetchTeams = async () => {
+            try {
+                setIsLoadingTeams(true);
+                setTeamsError("");
 
-            const data = await getTeams();
+                const data = await getTeams();
 
-            if (isMounted) {
-                setAvailableTeams(data);
+                if (isMounted) {
+                    setAvailableTeams(data);
+                }
+            } catch (error) {
+                if (isMounted) {
+                    setTeamsError(
+                        error instanceof Error
+                            ? error.message
+                            : "Unable to load teams."
+                    );
+                }
+            } finally {
+                if (isMounted) {
+                    setIsLoadingTeams(false);
+                }
             }
-        } catch (error) {
-            if (isMounted) {
-                setTeamsError(
-                    error instanceof Error
-                        ? error.message
-                        : "Unable to load teams."
-                );
-            }
-        } finally {
-            if (isMounted) {
-                setIsLoadingTeams(false);
-            }
-        }
-    };
+        };
 
-    void fetchTeams();
+        void fetchTeams();
 
-    return () => {
-        isMounted = false;
-    };
-}, []);
+        return () => {
+            isMounted = false;
+        };
+    }, []);
 
     // 3. Parent ticket filtering
     const showParentField = ticketType !== "EPIC";
@@ -233,15 +234,12 @@ export default function EditTicket({
             {ticket && (
                 <div className={styles.container}>
                     <div className={styles.header}>
-                        <p className={styles.eyebrow}>
-                            PRODUCT BACKLOG
-                        </p>
-
-                        <h2 id="edit-ticket-title">
-                            Edit Ticket
-                        </h2>
-
-                        <p>Update the details of this ticket.</p>
+                        <div className="form-title">
+                            <h2 id="edit-ticket-title"> Edit Ticket </h2>
+                            <p className="form-description">
+                                Modify the chosen ticket's details.
+                            </p>
+                        </div>
                     </div>
 
                     <form
@@ -253,7 +251,7 @@ export default function EditTicket({
                             {/* Title */}
                             <div className={`${styles.formGroup}`}>
                                 <label htmlFor="edit-title">
-                                    Title *
+                                    Title <span>*</span>
                                 </label>
 
                                 <textarea
@@ -300,7 +298,7 @@ export default function EditTicket({
                             {/* Estimate Points */}
                             <div className={styles.formGroup}>
                                 <label htmlFor="edit-estimate">
-                                    Estimate Points *
+                                    Estimate Points <span>*</span>
                                 </label>
 
                                 <input
@@ -347,7 +345,7 @@ export default function EditTicket({
                                 <input
                                     id="edit-status"
                                     type="text"
-                                    value={ticket.status.replace(/_/g, " ")}
+                                    value={formatLabel(ticket.status.replace(/_/g, " "))}
                                     disabled
                                 />
                             </div>
@@ -370,32 +368,27 @@ export default function EditTicket({
                                             No parent selected
                                         </option>
 
-                                        {availableParentTickets.map(
-                                            (parentTicket) => {
-                                                const suffix = ` (#${parentTicket.id} - ${parentTicket.type})`;
-                                                const fullLabel = `${parentTicket.title}${suffix}`;
-                                                const titleLimit =
-                                                    MAX_PARENT_OPTION_CHARACTERS -
-                                                    Array.from(suffix).length;
+                                        {availableParentTickets.map((parentTicket) => {
+                                            const prefix = `(#${parentTicket.id} - ${formatLabel(parentTicket.type)}) `;
+                                            const fullLabel = `${prefix}${parentTicket.title}`;
+                                            const titleLimit =
+                                                MAX_PARENT_OPTION_CHARACTERS - Array.from(prefix).length;
 
-                                                return (
-                                                    <option
-                                                        key={parentTicket.id}
-                                                        value={parentTicket.id}
-                                                        title={fullLabel}
-                                                        aria-label={fullLabel}
-                                                    >
-                                                        {truncateBacklogTitle(
-                                                            parentTicket.title,
-                                                            titleLimit
-                                                        )}{suffix}
-                                                    </option>
-                                                );
-                                            }
-                                        )}
+                                            return (
+                                                <option
+                                                    key={parentTicket.id}
+                                                    value={parentTicket.id}
+                                                    title={fullLabel}
+                                                    aria-label={fullLabel}
+                                                >
+                                                    {prefix}
+                                                    {truncateBacklogTitle(parentTicket.title, titleLimit)}
+                                                </option>
+                                            );
+                                        })}
                                     </select>
                                 </div>
-                                )}
+                            )}
                             {/* Assigned Teams - Multiple Team Selection */}
                             <div className={`${styles.formGroup} ${styles.fullWidth}`}>
                                 <label>Assigned Teams</label>
@@ -462,6 +455,7 @@ export default function EditTicket({
                         {/* Form Actions */}
                         <div className={styles.ticketFooter}>
                             <Button
+                                variant="secondary"
                                 type="button"
                                 onClick={onClose}
                             >

@@ -3,7 +3,7 @@
  * Teams Overview Page
 
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DndContext, DragOverlay, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 
 import TeamList from "./components/teamList/teamList";
@@ -11,6 +11,7 @@ import TeamDetails from "./components/teamDetails/teamDetails";
 import CreateTeam from "./components/createTeam/createTeam";
 import EditTeam from "./components/editTeam/editTeam";
 import AddMembers from "./components/addMembers/addMembers";
+import ApplyToDialog from "./components/applyToDialog/applyToDialog";
 
 import MemberPool from "../../components/memberPool/memberPool";
 import Notification from "../../components/notification/notification";
@@ -26,11 +27,11 @@ import {
     updateTeam,
     deleteTeam,
 } from "./teamsApi";
-import type { ApiMembership } from "./teamsApi";
+import type { ApiMembership, ApplyTo } from "./teamsApi";
 import type { ApiTeam, Team, TeamMember } from "./teamsTypes";
 import { getSprints } from "../sprintPlanning/sprintPlanningApi";
 import type { ApiSprint } from "../sprintPlanning/sprintPlanningTypes";
-import { formatSprintDate } from "../sprintPlanning/sprintPlanningUtils";
+import { formatSprintDate, getSprintStatus } from "../sprintPlanning/sprintPlanningUtils";
 
 import type { User } from "../../types/userTypes";
 import { useAuth } from "../authentication/authContext";
@@ -88,6 +89,34 @@ function mapMembershipsToTeamMembers(
     });
 }
 
+/**
+ * Status of a sprint from the backend: Planning, Active or Finished.
+ */
+function sprintStatus(sprint: ApiSprint) {
+    return getSprintStatus({ startDate: sprint.start_date, endDate: sprint.end_date });
+}
+
+/**
+ * The sprint the page opens with: the active one, otherwise the next
+ * one that hasn't started, otherwise the most recent one.
+ */
+function defaultSprint(sprints: ApiSprint[]): ApiSprint | undefined {
+    return sprints.find((sprint) => sprintStatus(sprint) === "Active")
+        ?? sprints.find((sprint) => sprintStatus(sprint) === "Planning")
+        ?? sprints[sprints.length - 1];
+}
+
+/**
+ * Names for the apply_to question: "Sara", "Sara and Marco",
+ * "Sara, Marco and Luca", or "5 developers" when there are many.
+ */
+function formatNames(users: User[]): string {
+    const names = users.map((user) => user.name);
+    if (names.length > 3) return `${names.length} developers`;
+    if (names.length <= 1) return names[0] ?? "";
+    return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
 export default function Teams() {
     const { permissions } = useAuth();
     const canManageTeams = permissions.canManageTeams;
@@ -120,6 +149,24 @@ export default function Teams() {
     // Stores the team for which the Team Details Add Members modal is open.
     const [addingMembersTeam, setAddingMembersTeam] =
         useState<Team | null>(null);
+
+    // Open "only this sprint or also the following ones?" question.
+    // resolve gives the answer (or null if cancelled) back to the caller.
+    const [applyToQuestion, setApplyToQuestion] = useState<{
+        title: ReactNode;
+        resolve: (applyTo: ApplyTo | null) => void;
+    } | null>(null);
+
+    // Ask the user and wait for the answer.
+    const askApplyTo = (title: ReactNode) =>
+        new Promise<ApplyTo | null>((resolve) => {
+            setApplyToQuestion({ title, resolve });
+        });
+
+    const answerApplyTo = (applyTo: ApplyTo | null) => {
+        applyToQuestion?.resolve(applyTo);
+        setApplyToQuestion(null);
+    };
 
     // Stores the notification currently displayed on the Teams page.
     const [notification, setNotification] =
@@ -155,7 +202,7 @@ export default function Teams() {
                 setTeams(mappedTeams);
                 setUsers(mappedUsers);
                 setSprints(loadedSprints);
-                setSelectedSprintId(loadedSprints[0]?.id ?? null);
+                setSelectedSprintId(defaultSprint(loadedSprints)?.id ?? null);
                 setSelectedTeamId(mappedTeams[0]?.id ?? null);
             } catch (error) {
                 if (cancelled) return;
@@ -246,6 +293,11 @@ export default function Teams() {
     const selectedSprint = sprints.find(
         (sprint) => sprint.id === selectedSprintId
     ) ?? null;
+    // Teams of a sprint that has ended can't be changed (the backend refuses it),
+    // so the page is read-only like for Developers.
+    const isSprintFinished =
+        selectedSprint !== null && sprintStatus(selectedSprint) === "Finished";
+    const isReadOnly = !canManageTeams || isSprintFinished;
 
 
     // Find the currently selected team.
@@ -465,8 +517,15 @@ const handleRemoveMember = async (teamId: number, userId: number) => {
             return;
         }
 
+        const userName = users.find((user) => user.id === userId)?.name;
+        const teamName = teams.find((team) => team.id === teamId)?.name;
+        const applyTo = await askApplyTo(
+            <>Remove <strong>{userName}</strong> from <strong>{teamName}</strong></>
+        );
+        if (applyTo === null) return;
+
         // Delete the membership from the backend.
-        await deleteMembership(membership.id);
+        await deleteMembership(membership.id, applyTo);
 
         // Retrieve updated memberships and team capacities.
         const [updatedMemberships, updatedCapacities] = await Promise.all([
@@ -550,12 +609,53 @@ const handleDragEnd = async (event: DragEndEvent) => {
 
     if (alreadyAssigned) return;
 
+    const teamId = selectedTeam.id;
+
+    // Show the developer in the team right away, so the card doesn't jump
+    // back to "Not in a Team" while the apply_to question is open.
+    setTeams((currentTeams) =>
+        currentTeams.map((team) =>
+            team.id === teamId
+                ? {
+                    ...team,
+                    members: [...team.members, { user: draggedUser }],
+                    memberCount: team.memberCount + 1,
+                }
+                : team
+        )
+    );
+
+    // Puts the developer back in "Not in a Team".
+    const undoDrop = () =>
+        setTeams((currentTeams) =>
+            currentTeams.map((team) =>
+                team.id === teamId
+                    ? {
+                        ...team,
+                        members: team.members.filter(
+                            (member) => member.user.id !== draggedUser.id
+                        ),
+                        memberCount: team.memberCount - 1,
+                    }
+                    : team
+            )
+        );
+
+    const applyTo = await askApplyTo(
+        <>Add <strong>{draggedUser.name}</strong> to <strong>{selectedTeam.name}</strong></>
+    );
+    // Closed with X: the developer goes back to "Not in a Team".
+    if (applyTo === null) {
+        undoDrop();
+        return;
+    }
     try {
         // Save the developer-to-team assignment in the backend.
         await createMembership({
             user: draggedUser.id,
             team: selectedTeam.id,
             sprint: sprintId,
+            apply_to: applyTo,
         });
 
         // Fetch the latest membership and capacity information.
@@ -599,6 +699,7 @@ const handleDragEnd = async (event: DragEndEvent) => {
             message: `${draggedUser.name} was added to ${selectedTeam.name}.`,
         });
     } catch (error) {
+        undoDrop();
         setNotification({
             type: "error",
             message:
@@ -626,6 +727,11 @@ const handleCreateTeam = async (teamData: {
             `Maximum of ${MAX_TEAMS} teams reached. Delete an existing team to create a new one.`
         );
     }
+    const applyTo = await askApplyTo(
+        <>Add <strong>{formatNames(teamData.members)}</strong> to <strong>{teamData.name}</strong></>
+    );
+    // Cancelled: nothing is saved and the Create Team modal stays open.
+    if (applyTo === null) return;
     // First, save the team in the backend.
     const createdApiTeam = await createTeam({
         name: teamData.name,
@@ -641,6 +747,7 @@ const handleCreateTeam = async (teamData: {
                 user: member.id,
                 team: createdApiTeam.id,
                 sprint: sprintId,
+                apply_to: applyTo,
             })
         )
     );
@@ -703,6 +810,11 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
     const sprintId = selectedSprintId;
     if (sprintId === null) return;
 
+    const applyTo = await askApplyTo(
+        <>Add <strong>{formatNames(addedMembers)}</strong> to <strong>{addingMembersTeam.name}</strong></>
+    );
+    if (applyTo === null) return;
+
     try {
         // Save each selected developer as a membership in the backend.
         const results = await Promise.allSettled(
@@ -711,6 +823,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                     user: user.id,
                     team: addingMembersTeam.id,
                     sprint: sprintId,
+                    apply_to: applyTo,
                 })
             )
         );
@@ -781,17 +894,18 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
         <main className={styles.teamsPage}>
             {/* Page heading and actions */}
             <header className={styles.pageHeader}>
-                <div>
+                <div className="page-title">
                     <h1>Teams</h1>
-                    <p>
-                        {canManageTeams
-                            ? "Manage teams and their members."
-                            : "View teams and their members."}
+                    <p className="page-description">
+                        {isSprintFinished
+                            ? "This sprint has ended, so its teams can't be changed."
+                            : isReadOnly
+                                ? "View teams and their members."
+                                : "Manage teams and their members."}
                     </p>
                 </div>
-
                 <div className={styles.pageActions}>
-                    {canManageTeams && (
+                    {!isReadOnly && (
                         <Button
                             type="button"
                             onClick={() => setIsCreateTeamOpen(true)}
@@ -809,7 +923,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                                         : "Create a new team"
                             }
                         >
-                            + New Team
+                            + Create Team
                         </Button>
                     )}
                     <div className={styles.sprintPicker} ref={sprintPickerRef}>
@@ -921,13 +1035,13 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                         onDeleteTeam={handleDeleteTeam}
                         onRemoveMember={handleRemoveMember}
                         onAddMembers={setAddingMembersTeam}
-                        readOnly={!canManageTeams}
+                        readOnly={isReadOnly}
                     />
 
                     <MemberPool
                         users={availableDevelopers}
                         title="Not in a Team"
-                        readOnly={!canManageTeams}
+                        readOnly={isReadOnly}
                     />
                 </div>
                 <DragOverlay>
@@ -942,7 +1056,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
             )}
 
             {/* Create Team modal */}
-            {canManageTeams && isCreateTeamOpen && (
+            {!isReadOnly && isCreateTeamOpen && (
                 <CreateTeam
                     isOpen={isCreateTeamOpen}
                     availableDevelopers={availableDevelopers}
@@ -953,7 +1067,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
             )}
 
             {/* Edit Team modal */}
-            {canManageTeams && editingTeam && (
+            {!isReadOnly && editingTeam && (
                 <EditTeam
                     isOpen={true}
                     team={editingTeam}
@@ -963,12 +1077,21 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
             )}
 
             {/* Add Members modal opened from Team Details */}
-            {canManageTeams && addingMembersTeam && (
+            {!isReadOnly && addingMembersTeam && (
                 <AddMembers
                     teamName={addingMembersTeam.name}
                     availableDevelopers={availableDevelopers}
                     onClose={() => setAddingMembersTeam(null)}
                     onConfirm={handleAddMembersToTeam}
+                />
+            )}
+            {/* "Only this sprint or also the following ones?" question */}
+            {applyToQuestion && (
+                <ApplyToDialog
+                    title={applyToQuestion.title}
+                    sprintName={selectedSprint?.name ?? "this sprint"}
+                    onChoose={answerApplyTo}
+                    onCancel={() => answerApplyTo(null)}
                 />
             )}
         </main>

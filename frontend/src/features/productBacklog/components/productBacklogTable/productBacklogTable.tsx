@@ -2,6 +2,7 @@ import * as React from "react";
 
 import {
     DndContext,
+    DragOverlay,
     closestCenter,
     pointerWithin,
     KeyboardSensor,
@@ -10,6 +11,7 @@ import {
     useSensors,
     type CollisionDetection,
     type DragEndEvent,
+    type DragStartEvent,
 } from "@dnd-kit/core";
 
 import {
@@ -29,9 +31,10 @@ import {
 } from "../../productBacklogUtils";
 
 import Notification from "../../../../components/notification/notification";
+import { GripVerticalIcon } from "../../../../components/icons/Icons";
+import type { ApiTeam } from "../../../teams/teamsTypes";
 
 import styles from "./productBacklogTable.module.css";
-import type { ApiTeam } from "../../../teams/teamsTypes";
 
 const pointerAwareCollisionDetection: CollisionDetection = (args) => {
     const pointerCollisions = pointerWithin(args).filter(
@@ -96,20 +99,24 @@ function SortableTicketRow({
     });
 
     const rowStyle: React.CSSProperties = {
-        transform: CSS.Transform.toString(transform),
+        transform: CSS.Translate.toString(
+            transform ? { ...transform, x: 0 } : null
+        ),
         transition,
-        opacity: isDragging ? 0.5 : 1,
-        position: "relative",
-        zIndex: isDragging ? 1 : undefined,
+        opacity: isDragging ? 0.3 : 1,
     };
 
     return (
-        <tr ref={setNodeRef} style={rowStyle} onClick={() => onTicketClick(ticket)}>
+        <tr
+            ref={setNodeRef}
+            style={rowStyle}
+            className={styles.clickableRow}
+            onClick={() => onTicketClick(ticket)}>
             {/* Ticket ID and drag handle */}
             <td>
                 <div className={styles.ticketNumberCell}>
                     <span className={styles.ticketNumber}>
-                        {ticket.id}
+                        #{ticket.id}
                     </span>
 
                     {canReorder && (
@@ -122,7 +129,7 @@ function SortableTicketRow({
                             {...attributes}
                             {...listeners}
                         >
-                            ⠿
+                            <GripVerticalIcon size={16} />
                         </button>
                     )}
                 </div>
@@ -152,42 +159,42 @@ function SortableTicketRow({
             <td>
                 {ticket.parent !== null
                     ? (() => {
-                    const parentTicket = parentTickets.find(
-                    (item) => item.id === ticket.parent
-            );
+                        const parentTicket = parentTickets.find(
+                            (item) => item.id === ticket.parent
+                        );
 
-            return parentTicket
-                ? (
-                    <span
-                        title={parentTicket.title}
-                        aria-label={`${parentTicket.id} — ${parentTicket.title}`}
-                    >
-                        {parentTicket.id} — {truncateBacklogTitle(parentTicket.title, 40)}
-                    </span>
-                )
-                : `#${ticket.parent}`;
-        })()
-        : "-"}
+                        return parentTicket
+                            ? (
+                                <span
+                                    title={parentTicket.title}
+                                    aria-label={`${parentTicket.id} — ${parentTicket.title}`}
+                                >
+                                    #{parentTicket.id} — {truncateBacklogTitle(parentTicket.title, 40)}
+                                </span>
+                            )
+                            : `#${ticket.parent}`;
+                    })()
+                    : "-"}
             </td>
 
             {/* Assigned team names */}
-        <td>
-        {ticket.teams.length > 0
-            ? ticket.teams
-                .map((teamId) => {
-                    const team = teams.find(
-                        (item) => item.id === teamId
-                    );
+            <td>
+                {ticket.teams.length > 0
+                    ? ticket.teams
+                        .map((teamId) => {
+                            const team = teams.find(
+                                (item) => item.id === teamId
+                            );
 
-                    return team ? team.name : teamId;
-                })
-                .join(", ")
-            : "-"}
-        </td>
+                            return team ? team.name : teamId;
+                        })
+                        .join(", ")
+                    : "-"}
+            </td>
 
             {/* Estimate points */}
             <td className={styles.pointsCell}>
-                {ticket.estimate_points ?? "-"} pts
+                {ticket.estimate_points !== null ? `${ticket.estimate_points} pts` : "-"}
             </td>
 
             {/* Status */}
@@ -210,6 +217,9 @@ export default function ProductBacklogTable({
     const [orderedTickets, setOrderedTickets] =
         React.useState<BacklogTicket[]>(tickets);
     const latestTickets = React.useRef(tickets);
+
+    const [activeTicket, setActiveTicket] =
+        React.useState<BacklogTicket | null>(null);
 
     const [isSavingOrder, setIsSavingOrder] =
         React.useState(false);
@@ -237,6 +247,13 @@ export default function ProductBacklogTable({
             coordinateGetter: sortableKeyboardCoordinates,
         })
     );
+
+    const handleDragStart = (event: DragStartEvent) => {
+        const current =
+            orderedTickets.find((ticket) => ticket.id === event.active.id) ??
+            null;
+        setActiveTicket(current);
+    };
 
     /**
      * Persist the new ticket order after dragging.
@@ -308,14 +325,12 @@ export default function ProductBacklogTable({
                     .map((ticket) => savedTicketsById.get(ticket.id) ?? ticket)
                     .sort((a, b) => a.priority - b.priority || a.id - b.id)
             );
-
             setReorderNotification({
                 type: "success",
                 message: `"${movedTicket.title}" moved ${placement} "${targetTicket.title}".`,
             });
         } catch (error) {
             setOrderedTickets(latestTickets.current);
-
             setReorderNotification({
                 type: "error",
                 message:
@@ -346,16 +361,19 @@ export default function ProductBacklogTable({
                 />
             )}
 
-            {isSavingOrder && (
-                <p className={styles.savingMessage}>
-                    Saving new ticket order...
-                </p>
-            )}
-
             <DndContext
                 sensors={canReorder ? sensors : []}
                 collisionDetection={pointerAwareCollisionDetection}
-                onDragEnd={handleDragEnd}
+                autoScroll={{
+                    threshold: { x: 0, y: 0.12 },
+                    acceleration: 8,
+                }}
+                onDragStart={handleDragStart}
+                onDragEnd={(event) => {
+                    setActiveTicket(null);
+                    void handleDragEnd(event);
+                }}
+                onDragCancel={() => setActiveTicket(null)}
             >
                 <table className={styles.table}>
                     <thead>
@@ -390,6 +408,29 @@ export default function ProductBacklogTable({
                         </tbody>
                     </SortableContext>
                 </table>
+
+                <DragOverlay>
+                    {activeTicket ? (
+                        <div className={styles.dragOverlayRow}>
+                            <span className={styles.ticketNumber}>
+                                #{activeTicket.id}
+                            </span>
+                            <span
+                                className={`${styles.typeBadge} ${styles[activeTicket.type.toLowerCase()]}`}
+                            >
+                                {activeTicket.type}
+                            </span>
+                            <strong className={styles.ticketTitle}>
+                                {truncateBacklogTitle(activeTicket.title)}
+                            </strong>
+                            <span className={styles.pointsCell}>
+                                {activeTicket.estimate_points !== null
+                                    ? `${activeTicket.estimate_points} pts`
+                                    : "-"}
+                            </span>
+                        </div>
+                    ) : null}
+                </DragOverlay>
             </DndContext>
         </div>
     );
