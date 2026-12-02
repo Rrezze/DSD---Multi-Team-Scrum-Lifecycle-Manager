@@ -7,7 +7,7 @@ import type { CreateTicketPayload, UpdateTicketPayload,} from "../productBacklog
 import {
     createTicket,
     getBacklogTickets,
-    reorderBacklogTickets,
+    reorderBacklogTicket,
     updateTicket,
 } from "../productBacklogApi";
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
@@ -164,7 +164,21 @@ describe("createTicket", () => {
         await expect(getBacklogTickets()).resolves.toEqual(expectedTickets);
     });
 
-    it("sends a reorder request with the correct ticket ids", async () => {
+    it("requests unfinished tickets that are assigned to sprints", async () => {
+        let receivedQuery = "";
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                receivedQuery = new URL(request.url).search;
+                return HttpResponse.json(backlogTickets, { status: 200 });
+            })
+        );
+
+        await getBacklogTickets({ includeSprintTickets: true });
+
+        expect(receivedQuery).toBe("?include_sprint_tickets=true");
+    });
+
+    it("sends the moved ticket, anchor, and relative placement", async () => {
         let receivedPayload: unknown;
 
         server.use(
@@ -175,7 +189,11 @@ describe("createTicket", () => {
             })
         );
 
-        await reorderBacklogTickets(reorderTicketRequest.ticket_ids);
+        await reorderBacklogTicket(
+            reorderTicketRequest.ticket_id,
+            reorderTicketRequest.target_ticket_id,
+            reorderTicketRequest.placement
+        );
 
         expect(receivedPayload).toEqual(reorderTicketRequest);
     });
@@ -190,7 +208,7 @@ describe("createTicket", () => {
             })
         );
 
-        await expect(reorderBacklogTickets([2, 1])).rejects.toThrow(
+        await expect(reorderBacklogTicket(2, 1, "before")).rejects.toThrow(
             "Unable to reorder tickets."
         );
     });

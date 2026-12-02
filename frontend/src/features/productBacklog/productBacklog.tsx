@@ -81,7 +81,7 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
                 type: selectedType,
                 status: selectedStatus,
                 team: selectedTeam,
-
+                includeSprintTickets: true,
             });
 
             setTickets(data);
@@ -99,7 +99,7 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
     // Fetch all tickets for looking up parent ticket titles.
     const fetchAllTickets = useCallback(async () => {
         try {
-            const data = await getBacklogTickets();
+            const data = await getBacklogTickets({ includeSprintTickets: true });
             setAllTickets(data);
         } catch (error) {
             console.error("Failed to load parent ticket information:", error);

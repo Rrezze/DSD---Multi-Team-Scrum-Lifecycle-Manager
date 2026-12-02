@@ -4,13 +4,27 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
+import { AuthProvider } from "../../authentication/authContext";
+import { saveSessionUser } from "../../authentication/authenticationSession";
 import TeamBoards from "../teamBoards";
 import { getTeamBoardTickets } from "../teamBoardsApi";
-import { membershipsFixture, usersFixture } from "./teamBoards.fixtures";
+import { membershipsFixture, ticketsFixture, usersFixture } from "./teamBoards.fixtures";
 import {
     resetTeamBoardsApiState,
     teamBoardsHandlers,
 } from "./teamBoards.handlers";
+
+function renderTeamBoards(
+    role: "PRODUCT_OWNER" | "ENGINEERING_MANAGER" | "DEVELOPER" = "DEVELOPER"
+) {
+    saveSessionUser({
+        username: `board-${role.toLowerCase()}`,
+        first_name: "Board",
+        last_name: "User",
+        role,
+    });
+    return render(<TeamBoards />, { wrapper: AuthProvider });
+}
 
 async function openTicketEditor() {
     fireEvent.click(await screen.findByRole("button", {
@@ -25,10 +39,11 @@ describe("Team Boards", () => {
         server.resetHandlers();
         resetTeamBoardsApiState();
         server.use(...teamBoardsHandlers);
+        sessionStorage.clear();
     });
 
     it("renders the team board columns and sprint summary", async () => {
-        render(<TeamBoards />);
+        renderTeamBoards();
 
         expect(await screen.findByText("Fix token refresh error")).toBeInTheDocument();
         expect(
@@ -51,7 +66,7 @@ describe("Team Boards", () => {
     });
 
     it("renders epic, multiple assignees, unassigned tickets, and null estimates", async () => {
-        render(<TeamBoards />);
+        renderTeamBoards();
 
         const epic = await screen.findByRole("button", {
             name: "#250 Consolidate platform services, not estimated",
@@ -67,8 +82,35 @@ describe("Team Boards", () => {
         expect(screen.getByText("21 / 37 pts")).toBeInTheDocument();
     });
 
+    it("truncates long ticket titles on board cards and keeps the full title available", async () => {
+        const longTitle = "x".repeat(80);
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                const url = new URL(request.url);
+                const teamId = Number(url.searchParams.get("team"));
+                const sprintId = Number(url.searchParams.get("sprint"));
+                return HttpResponse.json(
+                    ticketsFixture
+                        .filter((ticket) =>
+                            ticket.sprint === sprintId && ticket.teams.includes(teamId)
+                        )
+                        .map((ticket) =>
+                            ticket.id === 233 ? { ...ticket, title: longTitle } : ticket
+                        )
+                );
+            })
+        );
+        renderTeamBoards();
+
+        const card = await screen.findByRole("button", {
+            name: `#233 ${longTitle}, 3 points`,
+        });
+        const displayedTitle = within(card).getByText(`${"x".repeat(69)}…`);
+        expect(displayedTitle).toHaveAttribute("title", longTitle);
+    });
+
     it("filters the board and capacity summary when a team is selected", async () => {
-        render(<TeamBoards />);
+        renderTeamBoards();
 
         fireEvent.change(await screen.findByLabelText("Team"), {
             target: { value: "20" },
@@ -89,7 +131,7 @@ describe("Team Boards", () => {
     });
 
     it("shows the selected sprint's tickets and progress", async () => {
-        render(<TeamBoards />);
+        renderTeamBoards();
 
         fireEvent.change(await screen.findByLabelText("Sprint"), {
             target: { value: "4" },
@@ -102,7 +144,7 @@ describe("Team Boards", () => {
     });
 
     it("shows an empty placeholder in each column when the selected board has no tickets", async () => {
-        render(<TeamBoards />);
+        renderTeamBoards();
 
         fireEvent.change(await screen.findByLabelText("Team"), {
             target: { value: "20" },
@@ -121,7 +163,7 @@ describe("Team Boards", () => {
         server.use(
             http.get(API_ENDPOINTS.TEAMS, () => HttpResponse.json([]))
         );
-        render(<TeamBoards />);
+        renderTeamBoards();
 
         expect(
             await screen.findByText("No active teams are available.")
@@ -132,15 +174,15 @@ describe("Team Boards", () => {
         server.use(
             http.get(API_ENDPOINTS.SPRINTS, () => HttpResponse.json([]))
         );
-        render(<TeamBoards />);
+        renderTeamBoards();
 
         expect(
             await screen.findByText("No sprints are available.")
         ).toBeInTheDocument();
     });
 
-    it("shows ticket details as read-only", async () => {
-        render(<TeamBoards />);
+    it("shows ticket status as read-only in the details modal", async () => {
+        renderTeamBoards();
 
         fireEvent.click(await screen.findByRole("button", {
                 name: "#233 Fix token refresh error, 3 points",
@@ -169,8 +211,39 @@ describe("Team Boards", () => {
         ).toBeInTheDocument();
     });
 
+    it.each(["PRODUCT_OWNER", "ENGINEERING_MANAGER"] as const)(
+        "keeps the team board view-only for %s",
+        async (role) => {
+            renderTeamBoards(role);
+
+            const ticket = await screen.findByRole("button", {
+                name: "#233 Fix token refresh error, 3 points",
+            });
+            expect(ticket).toHaveAttribute("draggable", "false");
+
+            fireEvent.click(ticket);
+            const details = await screen.findByRole("dialog");
+            expect(within(details).queryByRole("button", { name: "Edit Ticket" }))
+                .not.toBeInTheDocument();
+
+            fireEvent.click(within(details).getByRole("button", { name: "Close modal" }));
+            const inProgress = screen.getByRole("region", { name: "In Progress" });
+            fireEvent.dragStart(ticket);
+            fireEvent.dragOver(inProgress);
+            fireEvent.drop(inProgress);
+
+            expect(
+                within(screen.getByRole("region", { name: "To Do" })).getByRole("button", {
+                    name: "#233 Fix token refresh error, 3 points",
+                })
+            ).toBeInTheDocument();
+            expect((await getTeamBoardTickets(10, 5))
+                .find((item) => item.id === 233)?.status).toBe("TODO");
+        }
+    );
+
     it("saves a dragged ticket's status to the API", async () => {
-        render(<TeamBoards />);
+        renderTeamBoards();
 
         const ticket = await screen.findByRole("button", {
             name: "#233 Fix token refresh error, 3 points",
@@ -203,7 +276,7 @@ describe("Team Boards", () => {
                 )
             )
         );
-        render(<TeamBoards />);
+        renderTeamBoards();
 
         const ticket = await screen.findByRole("button", {
             name: "#233 Fix token refresh error, 3 points",
@@ -225,7 +298,7 @@ describe("Team Boards", () => {
     });
 
     it("opens the edit form and persists ticket changes", async () => {
-        render(<TeamBoards />);
+        renderTeamBoards();
 
         const dialog = await openTicketEditor();
         expect(within(dialog).queryByRole("button", { name: "Delete Ticket" }))
@@ -240,7 +313,7 @@ describe("Team Boards", () => {
     });
 
     it("keeps a valid existing assignee selected", async () => {
-        render(<TeamBoards />);
+        renderTeamBoards();
 
         const dialog = await openTicketEditor();
 
@@ -257,7 +330,7 @@ describe("Team Boards", () => {
                 return HttpResponse.json({});
             })
         );
-        render(<TeamBoards />);
+        renderTeamBoards();
 
         const dialog = await openTicketEditor();
         fireEvent.click(within(dialog).getByRole("button", { name: "Remove Platform" }));
@@ -275,7 +348,7 @@ describe("Team Boards", () => {
     });
 
     it("allows saving after removing an ineligible existing assignee", async () => {
-        render(<TeamBoards />);
+        renderTeamBoards();
 
         const dialog = await openTicketEditor();
         fireEvent.click(within(dialog).getByRole("button", { name: "Remove Platform" }));
@@ -320,7 +393,7 @@ describe("Team Boards", () => {
                 ].filter((membership) => membership.sprint === sprint));
             })
         );
-        render(<TeamBoards />);
+        renderTeamBoards();
 
         const dialog = await openTicketEditor();
         fireEvent.change(within(dialog).getByLabelText("Add team"), {
@@ -357,7 +430,7 @@ describe("Team Boards", () => {
                 }]);
             })
         );
-        render(<TeamBoards />);
+        renderTeamBoards();
 
         const dialog = await openTicketEditor();
         expect(
@@ -374,7 +447,7 @@ describe("Team Boards", () => {
             )
         );
 
-        render(<TeamBoards />);
+        renderTeamBoards();
 
         expect(await screen.findByRole("alert")).toHaveTextContent(
             "Unable to load tickets."

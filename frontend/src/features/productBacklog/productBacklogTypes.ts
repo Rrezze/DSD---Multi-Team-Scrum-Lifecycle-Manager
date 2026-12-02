@@ -31,10 +31,12 @@ export type TicketFormErrors = Partial<
 >;
 
 /**
- * Request payload used to reorder tickets in the backlog.
+ * Request payload used to move one ticket relative to a backlog anchor.
  */
-export interface ReorderBacklogTicketsPayload {
-    ticket_ids: number[];
+export interface ReorderBacklogTicketPayload {
+    ticket_id: number;
+    target_ticket_id: number;
+    placement: "before" | "after";
 }
 
 export interface BacklogTicket {

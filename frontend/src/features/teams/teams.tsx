@@ -118,8 +118,8 @@ function formatNames(users: User[]): string {
 }
 
 export default function Teams() {
-    const { user } = useAuth();
-    const isDeveloper = user?.role === "DEVELOPER";
+    const { permissions } = useAuth();
+    const canManageTeams = permissions.canManageTeams;
 
     // Stores teams retrieved from the backend.
     const [teams, setTeams] = useState<Team[]>([]);
@@ -149,7 +149,7 @@ export default function Teams() {
     // Stores the team for which the Team Details Add Members modal is open.
     const [addingMembersTeam, setAddingMembersTeam] =
         useState<Team | null>(null);
-    
+
     // Open "only this sprint or also the following ones?" question.
     // resolve gives the answer (or null if cancelled) back to the caller.
     const [applyToQuestion, setApplyToQuestion] = useState<{
@@ -297,7 +297,7 @@ export default function Teams() {
     // so the page is read-only like for Developers.
     const isSprintFinished =
         selectedSprint !== null && sprintStatus(selectedSprint) === "Finished";
-    const isReadOnly = isDeveloper || isSprintFinished;
+    const isReadOnly = !canManageTeams || isSprintFinished;
 
 
     // Find the currently selected team.
@@ -324,6 +324,7 @@ export default function Teams() {
 
     // Open the Edit Team modal.
     const handleEditTeam = (team: Team) => {
+        if (!canManageTeams) return;
         setNotification(null);
         setEditingTeam(team);
     };
@@ -338,6 +339,7 @@ const handleSaveTeam = async (
     updatedTeam: Team,
     newUsers: User[]
 ) => {
+   if (!canManageTeams) throw new Error("You do not have permission to manage teams.");
     const sprintId = selectedSprintId;
     if (sprintId === null) throw new Error("Select a sprint before updating team members.");
 
@@ -449,6 +451,7 @@ const handleSaveTeam = async (
  * The backend is responsible for deleting the team record.
  */
 const handleDeleteTeam = async (team: Team) => {
+    if (!canManageTeams) return;
     const confirmed = window.confirm(
         `Are you sure you want to delete "${team.name}"?`
     );
@@ -494,6 +497,7 @@ const handleDeleteTeam = async (team: Team) => {
  * membership record from the backend.
  */
 const handleRemoveMember = async (teamId: number, userId: number) => {
+    if (!canManageTeams) return;
     const sprintId = selectedSprintId;
     if (sprintId === null) return;
 
@@ -512,7 +516,7 @@ const handleRemoveMember = async (teamId: number, userId: number) => {
             });
             return;
         }
-        
+
         const userName = users.find((user) => user.id === userId)?.name;
         const teamName = teams.find((team) => team.id === teamId)?.name;
         const applyTo = await askApplyTo(
@@ -577,6 +581,7 @@ const handleRemoveMember = async (teamId: number, userId: number) => {
 
      // Store the developer being dragged so DragOverlay can display the card.
     const handleDragStart = (event: DragStartEvent) => {
+        if (!canManageTeams) return;
     const draggedUser = event.active.data.current?.user as User | undefined;
 
     setActiveUser(draggedUser ?? null);
@@ -586,6 +591,7 @@ const handleRemoveMember = async (teamId: number, userId: number) => {
 
 // Assign a dragged developer to the selected team and save the membership.
 const handleDragEnd = async (event: DragEndEvent) => {
+    if (!canManageTeams) return;
     const { active, over } = event;
     const sprintId = selectedSprintId;
 
@@ -711,6 +717,7 @@ const handleCreateTeam = async (teamData: {
     description: string;
     members: User[];
 }) => {
+    if (!canManageTeams) throw new Error("You do not have permission to manage teams.");
     const sprintId = selectedSprintId;
     if (sprintId === null) throw new Error("Select a sprint before creating a team.");
 
@@ -798,6 +805,7 @@ const handleCreateTeam = async (teamData: {
 // Add selected existing developers from the Team Details modal.
 
 const handleAddMembersToTeam = async (addedMembers: User[]) => {
+    if (!canManageTeams) throw new Error("You do not have permission to manage teams.");
     if (!addingMembersTeam) return;
     const sprintId = selectedSprintId;
     if (sprintId === null) return;
@@ -888,7 +896,6 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
             <header className={styles.pageHeader}>
                 <div className="page-title">
                     <h1>Teams</h1>
-
                     <p className="page-description">
                         {isSprintFinished
                             ? "This sprint has ended, so its teams can't be changed."

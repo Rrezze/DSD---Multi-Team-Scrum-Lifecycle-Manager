@@ -21,6 +21,7 @@ interface BoardColumnProps {
     onTicketSelect: (ticket: BoardTicket) => void;
     onTicketDragStart: (ticketId: number) => void;
     onTicketDrop: (status: BoardTicketStatus) => void;
+    canMoveTickets: boolean;
 }
 
 export default function BoardColumn({
@@ -30,8 +31,10 @@ export default function BoardColumn({
     onTicketSelect,
     onTicketDragStart,
     onTicketDrop,
+    canMoveTickets,
 }: BoardColumnProps) {
     const handleDragOver = (event: DragEvent<HTMLElement>) => {
+        if (!canMoveTickets) return;
         event.preventDefault();
     };
 
@@ -39,11 +42,11 @@ export default function BoardColumn({
         <section
             className={styles.column}
             aria-label={label}
-            onDragOver={handleDragOver}
-            onDrop={(event) => {
+            onDragOver={canMoveTickets ? handleDragOver : undefined}
+            onDrop={canMoveTickets ? (event) => {
                 event.preventDefault();
                 onTicketDrop(status);
-            }}
+            } : undefined}
         >
             <header className={styles.columnHeader}>
                 <h2>{label}</h2>
@@ -58,6 +61,7 @@ export default function BoardColumn({
                         ticket={ticket}
                         onSelect={onTicketSelect}
                         onDragStart={onTicketDragStart}
+                        canMove={canMoveTickets}
                     />
                 ))}
                 {tickets.length === 0 && (

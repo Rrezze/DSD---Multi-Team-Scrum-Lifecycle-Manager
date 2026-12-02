@@ -29,6 +29,12 @@ describe("Sprint Planning", () => {
         sessionStorage.removeItem("scrumflow.user");
         sessionStorage.removeItem("scrumflow.sprintPlanning.selectedSprintId");
         sessionStorage.removeItem("scrumflow.sprintPlanning.selectedTeamId");
+        saveSessionUser({
+            username: "owner",
+            first_name: "Product",
+            last_name: "Owner",
+            role: "PRODUCT_OWNER",
+        });
     });
 
     it("does not allow developers to create sprints", async () => {
@@ -44,6 +50,28 @@ describe("Sprint Planning", () => {
         expect(sprintPicker).toHaveTextContent("Sprint 3");
         expect(screen.queryByRole("button", { name: "+ Create Sprint" }))
             .not.toBeInTheDocument();
+    });
+
+    it("keeps sprint planning view-only for engineering managers", async () => {
+        saveSessionUser({
+            username: "manager",
+            first_name: "Engineering",
+            last_name: "Manager",
+            role: "ENGINEERING_MANAGER",
+        });
+        renderSprintPlanning(<SprintPlanning />);
+
+        await screen.findByRole("region", { name: "Backlog items" });
+
+        expect(screen.queryByRole("button", { name: "+ New sprint" }))
+            .not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Sprint options" }))
+            .not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Add Implement login to sprint" }))
+            .not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /Remove .* from sprint/ }))
+            .not.toBeInTheDocument();
+        expect(screen.getByText("Sprint planning is view only.")).toBeInTheDocument();
     });
 
     it("defaults to the first team and lists only teams in the planning team dropdown", async () => {
@@ -229,17 +257,17 @@ describe("Sprint Planning", () => {
         expect(sprintTitles).toEqual(["Implement login", "Set up CI pipeline"]);
 
         fireEvent.click(
-            within(sprintTasks).getByRole("button", { name: "Remove Implement login from sprint" })
+            within(sprintTasks).getByRole("button", { name: "Remove Set up CI pipeline from sprint" })
         );
         await waitFor(() => {
             const backlogTitles = within(backlog)
                 .getAllByRole("heading", { level: 3 })
                 .map((heading) => heading.textContent);
-            expect(backlogTitles).toEqual(["Implement login"]);
+            expect(backlogTitles).toEqual(["Set up CI pipeline"]);
         });
 
         fireEvent.click(
-            within(sprintTasks).getByRole("button", { name: "Remove Set up CI pipeline from sprint" })
+            within(sprintTasks).getByRole("button", { name: "Remove Implement login from sprint" })
         );
         await waitFor(() => {
             const backlogTitles = within(backlog)

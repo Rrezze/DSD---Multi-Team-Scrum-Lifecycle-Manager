@@ -4,6 +4,7 @@ import { render, fireEvent, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import Login from "../components/login/authentication";
 import { AuthProvider } from "../authContext";
+import { readSessionUser } from "../authenticationSession";
 
 function openLogin() {
     render(
@@ -45,7 +46,30 @@ describe("Login", () => {
         expect(await screen.findByRole("heading", { name: "Product Backlog" })).toBeVisible();
         expect(JSON.parse(sessionStorage.getItem("scrumflow.user")!)).toEqual({
             username: "ana", name: "Ana Dev", role: "DEVELOPER",
-            permissions: { canCreateUsers: false, canCreateTickets: true, canReorderTickets: false },
+            permissions: {
+                canCreateUsers: false,
+                canCreateTickets: true,
+                canReorderTickets: false,
+                canManageTeams: false,
+                canCreateSprints: false,
+                canPlanSprints: true,
+                canMoveTeamBoardTickets: true,
+            },
         });
+    });
+
+    it("recomputes team permissions from the role when restoring a saved session", () => {
+        sessionStorage.setItem("scrumflow.user", JSON.stringify({
+            username: "owner",
+            name: "Product Owner",
+            role: "PRODUCT_OWNER",
+            permissions: { canManageTeams: true },
+        }));
+
+        const restoredUser = readSessionUser();
+
+        expect(restoredUser?.permissions.canManageTeams).toBe(false);
+        expect(JSON.parse(sessionStorage.getItem("scrumflow.user")!)
+            .permissions.canManageTeams).toBe(false);
     });
 });

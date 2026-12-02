@@ -14,9 +14,36 @@ import { AuthProvider } from "../../authentication/authContext";
 import { saveSessionUser } from "../../authentication/authenticationSession";
 import { loginUser } from "../../authentication/tests/authentication.fixtures";
 import ProductBacklog from "../productBacklog";
+import { reorderBacklogTicketsToDropIndex } from "../productBacklogUtils";
 import { server } from "../../../tests/mocks/server";
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { backlogTickets } from "./productBacklog.fixtures";
+
+describe("reorderBacklogTicketsToDropIndex", () => {
+    it("moves a ticket below the row the pointer was over when dragging down", () => {
+        const tickets = [{ id: 1 }, { id: 2 }, { id: 3 }];
+
+        expect(reorderBacklogTicketsToDropIndex(tickets, 0, 2)).toEqual({
+            tickets: [{ id: 2 }, { id: 3 }, { id: 1 }],
+            placement: "after",
+        });
+    });
+
+    it("moves a ticket above the row the pointer was over when dragging up", () => {
+        const tickets = [{ id: 1 }, { id: 2 }, { id: 3 }];
+
+        expect(reorderBacklogTicketsToDropIndex(tickets, 2, 0)).toEqual({
+            tickets: [{ id: 3 }, { id: 1 }, { id: 2 }],
+            placement: "before",
+        });
+    });
+
+    it("does not reorder when the drop target is the active ticket", () => {
+        const tickets = [{ id: 1 }, { id: 2 }, { id: 3 }];
+
+        expect(reorderBacklogTicketsToDropIndex(tickets, 1, 1)).toBeNull();
+    });
+});
 
 describe("ProductBacklog", () => {
 
@@ -98,6 +125,76 @@ describe("ProductBacklog", () => {
             ).toBeInTheDocument();
             expect(screen.getByText("TODO")).toBeInTheDocument();
             expect(screen.getByText("IN PROGRESS")).toBeInTheDocument();
+        });
+
+        it("shows unfinished tickets that are planned for a sprint", async () => {
+            const plannedTicket = {
+                ...backlogTickets[0],
+                id: 21,
+                title: "Planned but unfinished",
+                sprint: 7,
+            };
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, () =>
+                    HttpResponse.json([plannedTicket])
+                )
+            );
+
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            expect(await screen.findByText("Planned but unfinished"))
+                .toBeInTheDocument();
+        });
+
+        it("allows reordering when planned tickets are in an unfiltered Product Backlog", async () => {
+            saveSessionUser({ ...loginUser, role: "PRODUCT_OWNER" });
+            const plannedTicket = {
+                ...backlogTickets[0],
+                id: 21,
+                title: "Planned for sprint",
+                sprint: 7,
+            };
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, () =>
+                    HttpResponse.json([...backlogTickets, plannedTicket])
+                )
+            );
+
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            await screen.findByText("Planned for sprint");
+            expect(screen.getByRole("button", {
+                name: "Drag ticket 21 to reorder",
+            })).toBeInTheDocument();
+        });
+
+        it("allows reordering when Product Backlog filters are active", async () => {
+            saveSessionUser({ ...loginUser, role: "PRODUCT_OWNER" });
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                    const search = new URL(request.url).searchParams.get("search");
+                    return HttpResponse.json(
+                        search ? [backlogTickets[0]] : backlogTickets
+                    );
+                })
+            );
+
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+            fireEvent.change(
+                screen.getByRole("textbox", {
+                    name: "Search tickets by title or description",
+                }),
+                { target: { value: "Implement" } }
+            );
+
+            expect(await screen.findByRole("button", {
+                name: `Drag ticket ${backlogTickets[0].id} to reorder`,
+            })).toBeInTheDocument();
+            await waitFor(() => {
+                expect(screen.queryByRole("button", {
+                    name: `Drag ticket ${backlogTickets[1].id} to reorder`,
+                })).not.toBeInTheDocument();
+            });
         });
 
         it("truncates long titles in the backlog table but keeps the full title in details", async () => {

@@ -12,6 +12,7 @@ interface SprintTicketsProps {
     onRemove?: () => void;
     onAdd?: () => void;
     isRecentlyAdded?: boolean;
+    canDrag?: boolean;
 }
 
 export function SprintTickets({
@@ -21,8 +22,10 @@ export function SprintTickets({
     onRemove,
     onAdd,
     isRecentlyAdded = false,
+    canDrag = true,
 }: SprintTicketsProps) {
     const handleDragStart = (event: DragEvent<HTMLElement>) => {
+        if (!canDrag) return;
         event.dataTransfer.setData("text/plain", String(ticket.id));
         event.dataTransfer.effectAllowed = "move";
     };
@@ -30,10 +33,10 @@ export function SprintTickets({
     return (
         <article
             className={`${styles.ticketCard} ${variant === "backlog" ? styles.backlogTicket : ""} ${isRecentlyAdded ? styles.newlyAdded : ""}`}
-            draggable
-            onDragStart={handleDragStart}
+            draggable={canDrag}
+            onDragStart={canDrag ? handleDragStart : undefined}
         >
-            <span className={styles.dragGrip} aria-hidden="true">⠿</span>
+            {canDrag && <span className={styles.dragGrip} aria-hidden="true">⠿</span>}
             <div className={styles.ticketContent}>
                 <div className={styles.ticketTitleRow}>
                     <span className={`${styles.typeBadge} ${styles[ticket.type.toLowerCase()]}`}>

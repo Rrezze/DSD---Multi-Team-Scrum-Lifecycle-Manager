@@ -10,6 +10,7 @@ interface BacklogItemsProps {
     teams: PlanningTeam[];
     search: string;
     isLoading: boolean;
+    canPlan?: boolean;
     onSearchChange: (search: string) => void;
     onAddTicket: (ticket: BacklogTicket, teamIds: number[]) => void;
     onDropTicket: (ticketId: number) => void;
@@ -20,6 +21,7 @@ export function BacklogItems({
     teams,
     search,
     isLoading,
+    canPlan = true,
     onSearchChange,
     onAddTicket,
     onDropTicket,
@@ -29,6 +31,7 @@ export function BacklogItems({
     const [selectedTeamIds, setSelectedTeamIds] = useState<number[]>([]);
 
     const handleDrop = (event: DragEvent<HTMLElement>) => {
+        if (!canPlan) return;
         event.preventDefault();
         const ticketId = Number(event.dataTransfer.getData("text/plain"));
         if (Number.isInteger(ticketId)) {
@@ -51,8 +54,8 @@ export function BacklogItems({
         <section
             className={styles.panel}
             aria-labelledby="backlog-heading"
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={handleDrop}
+            onDragOver={canPlan ? (event) => event.preventDefault() : undefined}
+            onDrop={canPlan ? handleDrop : undefined}
         >
             <div className={styles.panelHeading}>
                 <div>
@@ -87,9 +90,10 @@ export function BacklogItems({
                                     ticket={ticket}
                                     teams={teams.filter((team) => ticket.teams.includes(team.id))}
                                     variant="backlog"
-                                    onAdd={() => openTeamSelection(ticket)}
+                                    canDrag={canPlan}
+                                    onAdd={canPlan ? () => openTeamSelection(ticket) : undefined}
                                 />
-                                {isSelectingTeams && (
+                                {canPlan && isSelectingTeams && (
                                     <div
                                         className={styles.teamPicker}
                                         role="group"

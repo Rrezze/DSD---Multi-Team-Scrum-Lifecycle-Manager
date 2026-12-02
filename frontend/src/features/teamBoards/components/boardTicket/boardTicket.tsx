@@ -1,17 +1,20 @@
 import { GripVerticalIcon, ShareIcon } from "../../../../components/icons/Icons";
 import type { BoardTicket } from "../../teamBoardsTypes";
+import { truncateBacklogTitle } from "../../../productBacklog/productBacklogUtils";
 import styles from "./boardTicket.module.css";
 
 interface BoardTicketProps {
     ticket: BoardTicket;
     onSelect: (ticket: BoardTicket) => void;
     onDragStart: (ticketId: number) => void;
+    canMove: boolean;
 }
 
 export default function BoardTicketCard({
     ticket,
     onSelect,
     onDragStart,
+    canMove,
 }: BoardTicketProps) {
     const initials = (ticket.assigneeNames[0] ?? "Unassigned")
         .split(/\s+/)
@@ -22,13 +25,14 @@ export default function BoardTicketCard({
         <button
             type="button"
             className={styles.card}
-            draggable
+            draggable={canMove}
             onClick={() => onSelect(ticket)}
-            onDragStart={() => onDragStart(ticket.id)}
-            aria-label={`#${ticket.id} ${ticket.title}, ${ticket.estimatePoints === null
-                ? "not estimated"
-                : `${ticket.estimatePoints} points`
-                }`}
+            onDragStart={canMove ? () => onDragStart(ticket.id) : undefined}
+            aria-label={`#${ticket.id} ${ticket.title}, ${
+                ticket.estimatePoints === null
+                    ? "not estimated"
+                    : `${ticket.estimatePoints} points`
+            }`}
         >
             <span className={styles.cardTop}>
                 <span className={`${styles.typeBadge} ${styles[ticket.type.toLowerCase()]}`}>
@@ -44,12 +48,16 @@ export default function BoardTicketCard({
                         <ShareIcon size={14} />
                     </span>
                 )}
-                <span className={styles.dragIcon} aria-hidden="true">
-                    <GripVerticalIcon size={15} />
-                </span>
+                {canMove && (
+                    <span className={styles.dragIcon} aria-hidden="true">
+                        <GripVerticalIcon size={15} />
+                    </span>
+                )}
             </span>
 
-            <span className={styles.title}>{ticket.title}</span>
+            <span className={styles.title} title={ticket.title}>
+                {truncateBacklogTitle(ticket.title)}
+            </span>
 
             <span className={styles.cardFooter}>
                 <span className={styles.assignee}>

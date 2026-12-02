@@ -18,7 +18,11 @@ export function readSessionUser(): SessionUser | null {
         const session = { username: user.username, name: user.name, role: user.role, permissions };
         if (user.permissions?.canCreateUsers !== permissions.canCreateUsers
             || user.permissions?.canCreateTickets !== permissions.canCreateTickets
-            || user.permissions?.canReorderTickets !== permissions.canReorderTickets) {
+            || user.permissions?.canReorderTickets !== permissions.canReorderTickets
+            || user.permissions?.canManageTeams !== permissions.canManageTeams
+            || user.permissions?.canCreateSprints !== permissions.canCreateSprints
+            || user.permissions?.canPlanSprints !== permissions.canPlanSprints
+            || user.permissions?.canMoveTeamBoardTickets !== permissions.canMoveTeamBoardTickets) {
             sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
         }
         return session;

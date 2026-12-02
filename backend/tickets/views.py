@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import filters, generics
@@ -40,6 +40,11 @@ DEFAULT_PO_USERNAME = "po"
                             "with 'none', the product backlog is returned.",
             ),
             OpenApiParameter(
+                "include_sprint_tickets", OpenApiTypes.BOOL,
+                description="With 'true' and no sprint filter, include unfinished "
+                            "tickets assigned to any sprint.",
+            ),
+            OpenApiParameter(
                 "priority_level", OpenApiTypes.STR, enum=Ticket.PriorityLevel.values,
                 description="Only tickets with this priority level.",
             ),
@@ -58,9 +63,10 @@ class TicketListCreateView(generics.ListCreateAPIView):
     """Product backlog and sprint tickets.
 
     GET returns the tickets that are not in any sprint, ordered by priority
-    (top of the backlog first). With ?sprint= (a sprint id) it returns the
-    tickets of that sprint instead, e.g. ?sprint=3&team=1 for a team board and
-    ?sprint=3&team=none for the sprint tickets no team has taken yet.
+    (top of the backlog first). With ?include_sprint_tickets=true it also
+    includes unfinished tickets assigned to any sprint. With ?sprint= (a sprint
+    id) it returns the tickets of that sprint instead, e.g. ?sprint=3&team=1
+    for a team board and ?sprint=3&team=none for sprint tickets no team has taken yet.
     Optional filters: ?type=, ?status=, ?priority_level=, ?team= (a team id,
     or "none" for tickets without a team), ?points_min= and ?points_max=
     (estimate in story points) and ?search= (title and description,
@@ -77,15 +83,25 @@ class TicketListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         params = self.request.query_params
-        sprint = params.get("sprint", "none")
-        if sprint == "none":
-            queryset = Ticket.objects.filter(sprint__isnull=True)
-        elif sprint.isdigit() and Sprint.objects.filter(pk=int(sprint)).exists():
-            queryset = Ticket.objects.filter(sprint_id=int(sprint))
-        else:
+        include_sprint_tickets = params.get("include_sprint_tickets", "false")
+        if include_sprint_tickets not in ("true", "false"):
             raise ValidationError(
-                {"sprint": [f"Unknown sprint '{sprint}'. Use a sprint id or 'none'."]}
+                {"include_sprint_tickets": "Use 'true' or 'false'."}
             )
+        if include_sprint_tickets == "true" and "sprint" not in params:
+            queryset = Ticket.objects.filter(
+                Q(sprint__isnull=True) | ~Q(status=Ticket.Status.DONE)
+            )
+        else:
+            sprint = params.get("sprint", "none")
+            if sprint == "none":
+                queryset = Ticket.objects.filter(sprint__isnull=True)
+            elif sprint.isdigit() and Sprint.objects.filter(pk=int(sprint)).exists():
+                queryset = Ticket.objects.filter(sprint_id=int(sprint))
+            else:
+                raise ValidationError(
+                    {"sprint": [f"Unknown sprint '{sprint}'. Use a sprint id or 'none'."]}
+                )
         queryset = queryset.prefetch_related("assignees", "teams")
         for name, choices in (("type", Ticket.Type), ("status", Ticket.Status), ("priority_level", Ticket.PriorityLevel)):
             value = params.get(name)
@@ -120,7 +136,7 @@ class TicketListCreateView(generics.ListCreateAPIView):
     def perform_create(self, serializer):
         creator = get_user_model().objects.get(username=DEFAULT_PO_USERNAME)
         with transaction.atomic():
-            last = Ticket.objects.filter(sprint__isnull=True).aggregate(m=Max("priority"))["m"]
+            last = Ticket.objects.aggregate(m=Max("priority"))["m"]
             serializer.save(priority=(last or 0) + 1, created_by=creator)
 
 
@@ -131,9 +147,9 @@ class TicketDetailView(generics.RetrieveUpdateAPIView):
     estimate_points, parent, priority_level,status, sprint, teams and assignees can be
     changed (teams: [] puts the ticket back in the shared pool, assignees: []
     removes everyone, only active Developers can be assigned, sprint: null puts it
-    back at the bottom of the product backlog). A ticket can't be moved into
-    a sprint that has already ended. Priority is changed by reordering the
-    backlog, the rest is read-only.
+    back at its previous position in the product backlog). A ticket can't be
+    moved into a sprint that has already ended. Backlog order is managed by
+    reordering and preserved when tickets return from a sprint.
     """
 
     queryset = Ticket.objects.all()
@@ -142,30 +158,15 @@ class TicketDetailView(generics.RetrieveUpdateAPIView):
     http_method_names = ["get", "patch", "head", "options"]
 
     def perform_update(self, serializer):
-        ticket = serializer.instance
-        back_to_backlog = (
-            "sprint" in serializer.validated_data
-            and serializer.validated_data["sprint"] is None
-            and ticket.sprint_id is not None
-        )
         with transaction.atomic():
-            if back_to_backlog:
-                # Its old priority could clash with the backlog order, so it
-                # goes to the bottom, like a new ticket.
-                last = Ticket.objects.filter(sprint__isnull=True).aggregate(
-                    m=Max("priority"))["m"]
-                serializer.save(priority=(last or 0) + 1)
-            else:
-                serializer.save()
+            serializer.save()
 
 
 class BacklogReorderView(generics.GenericAPIView):
-    """Save a new order of the product backlog (drag and drop).
+    """Move one Product Backlog ticket before or after another ticket.
 
-    The body has the ids of ALL backlog tickets in the new order, top first.
-    Their priority becomes 1, 2, 3... and the reordered backlog is returned.
-    If a backlog ticket is missing, an id is not in the backlog or an id is
-    repeated, nothing is saved and 400 is returned.
+    The request contains only the moved ticket id, target ticket id, and placement.
+    The server derives and saves the resulting order.
     """
 
     serializer_class = ReorderBacklogSerializer
@@ -174,28 +175,38 @@ class BacklogReorderView(generics.GenericAPIView):
     def post(self, request):
         body = ReorderBacklogSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        ids = body.validated_data["ticket_ids"]
-        if len(ids) != len(set(ids)):
-            raise ValidationError({"ticket_ids": "A ticket is in the list more than once."})
+        ticket_id = body.validated_data["ticket_id"]
+        target_ticket_id = body.validated_data["target_ticket_id"]
+        placement = body.validated_data["placement"]
 
         with transaction.atomic():
-            backlog = {
-                ticket.pk: ticket
-                for ticket in Ticket.objects.select_for_update().filter(sprint__isnull=True)
-            }
-            missing = sorted(set(backlog) - set(ids))
-            not_in_backlog = sorted(set(ids) - set(backlog))
-            if missing or not_in_backlog:
-                problems = []
-                if missing:
-                    problems.append(f"missing backlog tickets {missing}")
-                if not_in_backlog:
-                    problems.append(f"tickets not in the backlog {not_in_backlog}")
-                raise ValidationError(
-                    {"ticket_ids": "The list must have all backlog tickets exactly once: "
-                                   + ", ".join(problems) + "."}
+            ordered = list(
+                Ticket.objects.select_for_update()
+                .filter(
+                    Q(sprint__isnull=True) | ~Q(status=Ticket.Status.DONE)
                 )
-            ordered = [backlog[ticket_id] for ticket_id in ids]
+                .order_by("priority", "id")
+            )
+            ticket_index = next(
+                (index for index, ticket in enumerate(ordered) if ticket.pk == ticket_id),
+                None,
+            )
+            if ticket_index is None:
+                raise ValidationError(
+                    {"ticket_id": "Ticket is not in the Product Backlog."}
+                )
+            if not any(ticket.pk == target_ticket_id for ticket in ordered):
+                raise ValidationError(
+                    {"target_ticket_id": "Target ticket is not in the Product Backlog."}
+                )
+
+            ticket = ordered.pop(ticket_index)
+            target_index = next(
+                index for index, item in enumerate(ordered)
+                if item.pk == target_ticket_id
+            )
+            insert_index = target_index + (1 if placement == "after" else 0)
+            ordered.insert(insert_index, ticket)
             for position, ticket in enumerate(ordered, start=1):
                 ticket.priority = position
             Ticket.objects.bulk_update(ordered, ["priority"])

@@ -1,7 +1,7 @@
 import type {
     BacklogTicket,
     CreateTicketPayload,
-    ReorderBacklogTicketsPayload,
+    ReorderBacklogTicketPayload,
 } from "../productBacklogTypes";
 
 export const validTicket: CreateTicketPayload = {
@@ -52,6 +52,8 @@ export const backlogTickets: BacklogTicket[] = [
     },
 ];
 
-export const reorderTicketRequest: ReorderBacklogTicketsPayload = {
-    ticket_ids: [2, 1],
+export const reorderTicketRequest: ReorderBacklogTicketPayload = {
+    ticket_id: 2,
+    target_ticket_id: 1,
+    placement: "before",
 };

@@ -11,6 +11,7 @@ interface SprintTasksProps {
     tickets: PlannedTicket[];
     teams: PlanningTeam[];
     isLoading: boolean;
+    canPlan?: boolean;
     onRemoveTicket: (ticketId: number) => void;
     onDropTicket: (ticketId: number) => boolean;
 }
@@ -21,6 +22,7 @@ export function SprintTasks({
     tickets,
     teams,
     isLoading,
+    canPlan = true,
     onRemoveTicket,
     onDropTicket,
 }: SprintTasksProps) {
@@ -28,6 +30,7 @@ export function SprintTasks({
     const [recentlyAddedTicketId, setRecentlyAddedTicketId] = useState<number | null>(null);
 
     const handleDrop = (event: DragEvent<HTMLElement>) => {
+        if (!canPlan) return;
         event.preventDefault();
         setIsDropActive(false);
         const ticketId = Number(event.dataTransfer.getData("text/plain"));
@@ -42,12 +45,12 @@ export function SprintTasks({
         <section
             className={styles.panel}
             aria-labelledby="planned-heading"
-            onDragEnter={() => setIsDropActive(true)}
-            onDragOver={(event) => {
+            onDragEnter={canPlan ? () => setIsDropActive(true) : undefined}
+            onDragOver={canPlan ? (event) => {
                 event.preventDefault();
                 setIsDropActive(true);
-            }}
-            onDragLeave={(event) => {
+            } : undefined}
+            onDragLeave={canPlan ? (event) => {
                 const relatedTarget = event.relatedTarget;
                 if (
                     !(relatedTarget instanceof Node)
@@ -55,8 +58,8 @@ export function SprintTasks({
                 ) {
                     setIsDropActive(false);
                 }
-            }}
-            onDrop={handleDrop}
+            } : undefined}
+            onDrop={canPlan ? handleDrop : undefined}
         >
             <div className={styles.panelHeading}>
                 <div>
@@ -76,7 +79,8 @@ export function SprintTasks({
                                 ticket={ticket}
                                 teams={teams.filter((team) => teamIds.includes(team.id))}
                                 isRecentlyAdded={ticket.id === recentlyAddedTicketId}
-                                onRemove={() => onRemoveTicket(ticket.id)}
+                                canDrag={canPlan}
+                                onRemove={canPlan ? () => onRemoveTicket(ticket.id) : undefined}
                             />
                         ))}
                     </div>
@@ -84,7 +88,9 @@ export function SprintTasks({
                         className={`${styles.dropHint} ${tickets.length === 0 ? styles.emptyDropHint : ""} ${isDropActive ? styles.dropActive : ""}`}
                     >
                         <span aria-hidden="true">↓</span>
-                        {tickets.length === 0
+                        {!canPlan
+                            ? "Sprint planning is view only."
+                            : tickets.length === 0
                             ? `Drop a backlog ticket here to add it to ${sprintName}`
                             : `Drop more tickets here to add them to ${sprintName}`}
                     </div>
