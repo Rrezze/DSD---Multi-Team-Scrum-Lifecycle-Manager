@@ -5,8 +5,7 @@ import type {
     CreateTicketPayload,
     UpdateTicketPayload,
     BacklogTicket,
-    ReorderBacklogTicketsPayload,
-
+    ReorderBacklogTicketPayload,
 } from "./productBacklogTypes";
 import API_ENDPOINTS from "../../constants/apiEndPoints";
 
@@ -45,6 +44,7 @@ interface BacklogTicketFilters {
     status?: string;
     team?: string;
     sprint?: number;
+    includeSprintTickets?: boolean;
 }
 
 export async function getBacklogTickets(
@@ -68,7 +68,10 @@ export async function getBacklogTickets(
         params.set("team", filters.team);
     }
     if (filters.sprint !== undefined) {
-    params.set("sprint", String(filters.sprint));
+        params.set("sprint", String(filters.sprint));
+    }
+    if (filters.includeSprintTickets) {
+        params.set("include_sprint_tickets", "true");
     }
 
     const queryString = params.toString();
@@ -114,11 +117,13 @@ export async function getBacklogTickets(
 
 
 
-export async function reorderBacklogTickets(
-    ticketIds: number[]
+export async function reorderBacklogTicket(
+    ticketId: number,
+    newPosition: number
 ): Promise<BacklogTicket[]> {
-    const payload: ReorderBacklogTicketsPayload = {
-        ticket_ids: ticketIds,
+    const payload: ReorderBacklogTicketPayload = {
+        ticket_id: ticketId,
+        new_position: newPosition,
     };
 
     const response = await apiClient.request(

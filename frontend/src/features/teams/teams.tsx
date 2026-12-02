@@ -89,8 +89,8 @@ function mapMembershipsToTeamMembers(
 }
 
 export default function Teams() {
-    const { user } = useAuth();
-    const isReadOnly = user?.role === "DEVELOPER";
+    const { permissions } = useAuth();
+    const canManageTeams = permissions.canManageTeams;
 
     // Stores teams retrieved from the backend.
     const [teams, setTeams] = useState<Team[]>([]);
@@ -272,6 +272,7 @@ export default function Teams() {
 
     // Open the Edit Team modal.
     const handleEditTeam = (team: Team) => {
+        if (!canManageTeams) return;
         setNotification(null);
         setEditingTeam(team);
     };
@@ -286,6 +287,7 @@ const handleSaveTeam = async (
     updatedTeam: Team,
     newUsers: User[]
 ) => {
+   if (!canManageTeams) throw new Error("You do not have permission to manage teams.");
     const sprintId = selectedSprintId;
     if (sprintId === null) throw new Error("Select a sprint before updating team members.");
 
@@ -397,6 +399,7 @@ const handleSaveTeam = async (
  * The backend is responsible for deleting the team record.
  */
 const handleDeleteTeam = async (team: Team) => {
+    if (!canManageTeams) return;
     const confirmed = window.confirm(
         `Are you sure you want to delete "${team.name}"?`
     );
@@ -442,6 +445,7 @@ const handleDeleteTeam = async (team: Team) => {
  * membership record from the backend.
  */
 const handleRemoveMember = async (teamId: number, userId: number) => {
+    if (!canManageTeams) return;
     const sprintId = selectedSprintId;
     if (sprintId === null) return;
 
@@ -518,6 +522,7 @@ const handleRemoveMember = async (teamId: number, userId: number) => {
 
      // Store the developer being dragged so DragOverlay can display the card.
     const handleDragStart = (event: DragStartEvent) => {
+        if (!canManageTeams) return;
     const draggedUser = event.active.data.current?.user as User | undefined;
 
     setActiveUser(draggedUser ?? null);
@@ -527,6 +532,7 @@ const handleRemoveMember = async (teamId: number, userId: number) => {
 
 // Assign a dragged developer to the selected team and save the membership.
 const handleDragEnd = async (event: DragEndEvent) => {
+    if (!canManageTeams) return;
     const { active, over } = event;
     const sprintId = selectedSprintId;
 
@@ -610,6 +616,7 @@ const handleCreateTeam = async (teamData: {
     description: string;
     members: User[];
 }) => {
+    if (!canManageTeams) throw new Error("You do not have permission to manage teams.");
     const sprintId = selectedSprintId;
     if (sprintId === null) throw new Error("Select a sprint before creating a team.");
 
@@ -691,6 +698,7 @@ const handleCreateTeam = async (teamData: {
 // Add selected existing developers from the Team Details modal.
 
 const handleAddMembersToTeam = async (addedMembers: User[]) => {
+    if (!canManageTeams) throw new Error("You do not have permission to manage teams.");
     if (!addingMembersTeam) return;
     const sprintId = selectedSprintId;
     if (sprintId === null) return;
@@ -775,11 +783,15 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
             <header className={styles.pageHeader}>
                 <div>
                     <h1>Teams</h1>
-                    <p>{isReadOnly ? "View teams and their members." : "Manage teams and their members."}</p>
+                    <p>
+                        {canManageTeams
+                            ? "Manage teams and their members."
+                            : "View teams and their members."}
+                    </p>
                 </div>
 
                 <div className={styles.pageActions}>
-                    {!isReadOnly && (
+                    {canManageTeams && (
                         <Button
                             type="button"
                             onClick={() => setIsCreateTeamOpen(true)}
@@ -909,13 +921,13 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                         onDeleteTeam={handleDeleteTeam}
                         onRemoveMember={handleRemoveMember}
                         onAddMembers={setAddingMembersTeam}
-                        readOnly={isReadOnly}
+                        readOnly={!canManageTeams}
                     />
 
                     <MemberPool
                         users={availableDevelopers}
                         title="Not in a Team"
-                        readOnly={isReadOnly}
+                        readOnly={!canManageTeams}
                     />
                 </div>
                 <DragOverlay>
@@ -930,7 +942,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
             )}
 
             {/* Create Team modal */}
-            {!isReadOnly && isCreateTeamOpen && (
+            {canManageTeams && isCreateTeamOpen && (
                 <CreateTeam
                     isOpen={isCreateTeamOpen}
                     availableDevelopers={availableDevelopers}
@@ -941,7 +953,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
             )}
 
             {/* Edit Team modal */}
-            {!isReadOnly && editingTeam && (
+            {canManageTeams && editingTeam && (
                 <EditTeam
                     isOpen={true}
                     team={editingTeam}
@@ -951,7 +963,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
             )}
 
             {/* Add Members modal opened from Team Details */}
-            {!isReadOnly && addingMembersTeam && (
+            {canManageTeams && addingMembersTeam && (
                 <AddMembers
                     teamName={addingMembersTeam.name}
                     availableDevelopers={availableDevelopers}

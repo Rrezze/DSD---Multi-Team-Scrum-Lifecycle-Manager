@@ -21,7 +21,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 
 import type { BacklogTicket } from "../../productBacklogTypes";
-import { reorderBacklogTickets } from "../../productBacklogApi";
+import { reorderBacklogTicket } from "../../productBacklogApi";
 import { truncateBacklogTitle } from "../../productBacklogUtils";
 
 import Notification from "../../../../components/notification/notification";
@@ -251,11 +251,11 @@ export default function ProductBacklogTable({
         setIsSavingOrder(true);
 
         try {
-            const ticketIds = updatedTickets.map(
-                (ticket) => ticket.id
+            const movedTicketId = orderedTickets[oldIndex].id;
+            const savedTickets = await reorderBacklogTicket(
+                movedTicketId,
+                newIndex + 1
             );
-
-            const savedTickets = await reorderBacklogTickets(ticketIds);
 
             setOrderedTickets(savedTickets);
 

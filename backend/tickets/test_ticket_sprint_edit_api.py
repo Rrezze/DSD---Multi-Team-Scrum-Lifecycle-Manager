@@ -41,18 +41,43 @@ class TicketSprintEditApiTests(APITestCase):
         self.assertEqual(self.a.sprint, self.sprint)
         self.assertEqual(list(self.a.teams.all()), [self.team])
 
-    def test_back_to_backlog_goes_to_the_bottom(self):
-        self.patch(self.a, sprint=self.sprint.pk)
-        response = self.patch(self.a, sprint=None)
+    def test_back_to_backlog_keeps_its_position(self):
+        self.patch(self.b, sprint=self.sprint.pk)
+        response = self.patch(self.b, sprint=None)
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertIsNone(response.data["sprint"])
-        self.assertEqual(self.backlog_titles(), ["B", "C", "A"])
+        self.assertEqual(response.data["priority"], 2)
+        self.assertEqual(self.backlog_titles(), ["A", "B", "C"])
+
+    def test_all_tickets_keep_their_order_when_returned_randomly(self):
+        tickets = [
+            self.a,
+            self.b,
+            self.c,
+            self.make_ticket("D", 4),
+            self.make_ticket("E", 5),
+            self.make_ticket("F", 6),
+        ]
+        self.make_ticket("Other sprint A", 1, sprint=self.old_sprint)
+        self.make_ticket("Other sprint B", 2, sprint=self.old_sprint)
+
+        for ticket in tickets:
+            response = self.patch(ticket, sprint=self.sprint.pk)
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+
+        return_order = [tickets[index] for index in (3, 0, 5, 1, 4, 2)]
+        for ticket in return_order:
+            response = self.patch(ticket, sprint=None)
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+            self.assertEqual(response.data["priority"], ticket.priority)
+
+        self.assertEqual(self.backlog_titles(), ["A", "B", "C", "D", "E", "F"])
 
     def test_reorder_still_works_after_moving_tickets(self):
         self.patch(self.a, sprint=self.sprint.pk)
         self.patch(self.a, sprint=None)
         response = self.client.post("/api/tickets/reorder/",
-                                    {"ticket_ids": [self.a.pk, self.c.pk, self.b.pk]},
+                                    {"ticket_id": self.b.pk, "new_position": 3},
                                     format="json")
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertEqual(self.backlog_titles(), ["A", "C", "B"])

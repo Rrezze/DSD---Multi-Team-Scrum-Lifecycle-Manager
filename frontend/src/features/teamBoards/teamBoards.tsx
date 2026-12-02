@@ -22,9 +22,13 @@ import {
 } from "./teamBoardsData";
 import type { BoardSprint, BoardTeam, BoardTicket, BoardTicketStatus } from "./teamBoardsTypes";
 import type { ApiTeam } from "../teams/teamsTypes";
+import { useAuth } from "../authentication/authContext";
 import styles from "./teamBoards.module.css";
 
 export default function TeamBoards() {
+    const { permissions } = useAuth();
+    const canMoveTickets = permissions.canMoveTeamBoardTickets;
+
     const [apiTeams, setApiTeams] = useState<ApiTeam[]>([]);
     const [sprints, setSprints] = useState<BoardSprint[]>([]);
     const [users, setUsers] = useState<ApiUser[]>([]);
@@ -179,6 +183,7 @@ export default function TeamBoards() {
         ticketId: number,
         status: BoardTicketStatus
     ) => {
+        if (!canMoveTickets) return;
         const ticket = tickets.find((item) => item.id === ticketId);
         if (
             !ticket ||
@@ -228,7 +233,7 @@ export default function TeamBoards() {
     };
 
     const handleTicketDrop = (status: BoardTicketStatus) => {
-        if (draggedTicketId !== null) {
+        if (canMoveTickets && draggedTicketId !== null) {
             void updateTicketStatus(draggedTicketId, status);
             setDraggedTicketId(null);
         }
@@ -250,6 +255,9 @@ export default function TeamBoards() {
         ticketId: number,
         payload: UpdateTeamBoardTicketPayload
     ) => {
+        if (!canMoveTickets) {
+            throw new Error("You do not have permission to edit team board tickets.");
+        }
         await updateTeamBoardTicket(ticketId, payload);
         setSelectedTicketId(null);
         setIsEditingTicket(false);
@@ -328,6 +336,7 @@ export default function TeamBoards() {
                                 }
                                 onTicketDragStart={setDraggedTicketId}
                                 onTicketDrop={handleTicketDrop}
+                                canMoveTickets={canMoveTickets}
                             />
                         ))}
                     </div>
@@ -336,6 +345,7 @@ export default function TeamBoards() {
 
             <TicketDetails
                 ticket={isEditingTicket ? null : ticketWithParentTitle}
+                canEdit={canMoveTickets}
                 onClose={() => {
                     setSelectedTicketId(null);
                     setIsEditingTicket(false);
@@ -343,7 +353,7 @@ export default function TeamBoards() {
                 onEdit={() => setIsEditingTicket(true)}
             />
             <EditTicket
-                ticket={isEditingTicket ? ticketWithParentTitle : null}
+                ticket={canMoveTickets && isEditingTicket ? ticketWithParentTitle : null}
                 tickets={tickets}
                 teams={apiTeams}
                 users={users}

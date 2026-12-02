@@ -43,7 +43,8 @@ export const productBacklogHandlers = [
         if (
             payload &&
             typeof payload === "object" &&
-            "ticket_ids" in payload
+            "ticket_id" in payload &&
+            "new_position" in payload
         ) {
             return HttpResponse.json(reorderedBacklogTickets, {
                 status: 200,

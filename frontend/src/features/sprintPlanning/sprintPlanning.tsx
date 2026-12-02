@@ -45,8 +45,9 @@ function getStoredSelection(key: string): number | null {
 }
 
 export default function SprintPlanning() {
-    const { user } = useAuth();
-    const canCreateSprint = user?.role !== "DEVELOPER";
+    const { permissions } = useAuth();
+    const canCreateSprint = permissions.canCreateSprints;
+    const canPlanSprint = permissions.canPlanSprints;
     const [tickets, setTickets] = useState<Awaited<ReturnType<typeof getSprintPlanningData>>["tickets"]>([]);
     const [teams, setTeams] = useState<Awaited<ReturnType<typeof getSprintPlanningData>>["teams"]>([]);
     const [sprints, setSprints] = useState<SprintDraft[]>([]);
@@ -207,7 +208,8 @@ export default function SprintPlanning() {
             .filter((planned) => planned.teamIds.includes(selectedTeamId))
             .reduce((total, planned) => total + planned.ticket.estimate_points, 0);
     const teamCapacity = selectedTeam?.capacity_points ?? null;
-    const canDeleteSprint = sprint !== null
+    const canDeleteSprint = canPlanSprint
+        && sprint !== null
         && sprint.startDate > getTodayDateInputValue();
 
     const updatePlannedTickets = (update: (current: PlannedTicket[]) => PlannedTicket[]) => {
@@ -223,7 +225,7 @@ export default function SprintPlanning() {
         sprintId: number | null,
         teamIds?: number[]
     ) => {
-        if (selectedSprintId === null) return;
+        if (!canPlanSprint || selectedSprintId === null) return;
         if (sprintId !== null && (!teamIds || teamIds.length === 0)) {
             setNotification({
                 type: "error",
@@ -248,7 +250,7 @@ export default function SprintPlanning() {
                 setTickets((current) => [
                     ...current.filter((item) => item.id !== ticketId),
                     updatedTicket,
-                ].sort((a, b) => a.priority - b.priority));
+                ].sort((a, b) => a.priority - b.priority || a.id - b.id));
                 updatePlannedTickets((current) =>
                     current.filter((item) => item.ticket.id !== ticketId)
                 );
@@ -274,6 +276,7 @@ export default function SprintPlanning() {
     };
 
     const addTicketById = (ticketId: number) => {
+        if (!canPlanSprint) return false;
         const ticket = tickets.find((item) => item.id === ticketId);
         if (!ticket) return false;
         if (selectedSprintId === null) return false;
@@ -293,7 +296,7 @@ export default function SprintPlanning() {
     const removeTicket = (ticketId: number) => void moveTicket(ticketId, null);
 
     const openCreateForm = () => {
-        if (!canCreateSprint) return;
+        if (!canCreateSprint || !canPlanSprint) return;
         setNotification(null);
         setEditingSprint(null);
         setIsFormOpen(true);
@@ -301,6 +304,7 @@ export default function SprintPlanning() {
     };
 
     const openEditForm = () => {
+        if (!canPlanSprint) return;
         setNotification(null);
         setEditingSprint(sprint);
         setIsFormOpen(true);
@@ -308,6 +312,7 @@ export default function SprintPlanning() {
     };
 
     const handleSubmitSprint = async (payload: SprintPayload) => {
+        if (!canPlanSprint) throw new Error("You do not have permission to plan sprints.");
         try {
             if (editingSprint) {
                 const updated = await updateSprint(editingSprint.id, payload);
@@ -348,7 +353,7 @@ export default function SprintPlanning() {
     };
 
     const handleDeleteSprint = async () => {
-        if (isDeleting || selectedSprintId === null) return;
+        if (!canPlanSprint || isDeleting || selectedSprintId === null) return;
         setIsDeleting(true);
         setDeleteError("");
         setNotification(null);
@@ -462,7 +467,7 @@ export default function SprintPlanning() {
                             </div>
                         )}
                     </div>
-                    {sprint && (
+                    {sprint && canPlanSprint && (
                         <div className={styles.menuWrap}>
                             <button
                                 type="button"
@@ -571,6 +576,7 @@ export default function SprintPlanning() {
                             tickets={visiblePlannedTickets}
                             teams={availableTeams}
                             isLoading={isLoading}
+                            canPlan={canPlanSprint}
                             onRemoveTicket={removeTicket}
                             onDropTicket={addTicketById}
                         />
@@ -579,6 +585,7 @@ export default function SprintPlanning() {
                             teams={teams}
                             search={search}
                             isLoading={isLoading}
+                            canPlan={canPlanSprint}
                             onSearchChange={setSearch}
                             onAddTicket={(ticket, teamIds) => {
                                 if (selectedSprintId !== null) {
@@ -591,68 +598,76 @@ export default function SprintPlanning() {
                 </>
             ) : (
                 <p className={styles.emptyState}>
-                    {isSprintsLoading ? "Loading sprints..." : "No sprints yet. Create a sprint to start planning."}
+                    {isSprintsLoading
+                        ? "Loading sprints..."
+                        : canCreateSprint
+                            ? "No sprints yet. Create a sprint to start planning."
+                            : "No sprints are available to view yet."}
                 </p>
             )}
 
-            <SprintForm
-                key={editingSprint?.id ?? "create-sprint"}
-                isOpen={isFormOpen}
-                sprint={editingSprint}
-                sprints={sprints}
-                onClose={() => setIsFormOpen(false)}
-                onSubmit={handleSubmitSprint}
-            />
+            {canPlanSprint && (
+                <SprintForm
+                    key={editingSprint?.id ?? "create-sprint"}
+                    isOpen={isFormOpen}
+                    sprint={editingSprint}
+                    sprints={sprints}
+                    onClose={() => setIsFormOpen(false)}
+                    onSubmit={handleSubmitSprint}
+                />
+            )}
 
-            <Modal
-                isOpen={isDeleteOpen && sprint !== null}
-                onClose={() => {
-                    if (!isDeleting) setIsDeleteOpen(false);
-                }}
-                labelledBy="delete-sprint-title"
-            >
-                <div className={styles.deleteDialog}>
-                    <header className={styles.deleteHeader}>
-                        <p className={styles.deleteEyebrow}>SPRINT PLANNING</p>
-                        <h2 id="delete-sprint-title">Delete {sprint?.name}?</h2>
-                    </header>
-                    <p className={styles.deleteText}>
-                        {sprint && (
-                            <>
-                                {sprint.name} ({formatSprintDate(sprint.startDate)} –{" "}
-                                {formatSprintDate(sprint.endDate)}) has not started yet.
-                                <br />
-                                Its {plannedTickets.length} planned{" "}
-                                {plannedTickets.length === 1 ? "ticket" : "tickets"} from all teams
-                                will go back to the product backlog.
-                                <br />
-                                The sprint will be removed for all teams.
-                            </>
+            {canPlanSprint && (
+                <Modal
+                    isOpen={isDeleteOpen && sprint !== null}
+                    onClose={() => {
+                        if (!isDeleting) setIsDeleteOpen(false);
+                    }}
+                    labelledBy="delete-sprint-title"
+                >
+                    <div className={styles.deleteDialog}>
+                        <header className={styles.deleteHeader}>
+                            <p className={styles.deleteEyebrow}>SPRINT PLANNING</p>
+                            <h2 id="delete-sprint-title">Delete {sprint?.name}?</h2>
+                        </header>
+                        <p className={styles.deleteText}>
+                            {sprint && (
+                                <>
+                                    {sprint.name} ({formatSprintDate(sprint.startDate)} –{" "}
+                                    {formatSprintDate(sprint.endDate)}) has not started yet.
+                                    <br />
+                                    Its {plannedTickets.length} planned{" "}
+                                    {plannedTickets.length === 1 ? "ticket" : "tickets"} from all teams
+                                    will go back to the product backlog.
+                                    <br />
+                                    The sprint will be removed for all teams.
+                                </>
+                            )}
+                        </p>
+                        {deleteError && (
+                            <p className={styles.deleteError} role="alert">{deleteError}</p>
                         )}
-                    </p>
-                    {deleteError && (
-                        <p className={styles.deleteError} role="alert">{deleteError}</p>
-                    )}
-                    <footer className={styles.deleteActions}>
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            disabled={isDeleting}
-                            onClick={() => setIsDeleteOpen(false)}
-                        >
-                            Cancel
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="danger"
-                            disabled={isDeleting}
-                            onClick={() => void handleDeleteSprint()}
-                        >
-                            {isDeleting ? "Deleting..." : "Delete sprint"}
-                        </Button>
-                    </footer>
-                </div>
-            </Modal>
+                        <footer className={styles.deleteActions}>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                disabled={isDeleting}
+                                onClick={() => setIsDeleteOpen(false)}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="danger"
+                                disabled={isDeleting}
+                                onClick={() => void handleDeleteSprint()}
+                            >
+                                {isDeleting ? "Deleting..." : "Delete sprint"}
+                            </Button>
+                        </footer>
+                    </div>
+                </Modal>
+            )}
         </main>
     );
 }

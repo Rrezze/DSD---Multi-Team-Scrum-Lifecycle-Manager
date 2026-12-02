@@ -2,6 +2,7 @@ import { createContext, useContext, useState } from "react";
 import type { ReactNode } from "react";
 import { clearSessionUser, readSessionUser, saveSessionUser } from "./authenticationSession";
 import type { LoginUser, SessionUser } from "./authenticationTypes";
+import { getRolePermissions } from "./rolePermissions";
 import type { RolePermissions } from "./rolePermissions";
 
 interface AuthState {
@@ -12,10 +13,19 @@ interface AuthState {
 }
 
 const AuthContext = createContext<AuthState | null>(null);
-const guestPermissions: RolePermissions = { canCreateUsers: false, canCreateTickets: false, canReorderTickets: false };
+const guestPermissions: RolePermissions = {
+    canCreateUsers: false,
+    canCreateTickets: false,
+    canReorderTickets: false,
+    canManageTeams: false,
+    canCreateSprints: false,
+    canPlanSprints: false,
+    canMoveTeamBoardTickets: false,
+};
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState(readSessionUser);
+    const permissions = user ? getRolePermissions(user.role) : guestPermissions;
 
     function signIn(identity: LoginUser) {
         setUser(saveSessionUser(identity));
@@ -27,7 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     return (
-        <AuthContext.Provider value={{ user, permissions: user?.permissions ?? guestPermissions, signIn, signOut }}>
+        <AuthContext.Provider value={{ user, permissions, signIn, signOut }}>
             {children}
         </AuthContext.Provider>
     );

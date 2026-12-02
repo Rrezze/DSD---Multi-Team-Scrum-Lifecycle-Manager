@@ -41,11 +41,21 @@ class CreateTicketApiTests(APITestCase):
         response = self.post(title="Second")
         self.assertEqual(response.data["priority"], 2)
 
-    def test_tickets_in_a_sprint_do_not_count_for_backlog_priority(self):
+    def test_new_ticket_priority_follows_tickets_in_a_sprint(self):
         sprint = Sprint.objects.create(name="Sprint 1", start_date="2026-11-02", end_date="2026-11-15")
         self.make_ticket(priority=7, sprint=sprint)
         response = self.post()
-        self.assertEqual(response.data["priority"], 1)
+        self.assertEqual(response.data["priority"], 8)
+
+    def test_new_ticket_keeps_its_place_after_an_empty_backlog(self):
+        sprint = Sprint.objects.create(name="Sprint 1", start_date="2026-11-02", end_date="2026-11-15")
+        for priority in range(1, 4):
+            self.make_ticket(priority=priority, sprint=sprint)
+
+        response = self.post()
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(response.data["priority"], 4)
 
     def test_title_is_required(self):
         response = self.post(title="")

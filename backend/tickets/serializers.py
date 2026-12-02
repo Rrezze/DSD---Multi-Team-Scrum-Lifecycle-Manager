@@ -129,6 +129,7 @@ class TicketUpdateSerializer(TicketSerializer):
 
 
 class ReorderBacklogSerializer(serializers.Serializer):
-    """The new order of the whole backlog, top first."""
+    """Move one Product Backlog ticket to an absolute position."""
 
-    ticket_ids = serializers.ListField(child=serializers.IntegerField(), allow_empty=True)
+    ticket_id = serializers.IntegerField(min_value=1)
+    new_position = serializers.IntegerField(min_value=1)

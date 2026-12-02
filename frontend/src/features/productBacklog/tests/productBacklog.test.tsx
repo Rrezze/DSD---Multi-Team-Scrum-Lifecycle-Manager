@@ -100,6 +100,47 @@ describe("ProductBacklog", () => {
             expect(screen.getByText("IN PROGRESS")).toBeInTheDocument();
         });
 
+        it("shows unfinished tickets that are planned for a sprint", async () => {
+            const plannedTicket = {
+                ...backlogTickets[0],
+                id: 21,
+                title: "Planned but unfinished",
+                sprint: 7,
+            };
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, () =>
+                    HttpResponse.json([plannedTicket])
+                )
+            );
+
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            expect(await screen.findByText("Planned but unfinished"))
+                .toBeInTheDocument();
+        });
+
+        it("allows reordering when planned tickets are in an unfiltered Product Backlog", async () => {
+            saveSessionUser({ ...loginUser, role: "PRODUCT_OWNER" });
+            const plannedTicket = {
+                ...backlogTickets[0],
+                id: 21,
+                title: "Planned for sprint",
+                sprint: 7,
+            };
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, () =>
+                    HttpResponse.json([...backlogTickets, plannedTicket])
+                )
+            );
+
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            await screen.findByText("Planned for sprint");
+            expect(screen.getByRole("button", {
+                name: "Drag ticket 21 to reorder",
+            })).toBeInTheDocument();
+        });
+
         it("truncates long titles in the backlog table but keeps the full title in details", async () => {
             const fullTitle = "A".repeat(80);
             const visibleTitle = `${"A".repeat(69)}…`;

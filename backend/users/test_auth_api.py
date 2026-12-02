@@ -2,6 +2,8 @@ from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from tickets.models import Ticket
+
 User = get_user_model()
 
 LOGIN = "/api/auth/login/"
@@ -72,5 +74,15 @@ class ApiStaysOpenTests(APITestCase):
         self.assertEqual(self.client.get("/api/tickets/").status_code, status.HTTP_200_OK)
 
     def test_reorder_works_without_login(self):
-        response = self.client.post("/api/tickets/reorder/", {"ticket_ids": []}, format="json")
+        ticket = Ticket.objects.create(
+            type=Ticket.Type.STORY,
+            title="Backlog ticket",
+            priority=1,
+            created_by=User.objects.get(username="po"),
+        )
+        response = self.client.post(
+            "/api/tickets/reorder/",
+            {"ticket_id": ticket.pk, "new_position": 1},
+            format="json",
+        )
         self.assertEqual(response.status_code, status.HTTP_200_OK)

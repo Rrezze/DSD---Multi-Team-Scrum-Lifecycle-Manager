@@ -41,6 +41,23 @@ class BacklogListApiTests(APITestCase):
         self.make_ticket("in sprint", 1, sprint=sprint)
         self.assertEqual(self.titles(), ["in backlog"])
 
+    def test_product_backlog_can_include_unfinished_sprint_tickets(self):
+        sprint = Sprint.objects.create(name="Sprint 1", start_date="2026-11-02",
+                                       end_date="2026-11-15")
+        self.make_ticket("in backlog", 1)
+        self.make_ticket("unfinished in sprint", 2, sprint=sprint)
+        self.make_ticket("done in sprint", 3, sprint=sprint, status=Ticket.Status.DONE)
+
+        self.assertEqual(
+            self.titles("?include_sprint_tickets=true"),
+            ["in backlog", "unfinished in sprint"],
+        )
+
+    def test_invalid_include_sprint_tickets_value_is_rejected(self):
+        response = self.client.get(URL + "?include_sprint_tickets=yes")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("include_sprint_tickets", response.data)
+
     def test_response_has_all_ticket_fields(self):
         self.make_ticket("Login page", 1, description="As a user...", estimate_points=3)
         ticket = self.client.get(URL).data[0]

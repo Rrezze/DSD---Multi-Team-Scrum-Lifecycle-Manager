@@ -211,6 +211,30 @@ describe("Teams", () => {
         expect(screen.queryByText("Drop developers here to add to team")).toBeNull();
     });
 
+    it("allows product owners to view teams without creating teams or changing membership", async () => {
+        sessionStorage.setItem("scrumflow.user", JSON.stringify({
+            username: "teams-owner",
+            name: "Product Owner",
+            role: "PRODUCT_OWNER",
+            permissions: {
+                canManageTeams: true,
+            },
+        }));
+
+        await renderTeams();
+
+        expect(screen.getByText("View teams and their members.")).toBeVisible();
+        expect(screen.queryByRole("button", { name: /New Team/i })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Team actions" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "+ Add Members" })).toBeNull();
+        expect(screen.queryByRole("button", {
+            name: `Remove ${developerName(developerOne)} from ${teamOne.name}`,
+        })).toBeNull();
+        expect(screen.queryByRole("button", {
+            name: `Drag ${developerName(developerTwo)} to assign to a team`,
+        })).toBeNull();
+    });
+
     it("displays only active developers", async () => {
         await renderTeams();
 

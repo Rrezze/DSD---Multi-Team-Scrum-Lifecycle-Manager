@@ -5,6 +5,7 @@ import styles from "./ticketDetails.module.css";
 
 interface TicketDetailsProps {
     ticket: BoardTicket | null;
+    canEdit: boolean;
     onClose: () => void;
     onEdit: () => void;
 }
@@ -24,6 +25,7 @@ function getInitials(name: string): string {
 
 export default function TicketDetails({
     ticket,
+    canEdit,
     onClose,
     onEdit,
 }: TicketDetailsProps) {
@@ -45,9 +47,11 @@ export default function TicketDetails({
                                 Ticket #{ticket.id} · {ticket.title}
                             </h2>
                         </div>
-                        <Button type="button" onClick={onEdit}>
-                            Edit Ticket
-                        </Button>
+                        {canEdit && (
+                            <Button type="button" onClick={onEdit}>
+                                Edit Ticket
+                            </Button>
+                        )}
                     </div>
                     <div className={styles.details}>
                         <div className={styles.field}>

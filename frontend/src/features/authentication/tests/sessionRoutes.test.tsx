@@ -65,7 +65,15 @@ describe("Login session routing", () => {
         fireEvent.click(createTicketButton);
         expect(await screen.findByRole("dialog")).toBeVisible();
         const session = JSON.parse(sessionStorage.getItem("scrumflow.user")!);
-        expect(session.permissions).toEqual({ canCreateUsers: role === "ENGINEERING_MANAGER", canCreateTickets: true, canReorderTickets: reorder });
+        expect(session.permissions).toEqual({
+            canCreateUsers: role === "ENGINEERING_MANAGER",
+            canCreateTickets: true,
+            canReorderTickets: reorder,
+            canManageTeams: role === "ENGINEERING_MANAGER",
+            canCreateSprints: role === "PRODUCT_OWNER",
+            canPlanSprints: role !== "ENGINEERING_MANAGER",
+            canMoveTeamBoardTickets: role === "DEVELOPER",
+        });
         page.unmount();
         openRoute("/productbacklog");
         await screen.findByText("Implement login");
