@@ -125,14 +125,16 @@ export default function Users() {
 
     return (
         <main className={styles.page}>
-            <div className={styles.panelHeader}>
-                <div>
-                    <h1 className={styles.title}>Users</h1>
-                    <p className={styles.description}>
+            <div className={styles.pageHeader}>
+                <div className="page-title">
+                    <h1>Users</h1>
+                    <p className="page-description">
                         Manage users, their roles, and availability.
                     </p>
                 </div>
-                {permissions.canCreateUsers && <CreateUser onCreated={handleUserCreated} />}
+
+                {permissions.canCreateUsers &&
+                    <CreateUser onCreated={handleUserCreated} />}
             </div>
 
             <section
@@ -154,7 +156,7 @@ export default function Users() {
                         Total members
                     </h2>
                     <p className={styles.memberSummaryDetails}>
-                        <strong>{users.length}</strong>                        
+                        <strong>{users.length}</strong>
                     </p>
                 </div>
             </section>

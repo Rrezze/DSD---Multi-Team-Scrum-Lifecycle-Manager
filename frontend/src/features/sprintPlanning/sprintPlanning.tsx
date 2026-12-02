@@ -393,16 +393,16 @@ export default function SprintPlanning() {
                 />
             )}
             <header className={styles.pageHeader}>
-                <div>
-                    <h1 className={styles.title}>Sprint Planning</h1>
-                    <p className={styles.description}>
+                <div className="page-title">
+                    <h1>Sprint Planning</h1>
+                    <p className="page-description">
                         Shape your team&apos;s next sprint and balance the workload.
                     </p>
                 </div>
                 <div className={styles.headerActions}>
                     {canCreateSprint && (
                         <Button type="button" onClick={openCreateForm}>
-                            + New sprint
+                            + Create Sprint
                         </Button>
                     )}
                     <div className={styles.sprintPicker} ref={sprintPickerRef}>

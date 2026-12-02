@@ -84,39 +84,39 @@ export default function EditTicket({
 
     // Fetch available teams when the Edit Ticket component loads.
     useEffect(() => {
-    let isMounted = true;
+        let isMounted = true;
 
-    const fetchTeams = async () => {
-        try {
-            setIsLoadingTeams(true);
-            setTeamsError("");
+        const fetchTeams = async () => {
+            try {
+                setIsLoadingTeams(true);
+                setTeamsError("");
 
-            const data = await getTeams();
+                const data = await getTeams();
 
-            if (isMounted) {
-                setAvailableTeams(data);
+                if (isMounted) {
+                    setAvailableTeams(data);
+                }
+            } catch (error) {
+                if (isMounted) {
+                    setTeamsError(
+                        error instanceof Error
+                            ? error.message
+                            : "Unable to load teams."
+                    );
+                }
+            } finally {
+                if (isMounted) {
+                    setIsLoadingTeams(false);
+                }
             }
-        } catch (error) {
-            if (isMounted) {
-                setTeamsError(
-                    error instanceof Error
-                        ? error.message
-                        : "Unable to load teams."
-                );
-            }
-        } finally {
-            if (isMounted) {
-                setIsLoadingTeams(false);
-            }
-        }
-    };
+        };
 
-    void fetchTeams();
+        void fetchTeams();
 
-    return () => {
-        isMounted = false;
-    };
-}, []);
+        return () => {
+            isMounted = false;
+        };
+    }, []);
 
     // 3. Parent ticket filtering
     const showParentField = ticketType !== "EPIC";
@@ -232,16 +232,11 @@ export default function EditTicket({
         >
             {ticket && (
                 <div className={styles.container}>
-                    <div className={styles.header}>
-                        <p className={styles.eyebrow}>
-                            PRODUCT BACKLOG
+                    <div className="form-title">
+                        <h2> Edit Ticket </h2>
+                        <p className="form-description">
+                            Update the details of this ticket.
                         </p>
-
-                        <h2 id="edit-ticket-title">
-                            Edit Ticket
-                        </h2>
-
-                        <p>Update the details of this ticket.</p>
                     </div>
 
                     <form
@@ -395,7 +390,7 @@ export default function EditTicket({
                                         )}
                                     </select>
                                 </div>
-                                )}
+                            )}
                             {/* Assigned Teams - Multiple Team Selection */}
                             <div className={`${styles.formGroup} ${styles.fullWidth}`}>
                                 <label>Assigned Teams</label>

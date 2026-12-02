@@ -278,504 +278,506 @@ export default function Teams() {
 
     // Save the edited team.
 
-/**
- * Save team information and synchronize membership changes
- * with the backend.
- */
-const handleSaveTeam = async (
-    updatedTeam: Team,
-    newUsers: User[]
-) => {
-    const sprintId = selectedSprintId;
-    if (sprintId === null) throw new Error("Select a sprint before updating team members.");
+    /**
+     * Save team information and synchronize membership changes
+     * with the backend.
+     */
+    const handleSaveTeam = async (
+        updatedTeam: Team,
+        newUsers: User[]
+    ) => {
+        const sprintId = selectedSprintId;
+        if (sprintId === null) throw new Error("Select a sprint before updating team members.");
 
-    try {
-        // Update the team's name and description in the backend.
-        await updateTeam(updatedTeam.id, {
-            name: updatedTeam.name,
-            description: updatedTeam.description,
-        });
+        try {
+            // Update the team's name and description in the backend.
+            await updateTeam(updatedTeam.id, {
+                name: updatedTeam.name,
+                description: updatedTeam.description,
+            });
 
-        // Find the team's existing memberships for this sprint.
-        const existingMemberships = await getMemberships(
-            undefined,
-            sprintId
-        );
+            // Find the team's existing memberships for this sprint.
+            const existingMemberships = await getMemberships(
+                undefined,
+                sprintId
+            );
 
-        const teamMemberships = existingMemberships.filter(
-            (membership) => membership.team === updatedTeam.id
-        );
+            const teamMemberships = existingMemberships.filter(
+                (membership) => membership.team === updatedTeam.id
+            );
 
-        const updatedUserIds = new Set(
-            updatedTeam.members.map((member) => member.user.id)
-        );
+            const updatedUserIds = new Set(
+                updatedTeam.members.map((member) => member.user.id)
+            );
 
-        // Identify developers removed through the Edit Team modal.
-        const removedMemberships = teamMemberships.filter(
-            (membership) => !updatedUserIds.has(membership.user)
-        );
+            // Identify developers removed through the Edit Team modal.
+            const removedMemberships = teamMemberships.filter(
+                (membership) => !updatedUserIds.has(membership.user)
+            );
 
-        // Delete removed memberships from the backend.
-        await Promise.all(
-            removedMemberships.map((membership) =>
-                deleteMembership(membership.id)
-            )
-        );
+            // Delete removed memberships from the backend.
+            await Promise.all(
+                removedMemberships.map((membership) =>
+                    deleteMembership(membership.id)
+                )
+            );
 
-        // Add any new developers if the component supplies them.
-        const existingUserIds = new Set(
-            teamMemberships.map((membership) => membership.user)
-        );
+            // Add any new developers if the component supplies them.
+            const existingUserIds = new Set(
+                teamMemberships.map((membership) => membership.user)
+            );
 
-        const membersToAdd = newUsers.filter(
-            (user) => !existingUserIds.has(user.id)
-        );
+            const membersToAdd = newUsers.filter(
+                (user) => !existingUserIds.has(user.id)
+            );
 
-        await Promise.all(
-            membersToAdd.map((user) =>
-                createMembership({
-                    user: user.id,
-                    team: updatedTeam.id,
-                    sprint: sprintId,
-                })
-            )
-        );
+            await Promise.all(
+                membersToAdd.map((user) =>
+                    createMembership({
+                        user: user.id,
+                        team: updatedTeam.id,
+                        sprint: sprintId,
+                    })
+                )
+            );
 
-        // Fetch the latest memberships and capacity.
-        const [apiMemberships, apiCapacities] = await Promise.all([
-            getMemberships(undefined, sprintId),
-            getTeamCapacities(sprintId),
-        ]);
+            // Fetch the latest memberships and capacity.
+            const [apiMemberships, apiCapacities] = await Promise.all([
+                getMemberships(undefined, sprintId),
+                getTeamCapacities(sprintId),
+            ]);
 
-        const updatedMemberships = apiMemberships.filter(
-            (membership) => membership.team === updatedTeam.id
-        );
+            const updatedMemberships = apiMemberships.filter(
+                (membership) => membership.team === updatedTeam.id
+            );
 
-        const updatedMembers = mapMembershipsToTeamMembers(
-            updatedMemberships,
-            users
-        );
+            const updatedMembers = mapMembershipsToTeamMembers(
+                updatedMemberships,
+                users
+            );
 
-        const teamCapacity = apiCapacities.find(
-            (capacity) => capacity.team === updatedTeam.id
-        );
+            const teamCapacity = apiCapacities.find(
+                (capacity) => capacity.team === updatedTeam.id
+            );
 
-        // Update the frontend using the latest backend information.
-        setTeams((currentTeams) =>
-            currentTeams.map((team) =>
-                team.id === updatedTeam.id
-                    ? {
-                        ...updatedTeam,
-                        members: updatedMembers,
-                        memberCount: updatedMembers.length,
-                        capacityPoints: teamCapacity?.capacity_points,
-                    }
-                    : team
-            )
-        );
+            // Update the frontend using the latest backend information.
+            setTeams((currentTeams) =>
+                currentTeams.map((team) =>
+                    team.id === updatedTeam.id
+                        ? {
+                            ...updatedTeam,
+                            members: updatedMembers,
+                            memberCount: updatedMembers.length,
+                            capacityPoints: teamCapacity?.capacity_points,
+                        }
+                        : team
+                )
+            );
 
-        setSelectedTeamId(updatedTeam.id);
-        setEditingTeam(null);
+            setSelectedTeamId(updatedTeam.id);
+            setEditingTeam(null);
 
-        setNotification({
-            type: "success",
-            message: "Team updated successfully!",
-        });
+            setNotification({
+                type: "success",
+                message: "Team updated successfully!",
+            });
 
-        setActiveUser(null);
-    } catch (error) {
-        // Pass the error back to the modal so it can display it.
-        throw error;
-    }
-};
+            setActiveUser(null);
+        } catch (error) {
+            // Pass the error back to the modal so it can display it.
+            throw error;
+        }
+    };
 
 
     // Delete a team after the user confirms the action.
 
-/**
- * Delete a team after user confirmation.
- * The backend is responsible for deleting the team record.
- */
-const handleDeleteTeam = async (team: Team) => {
-    const confirmed = window.confirm(
-        `Are you sure you want to delete "${team.name}"?`
-    );
-
-    if (!confirmed) return;
-
-    try {
-        // Delete the team from the backend.
-        await deleteTeam(team.id);
-
-        // Remove the deleted team from the frontend state.
-        const updatedTeams = teams.filter(
-            (existingTeam) => existingTeam.id !== team.id
+    /**
+     * Delete a team after user confirmation.
+     * The backend is responsible for deleting the team record.
+     */
+    const handleDeleteTeam = async (team: Team) => {
+        const confirmed = window.confirm(
+            `Are you sure you want to delete "${team.name}"?`
         );
 
-        setTeams(updatedTeams);
+        if (!confirmed) return;
 
-        // Select another team if the deleted team was selected.
-        if (selectedTeamId === team.id) {
-            setSelectedTeamId(updatedTeams[0]?.id ?? null);
-        }
+        try {
+            // Delete the team from the backend.
+            await deleteTeam(team.id);
 
-        setNotification({
-            type: "success",
-            message: `"${team.name}" deleted successfully!`,
-        });
+            // Remove the deleted team from the frontend state.
+            const updatedTeams = teams.filter(
+                (existingTeam) => existingTeam.id !== team.id
+            );
 
-        setActiveUser(null);
-    } catch (error) {
-        setNotification({
-            type: "error",
-            message:
-                error instanceof Error
-                    ? error.message
-                    : "Failed to delete team.",
-        });
-    }
-};
+            setTeams(updatedTeams);
 
+            // Select another team if the deleted team was selected.
+            if (selectedTeamId === team.id) {
+                setSelectedTeamId(updatedTeams[0]?.id ?? null);
+            }
 
-/**
- * Remove a developer from a team and delete the corresponding
- * membership record from the backend.
- */
-const handleRemoveMember = async (teamId: number, userId: number) => {
-    const sprintId = selectedSprintId;
-    if (sprintId === null) return;
+            setNotification({
+                type: "success",
+                message: `"${team.name}" deleted successfully!`,
+            });
 
-    try {
-        // Find the actual membership record for this team, user and sprint.
-        const memberships = await getMemberships(undefined, sprintId);
-
-        const membership = memberships.find(
-            (item) => item.team === teamId && item.user === userId
-        );
-
-        if (!membership) {
+            setActiveUser(null);
+        } catch (error) {
             setNotification({
                 type: "error",
-                message: "Could not find this team membership.",
+                message:
+                    error instanceof Error
+                        ? error.message
+                        : "Failed to delete team.",
             });
-            return;
         }
-
-        // Delete the membership from the backend.
-        await deleteMembership(membership.id);
-
-        // Retrieve updated memberships and team capacities.
-        const [updatedMemberships, updatedCapacities] = await Promise.all([
-            getMemberships(undefined, sprintId),
-            getTeamCapacities(sprintId),
-        ]);
-
-        // Rebuild the selected team's members from backend data.
-        const teamMemberships = updatedMemberships.filter(
-            (item) => item.team === teamId
-        );
-
-        const teamMembers = mapMembershipsToTeamMembers(
-            teamMemberships,
-            users
-        );
-
-        const teamCapacity = updatedCapacities.find(
-            (capacity) => capacity.team === teamId
-        );
-
-        // Update the UI with the latest backend membership data.
-        setTeams((currentTeams) =>
-            currentTeams.map((team) =>
-                team.id === teamId
-                    ? {
-                        ...team,
-                        members: teamMembers,
-                        memberCount: teamMembers.length,
-                        capacityPoints: teamCapacity?.capacity_points,
-                    }
-                    : team
-            )
-        );
-
-        setNotification({
-            type: "success",
-            message: "Team member removed successfully!",
-        });
-
-        setActiveUser(null);
-    } catch (error) {
-        setNotification({
-            type: "error",
-            message:
-                error instanceof Error
-                    ? error.message
-                    : "Failed to remove team member.",
-        });
-    }
-};
+    };
 
 
-     // Store the developer being dragged so DragOverlay can display the card.
+    /**
+     * Remove a developer from a team and delete the corresponding
+     * membership record from the backend.
+     */
+    const handleRemoveMember = async (teamId: number, userId: number) => {
+        const sprintId = selectedSprintId;
+        if (sprintId === null) return;
+
+        try {
+            // Find the actual membership record for this team, user and sprint.
+            const memberships = await getMemberships(undefined, sprintId);
+
+            const membership = memberships.find(
+                (item) => item.team === teamId && item.user === userId
+            );
+
+            if (!membership) {
+                setNotification({
+                    type: "error",
+                    message: "Could not find this team membership.",
+                });
+                return;
+            }
+
+            // Delete the membership from the backend.
+            await deleteMembership(membership.id);
+
+            // Retrieve updated memberships and team capacities.
+            const [updatedMemberships, updatedCapacities] = await Promise.all([
+                getMemberships(undefined, sprintId),
+                getTeamCapacities(sprintId),
+            ]);
+
+            // Rebuild the selected team's members from backend data.
+            const teamMemberships = updatedMemberships.filter(
+                (item) => item.team === teamId
+            );
+
+            const teamMembers = mapMembershipsToTeamMembers(
+                teamMemberships,
+                users
+            );
+
+            const teamCapacity = updatedCapacities.find(
+                (capacity) => capacity.team === teamId
+            );
+
+            // Update the UI with the latest backend membership data.
+            setTeams((currentTeams) =>
+                currentTeams.map((team) =>
+                    team.id === teamId
+                        ? {
+                            ...team,
+                            members: teamMembers,
+                            memberCount: teamMembers.length,
+                            capacityPoints: teamCapacity?.capacity_points,
+                        }
+                        : team
+                )
+            );
+
+            setNotification({
+                type: "success",
+                message: "Team member removed successfully!",
+            });
+
+            setActiveUser(null);
+        } catch (error) {
+            setNotification({
+                type: "error",
+                message:
+                    error instanceof Error
+                        ? error.message
+                        : "Failed to remove team member.",
+            });
+        }
+    };
+
+
+    // Store the developer being dragged so DragOverlay can display the card.
     const handleDragStart = (event: DragStartEvent) => {
-    const draggedUser = event.active.data.current?.user as User | undefined;
+        const draggedUser = event.active.data.current?.user as User | undefined;
 
-    setActiveUser(draggedUser ?? null);
-};
+        setActiveUser(draggedUser ?? null);
+    };
 
     // Assign a dragged developer to the currently selected team.
 
-// Assign a dragged developer to the selected team and save the membership.
-const handleDragEnd = async (event: DragEndEvent) => {
-    const { active, over } = event;
-    const sprintId = selectedSprintId;
+    // Assign a dragged developer to the selected team and save the membership.
+    const handleDragEnd = async (event: DragEndEvent) => {
+        const { active, over } = event;
+        const sprintId = selectedSprintId;
 
-    // Continue only when the developer is dropped in the team drop zone.
-    if (sprintId === null || !over || over.id !== "team-drop-zone") return;
+        // Continue only when the developer is dropped in the team drop zone.
+        if (sprintId === null || !over || over.id !== "team-drop-zone") return;
 
-    const draggedUser = active.data.current?.user as User | undefined;
+        const draggedUser = active.data.current?.user as User | undefined;
 
-    if (!draggedUser || !selectedTeam) return;
+        if (!draggedUser || !selectedTeam) return;
 
-    // Prevent assigning a developer who already belongs to a team.
-    const alreadyAssigned = teams.some((team) =>
-        team.members.some((member) => member.user.id === draggedUser.id)
-    );
-
-    if (alreadyAssigned) return;
-
-    try {
-        // Save the developer-to-team assignment in the backend.
-        await createMembership({
-            user: draggedUser.id,
-            team: selectedTeam.id,
-            sprint: sprintId,
-        });
-
-        // Fetch the latest membership and capacity information.
-        const [apiMemberships, apiCapacities] = await Promise.all([
-            getMemberships(undefined, sprintId),
-            getTeamCapacities(sprintId),
-        ]);
-
-        // Find all members belonging to the selected team.
-        const teamMemberships = apiMemberships.filter(
-            (membership) => membership.team === selectedTeam.id
+        // Prevent assigning a developer who already belongs to a team.
+        const alreadyAssigned = teams.some((team) =>
+            team.members.some((member) => member.user.id === draggedUser.id)
         );
 
-        // Match each membership with its frontend user.
-        const teamMembers = mapMembershipsToTeamMembers(
-            teamMemberships,
-            users
-        );
+        if (alreadyAssigned) return;
 
-        // Get the newly calculated total team capacity.
-        const teamCapacity = apiCapacities.find(
-            (capacity) => capacity.team === selectedTeam.id
-        );
+        try {
+            // Save the developer-to-team assignment in the backend.
+            await createMembership({
+                user: draggedUser.id,
+                team: selectedTeam.id,
+                sprint: sprintId,
+            });
 
-        // Update the UI using the backend's latest data.
-        setTeams((currentTeams) =>
-            currentTeams.map((team) =>
-                team.id === selectedTeam.id
-                    ? {
-                        ...team,
-                        members: teamMembers,
-                        memberCount: teamMembers.length,
-                        capacityPoints: teamCapacity?.capacity_points,
-                    }
-                    : team
-            )
-        );
+            // Fetch the latest membership and capacity information.
+            const [apiMemberships, apiCapacities] = await Promise.all([
+                getMemberships(undefined, sprintId),
+                getTeamCapacities(sprintId),
+            ]);
 
-        setNotification({
-            type: "success",
-            message: `${draggedUser.name} was added to ${selectedTeam.name}.`,
-        });
-    } catch (error) {
-        setNotification({
-            type: "error",
-            message:
-                error instanceof Error
-                    ? error.message
-                    : "Failed to add developer to the team.",
-        });
-    }
-};
+            // Find all members belonging to the selected team.
+            const teamMemberships = apiMemberships.filter(
+                (membership) => membership.team === selectedTeam.id
+            );
+
+            // Match each membership with its frontend user.
+            const teamMembers = mapMembershipsToTeamMembers(
+                teamMemberships,
+                users
+            );
+
+            // Get the newly calculated total team capacity.
+            const teamCapacity = apiCapacities.find(
+                (capacity) => capacity.team === selectedTeam.id
+            );
+
+            // Update the UI using the backend's latest data.
+            setTeams((currentTeams) =>
+                currentTeams.map((team) =>
+                    team.id === selectedTeam.id
+                        ? {
+                            ...team,
+                            members: teamMembers,
+                            memberCount: teamMembers.length,
+                            capacityPoints: teamCapacity?.capacity_points,
+                        }
+                        : team
+                )
+            );
+
+            setNotification({
+                type: "success",
+                message: `${draggedUser.name} was added to ${selectedTeam.name}.`,
+            });
+        } catch (error) {
+            setNotification({
+                type: "error",
+                message:
+                    error instanceof Error
+                        ? error.message
+                        : "Failed to add developer to the team.",
+            });
+        }
+    };
 
 
     // Add the newly created team to the list and select it.
-const handleCreateTeam = async (teamData: {
-    name: string;
-    description: string;
-    members: User[];
-}) => {
-    const sprintId = selectedSprintId;
-    if (sprintId === null) throw new Error("Select a sprint before creating a team.");
+    const handleCreateTeam = async (teamData: {
+        name: string;
+        description: string;
+        members: User[];
+    }) => {
+        const sprintId = selectedSprintId;
+        if (sprintId === null) throw new Error("Select a sprint before creating a team.");
 
-    // Prevent creating more than the allowed number of active teams.
-    if (teams.length >= MAX_TEAMS) {
-        throw new Error(
-            `Maximum of ${MAX_TEAMS} teams reached. Delete an existing team to create a new one.`
-        );
-    }
-    // First, save the team in the backend.
-    const createdApiTeam = await createTeam({
-        name: teamData.name,
-        description: teamData.description,
-    });
-
-    // Next, create a membership for each selected developer.
-    // Promise.allSettled allows us to identify partial failures
-    // without accidentally creating the team again.
-    const membershipResults = await Promise.allSettled(
-        teamData.members.map((member) =>
-            createMembership({
-                user: member.id,
-                team: createdApiTeam.id,
-                sprint: sprintId,
-            })
-        )
-    );
-
-    // Retrieve the saved memberships and updated team capacity.
-    const [apiMemberships, apiCapacities] = await Promise.all([
-        getMemberships(undefined, sprintId),
-        getTeamCapacities(sprintId),
-    ]);
-
-    // Match the selected developers with their saved memberships.
-    const teamMemberships = apiMemberships.filter(
-        (membership) => membership.team === createdApiTeam.id
-    );
-
-    const teamMembers = mapMembershipsToTeamMembers(
-        teamMemberships,
-        teamData.members
-    );
-
-    const teamCapacity = apiCapacities.find(
-        (capacity) => capacity.team === createdApiTeam.id
-    );
-
-    // Convert the backend response into the frontend Team format.
-    const newTeam: Team = {
-        ...mapApiTeamToTeam(createdApiTeam),
-        members: teamMembers,
-        memberCount: teamMembers.length,
-        capacityPoints: teamCapacity?.capacity_points,
-    };
-
-    setTeams((previousTeams) => [...previousTeams, newTeam]);
-    setSelectedTeamId(createdApiTeam.id);
-    setIsCreateTeamOpen(false);
-
-    // Report whether every selected developer was assigned successfully.
-    const failedAssignments = membershipResults.filter(
-        (result) => result.status === "rejected"
-    ).length;
-
-    if (failedAssignments > 0) {
-        setNotification({
-            type: "warning",
-            message: `Team created, but ${failedAssignments} developer assignment(s) failed.`,
+        // Prevent creating more than the allowed number of active teams.
+        if (teams.length >= MAX_TEAMS) {
+            throw new Error(
+                `Maximum of ${MAX_TEAMS} teams reached. Delete an existing team to create a new one.`
+            );
+        }
+        // First, save the team in the backend.
+        const createdApiTeam = await createTeam({
+            name: teamData.name,
+            description: teamData.description,
         });
-    } else {
-        setNotification({
-            type: "success",
-            message: "Team created and developers assigned successfully!",
-        });
-    }
-};
 
-// Add selected existing developers from the Team Details modal.
-
-const handleAddMembersToTeam = async (addedMembers: User[]) => {
-    if (!addingMembersTeam) return;
-    const sprintId = selectedSprintId;
-    if (sprintId === null) return;
-
-    try {
-        // Save each selected developer as a membership in the backend.
-        const results = await Promise.allSettled(
-            addedMembers.map((user) =>
+        // Next, create a membership for each selected developer.
+        // Promise.allSettled allows us to identify partial failures
+        // without accidentally creating the team again.
+        const membershipResults = await Promise.allSettled(
+            teamData.members.map((member) =>
                 createMembership({
-                    user: user.id,
-                    team: addingMembersTeam.id,
+                    user: member.id,
+                    team: createdApiTeam.id,
                     sprint: sprintId,
                 })
             )
         );
 
-        // Fetch the latest memberships and calculated capacities.
+        // Retrieve the saved memberships and updated team capacity.
         const [apiMemberships, apiCapacities] = await Promise.all([
             getMemberships(undefined, sprintId),
             getTeamCapacities(sprintId),
         ]);
 
-        // Find all memberships belonging to the selected team.
+        // Match the selected developers with their saved memberships.
         const teamMemberships = apiMemberships.filter(
-            (membership) => membership.team === addingMembersTeam.id
+            (membership) => membership.team === createdApiTeam.id
         );
 
-        // Map backend memberships to frontend team members.
         const teamMembers = mapMembershipsToTeamMembers(
             teamMemberships,
-            users
+            teamData.members
         );
 
-        // Retrieve the updated total team capacity.
         const teamCapacity = apiCapacities.find(
-            (capacity) => capacity.team === addingMembersTeam.id
+            (capacity) => capacity.team === createdApiTeam.id
         );
 
-        // Update the selected team using the latest backend data.
-        setTeams((currentTeams) =>
-            currentTeams.map((team) =>
-                team.id === addingMembersTeam.id
-                    ? {
-                        ...team,
-                        members: teamMembers,
-                        memberCount: teamMembers.length,
-                        capacityPoints: teamCapacity?.capacity_points,
-                    }
-                    : team
-            )
-        );
+        // Convert the backend response into the frontend Team format.
+        const newTeam: Team = {
+            ...mapApiTeamToTeam(createdApiTeam),
+            members: teamMembers,
+            memberCount: teamMembers.length,
+            capacityPoints: teamCapacity?.capacity_points,
+        };
 
-        setSelectedTeamId(addingMembersTeam.id);
-        setAddingMembersTeam(null);
+        setTeams((previousTeams) => [...previousTeams, newTeam]);
+        setSelectedTeamId(createdApiTeam.id);
+        setIsCreateTeamOpen(false);
 
-        const failedAssignments = results.filter(
+        // Report whether every selected developer was assigned successfully.
+        const failedAssignments = membershipResults.filter(
             (result) => result.status === "rejected"
         ).length;
 
-        setNotification({
-            type: failedAssignments > 0 ? "warning" : "success",
-            message:
-                failedAssignments > 0
-                    ? `${addedMembers.length - failedAssignments} developer(s) added. ${failedAssignments} assignment(s) failed.`
-                    : "Team members added successfully!",
-        });
-    } catch (error) {
-        setNotification({
-            type: "error",
-            message:
-                error instanceof Error
-                    ? error.message
-                    : "Failed to add team members.",
-        });
-    }
-};
+        if (failedAssignments > 0) {
+            setNotification({
+                type: "warning",
+                message: `Team created, but ${failedAssignments} developer assignment(s) failed.`,
+            });
+        } else {
+            setNotification({
+                type: "success",
+                message: "Team created and developers assigned successfully!",
+            });
+        }
+    };
+
+    // Add selected existing developers from the Team Details modal.
+
+    const handleAddMembersToTeam = async (addedMembers: User[]) => {
+        if (!addingMembersTeam) return;
+        const sprintId = selectedSprintId;
+        if (sprintId === null) return;
+
+        try {
+            // Save each selected developer as a membership in the backend.
+            const results = await Promise.allSettled(
+                addedMembers.map((user) =>
+                    createMembership({
+                        user: user.id,
+                        team: addingMembersTeam.id,
+                        sprint: sprintId,
+                    })
+                )
+            );
+
+            // Fetch the latest memberships and calculated capacities.
+            const [apiMemberships, apiCapacities] = await Promise.all([
+                getMemberships(undefined, sprintId),
+                getTeamCapacities(sprintId),
+            ]);
+
+            // Find all memberships belonging to the selected team.
+            const teamMemberships = apiMemberships.filter(
+                (membership) => membership.team === addingMembersTeam.id
+            );
+
+            // Map backend memberships to frontend team members.
+            const teamMembers = mapMembershipsToTeamMembers(
+                teamMemberships,
+                users
+            );
+
+            // Retrieve the updated total team capacity.
+            const teamCapacity = apiCapacities.find(
+                (capacity) => capacity.team === addingMembersTeam.id
+            );
+
+            // Update the selected team using the latest backend data.
+            setTeams((currentTeams) =>
+                currentTeams.map((team) =>
+                    team.id === addingMembersTeam.id
+                        ? {
+                            ...team,
+                            members: teamMembers,
+                            memberCount: teamMembers.length,
+                            capacityPoints: teamCapacity?.capacity_points,
+                        }
+                        : team
+                )
+            );
+
+            setSelectedTeamId(addingMembersTeam.id);
+            setAddingMembersTeam(null);
+
+            const failedAssignments = results.filter(
+                (result) => result.status === "rejected"
+            ).length;
+
+            setNotification({
+                type: failedAssignments > 0 ? "warning" : "success",
+                message:
+                    failedAssignments > 0
+                        ? `${addedMembers.length - failedAssignments} developer(s) added. ${failedAssignments} assignment(s) failed.`
+                        : "Team members added successfully!",
+            });
+        } catch (error) {
+            setNotification({
+                type: "error",
+                message:
+                    error instanceof Error
+                        ? error.message
+                        : "Failed to add team members.",
+            });
+        }
+    };
 
 
     return (
         <main className={styles.teamsPage}>
             {/* Page heading and actions */}
             <header className={styles.pageHeader}>
-                <div>
+                <div className="page-title">
                     <h1>Teams</h1>
-                    <p>{isReadOnly ? "View teams and their members." : "Manage teams and their members."}</p>
+                    <p className="page-description">
+                        {isReadOnly ? "View teams and their members." : "Manage teams and their members."}
+                    </p>
                 </div>
 
                 <div className={styles.pageActions}>
@@ -797,7 +799,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                                         : "Create a new team"
                             }
                         >
-                            + New Team
+                            + Create Team
                         </Button>
                     )}
                     <div className={styles.sprintPicker} ref={sprintPickerRef}>
@@ -876,9 +878,9 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                 />
             )}
             {isLoading && (
-            <p className={styles.loadingMessage}>
-                Loading teams...
-            </p>
+                <p className={styles.loadingMessage}>
+                    Loading teams...
+                </p>
             )}
             {!isLoading && selectedSprintId === null && (
                 <p className={styles.loadingMessage} role="status">
@@ -888,45 +890,45 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
 
             {/* Team list, team details and unassigned developers */}
             {!isLoading && selectedSprintId !== null && (
-            <DndContext
-                onDragStart={handleDragStart}
-                onDragEnd={(event) => {
-                    handleDragEnd(event);
-                    setActiveUser(null);
-                }}
-                onDragCancel={() => setActiveUser(null)}
-            >
-                <div className={styles.teamsLayout}>
-                    <TeamList
-                        teams={teams}
-                        selectedTeamId={selectedTeamId}
-                        onSelectTeam={handleSelectTeam}
-                    />
+                <DndContext
+                    onDragStart={handleDragStart}
+                    onDragEnd={(event) => {
+                        handleDragEnd(event);
+                        setActiveUser(null);
+                    }}
+                    onDragCancel={() => setActiveUser(null)}
+                >
+                    <div className={styles.teamsLayout}>
+                        <TeamList
+                            teams={teams}
+                            selectedTeamId={selectedTeamId}
+                            onSelectTeam={handleSelectTeam}
+                        />
 
-                    <TeamDetails
-                        team={selectedTeam}
-                        onEditTeam={handleEditTeam}
-                        onDeleteTeam={handleDeleteTeam}
-                        onRemoveMember={handleRemoveMember}
-                        onAddMembers={setAddingMembersTeam}
-                        readOnly={isReadOnly}
-                    />
+                        <TeamDetails
+                            team={selectedTeam}
+                            onEditTeam={handleEditTeam}
+                            onDeleteTeam={handleDeleteTeam}
+                            onRemoveMember={handleRemoveMember}
+                            onAddMembers={setAddingMembersTeam}
+                            readOnly={isReadOnly}
+                        />
 
-                    <MemberPool
-                        users={availableDevelopers}
-                        title="Not in a Team"
-                        readOnly={isReadOnly}
-                    />
-                </div>
-                <DragOverlay>
-                    {activeUser ? (
-                        <div className={styles.dragOverlayCard}>
-                            <strong>{activeUser.name}</strong>
-                            <span>{activeUser.role}</span>
-                        </div>
-                    ) : null}
-                </DragOverlay>
-            </DndContext>
+                        <MemberPool
+                            users={availableDevelopers}
+                            title="Not in a Team"
+                            readOnly={isReadOnly}
+                        />
+                    </div>
+                    <DragOverlay>
+                        {activeUser ? (
+                            <div className={styles.dragOverlayCard}>
+                                <strong>{activeUser.name}</strong>
+                                <span>{activeUser.role}</span>
+                            </div>
+                        ) : null}
+                    </DragOverlay>
+                </DndContext>
             )}
 
             {/* Create Team modal */}

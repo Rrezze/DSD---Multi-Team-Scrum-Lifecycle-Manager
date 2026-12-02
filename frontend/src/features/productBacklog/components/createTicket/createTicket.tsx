@@ -11,12 +11,13 @@ import type {
     BacklogTicket,
 } from "../../productBacklogTypes";
 import styles from "./createTicket.module.css";
+import { formatLabel } from "../../../../utils/stringUtils";
 
 interface CreateTicketProps {
     isOpen: boolean;
     onClose: () => void;
     onSuccess: () => void;
-     tickets: BacklogTicket[];
+    tickets: BacklogTicket[];
 }
 
 export default function CreateTicket({
@@ -56,7 +57,7 @@ export default function CreateTicket({
 
         if (!title.trim()) {
             newErrors.title = "Ticket title is required.";
-        }       
+        }
 
         if (!estimatePoints.trim()) {
             newErrors.estimatePoints = "Estimate points are required.";
@@ -156,29 +157,29 @@ export default function CreateTicket({
                                 id="ticket-type"
                                 value={ticketType}
                                 onChange={(event) => {
-                                const newType = event.target.value as TicketType;
+                                    const newType = event.target.value as TicketType;
 
-                                setTicketType(newType);
+                                    setTicketType(newType);
 
-                                // Clear the selected parent if it is no longer valid.
-                                const selectedParent = tickets.find(
-                                    (ticket) => ticket.id === Number(parent)
-                                );
+                                    // Clear the selected parent if it is no longer valid.
+                                    const selectedParent = tickets.find(
+                                        (ticket) => ticket.id === Number(parent)
+                                    );
 
-                                const allowedTypes: TicketType[] =
-                                    newType === "STORY"
-                                        ? ["EPIC"]
-                                        : newType === "TASK" || newType === "BUG"
-                                            ? ["EPIC", "STORY"]
-                                            : [];
+                                    const allowedTypes: TicketType[] =
+                                        newType === "STORY"
+                                            ? ["EPIC"]
+                                            : newType === "TASK" || newType === "BUG"
+                                                ? ["EPIC", "STORY"]
+                                                : [];
 
-                                if (
-                                    newType === "EPIC" ||
-                                    (parent && (!selectedParent || !allowedTypes.includes(selectedParent.type)))
-                                ) {
-                                    setParent("");
-                                }
-                            }}
+                                    if (
+                                        newType === "EPIC" ||
+                                        (parent && (!selectedParent || !allowedTypes.includes(selectedParent.type)))
+                                    ) {
+                                        setParent("");
+                                    }
+                                }}
                             >
                                 <option value="EPIC">Epic</option>
                                 <option value="STORY">Story</option>
@@ -268,7 +269,7 @@ export default function CreateTicket({
 
                                     {availableParentTickets.map((ticket) => (
                                         <option key={ticket.id} value={ticket.id}>
-                                            {ticket.title} (#{ticket.id} - {ticket.type})
+                                            (#{ticket.id} - {formatLabel(ticket.type)}) {ticket.title}
                                         </option>
                                     ))}
                                 </select>
@@ -294,12 +295,12 @@ export default function CreateTicket({
                                 onChange={(event) =>
                                     setDescription(event.target.value)
                                 }
-                            />                            
+                            />
                         </div>
                     </div>
                 </div>
 
-                <div className={styles.ticketFooter}>                   
+                <div className={styles.ticketFooter}>
 
                     <Button
                         type="button"
