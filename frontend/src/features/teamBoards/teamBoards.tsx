@@ -23,7 +23,6 @@ import {
 import type { BoardSprint, BoardTeam, BoardTicket, BoardTicketStatus } from "./teamBoardsTypes";
 import type { ApiTeam } from "../teams/teamsTypes";
 import styles from "./teamBoards.module.css";
-import { formatLabel } from "../../utils/stringUtils";
 
 export default function TeamBoards() {
     const [apiTeams, setApiTeams] = useState<ApiTeam[]>([]);
