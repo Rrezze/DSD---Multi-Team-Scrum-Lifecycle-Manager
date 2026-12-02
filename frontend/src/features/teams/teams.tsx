@@ -886,9 +886,10 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
         <main className={styles.teamsPage}>
             {/* Page heading and actions */}
             <header className={styles.pageHeader}>
-                <div>
+                <div className="page-title">
                     <h1>Teams</h1>
-                    <p>
+
+                    <p className="page-description">
                         {isSprintFinished
                             ? "This sprint has ended, so its teams can't be changed."
                             : isReadOnly
@@ -915,7 +916,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                                         : "Create a new team"
                             }
                         >
-                            + New Team
+                            + Create Team
                         </Button>
                     )}
                     <div className={styles.sprintPicker} ref={sprintPickerRef}>

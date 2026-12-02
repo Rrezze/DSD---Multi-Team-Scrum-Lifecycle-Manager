@@ -42,7 +42,7 @@ describe("Sprint Planning", () => {
 
         const sprintPicker = await screen.findByRole("combobox", { name: "Select sprint" });
         expect(sprintPicker).toHaveTextContent("Sprint 3");
-        expect(screen.queryByRole("button", { name: "+ New sprint" }))
+        expect(screen.queryByRole("button", { name: "+ Create Sprint" }))
             .not.toBeInTheDocument();
     });
 
@@ -72,7 +72,7 @@ describe("Sprint Planning", () => {
     it("shows sprint duration choices in a styled dropdown", async () => {
         renderSprintPlanning(<SprintPlanning />);
 
-        fireEvent.click(await screen.findByRole("button", { name: "+ New sprint" }));
+        fireEvent.click(await screen.findByRole("button", { name: "+ Create Sprint" }));
         const durationPicker = screen.getByRole("combobox", { name: "Duration" });
         expect(durationPicker).toHaveTextContent("2 weeks");
 
@@ -357,7 +357,7 @@ describe("Sprint Planning", () => {
         );
         renderSprintPlanning(<SprintPlanning />);
 
-        fireEvent.click(await screen.findByRole("button", { name: "+ New sprint" }));
+        fireEvent.click(await screen.findByRole("button", { name: "+ Create Sprint" }));
         fireEvent.change(screen.getByRole("textbox", { name: /Sprint name/i }), {
             target: { value: "Sprint 6" },
         });
@@ -454,7 +454,7 @@ describe("Sprint Planning", () => {
         );
         renderSprintPlanning(<SprintPlanning />);
 
-        fireEvent.click(await screen.findByRole("button", { name: "+ New sprint" }));
+        fireEvent.click(await screen.findByRole("button", { name: "+ Create Sprint" }));
         expect(screen.getByLabelText(/^Start date/i)).toHaveAttribute("min", today);
         fireEvent.change(screen.getByRole("textbox", { name: /Sprint name/i }), {
             target: { value: "Past sprint" },
@@ -483,7 +483,7 @@ describe("Sprint Planning", () => {
     it("clears unsaved create form data after closing and reopening", async () => {
         renderSprintPlanning(<SprintPlanning />);
 
-        fireEvent.click(await screen.findByRole("button", { name: "+ New sprint" }));
+        fireEvent.click(await screen.findByRole("button", { name: "+ Create Sprint" }));
         fireEvent.change(screen.getByRole("textbox", { name: /Sprint name/i }), {
             target: { value: "Unsaved sprint" },
         });
@@ -492,7 +492,7 @@ describe("Sprint Planning", () => {
         });
         fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
-        fireEvent.click(screen.getByRole("button", { name: "+ New sprint" }));
+        fireEvent.click(screen.getByRole("button", { name: "+ Create Sprint" }));
         expect(screen.getByRole("textbox", { name: /Sprint name/i })).toHaveValue("");
         expect(screen.getByRole("textbox", { name: /Sprint goal/i })).toHaveValue("");
     });
@@ -506,7 +506,7 @@ describe("Sprint Planning", () => {
         );
         renderSprintPlanning(<SprintPlanning />);
 
-        fireEvent.click(await screen.findByRole("button", { name: "+ New sprint" }));
+        fireEvent.click(await screen.findByRole("button", { name: "+ Create Sprint" }));
         fireEvent.change(screen.getByRole("textbox", { name: /Sprint name/i }), {
             target: { value: "Sprint that fails" },
         });

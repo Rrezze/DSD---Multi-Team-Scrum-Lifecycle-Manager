@@ -1,3 +1,4 @@
+import { CloseIcon } from "../icons/Icons";
 import styles from "./Modal.module.css";
 
 interface ModalProps {
@@ -33,7 +34,7 @@ export default function Modal({
                     onClick={onClose}
                     aria-label="Close modal"
                 >
-                    ×
+                    <CloseIcon size={16} />
                 </button>
 
                 {children}

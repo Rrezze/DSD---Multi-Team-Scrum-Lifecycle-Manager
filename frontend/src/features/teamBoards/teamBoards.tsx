@@ -258,8 +258,8 @@ export default function TeamBoards() {
 
     return (
         <main className={styles.page}>
-            <header className={styles.header}>
-                <div>
+            <header className={styles.pageHeader}>
+                <div className="page-title">
                     <h1>Team Board</h1>
                 </div>
                 <div className={styles.selectors}>
@@ -274,7 +274,7 @@ export default function TeamBoards() {
                         >
                             {apiTeams.map((team) => (
                                 <option key={team.id} value={team.id}>
-                                    {team.name.toUpperCase()}
+                                    {team.name}
                                 </option>
                             ))}
                         </select>
@@ -290,7 +290,7 @@ export default function TeamBoards() {
                         >
                             {sprints.map((sprint) => (
                                 <option key={sprint.id} value={sprint.id}>
-                                    {sprint.name.toUpperCase()}
+                                    {sprint.name}
                                 </option>
                             ))}
                         </select>

@@ -25,6 +25,7 @@ import {
     toSprintDraft,
 } from "./sprintPlanningUtils";
 import styles from "./sprintPlanning.module.css";
+import { EditIcon, MoreHorizontalIcon, TrashIcon } from "../../components/icons/Icons";
 
 const sampleTeams: PlanningTeam[] = [
     { id: -1, name: "Platform", description: "", is_active: true, capacity_points: 37 },
@@ -393,16 +394,16 @@ export default function SprintPlanning() {
                 />
             )}
             <header className={styles.pageHeader}>
-                <div>
-                    <h1 className={styles.title}>Sprint Planning</h1>
-                    <p className={styles.description}>
+                <div className="page-title">
+                    <h1>Sprint Planning</h1>
+                    <p className="page-description">
                         Shape your team&apos;s next sprint and balance the workload.
                     </p>
                 </div>
                 <div className={styles.headerActions}>
                     {canCreateSprint && (
                         <Button type="button" onClick={openCreateForm}>
-                            + New sprint
+                            + Create Sprint
                         </Button>
                     )}
                     <div className={styles.sprintPicker} ref={sprintPickerRef}>
@@ -472,7 +473,7 @@ export default function SprintPlanning() {
                                 aria-expanded={isMenuOpen}
                                 aria-haspopup="true"
                             >
-                                <span aria-hidden="true">•••</span>
+                                <MoreHorizontalIcon size={18} />
                             </button>
                             {isMenuOpen && (
                                 <div className={styles.actionMenu}>
@@ -509,20 +510,8 @@ export default function SprintPlanning() {
                                             aria-label="Delete sprint"
                                             title="Delete sprint"
                                         >
-                                            <svg
-                                                viewBox="0 0 24 24"
-                                                fill="none"
-                                                stroke="currentColor"
-                                                strokeWidth="1.9"
-                                                strokeLinecap="round"
-                                                strokeLinejoin="round"
-                                                aria-hidden="true"
-                                            >
-                                                <path d="M3 6h18" />
-                                                <path d="M8 6V4h8v2" />
-                                                <path d="m19 6-1 14H6L5 6" />
-                                                <path d="M10 11v5M14 11v5" />
-                                            </svg>
+                                            <EditIcon size={17} />
+                                            <TrashIcon size={17} />
                                         </button>
                                     )}
                                 </div>

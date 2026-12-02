@@ -61,7 +61,7 @@ async function renderTeams() {
 async function openCreateTeamModal() {
     fireEvent.click(
         screen.getByRole("button", {
-            name: /New Team/i,
+            name: /Create Team/i,
         })
     );
 
@@ -157,7 +157,7 @@ describe("Teams", () => {
     it("loads teams, selects the first team and displays its members and capacity", async () => {
         await renderTeams();
 
-        const newTeamButton = screen.getByRole("button", { name: "+ New Team" });
+        const newTeamButton = screen.getByRole("button", { name: "+ Create Team" });
         const sprintPicker = screen.getByRole("combobox", { name: "Select sprint" });
         expect(screen.queryByText("Sprint", { exact: true })).not.toBeInTheDocument();
         expect(newTeamButton.parentElement?.firstElementChild).toBe(newTeamButton);
@@ -208,7 +208,7 @@ describe("Teams", () => {
         await renderTeams();
 
         expect(screen.getByText("View teams and their members.")).toBeVisible();
-        expect(screen.queryByRole("button", { name: /New Team/i })).toBeNull();
+        expect(screen.queryByRole("button", { name: /Create Team/i })).toBeNull();
         expect(screen.queryByRole("button", { name: "Team actions" })).toBeNull();
         expect(screen.queryByRole("button", { name: "+ Add Members" })).toBeNull();
         expect(
@@ -281,7 +281,7 @@ describe("Teams", () => {
             screen.queryByRole("button", { name: "+ Add Members" })
         ).not.toBeInTheDocument();
         expect(
-            screen.queryByRole("button", { name: "+ New Team" })
+            screen.queryByRole("button", { name: "+ Create Team" })
         ).not.toBeInTheDocument();
         expect(
             screen.queryByRole("button", {

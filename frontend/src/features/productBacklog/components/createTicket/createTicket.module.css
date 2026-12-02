@@ -1,33 +1,16 @@
-.ticketHeader {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    padding: 24px 28px;
+.container {
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 28px;
+    box-sizing: border-box;
+    color: #1f2937;
+    font-family: inherit;
+}
+
+.header {
+    margin-bottom: 28px;
     border-bottom: 1px solid var(--color-border-subtle);
-}
-
-.eyebrow {
-    color: var(--color-primary);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1px;
-}
-
-.ticketHeader h2 {
-    margin: 8px 0 5px;
-    color: var(--color-text-heading);
-    font-size: 23px;
-    font-weight: 700;
-}
-
-.subtitle {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: 13px;
-}
-
-.formBody {
-    padding: 26px 28px;
 }
 
 .formGrid {
@@ -125,15 +108,21 @@
     font-size: 11px;
 }
 
+.formGroup small.error,
+.error {
+    color: var(--color-danger, #dc2626);
+}
+
 .ticketFooter {
     display: flex;
     justify-content: flex-end;
     align-items: center;
     flex-wrap: wrap;
     gap: 10px;
-    padding: 18px 28px;
-    border-top: 1px solid var(--color-border-subtle);
+    margin: 5px 0 0 0;
+    padding: 28px 0 0 0;
     background: var(--color-surface);
+    border-top: 1px solid var(--color-border-subtle);
 }
 
 .error {
@@ -150,6 +139,7 @@
 }
 
 @media (max-width: 600px) {
+
     .ticketHeader,
     .formBody {
         padding: 20px;
