@@ -61,7 +61,7 @@ async function renderTeams() {
 async function openCreateTeamModal() {
     fireEvent.click(
         screen.getByRole("button", {
-            name: /New Team/i,
+            name: /Create Team/i,
         })
     );
 
@@ -142,7 +142,7 @@ describe("Teams", () => {
     it("loads teams, selects the first team and displays its members and capacity", async () => {
         await renderTeams();
 
-        const newTeamButton = screen.getByRole("button", { name: "+ New Team" });
+        const newTeamButton = screen.getByRole("button", { name: "+ Create Team" });
         const sprintPicker = screen.getByRole("combobox", { name: "Select sprint" });
         expect(screen.queryByText("Sprint", { exact: true })).not.toBeInTheDocument();
         expect(newTeamButton.parentElement?.firstElementChild).toBe(newTeamButton);
@@ -193,7 +193,7 @@ describe("Teams", () => {
         await renderTeams();
 
         expect(screen.getByText("View teams and their members.")).toBeVisible();
-        expect(screen.queryByRole("button", { name: /New Team/i })).toBeNull();
+        expect(screen.queryByRole("button", { name: /Create Team/i })).toBeNull();
         expect(screen.queryByRole("button", { name: "Team actions" })).toBeNull();
         expect(screen.queryByRole("button", { name: "+ Add Members" })).toBeNull();
         expect(
@@ -392,12 +392,12 @@ describe("Teams", () => {
             })
         ).toBeInTheDocument();
 
-    const teamList = screen
-    .getByRole("heading", {
-        name: "Teams",
-        level: 2,
-    })
-    .closest("section");
+        const teamList = screen
+            .getByRole("heading", {
+                name: "Teams",
+                level: 2,
+            })
+            .closest("section");
 
         if (!teamList) {
             throw new Error("Teams section was not found.");
@@ -408,7 +408,7 @@ describe("Teams", () => {
                 name: new RegExp(teamOne.name, "i"),
             })
         ).not.toBeInTheDocument();
-        });
+    });
 
     it("displays an empty search result when no team matches", async () => {
         await renderTeams();
@@ -541,11 +541,11 @@ describe("Teams", () => {
         ).toBeInTheDocument();
 
         expect(
-    screen.getByRole("button", {
-        name: new RegExp(newTeamName, "i"),
-        pressed: true,
-    })
-    ).toBeInTheDocument();
+            screen.getByRole("button", {
+                name: new RegExp(newTeamName, "i"),
+                pressed: true,
+            })
+        ).toBeInTheDocument();
     });
 
     it("trims whitespace from a team name before creating it", async () => {
@@ -888,11 +888,11 @@ describe("Teams", () => {
         expect(confirmSpy).toHaveBeenCalled();
 
         expect(
-    screen.getByRole("button", {
-        name: new RegExp(teamOne.name, "i"),
-        pressed: true,
-    })
-).toBeInTheDocument();
+            screen.getByRole("button", {
+                name: new RegExp(teamOne.name, "i"),
+                pressed: true,
+            })
+        ).toBeInTheDocument();
 
         expect(
             screen.queryByText(

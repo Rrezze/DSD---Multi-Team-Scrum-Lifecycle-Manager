@@ -5,6 +5,7 @@ import type { BacklogTicket } from "../../productBacklogTypes";
 import type { ApiTeam } from "../../../teams/teamsTypes";
 
 import styles from "./viewTicket.module.css";
+import { formatLabel } from "../../../../utils/stringUtils";
 
 interface TicketDetailsProps {
     ticket: BacklogTicket | null;
@@ -28,13 +29,13 @@ export default function TicketDetails({
             {ticket && (
                 <div className={styles.container}>
                     <div className={styles.header}>
-                        <div className={styles.heading}>
-                            <p className={styles.eyebrow}>
-                                VIEW TICKET
-                            </p>
-                            <h2 id="ticket-details-title" className={styles.title}>
-                                Ticket #{ticket.id}
+                        <div className="form-title">
+                            <h2 id="ticket-details-title">
+                                View Ticket #{ticket.id}
                             </h2>
+                            <p className="form-description">
+                                View the chosen ticket's details
+                            </p>
                         </div>
                         <Button type="button" onClick={() => onEdit(ticket)}>
                             Edit Ticket
@@ -51,7 +52,7 @@ export default function TicketDetails({
                         <div className={styles.field}>
                             <label>Ticket type</label>
                             <p className={styles.fieldValue}>
-                                {ticket.type}
+                                {formatLabel(ticket.type)}
                             </p>
                         </div>
 
@@ -65,14 +66,16 @@ export default function TicketDetails({
                         <div className={styles.field}>
                             <label>Estimate</label>
                             <p className={styles.fieldValue}>
-                                {ticket.estimate_points ?? "-"} PTS
+                                {ticket.estimate_points !== null
+                                    ? `${ticket.estimate_points} pts`
+                                    : "-"}
                             </p>
                         </div>
 
                         <div className={styles.field}>
                             <label>Status</label>
                             <p className={`${styles.fieldValue} ${styles.statusValue}`}>
-                                {ticket.status.replace(/_/g, " ")}
+                                {formatLabel(ticket.status.replace(/_/g, " "))}
                             </p>
                         </div>
 
@@ -93,7 +96,6 @@ export default function TicketDetails({
                             </div>
                         </div>
                     </div>
-                    <div className={styles.footerDivider} />
                 </div>
             )}
         </Modal>

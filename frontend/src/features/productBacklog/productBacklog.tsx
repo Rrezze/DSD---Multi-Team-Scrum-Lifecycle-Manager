@@ -33,6 +33,7 @@ import type { BacklogTicket } from "./productBacklogTypes";
 import type { ApiTeam } from "../teams/teamsTypes";
 
 import { useAuth } from "../authentication/authContext";
+import { CloseIcon, SearchIcon } from "../../components/icons/Icons";
 
 interface ProductBacklogProps {
     focusHeading?: boolean;
@@ -106,8 +107,8 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
     }, []);
 
     useEffect(() => {
-    void fetchAllTickets();
-}, [fetchAllTickets]);
+        void fetchAllTickets();
+    }, [fetchAllTickets]);
 
     // Reload tickets whenever the search or filter values change.
     useEffect(() => {
@@ -186,13 +187,13 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
     return (
         <main className={styles.page}>
             {/* Page Header */}
-            <div className={styles.header}>
-                <div>
-                    <h1 ref={heading} tabIndex={-1} className={styles.title}>
+            <div className={styles.pageHeader}>
+                <div className="page-title">
+                    <h1 ref={heading} tabIndex={-1}>
                         Product Backlog
                     </h1>
 
-                    <p className={styles.description}>
+                    <p className="page-description">
                         Manage and organize your product backlog tickets.
                     </p>
                 </div>
@@ -217,7 +218,7 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
                         className={styles.searchIcon}
                         aria-hidden="true"
                     >
-                        🔍
+                        <SearchIcon size={16} />
                     </span>
 
                     <input
@@ -236,7 +237,7 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
                             onClick={() => setSearchTerm("")}
                             aria-label="Clear search"
                         >
-                            ×
+                            <CloseIcon size={16} />
                         </button>
                     )}
                 </div>

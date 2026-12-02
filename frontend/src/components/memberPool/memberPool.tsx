@@ -12,6 +12,7 @@ import type { CSSProperties } from "react";
 
 import type { User } from "../../types/userTypes";
 import styles from "./memberPool.module.css";
+import { CloseIcon, GripVerticalIcon, SearchIcon } from "../icons/Icons";
 
 interface MemberPoolProps {
     users: User[];
@@ -72,6 +73,13 @@ function DraggableDeveloper({
             }}
             aria-label={readOnly ? user.name : `Drag ${user.name} to assign to a team`}
         >
+
+            {!readOnly && (
+                <span className={styles.dragIcon} aria-hidden="true">
+                    <GripVerticalIcon size={15} />
+                </span>
+            )}
+
             <div className={styles.avatar}>
                 {user.name
                     .split(" ")
@@ -123,17 +131,7 @@ export default function MemberPool({
 
             {/* Developer search */}
             <div className={styles.searchContainer}>
-                <svg
-                    className={styles.searchIcon}
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden="true"
-                >
-                    <circle cx="11" cy="11" r="7" />
-                    <path d="m20 20-4-4" />
-                </svg>
+                <SearchIcon size={16} className={styles.searchIcon} />
 
                 <input
                     type="search"
@@ -151,7 +149,7 @@ export default function MemberPool({
                         onClick={() => setSearchTerm("")}
                         aria-label="Clear search"
                     >
-                        ×
+                        <CloseIcon size={16} />
                     </button>
                 )}
             </div>
