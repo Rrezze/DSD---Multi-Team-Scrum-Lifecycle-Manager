@@ -24,9 +24,9 @@ describe("ProductBacklog", () => {
         saveSessionUser({ ...loginUser, role: "ENGINEERING_MANAGER" });
         server.resetHandlers();
         server.use(
-        http.get(API_ENDPOINTS.TEAMS, () => {
-            return HttpResponse.json([]);
-        })
+            http.get(API_ENDPOINTS.TEAMS, () => {
+                return HttpResponse.json([]);
+            })
         );
 
     });
@@ -124,7 +124,7 @@ describe("ProductBacklog", () => {
 
         it("truncates long parent names in the backlog table", async () => {
             const fullParentTitle = "P".repeat(80);
-            const visibleParentTitle = `1 — ${"P".repeat(39)}…`;
+            const visibleParentTitle = `#1 — ${"P".repeat(39)}…`;
             const parentTicket = {
                 ...backlogTickets[0],
                 title: fullParentTitle,
@@ -160,9 +160,8 @@ describe("ProductBacklog", () => {
                 ...backlogTickets[1],
                 parent: null,
             };
-            const suffix = ` (#${parentTicket.id} - ${parentTicket.type})`;
-            const expectedLabel =
-                `${"E".repeat(60 - Array.from(suffix).length - 1)}…${suffix}`;
+            const prefix = `(#${parentTicket.id} - Epic) `;
+            const expectedLabel = `${prefix}${"E".repeat(60 - Array.from(prefix).length - 1)}…`;
 
             server.use(
                 http.get(API_ENDPOINTS.TICKETS, () =>
@@ -186,7 +185,7 @@ describe("ProductBacklog", () => {
             expect(parentOption).toHaveAttribute("value", String(parentTicket.id));
             expect(parentOption).toHaveAttribute(
                 "aria-label",
-                `${fullParentTitle}${suffix}`
+                `${prefix}${fullParentTitle}`
             );
         });
 
@@ -277,7 +276,7 @@ describe("ProductBacklog", () => {
             expect(dialog).toHaveTextContent("Ticket #1");
             expect(
                 screen.getByRole("heading", {
-                    name: "Ticket #1",
+                    name: "View Ticket #1",
                 })
             ).toBeInTheDocument();
             expect(dialog).toHaveTextContent("Implement login");
@@ -286,7 +285,7 @@ describe("ProductBacklog", () => {
             expect(dialog).toHaveTextContent(
                 "Implement user authentication"
             );
-            expect(dialog).toHaveTextContent("STORY");
+            expect(dialog).toHaveTextContent("Story");
 
             fireEvent.click(
                 screen.getByRole("button", { name: "Close modal" })
@@ -373,7 +372,7 @@ describe("ProductBacklog", () => {
 
             const editDialog = screen.getByRole("dialog");
             const statusField = within(editDialog).getByLabelText("Status");
-            expect(statusField).toHaveValue("TODO");
+            expect(statusField).toHaveValue("Todo");
             expect(statusField).toBeDisabled();
             expect(statusField.parentElement).toHaveAttribute(
                 "title",
