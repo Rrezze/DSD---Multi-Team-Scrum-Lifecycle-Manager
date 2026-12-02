@@ -163,9 +163,9 @@ class TicketDetailView(generics.RetrieveUpdateAPIView):
 
 
 class BacklogReorderView(generics.GenericAPIView):
-    """Move one Product Backlog ticket to a new position (drag and drop).
+    """Move one Product Backlog ticket before or after another ticket.
 
-    The request contains only the moved ticket id and its position.
+    The request contains only the moved ticket id, target ticket id, and placement.
     The server derives and saves the resulting order.
     """
 
@@ -176,7 +176,8 @@ class BacklogReorderView(generics.GenericAPIView):
         body = ReorderBacklogSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         ticket_id = body.validated_data["ticket_id"]
-        new_position = body.validated_data["new_position"]
+        target_ticket_id = body.validated_data["target_ticket_id"]
+        placement = body.validated_data["placement"]
 
         with transaction.atomic():
             ordered = list(
@@ -194,13 +195,18 @@ class BacklogReorderView(generics.GenericAPIView):
                 raise ValidationError(
                     {"ticket_id": "Ticket is not in the Product Backlog."}
                 )
-            if new_position > len(ordered):
+            if not any(ticket.pk == target_ticket_id for ticket in ordered):
                 raise ValidationError(
-                    {"new_position": f"Use a position from 1 to {len(ordered)}."}
+                    {"target_ticket_id": "Target ticket is not in the Product Backlog."}
                 )
 
             ticket = ordered.pop(ticket_index)
-            ordered.insert(new_position - 1, ticket)
+            target_index = next(
+                index for index, item in enumerate(ordered)
+                if item.pk == target_ticket_id
+            )
+            insert_index = target_index + (1 if placement == "after" else 0)
+            ordered.insert(insert_index, ticket)
             for position, ticket in enumerate(ordered, start=1):
                 ticket.priority = position
             Ticket.objects.bulk_update(ordered, ["priority"])

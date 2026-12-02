@@ -14,9 +14,24 @@ import { AuthProvider } from "../../authentication/authContext";
 import { saveSessionUser } from "../../authentication/authenticationSession";
 import { loginUser } from "../../authentication/tests/authentication.fixtures";
 import ProductBacklog from "../productBacklog";
+import { getBacklogDropPlacement } from "../productBacklogUtils";
 import { server } from "../../../tests/mocks/server";
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { backlogTickets } from "./productBacklog.fixtures";
+
+describe("getBacklogDropPlacement", () => {
+    it("uses before for the upper half of the target row", () => {
+        expect(getBacklogDropPlacement(10, 0, 40, "after")).toBe("before");
+    });
+
+    it("uses after for the lower half of the target row", () => {
+        expect(getBacklogDropPlacement(30, 0, 40, "before")).toBe("after");
+    });
+
+    it("uses the supplied fallback when pointer coordinates are unavailable", () => {
+        expect(getBacklogDropPlacement(null, 0, 40, "after")).toBe("after");
+    });
+});
 
 describe("ProductBacklog", () => {
 
@@ -139,6 +154,35 @@ describe("ProductBacklog", () => {
             expect(screen.getByRole("button", {
                 name: "Drag ticket 21 to reorder",
             })).toBeInTheDocument();
+        });
+
+        it("allows reordering when Product Backlog filters are active", async () => {
+            saveSessionUser({ ...loginUser, role: "PRODUCT_OWNER" });
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                    const search = new URL(request.url).searchParams.get("search");
+                    return HttpResponse.json(
+                        search ? [backlogTickets[0]] : backlogTickets
+                    );
+                })
+            );
+
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+            fireEvent.change(
+                screen.getByRole("textbox", {
+                    name: "Search tickets by title or description",
+                }),
+                { target: { value: "Implement" } }
+            );
+
+            expect(await screen.findByRole("button", {
+                name: `Drag ticket ${backlogTickets[0].id} to reorder`,
+            })).toBeInTheDocument();
+            await waitFor(() => {
+                expect(screen.queryByRole("button", {
+                    name: `Drag ticket ${backlogTickets[1].id} to reorder`,
+                })).not.toBeInTheDocument();
+            });
         });
 
         it("truncates long titles in the backlog table but keeps the full title in details", async () => {

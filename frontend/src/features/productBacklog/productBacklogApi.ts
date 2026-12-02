@@ -119,11 +119,13 @@ export async function getBacklogTickets(
 
 export async function reorderBacklogTicket(
     ticketId: number,
-    newPosition: number
+    targetTicketId: number,
+    placement: ReorderBacklogTicketPayload["placement"]
 ): Promise<BacklogTicket[]> {
     const payload: ReorderBacklogTicketPayload = {
         ticket_id: ticketId,
-        new_position: newPosition,
+        target_ticket_id: targetTicketId,
+        placement,
     };
 
     const response = await apiClient.request(

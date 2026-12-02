@@ -80,9 +80,19 @@ class ApiStaysOpenTests(APITestCase):
             priority=1,
             created_by=User.objects.get(username="po"),
         )
+        anchor = Ticket.objects.create(
+            type=Ticket.Type.STORY,
+            title="Anchor ticket",
+            priority=2,
+            created_by=User.objects.get(username="po"),
+        )
         response = self.client.post(
             "/api/tickets/reorder/",
-            {"ticket_id": ticket.pk, "new_position": 1},
+            {
+                "ticket_id": ticket.pk,
+                "target_ticket_id": anchor.pk,
+                "placement": "after",
+            },
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)

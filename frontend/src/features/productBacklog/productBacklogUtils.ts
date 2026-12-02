@@ -11,3 +11,16 @@ export function truncateBacklogTitle(
 
     return `${characters.slice(0, maxCharacters - 1).join("")}…`;
 }
+
+export function getBacklogDropPlacement(
+    dropY: number | null,
+    targetTop: number,
+    targetHeight: number,
+    fallback: "before" | "after"
+): "before" | "after" {
+    if (dropY === null) {
+        return fallback;
+    }
+
+    return dropY < targetTop + targetHeight / 2 ? "before" : "after";
+}

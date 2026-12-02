@@ -129,7 +129,15 @@ class TicketUpdateSerializer(TicketSerializer):
 
 
 class ReorderBacklogSerializer(serializers.Serializer):
-    """Move one Product Backlog ticket to an absolute position."""
+    """Move one Product Backlog ticket relative to another."""
 
     ticket_id = serializers.IntegerField(min_value=1)
-    new_position = serializers.IntegerField(min_value=1)
+    target_ticket_id = serializers.IntegerField(min_value=1)
+    placement = serializers.ChoiceField(choices=("before", "after"))
+
+    def validate(self, attrs):
+        if attrs["ticket_id"] == attrs["target_ticket_id"]:
+            raise serializers.ValidationError(
+                {"target_ticket_id": "Choose a different ticket as the target."}
+            )
+        return attrs

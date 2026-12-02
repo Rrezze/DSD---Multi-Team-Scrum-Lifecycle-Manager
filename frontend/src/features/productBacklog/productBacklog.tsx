@@ -335,13 +335,7 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
                 <p>Loading backlog tickets...</p>
             ) : !ticketFetchError ? (
                 <ProductBacklogTable
-                    canReorder={
-                        permissions.canReorderTickets
-                        && !searchTerm.trim()
-                        && !selectedType
-                        && !selectedStatus
-                        && !selectedTeam
-                    }
+                    canReorder={permissions.canReorderTickets}
                     tickets={tickets}
                     parentTickets={allTickets}
                     teams={teams}

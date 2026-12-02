@@ -3,17 +3,18 @@ import * as React from "react";
 import {
     DndContext,
     closestCenter,
+    pointerWithin,
     KeyboardSensor,
     PointerSensor,
     useSensor,
     useSensors,
+    type CollisionDetection,
     type DragEndEvent,
 } from "@dnd-kit/core";
 
 import {
     SortableContext,
     useSortable,
-    arrayMove,
     verticalListSortingStrategy,
     sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
@@ -22,12 +23,40 @@ import { CSS } from "@dnd-kit/utilities";
 
 import type { BacklogTicket } from "../../productBacklogTypes";
 import { reorderBacklogTicket } from "../../productBacklogApi";
-import { truncateBacklogTitle } from "../../productBacklogUtils";
+import {
+    getBacklogDropPlacement,
+    truncateBacklogTitle,
+} from "../../productBacklogUtils";
 
 import Notification from "../../../../components/notification/notification";
 
 import styles from "./productBacklogTable.module.css";
 import type { ApiTeam } from "../../../teams/teamsTypes";
+
+const pointerAwareCollisionDetection: CollisionDetection = (args) => {
+    const pointerCollisions = pointerWithin(args).filter(
+        (collision) => collision.id !== args.active.id
+    );
+    if (pointerCollisions.length > 0) {
+        return pointerCollisions;
+    }
+
+    return closestCenter(args).filter(
+        (collision) => collision.id !== args.active.id
+    );
+};
+
+function getPointerY(event: DragEndEvent): number | null {
+    const activatorEvent = event.activatorEvent;
+    if (
+        "clientY" in activatorEvent &&
+        typeof activatorEvent.clientY === "number"
+    ) {
+        return activatorEvent.clientY + event.delta.y;
+    }
+
+    return null;
+}
 
 interface ProductBacklogTableProps {
     tickets: BacklogTicket[];
@@ -180,6 +209,7 @@ export default function ProductBacklogTable({
 }: ProductBacklogTableProps) {
     const [orderedTickets, setOrderedTickets] =
         React.useState<BacklogTicket[]>(tickets);
+    const latestTickets = React.useRef(tickets);
 
     const [isSavingOrder, setIsSavingOrder] =
         React.useState(false);
@@ -192,6 +222,7 @@ export default function ProductBacklogTable({
 
     // Synchronize local state with tickets fetched from the backend.
     React.useEffect(() => {
+        latestTickets.current = tickets;
         setOrderedTickets(tickets);
     }, [tickets]);
 
@@ -227,45 +258,63 @@ export default function ProductBacklogTable({
             (ticket) => ticket.id === over.id
         );
 
-        if (oldIndex === -1 || newIndex === -1) {
+        if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) {
             return;
         }
 
-        const previousTickets = orderedTickets;
+        const movedTicket = orderedTickets[oldIndex];
+        const targetTicket = orderedTickets[newIndex];
+        if (!movedTicket || !targetTicket) return;
 
-        const reorderedTickets = arrayMove(
-            orderedTickets,
-            oldIndex,
-            newIndex
+        const activeRect = active.rect.current.translated;
+        const activeCenterY = activeRect
+            ? activeRect.top + activeRect.height / 2
+            : null;
+        const placement = getBacklogDropPlacement(
+            getPointerY(event) ?? activeCenterY,
+            over.rect.top,
+            over.rect.height,
+            oldIndex < newIndex ? "after" : "before"
         );
+        const remainingTickets = orderedTickets.filter(
+            (ticket) => ticket.id !== movedTicket.id
+        );
+        const targetIndex = remainingTickets.findIndex(
+            (ticket) => ticket.id === targetTicket.id
+        );
+        if (targetIndex === -1) return;
 
-        const updatedTickets = reorderedTickets.map(
-            (ticket, index) => ({
-                ...ticket,
-                priority: index + 1,
-            })
-        );
+        const insertionIndex =
+            targetIndex + (placement === "after" ? 1 : 0);
+        const reorderedTickets = [...remainingTickets];
+        reorderedTickets.splice(insertionIndex, 0, movedTicket);
 
         // Update the UI immediately.
-        setOrderedTickets(updatedTickets);
+        setOrderedTickets(reorderedTickets);
         setIsSavingOrder(true);
 
         try {
-            const movedTicketId = orderedTickets[oldIndex].id;
             const savedTickets = await reorderBacklogTicket(
-                movedTicketId,
-                newIndex + 1
+                movedTicket.id,
+                targetTicket.id,
+                placement
             );
 
-            setOrderedTickets(savedTickets);
+            const savedTicketsById = new Map(
+                savedTickets.map((ticket) => [ticket.id, ticket] as const)
+            );
+            setOrderedTickets(
+                latestTickets.current
+                    .map((ticket) => savedTicketsById.get(ticket.id) ?? ticket)
+                    .sort((a, b) => a.priority - b.priority || a.id - b.id)
+            );
 
             setReorderNotification({
                 type: "success",
-                message: "Backlog order updated successfully!",
+                message: `"${movedTicket.title}" moved ${placement} "${targetTicket.title}".`,
             });
         } catch (error) {
-            // Restore the original order if saving fails.
-            setOrderedTickets(previousTickets);
+            setOrderedTickets(latestTickets.current);
 
             setReorderNotification({
                 type: "error",
@@ -305,7 +354,7 @@ export default function ProductBacklogTable({
 
             <DndContext
                 sensors={canReorder ? sensors : []}
-                collisionDetection={closestCenter}
+                collisionDetection={pointerAwareCollisionDetection}
                 onDragEnd={handleDragEnd}
             >
                 <table className={styles.table}>

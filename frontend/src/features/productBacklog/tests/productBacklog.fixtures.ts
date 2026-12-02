@@ -54,5 +54,6 @@ export const backlogTickets: BacklogTicket[] = [
 
 export const reorderTicketRequest: ReorderBacklogTicketPayload = {
     ticket_id: 2,
-    new_position: 1,
+    target_ticket_id: 1,
+    placement: "before",
 };

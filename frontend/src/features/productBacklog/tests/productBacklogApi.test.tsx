@@ -178,7 +178,7 @@ describe("createTicket", () => {
         expect(receivedQuery).toBe("?include_sprint_tickets=true");
     });
 
-    it("sends only the moved ticket and its new position", async () => {
+    it("sends the moved ticket, anchor, and relative placement", async () => {
         let receivedPayload: unknown;
 
         server.use(
@@ -191,7 +191,8 @@ describe("createTicket", () => {
 
         await reorderBacklogTicket(
             reorderTicketRequest.ticket_id,
-            reorderTicketRequest.new_position
+            reorderTicketRequest.target_ticket_id,
+            reorderTicketRequest.placement
         );
 
         expect(receivedPayload).toEqual(reorderTicketRequest);
@@ -207,7 +208,7 @@ describe("createTicket", () => {
             })
         );
 
-        await expect(reorderBacklogTicket(2, 1)).rejects.toThrow(
+        await expect(reorderBacklogTicket(2, 1, "before")).rejects.toThrow(
             "Unable to reorder tickets."
         );
     });

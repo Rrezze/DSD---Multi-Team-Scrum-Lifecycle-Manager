@@ -77,7 +77,9 @@ class TicketSprintEditApiTests(APITestCase):
         self.patch(self.a, sprint=self.sprint.pk)
         self.patch(self.a, sprint=None)
         response = self.client.post("/api/tickets/reorder/",
-                                    {"ticket_id": self.b.pk, "new_position": 3},
+                                    {"ticket_id": self.b.pk,
+                                     "target_ticket_id": self.c.pk,
+                                     "placement": "after"},
                                     format="json")
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertEqual(self.backlog_titles(), ["A", "C", "B"])
