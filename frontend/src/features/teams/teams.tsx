@@ -603,11 +603,46 @@ const handleDragEnd = async (event: DragEndEvent) => {
 
     if (alreadyAssigned) return;
 
+    const teamId = selectedTeam.id;
+
+    // Show the developer in the team right away, so the card doesn't jump
+    // back to "Not in a Team" while the apply_to question is open.
+    setTeams((currentTeams) =>
+        currentTeams.map((team) =>
+            team.id === teamId
+                ? {
+                    ...team,
+                    members: [...team.members, { user: draggedUser }],
+                    memberCount: team.memberCount + 1,
+                }
+                : team
+        )
+    );
+
+    // Puts the developer back in "Not in a Team".
+    const undoDrop = () =>
+        setTeams((currentTeams) =>
+            currentTeams.map((team) =>
+                team.id === teamId
+                    ? {
+                        ...team,
+                        members: team.members.filter(
+                            (member) => member.user.id !== draggedUser.id
+                        ),
+                        memberCount: team.memberCount - 1,
+                    }
+                    : team
+            )
+        );
+
     const applyTo = await askApplyTo(
         <>Add <strong>{draggedUser.name}</strong> to <strong>{selectedTeam.name}</strong></>
     );
-    if (applyTo === null) return;
-
+    // Closed with X: the developer goes back to "Not in a Team".
+    if (applyTo === null) {
+        undoDrop();
+        return;
+    }
     try {
         // Save the developer-to-team assignment in the backend.
         await createMembership({
@@ -658,6 +693,7 @@ const handleDragEnd = async (event: DragEndEvent) => {
             message: `${draggedUser.name} was added to ${selectedTeam.name}.`,
         });
     } catch (error) {
+        undoDrop();
         setNotification({
             type: "error",
             message:
