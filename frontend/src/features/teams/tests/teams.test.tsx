@@ -141,10 +141,13 @@ describe("Teams", () => {
         });
 
         resetTeamsApiState();
+        // Fixed "today" during Sprint 1, so the tests don't depend on the real date.
+        vi.setSystemTime(new Date("2026-11-05T12:00:00"));
     });
 
     afterEach(() => {
         vi.restoreAllMocks();
+        vi.useRealTimers();
     });
 
     /* ---------------------------------------------------------------------- */
@@ -251,6 +254,38 @@ describe("Teams", () => {
         expect(
             screen.queryByRole("button", {
                 name: `Remove ${developerName(developerTwo)} from ${teamOne.name}`,
+            })
+        ).not.toBeInTheDocument();
+    });
+
+    it("opens the active sprint and shows finished sprints as read-only", async () => {
+        // Sprint 1 has ended, Sprint 2 is running.
+        vi.setSystemTime(new Date("2026-11-20T12:00:00"));
+
+        await renderTeams();
+
+        expect(
+            screen.getByRole("combobox", { name: "Select sprint" })
+        ).toHaveTextContent("Sprint 2");
+        expect(
+            screen.getByRole("button", { name: "+ Add Members" })
+        ).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("combobox", { name: "Select sprint" }));
+        fireEvent.click(screen.getByRole("option", { name: /Sprint 1/ }));
+
+        expect(
+            await screen.findByText("This sprint has ended, so its teams can't be changed.")
+        ).toBeInTheDocument();
+        expect(
+            screen.queryByRole("button", { name: "+ Add Members" })
+        ).not.toBeInTheDocument();
+        expect(
+            screen.queryByRole("button", { name: "+ New Team" })
+        ).not.toBeInTheDocument();
+        expect(
+            screen.queryByRole("button", {
+                name: `Remove ${developerName(developerOne)} from ${teamOne.name}`,
             })
         ).not.toBeInTheDocument();
     });

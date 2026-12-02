@@ -31,7 +31,7 @@ import type { ApiMembership, ApplyTo } from "./teamsApi";
 import type { ApiTeam, Team, TeamMember } from "./teamsTypes";
 import { getSprints } from "../sprintPlanning/sprintPlanningApi";
 import type { ApiSprint } from "../sprintPlanning/sprintPlanningTypes";
-import { formatSprintDate } from "../sprintPlanning/sprintPlanningUtils";
+import { formatSprintDate, getSprintStatus } from "../sprintPlanning/sprintPlanningUtils";
 
 import type { User } from "../../types/userTypes";
 import { useAuth } from "../authentication/authContext";
@@ -90,6 +90,23 @@ function mapMembershipsToTeamMembers(
 }
 
 /**
+ * Status of a sprint from the backend: Planning, Active or Finished.
+ */
+function sprintStatus(sprint: ApiSprint) {
+    return getSprintStatus({ startDate: sprint.start_date, endDate: sprint.end_date });
+}
+
+/**
+ * The sprint the page opens with: the active one, otherwise the next
+ * one that hasn't started, otherwise the most recent one.
+ */
+function defaultSprint(sprints: ApiSprint[]): ApiSprint | undefined {
+    return sprints.find((sprint) => sprintStatus(sprint) === "Active")
+        ?? sprints.find((sprint) => sprintStatus(sprint) === "Planning")
+        ?? sprints[sprints.length - 1];
+}
+
+/**
  * Names for the apply_to question: "Sara", "Sara and Marco",
  * "Sara, Marco and Luca", or "5 developers" when there are many.
  */
@@ -102,7 +119,7 @@ function formatNames(users: User[]): string {
 
 export default function Teams() {
     const { user } = useAuth();
-    const isReadOnly = user?.role === "DEVELOPER";
+    const isDeveloper = user?.role === "DEVELOPER";
 
     // Stores teams retrieved from the backend.
     const [teams, setTeams] = useState<Team[]>([]);
@@ -185,7 +202,7 @@ export default function Teams() {
                 setTeams(mappedTeams);
                 setUsers(mappedUsers);
                 setSprints(loadedSprints);
-                setSelectedSprintId(loadedSprints[0]?.id ?? null);
+                setSelectedSprintId(defaultSprint(loadedSprints)?.id ?? null);
                 setSelectedTeamId(mappedTeams[0]?.id ?? null);
             } catch (error) {
                 if (cancelled) return;
@@ -276,6 +293,11 @@ export default function Teams() {
     const selectedSprint = sprints.find(
         (sprint) => sprint.id === selectedSprintId
     ) ?? null;
+    // Teams of a sprint that has ended can't be changed (the backend refuses it),
+    // so the page is read-only like for Developers.
+    const isSprintFinished =
+        selectedSprint !== null && sprintStatus(selectedSprint) === "Finished";
+    const isReadOnly = isDeveloper || isSprintFinished;
 
 
     // Find the currently selected team.
@@ -830,9 +852,14 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
             <header className={styles.pageHeader}>
                 <div>
                     <h1>Teams</h1>
-                    <p>{isReadOnly ? "View teams and their members." : "Manage teams and their members."}</p>
+                    <p>
+                        {isSprintFinished
+                            ? "This sprint has ended, so its teams can't be changed."
+                            : isReadOnly
+                                ? "View teams and their members."
+                                : "Manage teams and their members."}
+                    </p>
                 </div>
-
                 <div className={styles.pageActions}>
                     {!isReadOnly && (
                         <Button
