@@ -33,6 +33,7 @@ import type { BacklogTicket } from "./productBacklogTypes";
 import type { ApiTeam } from "../teams/teamsTypes";
 
 import { useAuth } from "../authentication/authContext";
+import { CloseIcon, SearchIcon } from "../../components/icons/Icons";
 
 interface ProductBacklogProps {
     focusHeading?: boolean;
@@ -217,7 +218,7 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
                         className={styles.searchIcon}
                         aria-hidden="true"
                     >
-                        🔍
+                        <SearchIcon size={16} />
                     </span>
 
                     <input
@@ -236,7 +237,7 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
                             onClick={() => setSearchTerm("")}
                             aria-label="Clear search"
                         >
-                            ×
+                            <CloseIcon size={16} />
                         </button>
                     )}
                 </div>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import styles from "./notification.module.css";
+import { CloseIcon } from "../icons/Icons";
 
 const NOTIFICATION_DURATION_MS = 15_000;
 
@@ -45,7 +46,7 @@ export default function Notification({
                 aria-label="Close notification"
                 onClick={() => setIsVisible(false)}
             >
-                ×
+                <CloseIcon size={16} />
             </button>
         </div>
     );

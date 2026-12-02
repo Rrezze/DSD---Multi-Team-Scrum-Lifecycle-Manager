@@ -1,3 +1,4 @@
+import { GripVerticalIcon, ShareIcon } from "../../../../components/icons/Icons";
 import type { BoardTicket } from "../../teamBoardsTypes";
 import styles from "./boardTicket.module.css";
 
@@ -24,11 +25,10 @@ export default function BoardTicketCard({
             draggable
             onClick={() => onSelect(ticket)}
             onDragStart={() => onDragStart(ticket.id)}
-            aria-label={`#${ticket.id} ${ticket.title}, ${
-                ticket.estimatePoints === null
-                    ? "not estimated"
-                    : `${ticket.estimatePoints} points`
-            }`}
+            aria-label={`#${ticket.id} ${ticket.title}, ${ticket.estimatePoints === null
+                ? "not estimated"
+                : `${ticket.estimatePoints} points`
+                }`}
         >
             <span className={styles.cardTop}>
                 <span className={`${styles.typeBadge} ${styles[ticket.type.toLowerCase()]}`}>
@@ -41,11 +41,11 @@ export default function BoardTicketCard({
                         aria-label="Shared with multiple teams"
                         title={`Shared with ${ticket.teamNames.join(" and ")}`}
                     >
-                        ✳
+                        <ShareIcon size={14} />
                     </span>
                 )}
                 <span className={styles.dragIcon} aria-hidden="true">
-                    ⠿
+                    <GripVerticalIcon size={15} />
                 </span>
             </span>
 

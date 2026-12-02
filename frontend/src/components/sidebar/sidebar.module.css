@@ -35,7 +35,6 @@
     background: #5154ed;
     color: white;
     border-radius: 8px;
-    font-size: 20px;
 }
 
 .sidebar-brand strong {
@@ -85,14 +84,6 @@
     font-weight: 600;
 }
 
-.sidebar-link-icon {
-    display: grid;
-    flex: 0 0 18px;
-    width: 18px;
-    height: 18px;
-    place-items: center;
-}
-
 .sidebar-link-icon svg {
     width: 18px;
     height: 18px;
@@ -122,14 +113,7 @@
 }
 
 .footerIcon {
-    width: 19px;
-    height: 19px;
     flex: none;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.7;
-    stroke-linecap: round;
-    stroke-linejoin: round;
 }
 
 .footerUser {

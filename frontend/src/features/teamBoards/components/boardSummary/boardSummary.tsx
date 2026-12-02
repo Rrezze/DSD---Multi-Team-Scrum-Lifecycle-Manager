@@ -1,3 +1,4 @@
+import { CalendarIcon } from "../../../../components/icons/Icons";
 import type { BoardSprint, BoardTeam, BoardTicket } from "../../teamBoardsTypes";
 import styles from "./boardSummary.module.css";
 
@@ -29,7 +30,7 @@ export default function BoardSummary({
             <div className={styles.sprintDetails}>
                 <div className={styles.sprintDates}>
                     <span className={styles.calendarIcon} aria-hidden="true">
-                        ▦
+                        <CalendarIcon size={16} />
                     </span>
                     <span>
                         {sprint.startDate} – {sprint.endDate}

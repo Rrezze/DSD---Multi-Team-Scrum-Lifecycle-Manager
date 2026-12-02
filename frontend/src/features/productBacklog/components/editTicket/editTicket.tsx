@@ -21,6 +21,7 @@ import type {
 } from "../../productBacklogTypes";
 import type { ApiTeam } from "../../../teams/teamsTypes";
 import styles from "./editTicket.module.css";
+import { formatLabel } from "../../../../utils/stringUtils";
 
 const MAX_PARENT_OPTION_CHARACTERS = 60;
 
@@ -232,11 +233,13 @@ export default function EditTicket({
         >
             {ticket && (
                 <div className={styles.container}>
-                    <div className="form-title">
-                        <h2> Edit Ticket </h2>
-                        <p className="form-description">
-                            Update the details of this ticket.
-                        </p>
+                    <div className={styles.header}>
+                        <div className="form-title">
+                            <h2 id="edit-ticket-title"> Edit Ticket </h2>
+                            <p className="form-description">
+                                Modify the chosen ticket's details.
+                            </p>
+                        </div>
                     </div>
 
                     <form
@@ -248,7 +251,7 @@ export default function EditTicket({
                             {/* Title */}
                             <div className={`${styles.formGroup}`}>
                                 <label htmlFor="edit-title">
-                                    Title *
+                                    Title <span>*</span>
                                 </label>
 
                                 <textarea
@@ -295,7 +298,7 @@ export default function EditTicket({
                             {/* Estimate Points */}
                             <div className={styles.formGroup}>
                                 <label htmlFor="edit-estimate">
-                                    Estimate Points *
+                                    Estimate Points <span>*</span>
                                 </label>
 
                                 <input
@@ -342,7 +345,7 @@ export default function EditTicket({
                                 <input
                                     id="edit-status"
                                     type="text"
-                                    value={ticket.status.replace(/_/g, " ")}
+                                    value={formatLabel(ticket.status.replace(/_/g, " "))}
                                     disabled
                                 />
                             </div>
@@ -365,29 +368,24 @@ export default function EditTicket({
                                             No parent selected
                                         </option>
 
-                                        {availableParentTickets.map(
-                                            (parentTicket) => {
-                                                const suffix = ` (#${parentTicket.id} - ${parentTicket.type})`;
-                                                const fullLabel = `${parentTicket.title}${suffix}`;
-                                                const titleLimit =
-                                                    MAX_PARENT_OPTION_CHARACTERS -
-                                                    Array.from(suffix).length;
+                                        {availableParentTickets.map((parentTicket) => {
+                                            const prefix = `(#${parentTicket.id} - ${formatLabel(parentTicket.type)}) `;
+                                            const fullLabel = `${prefix}${parentTicket.title}`;
+                                            const titleLimit =
+                                                MAX_PARENT_OPTION_CHARACTERS - Array.from(prefix).length;
 
-                                                return (
-                                                    <option
-                                                        key={parentTicket.id}
-                                                        value={parentTicket.id}
-                                                        title={fullLabel}
-                                                        aria-label={fullLabel}
-                                                    >
-                                                        {truncateBacklogTitle(
-                                                            parentTicket.title,
-                                                            titleLimit
-                                                        )}{suffix}
-                                                    </option>
-                                                );
-                                            }
-                                        )}
+                                            return (
+                                                <option
+                                                    key={parentTicket.id}
+                                                    value={parentTicket.id}
+                                                    title={fullLabel}
+                                                    aria-label={fullLabel}
+                                                >
+                                                    {prefix}
+                                                    {truncateBacklogTitle(parentTicket.title, titleLimit)}
+                                                </option>
+                                            );
+                                        })}
                                     </select>
                                 </div>
                             )}
@@ -457,6 +455,7 @@ export default function EditTicket({
                         {/* Form Actions */}
                         <div className={styles.ticketFooter}>
                             <Button
+                                variant="secondary"
                                 type="button"
                                 onClick={onClose}
                             >
