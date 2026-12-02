@@ -17,6 +17,7 @@
     grid-template-columns: 228px minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     background: #f5f6fa;
+    overflow: hidden;
 }
 
 .app-layout>aside {
@@ -42,13 +43,11 @@
 }
 
 @media (max-width: 900px) {
-    .page-content {
-        padding: 24px 18px;
-    }
-}
-
-@media (max-width: 650px) {
     .app-layout {
         grid-template-columns: 65px minmax(0, 1fr);
+    }
+
+    .page-content {
+        padding: 24px 18px;
     }
 }
