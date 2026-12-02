@@ -106,8 +106,8 @@ class TeamMembershipListCreateView(generics.ListCreateAPIView):
     and sprint are required, role (DEVELOPER or SCRUM_MASTER, default
     DEVELOPER) is optional. A Developer can be in only one team per sprint,
     and sprints that have ended can't be changed. With apply_to=following, 
-    the Developer is also added to the same team in every later sprint where 
-    they aren't in a team yet.
+    the Developer is in this team in every later sprint too: added where
+    they have no team yet, and moved here where they are in another team.
     """
 
     serializer_class = TeamMembershipSerializer
@@ -134,8 +134,12 @@ class TeamMembershipListCreateView(generics.ListCreateAPIView):
         with transaction.atomic():
             membership = serializer.save()
             if apply_to == "following":
-                # Add the Developer to the same team in every later sprint
-                # where they aren't in a team yet.
+                # Later sprints where the Developer is in another team:
+                # move them to this team.
+                later_memberships(membership).update(
+                    team=membership.team, role=membership.role
+                )
+                # Later sprints where they aren't in a team yet: add them.
                 taken = TeamMembership.objects.filter(
                     user=membership.user
                 ).values("sprint")

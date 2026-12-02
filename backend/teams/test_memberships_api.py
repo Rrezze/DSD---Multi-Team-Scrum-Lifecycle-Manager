@@ -233,9 +233,20 @@ class MembershipApplyToApiTests(MembershipApiTestBase):
         self.assertEqual(future.role, TeamMembership.Role.SCRUM_MASTER)
         self.assertIsNone(self.membership_in(self.past_sprint))
 
-    def test_create_following_keeps_other_teams_in_later_sprints(self):
+    def test_create_following_moves_later_sprints_to_this_team(self):
+        # In Team B in the future sprint (e.g. copied from an older plan):
+        # "this and following sprints" puts them in Team A there too.
         TeamMembership.objects.create(sprint=self.future_sprint, team=self.team_b, user=self.dev)
-        self.create(apply_to="following")
+        response = self.create(apply_to="following")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(self.membership_in(self.future_sprint).team, self.team_a)
+        self.assertEqual(
+            TeamMembership.objects.filter(user=self.dev, sprint=self.future_sprint).count(), 1
+        )
+
+    def test_create_for_this_sprint_only_keeps_later_sprints(self):
+        TeamMembership.objects.create(sprint=self.future_sprint, team=self.team_b, user=self.dev)
+        self.create()
         self.assertEqual(self.membership_in(self.future_sprint).team, self.team_b)
 
     def test_unknown_apply_to_is_rejected(self):
