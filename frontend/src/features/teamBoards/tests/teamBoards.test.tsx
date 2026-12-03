@@ -116,6 +116,21 @@ describe("Team Boards", () => {
         expect(screen.queryByRole("combobox", { name: "Team" })).not.toBeInTheDocument();
     });
 
+    it.each(["PRODUCT_OWNER", "ENGINEERING_MANAGER"] as const)(
+        "allows %s to select a team",
+        async (role) => {
+            renderTeamBoards(role);
+            const teamSelector = await screen.findByLabelText("Team");
+
+            expect(teamSelector).toHaveValue("10");
+            fireEvent.change(teamSelector, { target: { value: "20" } });
+
+            expect(await screen.findByText("Verify password reset email")).toBeInTheDocument();
+            expect(screen.getByLabelText("Team")).toHaveValue("20");
+            expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
+        }
+    );
+
     it("shows the selected sprint's tickets and progress", async () => {
         renderTeamBoards();
 
