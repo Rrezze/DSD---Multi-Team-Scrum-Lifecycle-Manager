@@ -12,7 +12,7 @@
     min-width: 0;
     min-height: 0;
     height: 100%;
-    padding: 22px 18px;
+    padding: 0 16px 22px;
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: 10px;
@@ -27,30 +27,11 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding-bottom: 20px;
+    min-height: 62px;
+    margin: 0 -16px;
+    padding: 0 16px;
     border-bottom: 1px solid var(--color-border);
-}
-
-.teamIdentity {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    min-width: 0;
-}
-
-.teamAvatar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 48px;
-    height: 48px;
-    border: 1px solid var(--color-border);
-    border-radius: 13px;
-    background: var(--color-primary-surface);
-    color: var(--color-primary);
-    font-size: 15px;
-    font-weight: 700;
+    box-sizing: border-box;
 }
 
 .teamHeading {
@@ -58,7 +39,7 @@
 }
 
 .teamHeading h2 {
-    margin: 0 0 5px;
+    margin: 0;
     color: var(--color-text-heading);
     font-size: 19px;
     font-weight: 700;
@@ -66,7 +47,7 @@
 }
 
 .teamHeading p {
-    margin: 0;
+    margin: 4px 0 0;
     color: var(--color-text-secondary);
     font-size: 13px;
 }
@@ -82,14 +63,14 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 48px;
-    height: 48px;
+    width: 32px;
+    height: 32px;
     padding: 0;
     border: 1px solid var(--color-border-control);
-    border-radius: 12px;
+    border-radius: 8px;
     background: var(--color-surface);
     color: var(--color-text-secondary);
-    font-size: 19px;
+    font-size: 12px;    
     font-weight: 700;
     letter-spacing: 1px;
     cursor: pointer;
@@ -168,54 +149,30 @@
     color: var(--color-danger);
 }
 
-/* Total team capacity */
+/* Add Members button and team capacity */
 
-.capacityCard {
+.teamToolbar {
     display: flex;
     align-items: center;
-    gap: 14px;
-    min-height: 62px;
-    margin-top: 20px;
-    padding: 10px 16px;
-    border: 1px solid var(--color-border-control);
-    border-radius: 9px;
-    background: var(--color-surface);
-    box-sizing: border-box;
+    gap: 18px;
+    margin-top: 16px;
 }
 
-.capacityIcon {
+.capacity {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 32px;
-    height: 32px;
-    color: var(--color-text-secondary);
-}
-
-.capacityIcon svg {
-    display: block;
-    width: 27px;
-    height: 27px;
+    align-items: baseline;
+    gap: 8px;
 }
 
 .capacityLabel {
-    flex: 1;
     color: var(--color-text-primary);
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 500;
 }
 
-.capacityDivider {
-    width: 1px;
-    height: 28px;
-    background: var(--color-border);
-}
-
 .capacityValue {
-    flex-shrink: 0;
     color: var(--color-text-heading);
-    font-size: 19px;
+    font-size: 15px;
     font-weight: 700;
 }
 
@@ -226,28 +183,7 @@
     flex-direction: column;
     flex: 1;
     min-height: 0;
-    margin-top: 20px;
-}
-
-.membersHeader {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    flex-shrink: 0;
-    margin-bottom: 12px;
-}
-
-.membersTitle {
-    display: flex;
-    align-items: center;
-}
-
-.membersTitle h3 {
-    margin: 0;
-    color: var(--color-text-heading);
-    font-size: 16px;
-    font-weight: 700;
+    margin-top: 16px;
 }
 
 .addMembersButton {
@@ -277,7 +213,8 @@
 .membersTable {
     width: 100%;
     min-height: 0;
-    overflow: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
     border: 1px solid var(--color-border);
     border-radius: 8px;
 }
@@ -286,12 +223,11 @@
 .memberRow {
     display: grid;
     grid-template-columns:
-        minmax(150px, 1.6fr)
-        minmax(120px, 1.2fr)
+        minmax(0, 1.6fr)
+        minmax(0, 1.2fr)
         36px;
     align-items: center;
     column-gap: 12px;
-    min-width: 400px;
     padding: 12px 16px;
     box-sizing: border-box;
 }
@@ -334,7 +270,7 @@
 }
 
 .memberName {
-    color: var(--color-primary);
+    color: var(--color-text-primary);
     font-size: 13px;
     font-weight: 600;
     overflow-wrap: anywhere;
@@ -379,11 +315,11 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 12px;
+    gap: 8px;
     flex-shrink: 0;
-    min-height: 66px;
-    margin-top: 16px;
-    padding: 12px;
+    min-height: 36px;
+    margin-top: 12px;
+    padding: 6px 12px;
     border: 1.5px dashed var(--color-border-control);
     border-radius: 9px;
     background: var(--color-surface-subtle);
@@ -393,7 +329,7 @@
 }
 
 .dropIcon {
-    font-size: 24px;
+    font-size: 16px;
     font-weight: 600;
 }
 
@@ -445,19 +381,6 @@
     }
 
     .teamHeading h2 {
-        font-size: 16px;
-    }
-
-    .capacityCard {
-        gap: 9px;
-        padding: 10px;
-    }
-
-    .capacityLabel {
-        font-size: 12px;
-    }
-
-    .capacityValue {
         font-size: 16px;
     }
 }

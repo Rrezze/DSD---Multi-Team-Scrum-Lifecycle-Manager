@@ -7,7 +7,11 @@
 .teamsPage {
     display: flex;
     flex-direction: column;
-    height: 100%;
+    height: calc(100% + 64px);
+    margin: -32px -36px;
+    padding: 32px 36px;
+    overflow-y: auto;
+    box-sizing: border-box;
 }
 
 .pageHeader {
@@ -160,16 +164,19 @@
 
 .teamsLayout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr);
+    grid-template-columns: minmax(220px, 1fr) minmax(0, 3fr) minmax(0, 2fr);
     gap: 24px;
     align-items: stretch;
     min-height: 500px;
     height: 600px;
+    flex-shrink: 0;
 }
 
 @media (max-width: 1050px) {
     .teamsLayout {
-        grid-template-columns: minmax(180px, 0.8fr) minmax(260px, 1.2fr);
+        grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr);
+        grid-template-rows: 480px auto;
+        height: auto;
     }
 
     .teamsLayout> :last-child {
@@ -179,6 +186,12 @@
 }
 
 @media (max-width: 900px) {
+    .teamsPage {
+        height: calc(100% + 48px);
+        margin: -24px -18px;
+        padding: 24px 18px;
+    }
+
     .pageHeader {
         align-items: flex-start;
         flex-direction: column;
@@ -190,6 +203,8 @@
 
     .teamsLayout {
         grid-template-columns: 1fr;
+        grid-template-rows: none;
+        grid-auto-rows: 420px;
     }
 
     .teamsLayout> :last-child {
