@@ -14,14 +14,15 @@ export const sprintFiveFixture: ApiSprint = {
     start_date: "2026-11-30",
     end_date: "2026-12-13",
     goal: "",
+    status: "Active",
 };
 
 export const sprintFixtures: ApiSprint[] = [
-    { id: 3, name: "Sprint 3", start_date: "2026-11-02", end_date: "2026-11-15", goal: "" },
-    { id: 4, name: "Sprint 4", start_date: "2026-11-16", end_date: "2026-11-29", goal: "" },
+    { id: 3, name: "Sprint 3", start_date: "2026-11-02", end_date: "2026-11-15", goal: "", status: "Finished" },
+    { id: 4, name: "Sprint 4", start_date: "2026-11-16", end_date: "2026-11-29", goal: "", status: "Finished" },
     sprintFiveFixture,
-    { id: 6, name: "Sprint 6", start_date: "2026-12-14", end_date: "2026-12-27", goal: "" },
-    { id: 7, name: "Sprint 7", start_date: "2026-12-28", end_date: "2027-01-10", goal: "" },
+    { id: 6, name: "Sprint 6", start_date: "2026-12-14", end_date: "2026-12-27", goal: "", status: "Planning" },
+    { id: 7, name: "Sprint 7", start_date: "2026-12-28", end_date: "2027-01-10", goal: "", status: "Planning" },
 ];
 
 export const teamFixtures: ApiTeam[] = [

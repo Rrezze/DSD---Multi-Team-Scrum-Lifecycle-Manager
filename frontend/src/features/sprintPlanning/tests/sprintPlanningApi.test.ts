@@ -39,6 +39,7 @@ describe("sprintPlanningApi", () => {
         expect(createdSprint).toEqual({
             id: 8,
             ...sprintPayloadFixture,
+            status: "Planning",
         });
     });
 

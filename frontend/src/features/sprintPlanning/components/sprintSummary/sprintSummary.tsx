@@ -4,7 +4,6 @@ import type { PlanningTeam, SprintDraft } from "../../sprintPlanningTypes";
 import {
     formatSprintDate,
     getSprintDurationDays,
-    getSprintStatus,
 } from "../../sprintPlanningUtils";
 import styles from "./sprintSummary.module.css";
 
@@ -32,7 +31,6 @@ export function SprintSummary({
     const durationLabel = sprintDuration % 7 === 0
         ? `${sprintDuration / 7} ${sprintDuration / 7 === 1 ? "week" : "weeks"}`
         : `${sprintDuration} days`;
-    const sprintStatus = getSprintStatus(sprint);
     const [isTeamPickerOpen, setIsTeamPickerOpen] = useState(false);
     const [teamSearch, setTeamSearch] = useState("");
     const teamPickerRef = useRef<HTMLDivElement>(null);
@@ -58,7 +56,7 @@ export function SprintSummary({
                     <strong>
                         {formatSprintDate(sprint.startDate)} – {formatSprintDate(sprint.endDate)}
                     </strong>
-                    <span>{durationLabel} · {sprintStatus}</span>
+                    <span>{durationLabel} · {sprint.status}</span>
                 </div>
             </div>
             <div className={styles.workload}>

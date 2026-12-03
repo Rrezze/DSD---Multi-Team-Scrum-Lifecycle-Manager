@@ -11,6 +11,7 @@ export const testSprints: ApiSprint[] = [
         start_date: "2026-11-02",
         end_date: "2026-11-15",
         goal: "",
+        status: "Active",
     },
     {
         id: TEST_SPRINT_ID + 1,
@@ -18,6 +19,7 @@ export const testSprints: ApiSprint[] = [
         start_date: "2026-11-16",
         end_date: "2026-11-29",
         goal: "",
+        status: "Planning",
     },
 ];
 

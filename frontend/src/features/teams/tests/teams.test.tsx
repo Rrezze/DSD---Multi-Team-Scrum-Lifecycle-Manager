@@ -34,6 +34,7 @@ import {
     inactiveDeveloper,
     teamOne,
     teamTwo,
+    testSprints
 } from "./teams.fixtures";
 import {
     createTeamsHandlers,
@@ -286,7 +287,10 @@ describe("Teams", () => {
 
     it("opens the active sprint and shows finished sprints as read-only", async () => {
         // Sprint 1 has ended, Sprint 2 is running.
-        vi.setSystemTime(new Date("2026-11-20T12:00:00"));
+        server.use(...createTeamsHandlers([
+            { ...testSprints[0], status: "Finished" },
+            { ...testSprints[1], status: "Active" },
+        ]));
 
         await renderTeams();
 

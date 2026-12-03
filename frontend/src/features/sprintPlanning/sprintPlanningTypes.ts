@@ -1,11 +1,14 @@
 import type { BacklogTicket } from "../productBacklog/productBacklogTypes";
 
+/** Calculated by the backend from the sprint dates. */
+export type SprintStatus = "Planning" | "Active" | "Finished";
 export interface SprintDraft {
     id: number;
     name: string;
     startDate: string;
     endDate: string;
     goal: string;
+    status: SprintStatus;
 }
 
 export interface ApiSprint {
@@ -14,6 +17,7 @@ export interface ApiSprint {
     start_date: string;
     end_date: string;
     goal: string;
+    status: SprintStatus;
 }
 
 export interface SprintPayload {

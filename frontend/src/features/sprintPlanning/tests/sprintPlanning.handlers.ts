@@ -28,7 +28,7 @@ export function createSprintPlanningHandlers({
         http.post(API_ENDPOINTS.SPRINTS, async ({ request }) => {
             const payload = await request.json() as SprintPayload;
             const nextId = Math.max(0, ...sprints.map((sprint) => sprint.id)) + 1;
-            const createdSprint: ApiSprint = { id: nextId, ...payload };
+            const createdSprint: ApiSprint = { id: nextId, ...payload, status: "Planning" };
             sprints = [...sprints, createdSprint];
             return HttpResponse.json(createdSprint, { status: 201 });
         }),

@@ -5,10 +5,21 @@ from .models import Sprint
 
 
 class SprintSerializer(serializers.ModelSerializer):
+    status = serializers.SerializerMethodField()
+
     class Meta:
         model = Sprint
-        fields = ["id", "name", "start_date", "end_date", "goal"]
+        fields = ["id", "name", "start_date", "end_date", "goal", "status"]
         read_only_fields = ["id"]
+    
+    def get_status(self, sprint):
+        """Calculated from the dates, never stored: Planning, Active or Finished."""
+        today = timezone.localdate()
+        if today < sprint.start_date:
+            return "Planning"
+        if today > sprint.end_date:
+            return "Finished"
+        return "Active"
 
     def validate(self, attrs):
         start_date = attrs.get("start_date", getattr(self.instance, "start_date", None))

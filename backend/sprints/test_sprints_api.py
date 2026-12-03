@@ -43,7 +43,7 @@ class SprintListApiTests(APITestCase):
         )
         self.assertEqual(
             set(response.data[0]),
-            {"id", "name", "start_date", "end_date", "goal"},
+            {"id", "name", "start_date", "end_date", "goal", "status"},
         )
 
     def test_create_sprint(self):
@@ -362,3 +362,50 @@ class SprintCreateCopiesTeamsTests(APITestCase):
         sprint = self.create_next_sprint()
 
         self.assertFalse(self.Membership.objects.filter(sprint=sprint).exists())
+
+
+
+class SprintStatusApiTests(APITestCase):
+    def setUp(self):
+        self.sprint = Sprint.objects.create(
+            name="Status sprint",
+            start_date=date(2030, 3, 4),
+            end_date=date(2030, 3, 17),
+        )
+        self.url = f"/api/sprints/{self.sprint.pk}/"
+
+    def get_status_on(self, today):
+        with patch("django.utils.timezone.localdate", return_value=today):
+            response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return response.data["status"]
+
+    def test_sprint_before_start_date_is_planning(self):
+        self.assertEqual(self.get_status_on(date(2030, 3, 3)), "Planning")
+
+    def test_sprint_on_start_date_is_active(self):
+        self.assertEqual(self.get_status_on(date(2030, 3, 4)), "Active")
+
+    def test_sprint_on_end_date_is_active(self):
+        self.assertEqual(self.get_status_on(date(2030, 3, 17)), "Active")
+
+    def test_sprint_after_end_date_is_finished(self):
+        self.assertEqual(self.get_status_on(date(2030, 3, 18)), "Finished")
+
+    def test_list_returns_status_for_every_sprint(self):
+        with patch("django.utils.timezone.localdate", return_value=date(2030, 3, 10)):
+            response = self.client.get("/api/sprints/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        statuses = {sprint["id"]: sprint["status"] for sprint in response.data}
+        self.assertEqual(statuses[self.sprint.pk], "Active")
+        self.assertEqual(statuses[Sprint.objects.get(name="Sprint 1").pk], "Finished")
+
+    def test_status_is_read_only(self):
+        response = self.client.patch(
+            self.url, {"status": "Finished", "goal": "New goal"}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["goal"], "New goal")
+        self.assertEqual(response.data["status"], "Planning")

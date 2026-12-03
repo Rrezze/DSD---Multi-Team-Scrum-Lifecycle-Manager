@@ -31,7 +31,7 @@ import type { ApiMembership, ApplyTo } from "./teamsApi";
 import type { ApiTeam, Team, TeamMember } from "./teamsTypes";
 import { getSprints } from "../sprintPlanning/sprintPlanningApi";
 import type { ApiSprint } from "../sprintPlanning/sprintPlanningTypes";
-import { formatSprintDate, getSprintStatus } from "../sprintPlanning/sprintPlanningUtils";
+import { formatSprintDate } from "../sprintPlanning/sprintPlanningUtils";
 
 import type { User } from "../../types/userTypes";
 import { useAuth } from "../authentication/authContext";
@@ -89,20 +89,14 @@ function mapMembershipsToTeamMembers(
     });
 }
 
-/**
- * Status of a sprint from the backend: Planning, Active or Finished.
- */
-function sprintStatus(sprint: ApiSprint) {
-    return getSprintStatus({ startDate: sprint.start_date, endDate: sprint.end_date });
-}
 
 /**
  * The sprint the page opens with: the active one, otherwise the next
  * one that hasn't started, otherwise the most recent one.
  */
 function defaultSprint(sprints: ApiSprint[]): ApiSprint | undefined {
-    return sprints.find((sprint) => sprintStatus(sprint) === "Active")
-        ?? sprints.find((sprint) => sprintStatus(sprint) === "Planning")
+    return sprints.find((sprint) => sprint.status === "Active")
+        ?? sprints.find((sprint) => sprint.status === "Planning")
         ?? sprints[sprints.length - 1];
 }
 
@@ -296,7 +290,7 @@ export default function Teams() {
     // Teams of a sprint that has ended can't be changed (the backend refuses it),
     // so the page is read-only like for Developers.
     const isSprintFinished =
-        selectedSprint !== null && sprintStatus(selectedSprint) === "Finished";
+        selectedSprint !== null && selectedSprint.status === "Finished";
     const isReadOnly = !canManageTeams || isSprintFinished;
 
 
