@@ -27,7 +27,6 @@ import styles from "./teamBoards.module.css";
 export default function TeamBoards() {
     const { user, permissions } = useAuth();
     const canMoveTickets = permissions.canMoveTeamBoardTickets;
-
     const [apiTeams, setApiTeams] = useState<ApiTeam[]>([]);
     const [sprints, setSprints] = useState<BoardSprint[]>([]);
     const [users, setUsers] = useState<ApiUser[]>([]);
@@ -35,6 +34,7 @@ export default function TeamBoards() {
     const [capacities, setCapacities] = useState<ApiTeamCapacity[]>([]);
     const [tickets, setTickets] = useState<BoardTicket[]>([]);
     const [userSprintTeam, setUserSprintTeam] = useState<ApiTeamShort | null>(null);
+    const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null);
     const [selectedSprintId, setSelectedSprintId] = useState<number | null>(null);
     const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
     const [isEditingTicket, setIsEditingTicket] = useState(false);
@@ -49,6 +49,7 @@ export default function TeamBoards() {
         () => new Set()
     );
     const [teamLookupSprintId, setTeamLookupSprintId] = useState<number | null>(null);
+    const isDeveloper = user?.role === "DEVELOPER";
 
     useEffect(() => {
         let cancelled = false;
@@ -65,6 +66,7 @@ export default function TeamBoards() {
                 setApiTeams(loadedTeams.filter((team) => team.is_active));
                 setSprints(apiSprints.map((sprint) => mapApiSprintToBoardSprint(sprint)));
                 setUsers(loadedUsers);
+                setSelectedTeamId(loadedTeams.find((team) => team.is_active)?.id ?? null);
                 setSelectedSprintId(apiSprints[0]?.id ?? null);
                 setIsBaseDataLoaded(true);
                 if (apiSprints.length === 0) setIsLoading(false);
@@ -87,7 +89,7 @@ export default function TeamBoards() {
     }, []);
 
     useEffect(() => {
-        if (!isBaseDataLoaded || selectedSprintId === null) return;
+        if (!isBaseDataLoaded || selectedSprintId === null || !isDeveloper) return;
         const sprintId = selectedSprintId;
         let cancelled = false;
 
@@ -132,24 +134,49 @@ export default function TeamBoards() {
         return () => {
             cancelled = true;
         };
-    }, [isBaseDataLoaded, selectedSprintId, user]);
+    }, [isBaseDataLoaded, isDeveloper, selectedSprintId, user?.id]);
+
+    const selectedTeam: BoardTeam | null = useMemo(() => {
+        let team: ApiTeamShort | ApiTeam | null = null;
+        if (isDeveloper) {
+            if (teamLookupSprintId === selectedSprintId) team = userSprintTeam;
+        } else {
+            team = apiTeams.find((item) => item.id === selectedTeamId) ?? null;
+        }
+        if (!team) return null;
+        return {
+            id: team.id,
+            name: team.name,
+            availablePoints: capacities.find(
+                (capacity) => capacity.team === team.id
+            )?.capacity_points ?? 0,
+        };
+    }, [
+        apiTeams,
+        capacities,
+        isDeveloper,
+        selectedSprintId,
+        selectedTeamId,
+        teamLookupSprintId,
+        userSprintTeam,
+    ]);
 
     useEffect(() => {
         if (
             !isBaseDataLoaded ||
             selectedSprintId === null ||
-            teamLookupSprintId !== selectedSprintId
+            (isDeveloper && teamLookupSprintId !== selectedSprintId)
         ) {
             return;
         }
-        if (userSprintTeam === null) {
+        if (selectedTeam === null) {
             setMemberships([]);
             setCapacities([]);
             setTickets([]);
             setIsLoading(false);
             return;
         }
-        const teamId = userSprintTeam.id;
+        const teamId = selectedTeam.id;
         const sprintId = selectedSprintId;
 
         let cancelled = false;
@@ -201,23 +228,14 @@ export default function TeamBoards() {
     }, [
         apiTeams,
         isBaseDataLoaded,
+        isDeveloper,
         selectedSprintId,
         teamLookupSprintId,
-        userSprintTeam,
+        selectedTeam?.id,
         refreshKey,
         users,
     ]);
 
-    const selectedTeam: BoardTeam | null = useMemo(() => {
-        if (!userSprintTeam || teamLookupSprintId !== selectedSprintId) return null;
-        return {
-            id: userSprintTeam.id,
-            name: userSprintTeam.name,
-            availablePoints: capacities.find(
-                (capacity) => capacity.team === userSprintTeam.id
-            )?.capacity_points ?? 0,
-        };
-    }, [capacities, selectedSprintId, teamLookupSprintId, userSprintTeam]);
     const selectedSprint =
         sprints.find((sprint) => sprint.id === selectedSprintId) ?? null;
     const selectedTicket = tickets.find((ticket) => ticket.id === selectedTicketId) ?? null;
@@ -299,6 +317,12 @@ export default function TeamBoards() {
         setIsEditingTicket(false);
     };
 
+    const handleTeamChange = (teamId: number) => {
+        setSelectedTeamId(teamId);
+        setSelectedTicketId(null);
+        setIsEditingTicket(false);
+    };
+
     const handleTicketSave = async (
         ticketId: number,
         payload: UpdateTeamBoardTicketPayload
@@ -319,10 +343,27 @@ export default function TeamBoards() {
                     <h1>Team Board</h1>
                 </div>
                 <div className={styles.selectors}>
-                    {selectedTeam && (
-                        <div className={styles.selectorDisplay}>
-                            {selectedTeam.name}
-                        </div>
+                    {isDeveloper ? (
+                        selectedTeam && (
+                            <div className={styles.selectorDisplay}>
+                                {selectedTeam.name}
+                            </div>
+                        )
+                    ) : apiTeams.length > 0 && (
+                        <select
+                            value={selectedTeamId ?? ""}
+                            onChange={(event) =>
+                                handleTeamChange(Number(event.target.value))
+                            }
+                            aria-label="Team"
+                            disabled={isLoading}
+                        >
+                            {apiTeams.map((team) => (
+                                <option key={team.id} value={team.id}>
+                                    {team.name}
+                                </option>
+                            ))}
+                        </select>
                     )}
                     {sprints.length > 0 && (
                         <select
@@ -345,10 +386,13 @@ export default function TeamBoards() {
 
             {error && <p className={styles.error} role="alert">{error}</p>}
             {isLoading && <p className={styles.message} role="status">Loading team board...</p>}
-            {!isLoading && !loadError && selectedSprint && teamLookupSprintId === selectedSprintId && !selectedTeam && (
+            {!isLoading && !loadError && isDeveloper && selectedSprint && teamLookupSprintId === selectedSprintId && !selectedTeam && (
                 <p className={styles.message} role="status">
                     You are not assigned to a team in this sprint.
                 </p>
+            )}
+            {!isLoading && !loadError && !isDeveloper && apiTeams.length === 0 && (
+                <p className={styles.message} role="status">No active teams are available.</p>
             )}
             {!isLoading && !loadError && sprints.length === 0 && (
                 <p className={styles.message} role="status">No sprints are available.</p>
