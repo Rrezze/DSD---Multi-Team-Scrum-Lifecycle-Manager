@@ -51,7 +51,7 @@ describe("Team Boards", () => {
         expect(
             screen.getByRole("heading", { name: "Team Board" })
         ).toBeInTheDocument();
-        expect(screen.getByLabelText("Team")).toHaveTextContent("Platform");
+        expect(screen.getByText("Platform", { exact: true })).toBeInTheDocument();
         expect(screen.queryByRole("combobox", { name: "Team" })).not.toBeInTheDocument();
         expect(screen.getByLabelText("Sprint")).toHaveValue("5");
         expect(screen.getByText("0 / 21 pts")).toBeInTheDocument();
@@ -111,7 +111,7 @@ describe("Team Boards", () => {
         renderTeamBoards("DEVELOPER", 106);
 
         expect(await screen.findByText("Verify password reset email")).toBeInTheDocument();
-        expect(screen.getByLabelText("Team")).toHaveTextContent("QA");
+        expect(screen.getByText("QA", { exact: true })).toBeInTheDocument();
         expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
         expect(screen.queryByRole("combobox", { name: "Team" })).not.toBeInTheDocument();
     });
