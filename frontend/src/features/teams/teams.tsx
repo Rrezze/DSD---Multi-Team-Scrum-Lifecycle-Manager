@@ -294,7 +294,8 @@ export default function Teams() {
         selectedSprint !== null && selectedSprint.status === "Finished";
     const isReadOnly = !canManageTeams || isSprintFinished;
 
-
+    // A Product Owner sees all teams
+    const isProductOwner = sessionUser?.role === "PRODUCT_OWNER";
     // A developer sees their own team on the right, not in the team list.
     const isDeveloper = sessionUser?.role === "DEVELOPER";
     const myTeam = isDeveloper
@@ -1032,7 +1033,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                 <div
                     className={`${styles.teamsLayout} ${
                         isDeveloper ? styles.developerLayout : ""
-                    }`}
+                    } ${isProductOwner ? styles.productOwnerLayout : ""}`}
                 >
                     <TeamList
                         teams={listedTeams}
@@ -1051,7 +1052,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
 
                     {isDeveloper && sessionUser ? (
                         <MyTeam team={myTeam} currentUserId={sessionUser.id} />
-                    ) : (
+                    ) : !isProductOwner && (
                         <MemberPool
                             users={availableDevelopers}
                             title="Not in a Team"

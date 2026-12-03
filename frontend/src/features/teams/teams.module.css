@@ -172,10 +172,14 @@
     flex-shrink: 0;
 }
 
-
 /* Developer view: the team details and My Team columns get the same width. */
 .developerLayout {
     grid-template-columns: minmax(240px, 1fr) minmax(0, 2.5fr) minmax(0, 2.5fr);
+}
+
+/* Product Owner: no "Not in a Team" column, team details take the space. */
+.productOwnerLayout {
+    grid-template-columns: minmax(240px, 1fr) minmax(0, 5fr);
 }
 
 @media (max-width: 1200px) {
@@ -189,6 +193,15 @@
     .teamsLayout> :last-child {
         grid-column: 1 / -1;
         min-height: 300px;
+    }
+
+    /* Product Owner: keep the two columns side by side. */
+    .productOwnerLayout {
+        grid-template-rows: 480px;
+    }
+
+    .productOwnerLayout> :last-child {
+        grid-column: auto;
     }
 }
 
