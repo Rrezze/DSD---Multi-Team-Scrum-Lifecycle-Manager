@@ -41,7 +41,12 @@ describe("Login session routing", () => {
         expect(await screen.findByRole("textbox", { name: "Username" })).toBeVisible();
     });
 
-    it.each([null, "invalid JSON", '{"username":"ana","name":"Ana","role":"UNKNOWN"}'])(
+    it.each([
+        null,
+        "invalid JSON",
+        '{"username":"ana","name":"Ana","role":"UNKNOWN"}',
+        '{"username":"ana","name":"Ana","role":"DEVELOPER"}',
+    ])(
         "redirects a direct backlog visit with an absent or invalid session (%s)", async (raw) => {
             if (raw) sessionStorage.setItem("scrumflow.user", raw);
             openRoute("/productbacklog");
@@ -55,7 +60,12 @@ describe("Login session routing", () => {
         ["ENGINEERING_MANAGER", false],
         ["DEVELOPER", false],
     ] as const)("restores %s controls from a previous session", async (role, reorder) => {
-        sessionStorage.setItem("scrumflow.user", JSON.stringify({ username: "ana", name: "Ana", role }));
+        sessionStorage.setItem("scrumflow.user", JSON.stringify({
+            id: 1,
+            username: "ana",
+            name: "Ana",
+            role,
+        }));
         const page = openRoute("/productbacklog");
         await screen.findByText("Implement login");
         const createTicketButton = screen.getByRole("button", { name: "+ Create Ticket" });

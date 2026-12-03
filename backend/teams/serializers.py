@@ -24,6 +24,12 @@ class TeamSerializer(serializers.ModelSerializer):
         if others.exists():
             raise serializers.ValidationError("A team with that name already exists.")
         return value
+
+class TeamShortGetSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Team
+        fields = ["id", "name"]
+        read_only_fields = ["id", "name"]
     
 class TeamMembershipSerializer(serializers.ModelSerializer):
     """The team a Developer is in for one sprint and their role in it (Developer

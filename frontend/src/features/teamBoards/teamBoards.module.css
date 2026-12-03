@@ -20,7 +20,8 @@
     gap: 12px;
 }
 
-.selectors select {
+.selectors select,
+.selectorDisplay {
     max-width: 180px;
     min-width: 120px;
     height: 36px;
@@ -38,6 +39,12 @@
     font-size: 12px;
     font-weight: 650;
     cursor: pointer;
+}
+
+.selectorDisplay {
+    display: flex;
+    align-items: center;
+    cursor: default;
 }
 
 .selectors select:focus-visible {

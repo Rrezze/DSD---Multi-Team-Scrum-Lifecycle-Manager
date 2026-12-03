@@ -11,8 +11,8 @@ from rest_framework.views import APIView
 from .models import Absence, User
 from .serializers import DEFAULT_ACCOUNTS, AbsenceSerializer, LoginSerializer, UserSerializer
 from django.db import transaction
-from teams.models import TeamMembership
-
+from teams.models import TeamMembership, Team
+from teams.serializers import TeamShortGetSerializer
 
 class LoginView(APIView):
     """Log in with a username.
@@ -195,3 +195,40 @@ class AbsenceDetailView(generics.UpdateAPIView, generics.DestroyAPIView):
     serializer_class = AbsenceSerializer
     # only partial updates, no PUT
     http_method_names = ["patch", "delete", "options"]
+
+
+@extend_schema_view(
+    get=extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "sprintId",
+                OpenApiTypes.INT,
+                location=OpenApiParameter.QUERY,
+                required=True,
+                description="ID of the sprint.",
+            ),
+        ],
+        responses={200: TeamShortGetSerializer(many=True)},
+    )
+)
+
+class UserSprintTeam(generics.ListAPIView):
+    """Team of one user in one sprint.
+
+    GET returns the team the user belongs to in a specific sprint,
+    including its team ID and name.
+    """
+
+    serializer_class = TeamShortGetSerializer
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Team.objects.none()
+
+        user = get_object_or_404(User, pk=self.kwargs["user_pk"])
+        sprint_id = self.request.query_params.get("sprintId")
+
+        return Team.objects.filter(
+            team_memberships__user=user,
+            team_memberships__sprint_id=sprint_id,
+        )

@@ -29,6 +29,21 @@ export const teamBoardsHandlers = [
         HttpResponse.json(usersFixture)
     ),
 
+    http.get(`${API_ENDPOINTS.USERS}:userId/teams/`, ({ params, request }) => {
+        const userId = Number(params.userId);
+        const sprintId = Number(new URL(request.url).searchParams.get("sprintId"));
+        const teams = membershipsFixture
+            .filter((membership) =>
+                membership.user === userId && membership.sprint === sprintId
+            )
+            .map((membership) => {
+                const team = teamsFixture.find((item) => item.id === membership.team);
+                return team ? { id: team.id, name: team.name } : null;
+            })
+            .filter((team) => team !== null);
+        return HttpResponse.json(teams);
+    }),
+
     http.get("/api/memberships/", ({ request }) => {
         const url = new URL(request.url);
         const sprint = Number(url.searchParams.get("sprint"));

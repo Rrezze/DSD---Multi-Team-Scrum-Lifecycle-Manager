@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { getMemberships, getTeamCapacities, getTeams } from "../teams/teamsApi";
-import type { ApiMembership, ApiTeamCapacity } from "../teams/teamsApi";
+import { getMemberships, getTeamCapacities, getTeams, getUserSprintTeams } from "../teams/teamsApi";
+import type { ApiMembership, ApiTeamCapacity, ApiTeamShort } from "../teams/teamsApi";
 import { getSprints } from "../sprintPlanning/sprintPlanningApi";
 import { getUsers } from "../users/usersApi";
 import type { ApiUser } from "../users/usersTypes";
@@ -17,7 +17,6 @@ import {
 import type { UpdateTeamBoardTicketPayload } from "./teamBoardsApi";
 import {
     mapApiSprintToBoardSprint,
-    mapApiTeamToBoardTeam,
     mapApiTicketToBoardTicket,
 } from "./teamBoardsData";
 import type { BoardSprint, BoardTeam, BoardTicket, BoardTicketStatus } from "./teamBoardsTypes";
@@ -26,7 +25,7 @@ import { useAuth } from "../authentication/authContext";
 import styles from "./teamBoards.module.css";
 
 export default function TeamBoards() {
-    const { permissions } = useAuth();
+    const { user, permissions } = useAuth();
     const canMoveTickets = permissions.canMoveTeamBoardTickets;
 
     const [apiTeams, setApiTeams] = useState<ApiTeam[]>([]);
@@ -35,7 +34,7 @@ export default function TeamBoards() {
     const [memberships, setMemberships] = useState<ApiMembership[]>([]);
     const [capacities, setCapacities] = useState<ApiTeamCapacity[]>([]);
     const [tickets, setTickets] = useState<BoardTicket[]>([]);
-    const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null);
+    const [userSprintTeam, setUserSprintTeam] = useState<ApiTeamShort | null>(null);
     const [selectedSprintId, setSelectedSprintId] = useState<number | null>(null);
     const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
     const [isEditingTicket, setIsEditingTicket] = useState(false);
@@ -49,6 +48,7 @@ export default function TeamBoards() {
     const [updatingTicketIds, setUpdatingTicketIds] = useState<Set<number>>(
         () => new Set()
     );
+    const [teamLookupSprintId, setTeamLookupSprintId] = useState<number | null>(null);
 
     useEffect(() => {
         let cancelled = false;
@@ -65,15 +65,9 @@ export default function TeamBoards() {
                 setApiTeams(loadedTeams.filter((team) => team.is_active));
                 setSprints(apiSprints.map((sprint) => mapApiSprintToBoardSprint(sprint)));
                 setUsers(loadedUsers);
-                setSelectedTeamId(loadedTeams.find((team) => team.is_active)?.id ?? null);
                 setSelectedSprintId(apiSprints[0]?.id ?? null);
                 setIsBaseDataLoaded(true);
-                if (
-                    !loadedTeams.some((team) => team.is_active) ||
-                    apiSprints.length === 0
-                ) {
-                    setIsLoading(false);
-                }
+                if (apiSprints.length === 0) setIsLoading(false);
             } catch (loadError) {
                 if (cancelled) return;
                 setLoadError(
@@ -93,12 +87,69 @@ export default function TeamBoards() {
     }, []);
 
     useEffect(() => {
-        if (!isBaseDataLoaded) return;
-        if (selectedTeamId === null || selectedSprintId === null) {
+        if (!isBaseDataLoaded || selectedSprintId === null) return;
+        const sprintId = selectedSprintId;
+        let cancelled = false;
+
+        async function loadUserTeam() {
+            setIsLoading(true);
+            setLoadError("");
+            setStatusError("");
+            setUserSprintTeam(null);
+            setTeamLookupSprintId(null);
+
+            try {
+                if (!user) {
+                    setTeamLookupSprintId(sprintId);
+                    setIsLoading(false);
+                    return;
+                }
+
+                const teams = await getUserSprintTeams(user.id, sprintId);
+
+                if (cancelled) return;
+
+                const team = teams[0] ?? null;
+                setUserSprintTeam(team);
+                setTeamLookupSprintId(sprintId);
+                if (!team) setIsLoading(false);
+            } catch (loadError) {
+                if (cancelled) return;
+
+                setLoadError(
+                    loadError instanceof Error
+                        ? loadError.message
+                        : "Failed to load your team."
+                );
+
+                setTeamLookupSprintId(sprintId);
+                setIsLoading(false);
+            }
+        }
+
+        void loadUserTeam();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [isBaseDataLoaded, selectedSprintId, user]);
+
+    useEffect(() => {
+        if (
+            !isBaseDataLoaded ||
+            selectedSprintId === null ||
+            teamLookupSprintId !== selectedSprintId
+        ) {
+            return;
+        }
+        if (userSprintTeam === null) {
+            setMemberships([]);
+            setCapacities([]);
+            setTickets([]);
             setIsLoading(false);
             return;
         }
-        const teamId = selectedTeamId;
+        const teamId = userSprintTeam.id;
         const sprintId = selectedSprintId;
 
         let cancelled = false;
@@ -151,19 +202,22 @@ export default function TeamBoards() {
         apiTeams,
         isBaseDataLoaded,
         selectedSprintId,
-        selectedTeamId,
+        teamLookupSprintId,
+        userSprintTeam,
         refreshKey,
         users,
     ]);
 
-    const boardTeams: BoardTeam[] = useMemo(
-        () => apiTeams.map((team) =>
-            mapApiTeamToBoardTeam(team, capacities)
-        ),
-        [apiTeams, capacities]
-    );
-    const selectedTeam =
-        boardTeams.find((team) => team.id === selectedTeamId) ?? null;
+    const selectedTeam: BoardTeam | null = useMemo(() => {
+        if (!userSprintTeam || teamLookupSprintId !== selectedSprintId) return null;
+        return {
+            id: userSprintTeam.id,
+            name: userSprintTeam.name,
+            availablePoints: capacities.find(
+                (capacity) => capacity.team === userSprintTeam.id
+            )?.capacity_points ?? 0,
+        };
+    }, [capacities, selectedSprintId, teamLookupSprintId, userSprintTeam]);
     const selectedSprint =
         sprints.find((sprint) => sprint.id === selectedSprintId) ?? null;
     const selectedTicket = tickets.find((ticket) => ticket.id === selectedTicketId) ?? null;
@@ -239,12 +293,6 @@ export default function TeamBoards() {
         }
     };
 
-    const handleTeamChange = (teamId: number) => {
-        setSelectedTeamId(teamId);
-        setSelectedTicketId(null);
-        setIsEditingTicket(false);
-    };
-
     const handleSprintChange = (sprintId: number) => {
         setSelectedSprintId(sprintId);
         setSelectedTicketId(null);
@@ -271,21 +319,10 @@ export default function TeamBoards() {
                     <h1>Team Board</h1>
                 </div>
                 <div className={styles.selectors}>
-                    {apiTeams.length > 0 && (
-                        <select
-                            value={selectedTeamId ?? ""}
-                            onChange={(event) =>
-                                handleTeamChange(Number(event.target.value))
-                            }
-                            aria-label="Team"
-                            disabled={isLoading}
-                        >
-                            {apiTeams.map((team) => (
-                                <option key={team.id} value={team.id}>
-                                    {team.name}
-                                </option>
-                            ))}
-                        </select>
+                    {selectedTeam && (
+                        <div className={styles.selectorDisplay}>
+                            {selectedTeam.name}
+                        </div>
                     )}
                     {sprints.length > 0 && (
                         <select
@@ -308,10 +345,12 @@ export default function TeamBoards() {
 
             {error && <p className={styles.error} role="alert">{error}</p>}
             {isLoading && <p className={styles.message} role="status">Loading team board...</p>}
-            {!isLoading && !loadError && apiTeams.length === 0 && (
-                <p className={styles.message} role="status">No active teams are available.</p>
+            {!isLoading && !loadError && selectedSprint && teamLookupSprintId === selectedSprintId && !selectedTeam && (
+                <p className={styles.message} role="status">
+                    You are not assigned to a team in this sprint.
+                </p>
             )}
-            {!isLoading && !loadError && apiTeams.length > 0 && sprints.length === 0 && (
+            {!isLoading && !loadError && sprints.length === 0 && (
                 <p className={styles.message} role="status">No sprints are available.</p>
             )}
 

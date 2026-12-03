@@ -7,6 +7,7 @@ from .views import (
     UserAbsenceListCreateView,
     UserDetailView,
     UserListCreateView,
+    UserSprintTeam
 )
 
 urlpatterns = [
@@ -17,4 +18,5 @@ urlpatterns = [
          name="user-absences"),
     path("absences/", AbsenceListView.as_view(), name="absence-list"),
     path("absences/<int:pk>/", AbsenceDetailView.as_view(), name="absence-detail"),
+    path("users/<int:user_pk>/teams/", UserSprintTeam.as_view(), name="user-sprint-teams"),
 ]

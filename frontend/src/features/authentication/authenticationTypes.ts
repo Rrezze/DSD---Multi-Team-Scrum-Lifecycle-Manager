@@ -1,6 +1,7 @@
 import type { RolePermissions } from "./rolePermissions";
 
 export interface LoginUser {
+    id: number;
     username: string;
     first_name: string;
     last_name: string;
@@ -12,6 +13,7 @@ export interface SessionUser {
     name: string;
     permissions: RolePermissions;
     role: LoginUser["role"];
+    id: number;
 }
 
 export function isUserRole(value: unknown): value is LoginUser["role"] {

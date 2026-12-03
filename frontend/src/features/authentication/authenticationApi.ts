@@ -10,7 +10,8 @@ function isLoginUser(data: unknown): data is LoginUser {
     return "username" in data && typeof data.username === "string" && !!data.username.trim()
         && "first_name" in data && typeof data.first_name === "string"
         && "last_name" in data && typeof data.last_name === "string"
-        && "role" in data && isUserRole(data.role);
+        && "role" in data && isUserRole(data.role)
+        && "id" in data && typeof data.id === "number";
 }
 
 export async function login(username: string): Promise<LoginUser> {

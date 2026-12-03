@@ -45,6 +45,7 @@ describe("Login", () => {
         fireEvent.click(screen.getByRole("button", { name: "Log in" }));
         expect(await screen.findByRole("heading", { name: "Product Backlog" })).toBeVisible();
         expect(JSON.parse(sessionStorage.getItem("scrumflow.user")!)).toEqual({
+            id: 1,
             username: "ana", name: "Ana Dev", role: "DEVELOPER",
             permissions: {
                 canCreateUsers: false,
@@ -60,6 +61,7 @@ describe("Login", () => {
 
     it("recomputes team permissions from the role when restoring a saved session", () => {
         sessionStorage.setItem("scrumflow.user", JSON.stringify({
+            id: 1,
             username: "owner",
             name: "Product Owner",
             role: "PRODUCT_OWNER",

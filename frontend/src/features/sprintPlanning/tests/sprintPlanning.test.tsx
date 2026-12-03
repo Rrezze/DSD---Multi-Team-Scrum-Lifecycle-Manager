@@ -30,6 +30,7 @@ describe("Sprint Planning", () => {
         sessionStorage.removeItem("scrumflow.sprintPlanning.selectedSprintId");
         sessionStorage.removeItem("scrumflow.sprintPlanning.selectedTeamId");
         saveSessionUser({
+            id: 1,
             username: "owner",
             first_name: "Product",
             last_name: "Owner",
@@ -39,6 +40,7 @@ describe("Sprint Planning", () => {
 
     it("does not allow developers to create sprints", async () => {
         saveSessionUser({
+            id: 2,
             username: "developer",
             first_name: "Dev",
             last_name: "User",
@@ -54,6 +56,7 @@ describe("Sprint Planning", () => {
 
     it("keeps sprint planning view-only for engineering managers", async () => {
         saveSessionUser({
+            id: 3,
             username: "manager",
             first_name: "Engineering",
             last_name: "Manager",

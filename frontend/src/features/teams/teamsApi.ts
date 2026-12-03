@@ -77,6 +77,11 @@ export interface UpdateMembershipPayload {
     apply_to?: ApplyTo;
 }
 
+export interface ApiTeamShort {
+    id: number;
+    name: string;
+}
+
 /**
  * Reads and parses an API response.
  *
@@ -163,6 +168,35 @@ export async function getTeams(
     }
 
     return data as ApiTeam[];
+}
+
+export async function getUserSprintTeams(
+    userId: number,
+    sprintId: number
+): Promise<ApiTeamShort[]> {
+    const response = await apiClient.request(
+        `${API_ENDPOINTS.USER_DETAIL(userId)}teams/?sprintId=${sprintId}`,
+        { method: "GET" }
+    );
+
+    const data = await parseResponse<unknown>(response);
+
+    if (
+        !Array.isArray(data) ||
+        !data.every((team) =>
+            team !== null &&
+            typeof team === "object" &&
+            !Array.isArray(team) &&
+            "id" in team &&
+            typeof team.id === "number" &&
+            "name" in team &&
+            typeof team.name === "string"
+        )
+    ) {
+        throw new Error("Invalid user teams response.");
+    }
+
+    return data as ApiTeamShort[];
 }
 
 /**

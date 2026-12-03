@@ -15,9 +15,11 @@ import {
 } from "./teamBoards.handlers";
 
 function renderTeamBoards(
-    role: "PRODUCT_OWNER" | "ENGINEERING_MANAGER" | "DEVELOPER" = "DEVELOPER"
+    role: "PRODUCT_OWNER" | "ENGINEERING_MANAGER" | "DEVELOPER" = "DEVELOPER",
+    userId = 103
 ) {
     saveSessionUser({
+        id: userId,
         username: `board-${role.toLowerCase()}`,
         first_name: "Board",
         last_name: "User",
@@ -49,12 +51,8 @@ describe("Team Boards", () => {
         expect(
             screen.getByRole("heading", { name: "Team Board" })
         ).toBeInTheDocument();
-        expect(screen.getByLabelText("Team")).toHaveValue("10");
-        expect(
-            within(screen.getByLabelText("Team")).queryByRole("option", {
-                name: "Archived",
-            })
-        ).not.toBeInTheDocument();
+        expect(screen.getByLabelText("Team")).toHaveTextContent("Platform");
+        expect(screen.queryByRole("combobox", { name: "Team" })).not.toBeInTheDocument();
         expect(screen.getByLabelText("Sprint")).toHaveValue("5");
         expect(screen.getByText("0 / 21 pts")).toBeInTheDocument();
         expect(screen.getByText("21 / 37 pts")).toBeInTheDocument();
@@ -109,25 +107,13 @@ describe("Team Boards", () => {
         expect(displayedTitle).toHaveAttribute("title", longTitle);
     });
 
-    it("filters the board and capacity summary when a team is selected", async () => {
-        renderTeamBoards();
+    it("shows only the logged-in user's team for the selected sprint", async () => {
+        renderTeamBoards("DEVELOPER", 106);
 
-        fireEvent.change(await screen.findByLabelText("Team"), {
-            target: { value: "20" },
-        });
-
-        expect(await screen.findByText("Improve API rate limiting")).toBeInTheDocument();
-        expect(screen.getByText("Verify password reset email")).toBeInTheDocument();
+        expect(await screen.findByText("Verify password reset email")).toBeInTheDocument();
+        expect(screen.getByLabelText("Team")).toHaveTextContent("QA");
         expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
-        expect(screen.getByText("8 / 28 pts")).toBeInTheDocument();
-
-        fireEvent.click(screen.getByRole("button", {
-            name: "#238 Improve API rate limiting, 5 points",
-        }));
-        const dialog = screen.getByRole("dialog");
-        expect(within(dialog).getByText("Platform")).toBeInTheDocument();
-        expect(within(dialog).getByText("QA")).toBeInTheDocument();
-        expect(within(dialog).getByText("Owen Brooks")).toBeInTheDocument();
+        expect(screen.queryByRole("combobox", { name: "Team" })).not.toBeInTheDocument();
     });
 
     it("shows the selected sprint's tickets and progress", async () => {
@@ -144,29 +130,24 @@ describe("Team Boards", () => {
     });
 
     it("shows an empty placeholder in each column when the selected board has no tickets", async () => {
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, () => HttpResponse.json([]))
+        );
         renderTeamBoards();
-
-        fireEvent.change(await screen.findByLabelText("Team"), {
-            target: { value: "20" },
-        });
-        expect(await screen.findByText("Improve API rate limiting")).toBeInTheDocument();
-        fireEvent.change(await screen.findByLabelText("Sprint"), {
-            target: { value: "4" },
-        });
 
         await waitFor(() => {
             expect(screen.getAllByText("No tickets here")).toHaveLength(5);
         });
     });
 
-    it("shows an empty state when the teams API returns no teams", async () => {
-        server.use(
-            http.get(API_ENDPOINTS.TEAMS, () => HttpResponse.json([]))
-        );
-        renderTeamBoards();
+    it("shows an empty state when the user has no team in the selected sprint", async () => {
+        renderTeamBoards("DEVELOPER", 101);
+        fireEvent.change(await screen.findByLabelText("Sprint"), {
+            target: { value: "4" },
+        });
 
         expect(
-            await screen.findByText("No active teams are available.")
+            await screen.findByText("You are not assigned to a team in this sprint.")
         ).toBeInTheDocument();
     });
 

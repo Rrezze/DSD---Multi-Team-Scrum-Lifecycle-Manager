@@ -134,6 +134,7 @@ describe("Teams", () => {
         server.resetHandlers();
         sessionStorage.clear();
         saveSessionUser({
+            id: 1,
             username: "teams-manager",
             first_name: "Team",
             last_name: "Manager",
@@ -199,6 +200,7 @@ describe("Teams", () => {
 
     it("allows developers to view teams without mutation controls", async () => {
         saveSessionUser({
+            id: 2,
             username: "teams-developer",
             first_name: "Team",
             last_name: "Developer",

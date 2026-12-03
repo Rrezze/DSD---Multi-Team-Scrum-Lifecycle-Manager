@@ -10,12 +10,13 @@ export function readSessionUser(): SessionUser | null {
         const raw = sessionStorage.getItem(SESSION_KEY);
         if (!raw) return null;
         const user = JSON.parse(raw);
-        if (!user || typeof user.username !== "string" || !user.username.trim()
+        if (!user || !Number.isSafeInteger(user.id) || user.id <= 0
+            || typeof user.username !== "string" || !user.username.trim()
             || typeof user.name !== "string" || !user.name.trim() || !isUserRole(user.role)) {
             return null;
         }
         const permissions = getRolePermissions(user.role);
-        const session = { username: user.username, name: user.name, role: user.role, permissions };
+        const session = { username: user.username, name: user.name, role: user.role, permissions, id: user.id };
         if (user.permissions?.canCreateUsers !== permissions.canCreateUsers
             || user.permissions?.canCreateTickets !== permissions.canCreateTickets
             || user.permissions?.canReorderTickets !== permissions.canReorderTickets
@@ -37,6 +38,7 @@ export function saveSessionUser(user: LoginUser) {
         name: [user.first_name, user.last_name].join(" ").trim() || user.username,
         role: user.role,
         permissions: getRolePermissions(user.role),
+        id: user.id,
     };
     try {
         sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
