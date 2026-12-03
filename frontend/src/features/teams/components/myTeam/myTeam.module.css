@@ -37,13 +37,6 @@
     white-space: nowrap;
 }
 
-.separator {
-    flex-shrink: 0;
-    color: var(--color-text-muted);
-    font-size: 19px;
-    font-weight: 700;
-}
-
 /* Team name in the same style as the "My Team" title. */
 .header .teamName {
     flex-shrink: 1;
@@ -70,6 +63,11 @@
 /* The logged-in developer's own row. */
 .currentUserRow {
     background-color: var(--color-primary-surface);
+}
+
+/* Keep the avatar visible on the highlighted row. */
+.currentUserAvatar {
+    background-color: var(--color-surface);
 }
 
 .youLabel {

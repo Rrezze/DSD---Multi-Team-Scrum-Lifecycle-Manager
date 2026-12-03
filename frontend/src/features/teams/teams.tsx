@@ -1029,10 +1029,14 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                 }}
                 onDragCancel={() => setActiveUser(null)}
             >
-                <div className={styles.teamsLayout}>
+                <div
+                    className={`${styles.teamsLayout} ${
+                        isDeveloper ? styles.developerLayout : ""
+                    }`}
+                >
                     <TeamList
                         teams={listedTeams}
-                        selectedTeamId={selectedTeamId}
+                        selectedTeamId={selectedTeam?.id ?? null}
                         onSelectTeam={handleSelectTeam}
                     />
 

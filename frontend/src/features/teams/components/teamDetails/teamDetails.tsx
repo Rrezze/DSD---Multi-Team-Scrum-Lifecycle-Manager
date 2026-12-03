@@ -51,7 +51,6 @@ export default function TeamDetails({
         id: "team-drop-zone",
         disabled: readOnly,
     });
-
     if (!team) {
         return (
             <section className={styles.teamDetails}>
@@ -64,7 +63,7 @@ export default function TeamDetails({
 
     }
 
-        const capacity = (
+    const capacity = (
         <span className={styles.capacity}>
             <span className={styles.capacityLabel}>Capacity:</span>
             <strong className={styles.capacityValue}>

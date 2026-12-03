@@ -32,7 +32,7 @@ export default function MyTeam({ team, currentUserId }: MyTeamProps) {
     return (
         <section className={styles.myTeam} aria-label="My Team">
             <div className={styles.header}>
-                <h2>My Team - </h2>
+                <h2>{team ? "My Team -" : "My Team"}</h2>
 
                 {team && (
                     <>
@@ -52,7 +52,7 @@ export default function MyTeam({ team, currentUserId }: MyTeamProps) {
 
             {team ? (
                 <div className={styles.body}>
-                    <div className={`${detailStyles.membersTable} ${styles.table}`}>
+                    <div className={detailStyles.membersTable}>
                         <div className={detailStyles.tableHeader}>
                             <span>MEMBER</span>
                             <span>ROLE</span>

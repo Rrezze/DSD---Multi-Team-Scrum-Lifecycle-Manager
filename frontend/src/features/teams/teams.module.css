@@ -172,11 +172,18 @@
     flex-shrink: 0;
 }
 
-@media (max-width: 1050px) {
+
+/* Developer view: the team details and My Team columns get the same width. */
+.developerLayout {
+    grid-template-columns: minmax(240px, 1fr) minmax(0, 2.5fr) minmax(0, 2.5fr);
+}
+
+@media (max-width: 1200px) {
     .teamsLayout {
         grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr);
         grid-template-rows: 480px auto;
         height: auto;
+        flex: none;
     }
 
     .teamsLayout> :last-child {
