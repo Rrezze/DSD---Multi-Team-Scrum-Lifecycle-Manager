@@ -27,11 +27,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    min-height: 62px;
     margin: 0 -16px;
-    padding: 0 16px;
-    border-bottom: 1px solid var(--color-border);
-    box-sizing: border-box;
+    padding: 18px 16px 6px;
 }
 
 .teamHeading {
@@ -66,6 +63,7 @@
     width: 32px;
     height: 32px;
     padding: 0;
+    margin: -4px 0;
     border: 1px solid var(--color-border-control);
     border-radius: 8px;
     background: var(--color-surface);
@@ -162,6 +160,7 @@
     display: flex;
     align-items: baseline;
     gap: 8px;
+    white-space: nowrap;
 }
 
 .capacityLabel {
@@ -196,6 +195,7 @@
     font-weight: 600;
     cursor: pointer;
     transition: background 0.2s ease, border-color 0.2s ease;
+    white-space: nowrap;
 }
 
 .addMembersButton:hover:not(:disabled) {
@@ -238,7 +238,7 @@
     z-index: 1;
     background: var(--color-surface-subtle);
     color: var(--color-text-secondary);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
 }
 
@@ -273,13 +273,17 @@
     color: var(--color-text-primary);
     font-size: 13px;
     font-weight: 600;
-    overflow-wrap: anywhere;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .memberRole {
     color: var(--color-text-secondary);
-    font-size: 11px;
-    overflow-wrap: anywhere;
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .removeMemberButton {

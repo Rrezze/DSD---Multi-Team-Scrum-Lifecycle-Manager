@@ -61,7 +61,17 @@ export default function TeamDetails({
                 </div>
             </section>
         );
+
     }
+
+        const capacity = (
+        <span className={styles.capacity}>
+            <span className={styles.capacityLabel}>Capacity:</span>
+            <strong className={styles.capacityValue}>
+                {`${team.capacityPoints ?? 0} PTS`}
+            </strong>
+        </span>
+    );
 
     return (
         <section className={styles.teamDetails}>
@@ -72,8 +82,8 @@ export default function TeamDetails({
                     {team.description && <p>{team.description}</p>}
                 </div>
 
-                {/* Three-dot team actions */}
-                {!readOnly && (
+                {/* Read-only: capacity next to the name. Otherwise: team actions. */}
+                {readOnly ? capacity : (
                     <div className={styles.menuContainer}>
                         <button
                             type="button"
@@ -144,8 +154,8 @@ export default function TeamDetails({
             </div>
 
             {/* Add Members and team capacity */}
-            <div className={styles.teamToolbar}>
-                {!readOnly && (
+            {!readOnly && (
+                <div className={styles.teamToolbar}>
                     <button
                         type="button"
                         className={styles.addMembersButton}
@@ -154,15 +164,10 @@ export default function TeamDetails({
                     >
                         + Add Members
                     </button>
-                )}
 
-                <span className={styles.capacity}>
-                    <span className={styles.capacityLabel}>Capacity:</span>
-                    <strong className={styles.capacityValue}>
-                        {`${team.capacityPoints ?? 0} PTS`}
-                    </strong>
-                </span>
-            </div>
+                    {capacity}
+                </div>
+            )}
 
             {/* Team members */}
             <div className={styles.membersSection}>

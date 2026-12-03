@@ -213,14 +213,50 @@ describe("Teams", () => {
                 name: `Remove ${developerName(developerOne)} from ${teamOne.name}`,
             })
         ).toBeNull();
+
         expect(screen.getByText(developerName(developerOne))).toBeVisible();
-        expect(screen.getByText(developerName(developerTwo))).toBeVisible();
+        // Developers see "My Team" instead of the developers not in a team.
+        expect(screen.queryByText(developerName(developerTwo))).toBeNull();
+        expect(screen.queryByRole("heading", { name: "Not in a Team" })).toBeNull();
         expect(
-            screen.queryByRole("button", {
-                name: `Drag ${developerName(developerTwo)} to assign to a team`,
-            })
-        ).toBeNull();
+            screen.getByText("You are not in a team in this sprint.")
+        ).toBeVisible();
         expect(screen.queryByText("Drop developers here to add to team")).toBeNull();
+    });
+
+    it("shows a developer their own team in My Team and the other teams in the list", async () => {
+        saveSessionUser({
+            id: developerOne.id,
+            username: "team-one-developer",
+            first_name: "Team",
+            last_name: "Developer",
+            role: "DEVELOPER",
+        });
+
+        render(<Teams />, { wrapper: AuthProvider });
+
+        // The middle column opens the first team that isn't the developer's.
+        expect(
+            await screen.findByRole("heading", { name: teamTwo.name })
+        ).toBeVisible();
+
+        const myTeam = screen.getByRole("region", { name: "My Team" });
+        expect(within(myTeam).getByText(teamOne.name)).toBeVisible();
+        expect(within(myTeam).getByText(`${initialCapacityPoints} PTS`)).toBeVisible();
+        expect(within(myTeam).getByText(developerName(developerOne))).toBeVisible();
+        expect(within(myTeam).getByText("(you)")).toBeVisible();
+
+        const teamList = screen
+            .getByRole("heading", { name: "Teams", level: 2 })
+            .closest("section");
+
+        if (!teamList) {
+            throw new Error("Teams section was not found.");
+        }
+
+        expect(
+            within(teamList).queryByRole("button", { name: new RegExp(teamOne.name, "i") })
+        ).toBeNull();
     });
 
     it("allows product owners to view teams without creating teams or changing membership", async () => {
@@ -493,7 +529,7 @@ describe("Teams", () => {
             })
         ).not.toBeInTheDocument();
         });
-        
+
     it("clears the team search with the clear button", async () => {
         await renderTeams();
 

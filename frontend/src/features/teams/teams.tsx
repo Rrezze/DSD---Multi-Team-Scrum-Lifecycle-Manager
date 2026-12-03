@@ -12,6 +12,7 @@ import CreateTeam from "./components/createTeam/createTeam";
 import EditTeam from "./components/editTeam/editTeam";
 import AddMembers from "./components/addMembers/addMembers";
 import ApplyToDialog from "./components/applyToDialog/applyToDialog";
+import MyTeam from "./components/myTeam/myTeam";
 
 import MemberPool from "../../components/memberPool/memberPool";
 import Notification from "../../components/notification/notification";
@@ -112,7 +113,7 @@ function formatNames(users: User[]): string {
 }
 
 export default function Teams() {
-    const { permissions } = useAuth();
+    const { user: sessionUser, permissions } = useAuth();
     const canManageTeams = permissions.canManageTeams;
 
     // Stores teams retrieved from the backend.
@@ -294,9 +295,21 @@ export default function Teams() {
     const isReadOnly = !canManageTeams || isSprintFinished;
 
 
-    // Find the currently selected team.
+    // A developer sees their own team on the right, not in the team list.
+    const isDeveloper = sessionUser?.role === "DEVELOPER";
+    const myTeam = isDeveloper
+        ? teams.find((team) =>
+            team.members.some((member) => member.user.id === sessionUser.id)
+        ) ?? null
+        : null;
+    const listedTeams = myTeam
+        ? teams.filter((team) => team.id !== myTeam.id)
+        : teams;
+
+    // Find the currently selected team (never the developer's own team).
     const selectedTeam =
-        teams.find((team) => team.id === selectedTeamId) ?? null;
+        listedTeams.find((team) => team.id === selectedTeamId)
+        ?? (myTeam ? listedTeams[0] ?? null : null);
 
     // Find developers who are already assigned to a team.
     const assignedUserIds = new Set(
@@ -1018,7 +1031,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
             >
                 <div className={styles.teamsLayout}>
                     <TeamList
-                        teams={teams}
+                        teams={listedTeams}
                         selectedTeamId={selectedTeamId}
                         onSelectTeam={handleSelectTeam}
                     />
@@ -1032,11 +1045,15 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                         readOnly={isReadOnly}
                     />
 
-                    <MemberPool
-                        users={availableDevelopers}
-                        title="Not in a Team"
-                        readOnly={isReadOnly}
-                    />
+                    {isDeveloper && sessionUser ? (
+                        <MyTeam team={myTeam} currentUserId={sessionUser.id} />
+                    ) : (
+                        <MemberPool
+                            users={availableDevelopers}
+                            title="Not in a Team"
+                            readOnly={isReadOnly}
+                        />
+                    )}
                 </div>
                 <DragOverlay>
                     {activeUser ? (

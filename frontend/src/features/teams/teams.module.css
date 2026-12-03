@@ -164,11 +164,11 @@
 
 .teamsLayout {
     display: grid;
-    grid-template-columns: minmax(220px, 1fr) minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-columns: minmax(240px, 1fr) minmax(0, 3fr) minmax(220px, 2fr);
     gap: 24px;
     align-items: stretch;
+    flex: 1;
     min-height: 500px;
-    height: 600px;
     flex-shrink: 0;
 }
 
