@@ -16,6 +16,7 @@ export function toSprintDraft(sprint: ApiSprint): SprintDraft {
         startDate: sprint.start_date,
         endDate: sprint.end_date,
         goal: sprint.goal,
+        status: sprint.status,
     };
 }
 
@@ -40,15 +41,6 @@ export function getSprintDurationDays(sprint: SprintDraft): number {
     const start = new Date(`${sprint.startDate}T00:00:00`);
     const end = new Date(`${sprint.endDate}T00:00:00`);
     return Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1;
-}
-
-export function getSprintStatus(
-    sprint: Pick<SprintDraft, "startDate" | "endDate">,
-    today = getTodayDateInputValue()
-): "Planning" | "Active" | "Finished" {
-    if (today < sprint.startDate) return "Planning";
-    if (today <= sprint.endDate) return "Active";
-    return "Finished";
 }
 
 export function plannedPoints(tickets: PlannedTicket[], teamId: number) {

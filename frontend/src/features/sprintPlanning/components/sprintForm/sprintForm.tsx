@@ -7,7 +7,6 @@ import {
     addCalendarDays,
     formatSprintDate,
     getSprintDurationDays,
-    getSprintStatus,
     getTodayDateInputValue,
 } from "../../sprintPlanningUtils";
 import styles from "./sprintForm.module.css";
@@ -62,7 +61,7 @@ export default function SprintForm({
         ? addCalendarDays(startDate, durationDays - 1)
         : "";
     const today = getTodayDateInputValue();
-    const isActiveSprint = sprint !== null && getSprintStatus(sprint, today) === "Active";
+    const isActiveSprint = sprint !== null && sprint.status === "Active";
 
     useEffect(() => {
         const handlePointerDown = (event: MouseEvent) => {

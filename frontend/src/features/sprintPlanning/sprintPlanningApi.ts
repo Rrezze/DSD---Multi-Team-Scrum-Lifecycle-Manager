@@ -5,7 +5,8 @@ import apiClient from "../../services/apiClient";
 import API_ENDPOINTS from "../../constants/apiEndPoints";
 import type { ApiErrorResponse } from "../../types/apiTypes";
 import { getApiErrorMessage } from "../../utils/apiErrorHandler";
-import type { ApiSprint, PlanningTeam, SprintPayload } from "./sprintPlanningTypes";
+import type { ApiSprint, PlanningTeam, SprintPayload, SprintStatus } from "./sprintPlanningTypes";
+const SPRINT_STATUSES: SprintStatus[] = ["Planning", "Active", "Finished"];
 
 export interface SprintPlanningData {
     tickets: BacklogTicket[];
@@ -42,7 +43,8 @@ function isApiSprint(value: unknown): value is ApiSprint {
         && typeof sprint.name === "string"
         && typeof sprint.start_date === "string"
         && typeof sprint.end_date === "string"
-        && typeof sprint.goal === "string";
+        && typeof sprint.goal === "string"
+        && SPRINT_STATUSES.includes(sprint.status as SprintStatus);
 }
 
 export async function getSprints(): Promise<ApiSprint[]> {

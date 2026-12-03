@@ -1,6 +1,6 @@
 import type { ApiTeamCapacity } from "../teams/teamsApi";
 import type { ApiTeam } from "../teams/teamsTypes";
-import type { ApiSprint } from "../sprintPlanning/sprintPlanningTypes";
+import type { ApiSprint, SprintStatus } from "../sprintPlanning/sprintPlanningTypes";
 import type { ApiUser } from "../users/usersTypes";
 import type { ApiBoardTicket, BoardSprint, BoardTeam, BoardTicket } from "./teamBoardsTypes";
 
@@ -36,16 +36,14 @@ function formatSprintDate(value: string, includeYear: boolean): string {
     }).format(date);
 }
 
-function toLocalDateString(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-}
+const BOARD_SPRINT_STATES: Record<SprintStatus, BoardSprint["state"]> = {
+    Planning: "PLANNING",
+    Active: "ACTIVE",
+    Finished: "COMPLETED",
+};
 
 export function mapApiSprintToBoardSprint(
-    sprint: ApiSprint,
-    today = new Date()
+    sprint: ApiSprint
 ): BoardSprint {
     const start = new Date(`${sprint.start_date}T00:00:00Z`);
     const end = new Date(`${sprint.end_date}T00:00:00Z`);
@@ -55,7 +53,6 @@ export function mapApiSprintToBoardSprint(
         throw new Error(`Invalid sprint dates for "${sprint.name}".`);
     }
 
-    const todayValue = toLocalDateString(today);
     const durationDays = Math.floor((endTime - startTime) / 86_400_000) + 1;
 
     return {
@@ -64,11 +61,7 @@ export function mapApiSprintToBoardSprint(
         startDate: formatSprintDate(sprint.start_date, false),
         endDate: formatSprintDate(sprint.end_date, true),
         durationDays,
-        state: todayValue < sprint.start_date
-            ? "PLANNING"
-            : todayValue <= sprint.end_date
-                ? "ACTIVE"
-                : "COMPLETED",
+        state: BOARD_SPRINT_STATES[sprint.status],
     };
 }
 
