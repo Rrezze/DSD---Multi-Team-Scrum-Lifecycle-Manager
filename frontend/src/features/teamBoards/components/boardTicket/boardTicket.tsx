@@ -119,7 +119,8 @@ export default function BoardTicketCard({
                                 ? assignmentCount
                                 : initials}
                     </span>
-                    <span>{isUnassigned ? "Unassigned" : (hasMultipleAssignments ? "Multiple" : ticket.assignee)}</span>
+                    {/* <span>{isUnassigned ? "Unassigned" : (hasMultipleAssignments ? "Multiple" : ticket.assignee)}</span> */}
+                    <span>{!hasMultipleAssignments && !isUnassigned ? truncateBacklogTitle(ticket.assignee, 20) : ""}</span>
                 </span>
                 <strong className={styles.points}>
                     {ticket.estimatePoints === null
