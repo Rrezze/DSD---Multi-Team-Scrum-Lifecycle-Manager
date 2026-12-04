@@ -14,6 +14,10 @@
     transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
 }
 
+.cannotMove{
+    cursor: default;
+}
+
 .card:hover {
     border-color: #b7c3d5;
     box-shadow: 0 5px 14px rgb(15 23 42 / 8%);
@@ -27,6 +31,9 @@
 
 .card:active {
     cursor: grabbing;
+}
+.cannotMove:active{
+    cursor: default;
 }
 
 .cardTop,

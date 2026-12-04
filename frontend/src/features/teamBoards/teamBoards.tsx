@@ -339,48 +339,78 @@ export default function TeamBoards() {
     return (
         <main className={styles.page}>
             <header className={styles.pageHeader}>
-                <div className="page-title">
+                <div className={styles.teamHeader}>
                     <h1>Team Board</h1>
-                </div>
-                <div className={styles.selectors}>
-                    {isDeveloper ? (
-                        selectedTeam && (
-                            <div className={styles.selectorDisplay}>
-                                {selectedTeam.name}
+                    <div className={styles.selectors} >
+                        {isDeveloper ? (
+                            <div className={`${styles.selectorDisplay} ${styles.teamSelector}`}>
+                                {selectedTeam ? 
+                                    (selectedTeam.name) : 
+                                    (<span className={styles.noTeam}>Not assigned</span>)
+                                }
                             </div>
-                        )
-                    ) : apiTeams.length > 0 && (
-                        <select
-                            value={selectedTeamId ?? ""}
-                            onChange={(event) =>
-                                handleTeamChange(Number(event.target.value))
-                            }
-                            aria-label="Team"
-                            disabled={isLoading}
-                        >
-                            {apiTeams.map((team) => (
-                                <option key={team.id} value={team.id}>
-                                    {team.name}
-                                </option>
-                            ))}
-                        </select>
-                    )}
-                    {sprints.length > 0 && (
-                        <select
-                            value={selectedSprintId ?? ""}
-                            onChange={(event) =>
-                                handleSprintChange(Number(event.target.value))
-                            }
-                            aria-label="Sprint"
-                            disabled={isLoading}
-                        >
-                            {sprints.map((sprint) => (
-                                <option key={sprint.id} value={sprint.id}>
-                                    {sprint.name}
-                                </option>
-                            ))}
-                        </select>
-                    )}
+                        ) : apiTeams.length > 0 && (
+                            <select
+                                value={selectedTeamId ?? ""}
+                                onChange={(event) =>
+                                    handleTeamChange(Number(event.target.value))
+                                }
+                                aria-label="Team"
+                                disabled={isLoading}
+                                className={styles.teamSelector}
+                            >
+                                {apiTeams.map((team) => (
+                                    <option key={team.id} value={team.id}>
+                                        {team.name}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
+                    </div>
+                </div>
+                <div className={styles.sprintHeader}>
+                    <div className={styles.selectors}>
+                        {sprints.length > 0 && (
+                            <select
+                                value={selectedSprintId ?? ""}
+                                onChange={(event) =>
+                                    handleSprintChange(Number(event.target.value))
+                                }
+                                aria-label="Sprint"
+                                disabled={isLoading}
+                            >
+                                {sprints.map((sprint) => (
+                                    <option key={sprint.id} value={sprint.id}>
+                                        {sprint.name}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
+                    </div>
+                    <div className={styles.sprintInfo}>
+                        <span className={styles.sprintDates}>
+                            {selectedSprint
+                                ? `${selectedSprint.startDate} – ${selectedSprint.endDate}`
+                                : "No dates available"}
+                        </span>
+                        {selectedSprint && (
+                            <span className={`${styles.sprintStatus} ${
+                                selectedSprint.state === "ACTIVE"
+                                    ? styles.active
+                                    : selectedSprint.state === "COMPLETED"
+                                        ? styles.completed
+                                        : styles.planning
+                            }`}>
+                                {selectedSprint.state === "ACTIVE"
+                                    ? "Active"
+                                    : selectedSprint.state === "COMPLETED"
+                                        ? "Completed"
+                                        : selectedSprint.state === "PLANNING"
+                                            ? "Planning"
+                                            : "Unknown"}
+                            </span>
+                        )}
+                    </div>
                 </div>
             </header>
 
@@ -399,12 +429,7 @@ export default function TeamBoards() {
             )}
 
             {!isLoading && !loadError && selectedTeam && selectedSprint && (
-                <>
-                    <BoardSummary
-                        team={selectedTeam}
-                        sprint={selectedSprint}
-                        tickets={tickets}
-                    />
+                <div className={styles.boardContent}>
                     <div className={styles.board} aria-label={`${selectedTeam.name} sprint board`}>
                         {boardColumns.map((column) => (
                             <BoardColumn
@@ -423,7 +448,7 @@ export default function TeamBoards() {
                             />
                         ))}
                     </div>
-                </>
+                </div>
             )}
 
             <TicketDetails

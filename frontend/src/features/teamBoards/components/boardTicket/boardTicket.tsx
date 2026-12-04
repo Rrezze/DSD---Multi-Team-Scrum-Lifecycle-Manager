@@ -24,7 +24,7 @@ export default function BoardTicketCard({
     return (
         <button
             type="button"
-            className={styles.card}
+            className={`${styles.card} ${!canMove ? styles.cannotMove : ""}`}
             draggable={canMove}
             onClick={() => onSelect(ticket)}
             onDragStart={canMove ? () => onDragStart(ticket.id) : undefined}
