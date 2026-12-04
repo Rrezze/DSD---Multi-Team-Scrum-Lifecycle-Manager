@@ -8,7 +8,7 @@
 
 import { useState } from "react";
 import { useDroppable } from "@dnd-kit/core";
-import { EditIcon, TrashIcon } from "../../../../components/icons/Icons";
+import { EditIcon, TrashIcon, ArrowDownIcon } from "../../../../components/icons/Icons";
 
 import type { Team } from "../../teamsTypes";
 import styles from "./teamDetails.module.css";
@@ -211,7 +211,7 @@ export default function TeamDetails({
                     }`}
                 >
                     <span className={styles.dropIcon} aria-hidden="true">
-                        ↓
+                        <ArrowDownIcon size={16} />
                     </span>
 
                     <span>

@@ -141,8 +141,8 @@
     position: absolute;
     left: 13px;
     z-index: 1;
-    width: 19px;
-    height: 19px;
+    width: 16px;
+    height: 16px;
     color: var(--color-text-secondary);
     pointer-events: none;
 }

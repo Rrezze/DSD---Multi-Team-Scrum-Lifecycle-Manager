@@ -333,8 +333,8 @@
 }
 
 .dropIcon {
-    font-size: 16px;
-    font-weight: 600;
+    display: flex;
+    align-items: center;
 }
 
 /* Highlight the drop zone while a developer is dragged over it. */
