@@ -35,6 +35,16 @@ export default function AddMembers({
                 : [...currentIds, userId]
         );
     };
+    const allSelected =
+        availableDevelopers.length > 0 &&
+        selectedIds.length === availableDevelopers.length;
+
+    // Select every developer, or clear the selection if all are selected.
+    const handleToggleAll = () => {
+        setSelectedIds(
+            allSelected ? [] : availableDevelopers.map((user) => user.id)
+        );
+    };
 
     // Return the selected developers to the parent component.
     const handleConfirm = () => {
@@ -57,7 +67,16 @@ export default function AddMembers({
 
                 <div className={styles.content}>
                     <div className={styles.selectionCount}>
-                        {selectedIds.length} developer(s) selected
+                        <label className={styles.selectAll}>
+                            <input
+                                type="checkbox"
+                                checked={allSelected}
+                                onChange={handleToggleAll}
+                                disabled={availableDevelopers.length === 0}
+                            />
+                            Select all
+                        </label>
+                        <span>{selectedIds.length} developer(s) selected</span>
                     </div>
 
                     <div className={styles.developerList}>
