@@ -8,6 +8,7 @@
 
 import { useState } from "react";
 import { useDroppable } from "@dnd-kit/core";
+import { EditIcon, TrashIcon, ArrowDownIcon } from "../../../../components/icons/Icons";
 
 import type { Team } from "../../teamsTypes";
 import styles from "./teamDetails.module.css";
@@ -21,30 +22,6 @@ interface TeamDetailsProps {
     readOnly?: boolean;
 }
 
-/**
- * Generate initials for the selected team.
- * Examples: Platform Team = PT, Data & Analytics Team = DA.
- */
-function getTeamInitials(name: string): string {
-    const words = name
-        .replace(/&/g, "")
-        .split(/\s+/)
-        .filter(Boolean);
-
-    if (words.length === 2 && words[1].toLowerCase() === "team") {
-        return words.map((word) => word[0]).join("").toUpperCase();
-    }
-
-    const meaningfulWords = words.filter(
-        (word) => word.toLowerCase() !== "team"
-    );
-
-    return meaningfulWords
-        .slice(0, 2)
-        .map((word) => word[0])
-        .join("")
-        .toUpperCase();
-}
 
 /**
  * Generate initials for a developer's avatar.
@@ -75,7 +52,6 @@ export default function TeamDetails({
         id: "team-drop-zone",
         disabled: readOnly,
     });
-
     if (!team) {
         return (
             <section className={styles.teamDetails}>
@@ -85,25 +61,29 @@ export default function TeamDetails({
                 </div>
             </section>
         );
+
     }
+
+    const capacity = (
+        <span className={styles.capacity}>
+            <span className={styles.capacityLabel}>Capacity:</span>
+            <strong className={styles.capacityValue}>
+                {`${team.capacityPoints ?? 0} PTS`}
+            </strong>
+        </span>
+    );
 
     return (
         <section className={styles.teamDetails}>
             {/* Selected team heading */}
             <div className={styles.teamHeader}>
-                <div className={styles.teamIdentity}>
-                    <div className={styles.teamAvatar}>
-                        {getTeamInitials(team.name)}
-                    </div>
-
-                    <div className={styles.teamHeading}>
-                        <h2>{team.name}</h2>
-                        <p>{team.description}</p>
-                    </div>
+                <div className={styles.teamHeading}>
+                    <h2>{team.name}</h2>
+                    {team.description && <p>{team.description}</p>}
                 </div>
 
-                {/* Three-dot team actions */}
-                {!readOnly && (
+                {/* Read-only: capacity next to the name. Otherwise: team actions. */}
+                {readOnly ? capacity : (
                     <div className={styles.menuContainer}>
                         <button
                             type="button"
@@ -128,18 +108,7 @@ export default function TeamDetails({
                                     aria-label="Edit team"
                                     title="Edit team"
                                 >
-                                    <svg
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="1.9"
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        aria-hidden="true"
-                                    >
-                                        <path d="M12 20h9" />
-                                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
-                                    </svg>
+                                    <EditIcon />
                                 </button>
 
                                 <button
@@ -152,20 +121,7 @@ export default function TeamDetails({
                                     aria-label="Delete team"
                                     title="Delete team"
                                 >
-                                    <svg
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="1.9"
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        aria-hidden="true"
-                                    >
-                                        <path d="M3 6h18" />
-                                        <path d="M8 6V4h8v2" />
-                                        <path d="m19 6-1 14H6L5 6" />
-                                        <path d="M10 11v5M14 11v5" />
-                                    </svg>
+                                    <TrashIcon />
                                 </button>
                             </div>
                         )}
@@ -173,56 +129,24 @@ export default function TeamDetails({
                 )}
             </div>
 
-            {/* Total team capacity */}
-            <div className={styles.capacityCard}>
-                <div className={styles.capacityIcon}>
-                    <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
+            {/* Add Members and team capacity */}
+            {!readOnly && (
+                <div className={styles.teamToolbar}>
+                    <button
+                        type="button"
+                        className={styles.addMembersButton}
+                        onClick={() => onAddMembers(team)}
+                        title="Use drag and drop to add developers"
                     >
-                        <path d="m12 3 9 5-9 5-9-5 9-5Z" />
-                        <path d="m3 12 9 5 9-5" />
-                        <path d="m3 16 9 5 9-5" />
-                    </svg>
+                        + Add Members
+                    </button>
+
+                    {capacity}
                 </div>
-
-                <span className={styles.capacityLabel}>
-                    Total Team Capacity
-                </span>
-
-                <div className={styles.capacityDivider} />
-
-                <strong className={styles.capacityValue}>
-                    {team.capacityPoints !== undefined
-                        ? `${team.capacityPoints} PTS`
-                        : "—"}
-                </strong>
-            </div>
+            )}
 
             {/* Team members */}
             <div className={styles.membersSection}>
-                <div className={styles.membersHeader}>
-                    <div className={styles.membersTitle}>
-                        <h3>Team Members</h3>
-                    </div>
-
-                    {!readOnly && (
-                        <button
-                            type="button"
-                            className={styles.addMembersButton}
-                            onClick={() => onAddMembers(team)}
-                            title="Use drag and drop to add developers"
-                        >
-                            + Add Members
-                        </button>
-                    )}
-                </div>
-
                 {team.members.length > 0 ? (
                     <div className={styles.membersTable}>
                         <div className={styles.tableHeader}>
@@ -287,7 +211,7 @@ export default function TeamDetails({
                     }`}
                 >
                     <span className={styles.dropIcon} aria-hidden="true">
-                        ↓
+                        <ArrowDownIcon size={16} />
                     </span>
 
                     <span>

@@ -1,0 +1,29 @@
+/**
+ * Delete Team Dialog Styles
+ *
+ * Follows the shared modal structure: one content div sets the
+ * flex column, gap and padding; the blocks inside have no padding.
+ * Title and subtitle use the global .form-title / .form-description.
+ */
+
+.content {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 28px;
+}
+
+/* .form-title has a global margin-bottom; the gap handles spacing here. */
+.content :global(.form-title) {
+    margin-bottom: 0;
+}
+
+/* Footer actions: divider on top, buttons on the right. */
+.footer {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+    padding-top: 20px;
+    border-top: 1px solid var(--color-border-subtle);
+}

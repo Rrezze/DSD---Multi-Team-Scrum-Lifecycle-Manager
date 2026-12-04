@@ -12,6 +12,8 @@ import CreateTeam from "./components/createTeam/createTeam";
 import EditTeam from "./components/editTeam/editTeam";
 import AddMembers from "./components/addMembers/addMembers";
 import ApplyToDialog from "./components/applyToDialog/applyToDialog";
+import DeleteTeamDialog from "./components/deleteTeamDialog/deleteTeamDialog";
+import MyTeam from "./components/myTeam/myTeam";
 
 import MemberPool from "../../components/memberPool/memberPool";
 import Notification from "../../components/notification/notification";
@@ -69,9 +71,12 @@ function mapApiTeamToTeam(apiTeam: ApiTeam): Team {
  * structure expected by the Teams components.
  */
 function mapApiUserToUser(apiUser: ApiUser): User {
+    const fullName = `${apiUser.first_name} ${apiUser.last_name}`.trim();
+
     return {
         id: apiUser.id,
-        name: `${apiUser.first_name} ${apiUser.last_name}`.trim(),
+        // first_name and last_name are optional, so fall back to the username.
+        name: fullName || apiUser.username,
         email: apiUser.email,
         role: apiUser.role,
     };
@@ -112,7 +117,7 @@ function formatNames(users: User[]): string {
 }
 
 export default function Teams() {
-    const { permissions } = useAuth();
+    const { user: sessionUser, permissions } = useAuth();
     const canManageTeams = permissions.canManageTeams;
 
     // Stores teams retrieved from the backend.
@@ -140,9 +145,12 @@ export default function Teams() {
     // Stores the team currently being edited.
     const [editingTeam, setEditingTeam] = useState<Team | null>(null);
 
+        // Team waiting for delete confirmation in the modal.
+    const [deletingTeam, setDeletingTeam] = useState<Team | null>(null);
+    const [isDeletingTeam, setIsDeletingTeam] = useState(false);
+
     // Stores the team for which the Team Details Add Members modal is open.
-    const [addingMembersTeam, setAddingMembersTeam] =
-        useState<Team | null>(null);
+    const [addingMembersTeam, setAddingMembersTeam] = useState<Team | null>(null);
 
     // Open "only this sprint or also the following ones?" question.
     // resolve gives the answer (or null if cancelled) back to the caller.
@@ -293,10 +301,23 @@ export default function Teams() {
         selectedSprint !== null && selectedSprint.status === "Finished";
     const isReadOnly = !canManageTeams || isSprintFinished;
 
+    // A Product Owner sees all teams
+    const isProductOwner = sessionUser?.role === "PRODUCT_OWNER";
+    // A developer sees their own team on the right, not in the team list.
+    const isDeveloper = sessionUser?.role === "DEVELOPER";
+    const myTeam = isDeveloper
+        ? teams.find((team) =>
+            team.members.some((member) => member.user.id === sessionUser.id)
+        ) ?? null
+        : null;
+    const listedTeams = myTeam
+        ? teams.filter((team) => team.id !== myTeam.id)
+        : teams;
 
-    // Find the currently selected team.
+    // Find the currently selected team (never the developer's own team).
     const selectedTeam =
-        teams.find((team) => team.id === selectedTeamId) ?? null;
+        listedTeams.find((team) => team.id === selectedTeamId)
+        ?? (myTeam ? listedTeams[0] ?? null : null);
 
     // Find developers who are already assigned to a team.
     const assignedUserIds = new Set(
@@ -441,16 +462,22 @@ const handleSaveTeam = async (
     // Delete a team after the user confirms the action.
 
 /**
- * Delete a team after user confirmation.
+ * Open the delete confirmation modal for a team.
+ */
+const handleDeleteTeam = (team: Team) => {
+    if (!canManageTeams) return;
+    setDeletingTeam(team);
+};
+
+/**
+ * Delete the team after the user confirms in the modal.
  * The backend is responsible for deleting the team record.
  */
-const handleDeleteTeam = async (team: Team) => {
-    if (!canManageTeams) return;
-    const confirmed = window.confirm(
-        `Are you sure you want to delete "${team.name}"?`
-    );
+const confirmDeleteTeam = async () => {
+    if (!deletingTeam || isDeletingTeam) return;
+    const team = deletingTeam;
 
-    if (!confirmed) return;
+    setIsDeletingTeam(true);
 
     try {
         // Delete the team from the backend.
@@ -482,6 +509,9 @@ const handleDeleteTeam = async (team: Team) => {
                     ? error.message
                     : "Failed to delete team.",
         });
+    } finally {
+        setIsDeletingTeam(false);
+        setDeletingTeam(null);
     }
 };
 
@@ -1016,10 +1046,14 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                 }}
                 onDragCancel={() => setActiveUser(null)}
             >
-                <div className={styles.teamsLayout}>
+                <div
+                    className={`${styles.teamsLayout} ${
+                        isDeveloper ? styles.developerLayout : ""
+                    } ${isProductOwner ? styles.productOwnerLayout : ""}`}
+                >
                     <TeamList
-                        teams={teams}
-                        selectedTeamId={selectedTeamId}
+                        teams={listedTeams}
+                        selectedTeamId={selectedTeam?.id ?? null}
                         onSelectTeam={handleSelectTeam}
                     />
 
@@ -1032,11 +1066,15 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                         readOnly={isReadOnly}
                     />
 
-                    <MemberPool
-                        users={availableDevelopers}
-                        title="Not in a Team"
-                        readOnly={isReadOnly}
-                    />
+                    {isDeveloper && sessionUser ? (
+                        <MyTeam team={myTeam} currentUserId={sessionUser.id} />
+                    ) : !isProductOwner && (
+                        <MemberPool
+                            users={availableDevelopers}
+                            title="Not in a Team"
+                            readOnly={isReadOnly}
+                        />
+                    )}
                 </div>
                 <DragOverlay>
                     {activeUser ? (
@@ -1067,6 +1105,16 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                     team={editingTeam}
                     onClose={() => setEditingTeam(null)}
                     onSave={handleSaveTeam}
+                />
+            )}
+
+            {/* Delete Team confirmation modal */}
+            {!isReadOnly && deletingTeam && (
+                <DeleteTeamDialog
+                    team={deletingTeam}
+                    isDeleting={isDeletingTeam}
+                    onCancel={() => setDeletingTeam(null)}
+                    onConfirm={() => void confirmDeleteTeam()}
                 />
             )}
 

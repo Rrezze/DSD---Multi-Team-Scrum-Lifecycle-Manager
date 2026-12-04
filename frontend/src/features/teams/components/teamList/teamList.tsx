@@ -7,6 +7,7 @@
  */
 
 import { useState } from "react";
+import { CloseIcon, SearchIcon } from "../../../../components/icons/Icons";
 import type { Team } from "../../teamsTypes";
 import styles from "./teamList.module.css";
 
@@ -28,19 +29,6 @@ export default function TeamList({
         team.name.toLowerCase().includes(searchTerm.toLowerCase())
     );
 
-    // Generate initials without including the word "Team".
-    const getTeamInitials = (name: string) => {
-        const words = name
-            .replace(/&/g, "")
-            .split(/\s+/)
-            .filter(Boolean)
-
-        return words
-            .slice(0, 2)
-            .map((word) => word[0])
-            .join("")
-            .toUpperCase();
-    };
 
     return (
         <section className={styles.teamList}>
@@ -50,17 +38,7 @@ export default function TeamList({
             </div>
 
             <div className={styles.searchContainer}>
-                <svg
-                    className={styles.searchIcon}
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden="true"
-                >
-                    <circle cx="11" cy="11" r="7" />
-                    <path d="m20 20-4-4" />
-                </svg>
+                <SearchIcon className={styles.searchIcon} />
 
                 <input
                     type="search"
@@ -70,6 +48,17 @@ export default function TeamList({
                     aria-label="Search teams"
                     className={styles.searchInput}
                 />
+
+                {searchTerm && (
+                    <button
+                        type="button"
+                        className={styles.clearSearchButton}
+                        onClick={() => setSearchTerm("")}
+                        aria-label="Clear search"
+                    >
+                        <CloseIcon size={16} />
+                    </button>
+                )}
             </div>
 
             <div className={styles.teamItems}>
@@ -86,20 +75,20 @@ export default function TeamList({
                             onClick={() => onSelectTeam(team)}
                             aria-pressed={selectedTeamId === team.id}
                         >
-                            <span className={styles.teamAvatar}>
-                                {getTeamInitials(team.name)}
-                            </span>
 
                             <span className={styles.teamInfo}>
-                                <span className={styles.teamName}>
+                                <span className={styles.teamName} title={team.name}>
                                     {team.name}
                                 </span>
 
                                 <span className={styles.memberCount}>
-                                    {team.memberCount} members
+                                    {team.memberCount} {team.memberCount === 1 ? "member" : "members"}
                                 </span>
                             </span>
 
+                            <span className={styles.capacity}>
+                                {team.capacityPoints ?? 0} pts
+                            </span>
                             <span
                                 className={styles.selectArrow}
                                 aria-hidden="true"

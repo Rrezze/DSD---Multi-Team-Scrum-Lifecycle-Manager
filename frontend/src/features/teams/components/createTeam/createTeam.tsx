@@ -13,6 +13,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 
 import Modal from "../../../../components/modal/Modal";
+import { ChevronDownIcon, SearchIcon } from "../../../../components/icons/Icons";
 import type { User } from "../../../../types/userTypes";
 import type { Team } from "../../teamsTypes";
 
@@ -210,17 +211,7 @@ export default function CreateTeam({
 
                         <div className={styles.developerSelect}>
                             <div className={styles.searchWrapper}>
-                                <svg
-                                    className={styles.searchIcon}
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                    aria-hidden="true"
-                                >
-                                    <circle cx="11" cy="11" r="7" />
-                                    <path d="m20 20-4-4" />
-                                </svg>
+                                <SearchIcon className={styles.searchIcon} />
 
                                 <input
                                     id="developer-search"
@@ -246,17 +237,7 @@ export default function CreateTeam({
                                     aria-expanded={dropdownOpen}
                                     disabled={isSubmitting}
                                 >
-                                    <svg
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="2"
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        aria-hidden="true"
-                                    >
-                                        <path d="m6 9 6 6 6-6" />
-                                    </svg>
+                                    <ChevronDownIcon />
                                 </button>
                             </div>
 

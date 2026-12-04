@@ -7,7 +7,11 @@
 .teamsPage {
     display: flex;
     flex-direction: column;
-    height: 100%;
+    height: calc(100% + 64px);
+    margin: -32px -36px;
+    padding: 32px 36px;
+    overflow-y: auto;
+    box-sizing: border-box;
 }
 
 .pageHeader {
@@ -160,25 +164,54 @@
 
 .teamsLayout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr);
+    grid-template-columns: minmax(240px, 1fr) minmax(0, 3fr) minmax(220px, 2fr);
     gap: 24px;
     align-items: stretch;
+    flex: 1;
     min-height: 500px;
-    height: 600px;
+    flex-shrink: 0;
 }
 
-@media (max-width: 1050px) {
+/* Developer view: the team details and My Team columns get the same width. */
+.developerLayout {
+    grid-template-columns: minmax(240px, 1fr) minmax(0, 2.5fr) minmax(0, 2.5fr);
+}
+
+/* Product Owner: no "Not in a Team" column, team details take the space. */
+.productOwnerLayout {
+    grid-template-columns: minmax(240px, 1fr) minmax(0, 5fr);
+}
+
+@media (max-width: 1200px) {
     .teamsLayout {
-        grid-template-columns: minmax(180px, 0.8fr) minmax(260px, 1.2fr);
+        grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr);
+        grid-template-rows: 480px auto;
+        height: auto;
+        flex: none;
     }
 
     .teamsLayout> :last-child {
         grid-column: 1 / -1;
         min-height: 300px;
     }
+
+    /* Product Owner: keep the two columns side by side. */
+    .productOwnerLayout {
+        grid-template-rows: 480px;
+    }
+
+    .productOwnerLayout> :last-child {
+        grid-column: auto;
+    }
 }
 
 @media (max-width: 900px) {
+    .teamsPage {
+        height: calc(100% + 48px);
+        margin: -24px -18px;
+        padding: 24px 18px;
+    }
+
     .pageHeader {
         align-items: flex-start;
         flex-direction: column;
@@ -190,6 +223,8 @@
 
     .teamsLayout {
         grid-template-columns: 1fr;
+        grid-template-rows: none;
+        grid-auto-rows: 420px;
     }
 
     .teamsLayout> :last-child {
