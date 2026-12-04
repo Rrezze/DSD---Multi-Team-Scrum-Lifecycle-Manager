@@ -6,7 +6,6 @@ import { getSprints } from "../sprintPlanning/sprintPlanningApi";
 import { getUsers } from "../users/usersApi";
 import type { ApiUser } from "../users/usersTypes";
 import BoardColumn, { boardColumns } from "./components/boardColumn/boardColumn";
-import BoardSummary from "./components/boardSummary/boardSummary";
 import TicketDetails from "./components/ticketDetails/ticketDetails";
 import EditTicket from "./components/editTicket/editTicket";
 import {
@@ -23,6 +22,7 @@ import type { BoardSprint, BoardTeam, BoardTicket, BoardTicketStatus } from "./t
 import type { ApiTeam } from "../teams/teamsTypes";
 import { useAuth } from "../authentication/authContext";
 import styles from "./teamBoards.module.css";
+import CapacityBar from "./components/capacityBar/capacityBar";
 
 export default function TeamBoards() {
     const { user, permissions } = useAuth();
@@ -42,6 +42,7 @@ export default function TeamBoards() {
     const [draggedTicketId, setDraggedTicketId] = useState<number | null>(null);
     const [isBaseDataLoaded, setIsBaseDataLoaded] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
+    const [hasLoadedBoard, setHasLoadedBoard] = useState(false);
     const [loadError, setLoadError] = useState("");
     const [statusError, setStatusError] = useState("");
     const error = loadError || statusError;
@@ -50,6 +51,10 @@ export default function TeamBoards() {
     );
     const [teamLookupSprintId, setTeamLookupSprintId] = useState<number | null>(null);
     const isDeveloper = user?.role === "DEVELOPER";
+    const plannedPoints = useMemo(
+        () => tickets.reduce((sum, ticket) => sum + (ticket.estimatePoints ?? 0), 0),
+        [tickets]
+    );
 
     useEffect(() => {
         let cancelled = false;
@@ -67,7 +72,29 @@ export default function TeamBoards() {
                 setSprints(apiSprints.map((sprint) => mapApiSprintToBoardSprint(sprint)));
                 setUsers(loadedUsers);
                 setSelectedTeamId(loadedTeams.find((team) => team.is_active)?.id ?? null);
-                setSelectedSprintId(apiSprints[0]?.id ?? null);
+                const initialSprint =
+                    apiSprints.find((sprint) => sprint.status === "Active") ??
+                        apiSprints
+                            .filter(
+                                (sprint) =>
+                                    sprint.status === "Planning" &&
+                                    new Date(sprint.start_date) >= new Date()
+                            )
+                            .sort(
+                                (a, b) =>
+                                    new Date(a.start_date).getTime() -
+                                    new Date(b.start_date).getTime()
+                            )[0] ??
+                        apiSprints
+                            .filter((sprint) => sprint.status === "Finished")
+                            .sort(
+                                (a, b) =>
+                                    new Date(b.end_date).getTime() -
+                                    new Date(a.end_date).getTime()
+                            )[0] ??
+                        apiSprints[0];
+
+                setSelectedSprintId(initialSprint.id ?? null);
                 setIsBaseDataLoaded(true);
                 if (apiSprints.length === 0) setIsLoading(false);
             } catch (loadError) {
@@ -97,7 +124,6 @@ export default function TeamBoards() {
             setIsLoading(true);
             setLoadError("");
             setStatusError("");
-            setUserSprintTeam(null);
             setTeamLookupSprintId(null);
 
             try {
@@ -124,7 +150,6 @@ export default function TeamBoards() {
                         : "Failed to load your team."
                 );
 
-                setTeamLookupSprintId(sprintId);
                 setIsLoading(false);
             }
         }
@@ -139,7 +164,7 @@ export default function TeamBoards() {
     const selectedTeam: BoardTeam | null = useMemo(() => {
         let team: ApiTeamShort | ApiTeam | null = null;
         if (isDeveloper) {
-            if (teamLookupSprintId === selectedSprintId) team = userSprintTeam;
+            team = userSprintTeam;
         } else {
             team = apiTeams.find((item) => item.id === selectedTeamId) ?? null;
         }
@@ -155,9 +180,7 @@ export default function TeamBoards() {
         apiTeams,
         capacities,
         isDeveloper,
-        selectedSprintId,
         selectedTeamId,
-        teamLookupSprintId,
         userSprintTeam,
     ]);
 
@@ -174,6 +197,7 @@ export default function TeamBoards() {
             setCapacities([]);
             setTickets([]);
             setIsLoading(false);
+            setHasLoadedBoard(true);
             return;
         }
         const teamId = selectedTeam.id;
@@ -185,9 +209,6 @@ export default function TeamBoards() {
             setIsLoading(true);
             setLoadError("");
             setStatusError("");
-            setMemberships([]);
-            setCapacities([]);
-            setTickets([]);
 
             try {
                 const [loadedMemberships, loadedCapacities, apiTickets] =
@@ -209,6 +230,7 @@ export default function TeamBoards() {
                         )
                     )
                 );
+                setHasLoadedBoard(true);
             } catch (loadError) {
                 if (cancelled) return;
                 setLoadError(
@@ -336,61 +358,139 @@ export default function TeamBoards() {
         setRefreshKey((current) => current + 1);
     };
 
+    const donePointsByNow = tickets.reduce(
+        (sum, ticket) =>
+            sum + (ticket.status === "DONE"
+                ? (ticket.estimatePoints ?? 0)
+                : 0),
+        0
+    );
+
     return (
         <main className={styles.page}>
             <header className={styles.pageHeader}>
-                <div className="page-title">
+                <div className={styles.teamHeader}>
                     <h1>Team Board</h1>
-                </div>
-                <div className={styles.selectors}>
-                    {isDeveloper ? (
-                        selectedTeam && (
-                            <div className={styles.selectorDisplay}>
-                                {selectedTeam.name}
+                    <div className={styles.selectors} >
+                        {isDeveloper ? (
+                            <div className={`${styles.selectorDisplay} ${styles.teamSelector}`}>
+                                {selectedTeam ? 
+                                    (selectedTeam.name) : 
+                                    (<span className={styles.noTeam}>Not assigned</span>)
+                                }
                             </div>
-                        )
-                    ) : apiTeams.length > 0 && (
-                        <select
-                            value={selectedTeamId ?? ""}
-                            onChange={(event) =>
-                                handleTeamChange(Number(event.target.value))
-                            }
-                            aria-label="Team"
-                            disabled={isLoading}
-                        >
-                            {apiTeams.map((team) => (
-                                <option key={team.id} value={team.id}>
-                                    {team.name}
-                                </option>
-                            ))}
-                        </select>
-                    )}
-                    {sprints.length > 0 && (
-                        <select
-                            value={selectedSprintId ?? ""}
-                            onChange={(event) =>
-                                handleSprintChange(Number(event.target.value))
-                            }
-                            aria-label="Sprint"
-                            disabled={isLoading}
-                        >
-                            {sprints.map((sprint) => (
-                                <option key={sprint.id} value={sprint.id}>
-                                    {sprint.name}
-                                </option>
-                            ))}
-                        </select>
-                    )}
+                        ) : apiTeams.length > 0 && (
+                            <select
+                                value={selectedTeamId ?? ""}
+                                onChange={(event) =>
+                                    handleTeamChange(Number(event.target.value))
+                                }
+                                aria-label="Team"
+                                disabled={isLoading && !hasLoadedBoard}
+                                className={styles.teamSelector}
+                            >
+                                {apiTeams.map((team) => (
+                                    <option key={team.id} value={team.id}>
+                                        {team.name}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
+                    </div>
+                </div>
+                <div className={styles.sprintHeader}>
+                    <div className={styles.sprintHeaderLeft}>
+                        <div className={styles.selectors}>
+                            {sprints.length > 0 ? (
+                                <select
+                                    value={selectedSprintId ?? ""}
+                                    onChange={(event) =>
+                                        handleSprintChange(Number(event.target.value))
+                                    }
+                                    aria-label="Sprint"
+                                    disabled={isLoading && !hasLoadedBoard}
+                                >
+                                    {sprints.map((sprint) => (
+                                        <option key={sprint.id} value={sprint.id}>
+                                            {sprint.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            ) : <select aria-label="Sprint" disabled={true}>
+                                </select>}
+                        </div>
+                        <div className={styles.sprintInfo}>
+                            <span className={styles.sprintDates}>
+                                {selectedSprint
+                                    ? `${selectedSprint.startDate} – ${selectedSprint.endDate}`
+                                    : "No dates available"}
+                            </span>
+                            {/* <span className={styles.sprintDates}>
+                                {selectedSprint ? (
+                                    <>
+                                        <span>{selectedSprint.startDate}</span>
+                                        <span>–</span>
+                                        <span>{selectedSprint.endDate}</span>
+                                    </>
+                                ) : (
+                                    "No dates available"
+                                )}
+                            </span> */}
+                            {selectedSprint && (
+                                <span className={`${styles.sprintStatus} ${
+                                    selectedSprint.state === "ACTIVE"
+                                        ? styles.active
+                                        : selectedSprint.state === "COMPLETED"
+                                            ? styles.completed
+                                            : styles.planning
+                                }`}>
+                                    {selectedSprint.state === "ACTIVE"
+                                        ? "Active"
+                                        : selectedSprint.state === "COMPLETED"
+                                            ? "Completed"
+                                            : selectedSprint.state === "PLANNING"
+                                                ? "Planning"
+                                                : "Unknown"}
+                                </span>
+                            )}
+                        </div>
+                    </div>
+                    <div className={styles.capacity}>
+                        <div className={styles.capacityHeader}>
+                            <span className={styles.capacityTitle}>Planned/Available</span>
+                            <span className={styles.capacityValue}>
+                                {plannedPoints} / {selectedTeam?.availablePoints || 0}
+                            </span>
+                        </div>
+                        <CapacityBar
+                            first={plannedPoints}
+                            second={selectedTeam?.availablePoints || 0}
+                        />
+                    </div>
+                    <div className={styles.capacity}>
+                        <div className={styles.capacityHeader}>
+                            <span className={styles.capacityTitle}>Done</span>
+                            <span className={styles.capacityValue}>
+                                {donePointsByNow} / {selectedTeam?.availablePoints ?? 0}
+                            </span>
+                        </div>
+                        <CapacityBar
+                            first={donePointsByNow}
+                            second={selectedTeam?.availablePoints ?? 0}
+                        />
+                    </div>
                 </div>
             </header>
 
             {error && <p className={styles.error} role="alert">{error}</p>}
-            {isLoading && <p className={styles.message} role="status">Loading team board...</p>}
-            {!isLoading && !loadError && isDeveloper && selectedSprint && teamLookupSprintId === selectedSprintId && !selectedTeam && (
+            {isLoading && !hasLoadedBoard && (
+                <p className={styles.message} role="status">Loading team board...</p>
+            )}
+            {/* {!isLoading && !loadError && isDeveloper && selectedSprint && teamLookupSprintId === selectedSprintId && !selectedTeam && (
                 <p className={styles.message} role="status">
                     You are not assigned to a team in this sprint.
                 </p>
-            )}
+            )} */}
             {!isLoading && !loadError && !isDeveloper && apiTeams.length === 0 && (
                 <p className={styles.message} role="status">No active teams are available.</p>
             )}
@@ -398,14 +498,9 @@ export default function TeamBoards() {
                 <p className={styles.message} role="status">No sprints are available.</p>
             )}
 
-            {!isLoading && !loadError && selectedTeam && selectedSprint && (
-                <>
-                    <BoardSummary
-                        team={selectedTeam}
-                        sprint={selectedSprint}
-                        tickets={tickets}
-                    />
-                    <div className={styles.board} aria-label={`${selectedTeam.name} sprint board`}>
+            {selectedSprint && (hasLoadedBoard || (!isLoading && !loadError)) && (
+                <div className={styles.boardContent} aria-busy={isLoading}>
+                    <div className={styles.board} aria-label={`${selectedTeam ? selectedTeam.name : 'No'} sprint board`}>
                         {boardColumns.map((column) => (
                             <BoardColumn
                                 key={column.status}
@@ -414,6 +509,7 @@ export default function TeamBoards() {
                                 tickets={tickets.filter(
                                     (ticket) => ticket.status === column.status
                                 )}
+                                currentUserId={user?.id ?? null}
                                 onTicketSelect={(ticket) =>
                                     setSelectedTicketId(ticket.id)
                                 }
@@ -423,7 +519,7 @@ export default function TeamBoards() {
                             />
                         ))}
                     </div>
-                </>
+                </div>
             )}
 
             <TicketDetails

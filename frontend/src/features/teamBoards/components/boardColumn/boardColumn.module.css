@@ -1,9 +1,9 @@
 .column {
     display: flex;
     min-width: 0;
-    min-height: 450px;
+    min-height: 0;
     flex-direction: column;
-    padding: 12px;
+    padding: 10px 0 10px 10px;
     border: 1px solid var(--color-border);
     border-radius: 12px;
     background: #f8fafc;
@@ -19,8 +19,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 12px;
-    padding: 0 0 10px;
+    margin-bottom: 4px;
+    padding: 0 10px 6px 0;
     border-bottom: 1px solid var(--color-border);
 }
 
@@ -48,11 +48,15 @@
 
 .ticketList {
     display: flex;
-    min-height: 130px;
+    min-height: 0;
     flex: 1;
     flex-direction: column;
     align-items: stretch;
     gap: 9px;
+    overflow-y: auto;
+    padding-right: 12px;
+    padding-top: 4px;
+    width: 200px;
 }
 
 .emptyState {
