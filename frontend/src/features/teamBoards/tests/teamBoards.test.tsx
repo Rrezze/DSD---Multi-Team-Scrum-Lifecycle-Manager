@@ -56,7 +56,7 @@ describe("Team Boards", () => {
         expect(screen.getByLabelText("Sprint")).toHaveValue("5");
         // expect(screen.getByText("0 / 21 pts")).toBeInTheDocument();
         // expect(screen.getByText("21 / 37 pts")).toBeInTheDocument();
-        expect(screen.getByText("16/11 – 29/11/2026")).toBeInTheDocument();
+        expect(screen.getByText("16/11/2026 – 29/11/2026")).toBeInTheDocument();
         expect(screen.getAllByRole("region")).toHaveLength(6);
         expect(screen.getByText("Fix token refresh error")).toBeInTheDocument();
         expect(screen.queryByText("Team members")).not.toBeInTheDocument();
