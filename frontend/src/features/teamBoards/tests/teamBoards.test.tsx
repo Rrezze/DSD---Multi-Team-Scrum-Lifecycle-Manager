@@ -74,12 +74,91 @@ describe("Team Boards", () => {
         expect(within(epic).getByText("EPIC")).toBeInTheDocument();
         expect(within(epic).getByText("Emma Rivera, Sofia Park")).toBeInTheDocument();
         expect(within(epic).getByText("Not estimated")).toBeInTheDocument();
+        const multipleAssignments = within(epic).getByLabelText("3 assignments");
+        expect(multipleAssignments).toHaveTextContent("3");
+        expect(multipleAssignments).toHaveAttribute(
+            "title",
+            "Person: Emma Rivera\nTeam: Platform\nPerson: Sofia Park"
+        );
 
         const unassigned = screen.getByRole("button", {
             name: "#251 Review deployment checklist, not estimated",
         });
+        expect(unassigned).toHaveAttribute("data-assignment-state", "unassigned");
         expect(within(unassigned).getByText("Unassigned")).toBeInTheDocument();
+        expect(within(unassigned).getByLabelText("Unassigned")).toHaveAttribute(
+            "data-assignment-state",
+            "unassigned"
+        );
+        expect(within(unassigned).getByLabelText("Unassigned")).toHaveTextContent("-");
         // expect(screen.getByText("21 / 37 pts")).toBeInTheDocument();
+    });
+
+    it("highlights tickets assigned to the logged-in user", async () => {
+        renderTeamBoards();
+
+        const ownTicket = await screen.findByRole("button", {
+            name: "#241 Implement SSO authentication flow, 8 points",
+        });
+        const otherTicket = screen.getByRole("button", {
+            name: "#233 Fix token refresh error, 3 points",
+        });
+        const unassignedTicket = screen.getByRole("button", {
+            name: "#251 Review deployment checklist, not estimated",
+        });
+
+        expect(ownTicket).toHaveAttribute("data-assignment-state", "current-user");
+        expect(otherTicket).toHaveAttribute("data-assignment-state", "assigned");
+        expect(unassignedTicket).toHaveAttribute("data-assignment-state", "unassigned");
+        expect(within(ownTicket).getByLabelText("Assigned to Maya Chen")).toHaveAttribute(
+            "data-assignment-state",
+            "current-user"
+        );
+        expect(within(otherTicket).getByLabelText("Assigned to Emma Rivera")).toHaveAttribute(
+            "data-assignment-state",
+            "assigned"
+        );
+    });
+
+    it("caps assignment tooltips at five people and team entries", async () => {
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                const url = new URL(request.url);
+                const teamId = Number(url.searchParams.get("team"));
+                const sprintId = Number(url.searchParams.get("sprint"));
+                return HttpResponse.json(
+                    ticketsFixture
+                        .filter((ticket) =>
+                            ticket.sprint === sprintId && ticket.teams.includes(teamId)
+                        )
+                        .map((ticket) =>
+                            ticket.id === 250
+                                ? {
+                                    ...ticket,
+                                    assignees: [101, 102, 103, 104],
+                                    teams: [10, 20],
+                                }
+                                : ticket
+                        )
+                );
+            })
+        );
+        renderTeamBoards();
+
+        const epic = await screen.findByRole("button", {
+            name: "#250 Consolidate platform services, not estimated",
+        });
+        const assignments = within(epic).getByLabelText("6 assignments");
+        const tooltipEntries = assignments.getAttribute("title")?.split("\n") ?? [];
+
+        expect(assignments).toHaveTextContent("6");
+        expect(tooltipEntries).toEqual([
+            "Person: Emma Rivera",
+            "Team: Platform",
+            "Person: Sofia Park",
+            "Team: QA",
+            "Person: Maya Chen",
+        ]);
     });
 
     it("truncates long ticket titles on board cards and keeps the full title available", async () => {
@@ -144,6 +223,48 @@ describe("Team Boards", () => {
         // expect(screen.getAllByText("13 / 13 pts")).toHaveLength(2);
         expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
         expect(screen.queryByText("Team members")).not.toBeInTheDocument();
+    });
+
+    it("keeps the current board mounted while fetching another sprint", async () => {
+        let signalRefreshStarted!: () => void;
+        let finishRefresh!: () => void;
+        const refreshStarted = new Promise<void>((resolve) => {
+            signalRefreshStarted = resolve;
+        });
+        const refreshGate = new Promise<void>((resolve) => {
+            finishRefresh = resolve;
+        });
+
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, async ({ request }) => {
+                const url = new URL(request.url);
+                const teamId = Number(url.searchParams.get("team"));
+                const sprintId = Number(url.searchParams.get("sprint"));
+                if (sprintId === 4) {
+                    signalRefreshStarted();
+                    await refreshGate;
+                }
+                return HttpResponse.json(
+                    ticketsFixture.filter((ticket) =>
+                        ticket.sprint === sprintId && ticket.teams.includes(teamId)
+                    )
+                );
+            })
+        );
+        renderTeamBoards();
+
+        expect(await screen.findByText("Fix token refresh error")).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText("Sprint"), {
+            target: { value: "4" },
+        });
+        await refreshStarted;
+
+        expect(screen.getByText("Fix token refresh error")).toBeInTheDocument();
+        expect(screen.queryByText("Loading team board...")).not.toBeInTheDocument();
+
+        finishRefresh();
+        expect(await screen.findByText("Add service health dashboard")).toBeInTheDocument();
+        expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
     });
 
     it("shows an empty placeholder in each column when the selected board has no tickets", async () => {

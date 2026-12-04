@@ -18,6 +18,7 @@ interface BoardColumnProps {
     status: BoardTicketStatus;
     label: string;
     tickets: BoardTicket[];
+    currentUserId: number | null;
     onTicketSelect: (ticket: BoardTicket) => void;
     onTicketDragStart: (ticketId: number) => void;
     onTicketDrop: (status: BoardTicketStatus) => void;
@@ -28,6 +29,7 @@ export default function BoardColumn({
     status,
     label,
     tickets,
+    currentUserId,
     onTicketSelect,
     onTicketDragStart,
     onTicketDrop,
@@ -59,6 +61,7 @@ export default function BoardColumn({
                     <BoardTicketCard
                         key={ticket.id}
                         ticket={ticket}
+                        currentUserId={currentUserId}
                         onSelect={onTicketSelect}
                         onDragStart={onTicketDragStart}
                         canMove={canMoveTickets}
