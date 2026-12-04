@@ -353,6 +353,7 @@ describe("Sprint Planning", () => {
 
         const backlog = await screen.findByRole("region", { name: "Product Backlog" });
         const sprintColumn = screen.getByRole("region", { name: "Sprint 5" });
+        await within(backlog).findByText("Set up CI pipeline");
         const secondTicket = within(backlog).getByText("Set up CI pipeline").closest("article");
         const firstTicket = within(backlog).getByText("Implement login").closest("article");
         if (!secondTicket || !firstTicket) throw new Error("Backlog ticket cards were not rendered.");
