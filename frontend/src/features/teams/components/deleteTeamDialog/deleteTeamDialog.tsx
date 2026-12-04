@@ -34,7 +34,7 @@ export default function DeleteTeamDialog({
             }}
             labelledBy={titleId}
         >
-                       <div className={styles.content}>
+            <div className={styles.content}>
                 <div className="form-title">
                     <h2 id={titleId}>Delete {team.name}?</h2>
                     <p className="form-description">

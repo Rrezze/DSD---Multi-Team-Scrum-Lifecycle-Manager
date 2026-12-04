@@ -1078,12 +1078,7 @@ describe("Teams", () => {
     /* ---------------------------------------------------------------------- */
     /* Delete Team                                                            */
     /* ---------------------------------------------------------------------- */
-
     it("deletes a team after confirmation", async () => {
-        const confirmSpy = vi
-            .spyOn(window, "confirm")
-            .mockReturnValue(true);
-
         await renderTeams();
 
         fireEvent.click(
@@ -1098,13 +1093,28 @@ describe("Teams", () => {
             })
         );
 
-        expect(confirmSpy).toHaveBeenCalled();
+        // The confirmation is a modal, not window.confirm.
+        const dialog = screen.getByRole("dialog");
+
+        expect(
+            within(dialog).getByRole("heading", {
+                name: `Delete ${teamOne.name}?`,
+            })
+        ).toBeInTheDocument();
+
+        fireEvent.click(
+            within(dialog).getByRole("button", {
+                name: "Delete team",
+            })
+        );
 
         expect(
             await screen.findByText(
                 `"${teamOne.name}" deleted successfully!`
             )
         ).toBeInTheDocument();
+
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
         expect(
             screen.queryByRole("button", {
@@ -1120,10 +1130,6 @@ describe("Teams", () => {
     });
 
     it("does not delete a team when deletion is cancelled", async () => {
-        const confirmSpy = vi
-            .spyOn(window, "confirm")
-            .mockReturnValue(false);
-
         await renderTeams();
 
         fireEvent.click(
@@ -1138,14 +1144,22 @@ describe("Teams", () => {
             })
         );
 
-        expect(confirmSpy).toHaveBeenCalled();
+        const dialog = screen.getByRole("dialog");
+
+        fireEvent.click(
+            within(dialog).getByRole("button", {
+                name: "Cancel",
+            })
+        );
+
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
         expect(
-    screen.getByRole("button", {
-        name: new RegExp(teamOne.name, "i"),
-        pressed: true,
-    })
-).toBeInTheDocument();
+            screen.getByRole("button", {
+                name: new RegExp(teamOne.name, "i"),
+                pressed: true,
+            })
+        ).toBeInTheDocument();
 
         expect(
             screen.queryByText(
@@ -1153,4 +1167,3 @@ describe("Teams", () => {
             )
         ).not.toBeInTheDocument();
     });
-});
