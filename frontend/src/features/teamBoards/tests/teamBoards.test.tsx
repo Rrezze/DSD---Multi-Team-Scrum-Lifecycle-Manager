@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
@@ -264,7 +264,9 @@ describe("Team Boards", () => {
         expect(screen.getByText("Fix token refresh error")).toBeInTheDocument();
         expect(screen.queryByText("Loading team board...")).not.toBeInTheDocument();
 
-        finishRefresh();
+        await act(async () => {
+            finishRefresh();
+        });
         expect(await screen.findByText("Add service health dashboard")).toBeInTheDocument();
         expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
     });
