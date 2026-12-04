@@ -1,7 +1,7 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
 import { AuthProvider } from "../../authentication/authContext";
@@ -217,25 +217,28 @@ describe("Team Boards", () => {
     it("shows the selected sprint's tickets and progress", async () => {
         renderTeamBoards();
 
+        expect(await screen.findByText("Fix token refresh error")).toBeInTheDocument();
+        expect(screen.queryByText("Add service health dashboard")).not.toBeInTheDocument();
+
         fireEvent.change(await screen.findByLabelText("Sprint"), {
             target: { value: "4" },
         });
 
-        expect(await screen.findByText("Add service health dashboard")).toBeInTheDocument();
+        await screen.findByRole("button", {
+            name: "#201 Add service health dashboard, 8 points",
+        });
+        expect(
+            within(screen.getByRole("region", { name: "Done" })).getByRole("button", {
+                name: "#201 Add service health dashboard, 8 points",
+            })
+        ).toBeInTheDocument();
         // expect(screen.getAllByText("13 / 13 pts")).toHaveLength(2);
         expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
         expect(screen.queryByText("Team members")).not.toBeInTheDocument();
     });
 
     it("keeps the current board mounted while fetching another sprint", async () => {
-        let signalRefreshStarted!: () => void;
-        let finishRefresh!: () => void;
-        const refreshStarted = new Promise<void>((resolve) => {
-            signalRefreshStarted = resolve;
-        });
-        const refreshGate = new Promise<void>((resolve) => {
-            finishRefresh = resolve;
-        });
+        let refreshStarted = false;
 
         server.use(
             http.get(API_ENDPOINTS.TICKETS, async ({ request }) => {
@@ -243,8 +246,8 @@ describe("Team Boards", () => {
                 const teamId = Number(url.searchParams.get("team"));
                 const sprintId = Number(url.searchParams.get("sprint"));
                 if (sprintId === 4) {
-                    signalRefreshStarted();
-                    await refreshGate;
+                    refreshStarted = true;
+                    await delay(200);
                 }
                 return HttpResponse.json(
                     ticketsFixture.filter((ticket) =>
@@ -259,15 +262,19 @@ describe("Team Boards", () => {
         fireEvent.change(screen.getByLabelText("Sprint"), {
             target: { value: "4" },
         });
-        await refreshStarted;
+        await waitFor(() => expect(refreshStarted).toBe(true));
 
         expect(screen.getByText("Fix token refresh error")).toBeInTheDocument();
         expect(screen.queryByText("Loading team board...")).not.toBeInTheDocument();
 
-        await act(async () => {
-            finishRefresh();
+        await screen.findByRole("button", {
+            name: "#201 Add service health dashboard, 8 points",
         });
-        expect(await screen.findByText("Add service health dashboard")).toBeInTheDocument();
+        expect(
+            within(screen.getByRole("region", { name: "Done" })).getByRole("button", {
+                name: "#201 Add service health dashboard, 8 points",
+            })
+        ).toBeInTheDocument();
         expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
     });
 
