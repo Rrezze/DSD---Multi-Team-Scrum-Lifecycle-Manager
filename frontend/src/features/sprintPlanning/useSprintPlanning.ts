@@ -1,0 +1,530 @@
+import { useCallback, useEffect, useState } from "react";
+
+import { useAuth } from "../authentication/authContext";
+import { updateTicket } from "../productBacklog/productBacklogApi";
+import type { BacklogTicket } from "../productBacklog/productBacklogTypes";
+import {
+    createSprint,
+    deleteSprint,
+    getSprintPlanningData,
+    getSprints,
+    updateSprint,
+} from "./sprintPlanningApi";
+import type { PlannedTicket, PlanningTeam, SprintDraft, SprintPayload } from "./sprintPlanningTypes";
+import {
+    getTodayDateInputValue,
+    toSprintDraft,
+} from "./sprintPlanningUtils";
+
+const sampleTeams: PlanningTeam[] = [
+    { id: -1, name: "Platform", description: "", is_active: true, capacity_points: 37 },
+    { id: -2, name: "Integration", description: "", is_active: true, capacity_points: 30 },
+    { id: -3, name: "Data & Analytics", description: "", is_active: true, capacity_points: 32 },
+    { id: -4, name: "QA", description: "", is_active: true, capacity_points: 24 },
+    { id: -5, name: "Mobile", description: "", is_active: true, capacity_points: 36 },
+];
+
+const SELECTED_SPRINT_STORAGE_KEY = "scrumflow.sprintPlanning.selectedSprintId";
+const SELECTED_TEAM_STORAGE_KEY = "scrumflow.sprintPlanning.selectedTeamId";
+
+function getStoredSelection(key: string): number | null {
+    const storedValue = sessionStorage.getItem(key);
+    if (!storedValue) return null;
+    const selectedId = Number(storedValue);
+    return Number.isSafeInteger(selectedId) ? selectedId : null;
+}
+
+export default function useSprintPlanning() {
+    const { permissions, user } = useAuth();
+    const canEditTickets = user?.role === "PRODUCT_OWNER";
+    const canCreateSprint = permissions.canCreateSprints;
+    const canPlanSprint = permissions.canPlanSprints;
+
+    const [tickets, setTickets] = useState<BacklogTicket[]>([]);
+    const [teams, setTeams] = useState<PlanningTeam[]>([]);
+    const [sprints, setSprints] = useState<SprintDraft[]>([]);
+    const [selectedSprintId, setSelectedSprintId] = useState<number | null>(
+        () => getStoredSelection(SELECTED_SPRINT_STORAGE_KEY)
+    );
+    const [plannedBySprint, setPlannedBySprint] = useState<Record<number, PlannedTicket[]>>({});
+    const [selectedTeamId, setSelectedTeamId] = useState<number | null>(
+        () => getStoredSelection(SELECTED_TEAM_STORAGE_KEY)
+    );
+    const [search, setSearch] = useState("");
+    const [isLoading, setIsLoading] = useState(true);
+    const [isSprintsLoading, setIsSprintsLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [notification, setNotification] = useState<{
+        type: "success";
+        message: string;
+    } | {
+        type: "error";
+        message: string;
+    } | null>(null);
+    const [isFormOpen, setIsFormOpen] = useState(false);
+    const [editingSprint, setEditingSprint] = useState<SprintDraft | null>(null);
+    const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState("");
+    const [viewMode, setViewMode] = useState<"overview" | "planning">("planning");
+    const [planningLockedBySprint, setPlanningLockedBySprint] = useState<Record<number, boolean>>({});
+    const [viewedTicket, setViewedTicket] = useState<BacklogTicket | null>(null);
+    const [ticketToEdit, setTicketToEdit] = useState<BacklogTicket | null>(null);
+    const [teamModalTicketId, setTeamModalTicketId] = useState<number | null>(null);
+    const [teamModalSelection, setTeamModalSelection] = useState<number[]>([]);
+    const [teamModalSearch, setTeamModalSearch] = useState("");
+    const [overviewFilterOpen, setOverviewFilterOpen] = useState(false);
+    const [backlogFilterOpen, setBacklogFilterOpen] = useState(false);
+    const [overviewTypeFilter, setOverviewTypeFilter] = useState("");
+    const [overviewStatusFilter, setOverviewStatusFilter] = useState("");
+    const [backlogStatusFilter, setBacklogStatusFilter] = useState("");
+
+    const loadPlanningData = useCallback(async (sprintId: number) => {
+        setIsLoading(true);
+        setError("");
+        try {
+            const data = await getSprintPlanningData(sprintId);
+            setTickets(data.tickets);
+            setTeams(data.teams);
+            setPlannedBySprint((current) => ({
+                ...current,
+                [sprintId]: data.plannedTickets.map((ticket) => ({
+                    ticket,
+                    teamIds: ticket.teams,
+                })),
+            }));
+            const selectableTeams = data.teams.length === 0
+                ? sampleTeams
+                : data.teams.filter((team) => team.is_active);
+            setSelectedTeamId((current) =>
+                selectableTeams.some((team) => team.id === current)
+                    ? current
+                    : selectableTeams[0]?.id ?? null
+            );
+        } catch (loadError) {
+            setError(
+                loadError instanceof Error
+                    ? loadError.message
+                    : "Failed to load sprint planning data."
+            );
+        } finally {
+            setIsLoading(false);
+        }
+    }, []);
+
+    const loadSprints = useCallback(async () => {
+        setIsSprintsLoading(true);
+        setError("");
+        try {
+            const apiSprints = await getSprints();
+            const loadedSprints = apiSprints.map(toSprintDraft);
+            setSprints(loadedSprints);
+            setSelectedSprintId((current) =>
+                loadedSprints.some((item) => item.id === current)
+                    ? current
+                    : loadedSprints[0]?.id ?? null
+            );
+            setIsLoading(false);
+        } catch (loadError) {
+            setError(
+                loadError instanceof Error
+                    ? loadError.message
+                    : "Failed to load sprints."
+            );
+            setIsLoading(false);
+        } finally {
+            setIsSprintsLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        void loadSprints();
+    }, [loadSprints]);
+
+    useEffect(() => {
+        if (viewMode !== "overview" || sprints.length === 0) return;
+        void Promise.all(sprints.map((item) => getSprintPlanningData(item.id)))
+            .then((results) => {
+                results.forEach((data, index) => {
+                    const sprintId = sprints[index].id;
+                    setPlannedBySprint((current) => ({
+                        ...current,
+                        [sprintId]: data.plannedTickets.map((ticket) => ({
+                            ticket,
+                            teamIds: ticket.teams,
+                        })),
+                    }));
+                });
+                setTeams(results.find((data) => data.teams.length > 0)?.teams ?? results[0]?.teams ?? []);
+                setTickets(results[0]?.tickets ?? []);
+            })
+            .catch((loadError) => {
+                setError(loadError instanceof Error ? loadError.message : "Failed to load sprint overview.");
+            });
+    }, [sprints, viewMode]);
+
+    useEffect(() => {
+        if (selectedSprintId === null) {
+            sessionStorage.removeItem(SELECTED_SPRINT_STORAGE_KEY);
+            return;
+        }
+        sessionStorage.setItem(SELECTED_SPRINT_STORAGE_KEY, String(selectedSprintId));
+    }, [selectedSprintId]);
+
+    useEffect(() => {
+        if (selectedTeamId === null) {
+            sessionStorage.removeItem(SELECTED_TEAM_STORAGE_KEY);
+            return;
+        }
+        sessionStorage.setItem(SELECTED_TEAM_STORAGE_KEY, String(selectedTeamId));
+    }, [selectedTeamId]);
+
+    useEffect(() => {
+        if (
+            isSprintsLoading
+            || selectedSprintId === null
+            || !sprints.some((item) => item.id === selectedSprintId)
+        ) {
+            return;
+        }
+        void loadPlanningData(selectedSprintId);
+    }, [isSprintsLoading, loadPlanningData, selectedSprintId, sprints]);
+
+    const sprint = sprints.find((item) => item.id === selectedSprintId) ?? null;
+    const plannedTickets = (selectedSprintId === null ? [] : plannedBySprint[selectedSprintId] ?? [])
+        .slice()
+        .sort((a, b) => a.ticket.priority - b.ticket.priority || a.ticket.id - b.ticket.id);
+    const usingSampleTeams = teams.length === 0 && !isLoading;
+    const availableTeams = usingSampleTeams ? sampleTeams : teams;
+    const activeTeams = availableTeams.filter((team) => team.is_active);
+    const plannedTicketIds = new Set(plannedTickets.map(({ ticket }) => ticket.id));
+    const overviewBacklogTickets = tickets
+        .filter((ticket) => !plannedTicketIds.has(ticket.id))
+        .sort((a, b) => a.priority - b.priority || a.id - b.id);
+    const editingTickets = Array.from(new Map(
+        [
+            ...tickets,
+            ...Object.values(plannedBySprint).flat().map(({ ticket }) => ticket),
+        ].map((ticket) => [ticket.id, ticket])
+    ).values());
+    const canDeleteSprint = canPlanSprint
+        && sprint !== null
+        && sprint.startDate > getTodayDateInputValue();
+    const planningLocked = sprint !== null
+        ? planningLockedBySprint[sprint.id] === true
+        : false;
+
+    const updateTicketState = (updatedTicket: BacklogTicket) => {
+        setTickets((current) => current.map((ticket) =>
+            ticket.id === updatedTicket.id ? updatedTicket : ticket
+        ));
+        setPlannedBySprint((current) => Object.fromEntries(
+            Object.entries(current).map(([sprintId, planned]) => [
+                Number(sprintId),
+                planned.map((item) => item.ticket.id === updatedTicket.id
+                    ? { ticket: updatedTicket, teamIds: updatedTicket.teams }
+                    : item
+                ),
+            ])
+        ) as Record<number, PlannedTicket[]>);
+    };
+
+    const updateTeamAssignments = async (ticketId: number, teamIds: number[]) => {
+        try {
+            const updatedTicket = await updateTicket(ticketId, { teams: teamIds });
+            updateTicketState(updatedTicket);
+            setNotification({ type: "success", message: "Team assignments updated." });
+            return true;
+        } catch (updateError) {
+            setNotification({
+                type: "error",
+                message: updateError instanceof Error
+                    ? updateError.message
+                    : "Unable to update team assignments.",
+            });
+            return false;
+        }
+    };
+
+    const removeTeamAssignment = (ticketId: number, teamId: number, currentTeamIds: number[]) => {
+        const remainingTeamIds = currentTeamIds.filter((id) => id !== teamId);
+        if (remainingTeamIds.length === 0) {
+            setNotification({
+                type: "error",
+                message: "A sprint ticket must have at least one assigned team.",
+            });
+            return;
+        }
+        void updateTeamAssignments(ticketId, remainingTeamIds);
+    };
+
+    const saveTeamAssignments = async () => {
+        if (teamModalTicketId === null) return;
+        const succeeded = await updateTeamAssignments(teamModalTicketId, teamModalSelection);
+        if (succeeded) setTeamModalTicketId(null);
+    };
+
+    const moveTicket = async (
+        ticketId: number,
+        destinationSprintId: number | null,
+        teamIds?: number[],
+        sourceSprintId?: number | null
+    ) => {
+        if (!canPlanSprint) return;
+        const sourceId = sourceSprintId === undefined
+            ? Object.entries(plannedBySprint).find(([, planned]) =>
+                planned.some((item) => item.ticket.id === ticketId)
+            )?.[0]
+            : sourceSprintId === null ? undefined : String(sourceSprintId);
+        const sourceSprint = sourceId === undefined ? null : Number(sourceId);
+        if (
+            (sourceSprint !== null && planningLockedBySprint[sourceSprint])
+            || (destinationSprintId !== null && planningLockedBySprint[destinationSprintId])
+        ) {
+            setNotification({ type: "error", message: "Open planning before moving tickets to or from this sprint." });
+            return;
+        }
+        if (destinationSprintId !== null && sourceSprint === destinationSprintId) return;
+
+        const ticket = tickets.find((item) => item.id === ticketId)
+            ?? Object.values(plannedBySprint)
+                .flat()
+                .find((item) => item.ticket.id === ticketId)?.ticket;
+        if (!ticket) return;
+        const selectedTeam = teams.find((team) => team.id === selectedTeamId);
+        const destinationTeams = destinationSprintId === null
+            ? undefined
+            : teamIds ?? (ticket.teams.length
+                ? ticket.teams
+                : selectedTeam
+                    ? [selectedTeam.id]
+                    : []);
+        if (destinationSprintId !== null && (!destinationTeams || destinationTeams.length === 0)) {
+            setNotification({
+                type: "error",
+                message: "Select at least one team before adding a ticket to the sprint.",
+            });
+            return;
+        }
+
+        setIsLoading(true);
+        setNotification(null);
+        try {
+            const payload = destinationTeams === undefined
+                ? { sprint: destinationSprintId }
+                : { sprint: destinationSprintId, teams: destinationTeams };
+            const updatedTicket = await updateTicket(ticketId, payload);
+            setPlannedBySprint((current) => {
+                const next = Object.fromEntries(
+                    Object.entries(current).map(([id, planned]) => [
+                        id,
+                        planned.filter((item) => item.ticket.id !== ticketId),
+                    ])
+                ) as Record<number, PlannedTicket[]>;
+                if (destinationSprintId !== null) {
+                    next[destinationSprintId] = [
+                        ...(next[destinationSprintId] ?? []),
+                        { ticket: updatedTicket, teamIds: updatedTicket.teams },
+                    ].sort((a, b) => a.ticket.priority - b.ticket.priority || a.ticket.id - b.ticket.id);
+                }
+                return next;
+            });
+            if (destinationSprintId === null) {
+                setTickets((current) => [
+                    ...current.filter((item) => item.id !== ticketId),
+                    updatedTicket,
+                ].sort((a, b) => a.priority - b.priority || a.id - b.id));
+                setNotification({ type: "success", message: "Ticket returned to backlog." });
+            } else {
+                setTickets((current) => current.filter((item) => item.id !== ticketId));
+                setNotification({
+                    type: "success",
+                    message: sourceSprint === null ? "Ticket added to sprint." : "Ticket moved to another sprint.",
+                });
+            }
+        } catch (moveError) {
+            setNotification({
+                type: "error",
+                message: moveError instanceof Error
+                    ? moveError.message
+                    : "Unable to update the ticket sprint.",
+            });
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const openCreateForm = () => {
+        if (!canCreateSprint || !canPlanSprint) return;
+        setNotification(null);
+        setEditingSprint(null);
+        setIsFormOpen(true);
+    };
+
+    const openEditForm = () => {
+        if (!canPlanSprint) return;
+        setNotification(null);
+        setEditingSprint(sprint);
+        setIsFormOpen(true);
+    };
+
+    const openDeleteDialog = () => {
+        setDeleteError("");
+        setNotification(null);
+        setIsDeleteOpen(true);
+    };
+
+    const handleSubmitSprint = async (payload: SprintPayload) => {
+        if (!canPlanSprint) throw new Error("You do not have permission to plan sprints.");
+        try {
+            if (editingSprint) {
+                const updated = await updateSprint(editingSprint.id, payload);
+                const updatedSprint = toSprintDraft(updated);
+                setSprints((current) =>
+                    current
+                        .map((item) => item.id === updatedSprint.id ? updatedSprint : item)
+                        .sort((a, b) => a.startDate.localeCompare(b.startDate))
+                );
+                setSelectedSprintId(updatedSprint.id);
+                setNotification({ type: "success", message: "Sprint updated successfully." });
+                return;
+            }
+
+            const created = await createSprint(payload);
+            const createdSprint = toSprintDraft(created);
+            setSprints((current) =>
+                [...current, createdSprint].sort((a, b) => a.startDate.localeCompare(b.startDate))
+            );
+            setPlannedBySprint((current) => ({ ...current, [createdSprint.id]: [] }));
+            setSelectedSprintId(createdSprint.id);
+            setNotification({ type: "success", message: "Sprint created successfully." });
+        } catch (submitError) {
+            setNotification({
+                type: "error",
+                message: submitError instanceof Error
+                    ? submitError.message
+                    : "Unable to save the sprint.",
+            });
+            throw submitError;
+        }
+    };
+
+    const handleDeleteSprint = async () => {
+        if (!canPlanSprint || isDeleting || selectedSprintId === null) return;
+        setIsDeleting(true);
+        setDeleteError("");
+        setNotification(null);
+        try {
+            const plannedTicketsToReturn = plannedBySprint[selectedSprintId] ?? [];
+            await deleteSprint(selectedSprintId);
+            setTickets((current) => [
+                ...current,
+                ...plannedTicketsToReturn.map(({ ticket }) => ({ ...ticket, sprint: null })),
+            ].sort((a, b) => a.priority - b.priority));
+            const remaining = sprints.filter((item) => item.id !== selectedSprintId);
+            setSprints(remaining);
+            setPlannedBySprint((current) => {
+                const next = { ...current };
+                delete next[selectedSprintId];
+                return next;
+            });
+            setSelectedSprintId(remaining[0]?.id ?? null);
+            setIsDeleteOpen(false);
+            setNotification({ type: "success", message: "Sprint deleted successfully." });
+        } catch (deleteFailure) {
+            const message = deleteFailure instanceof Error
+                ? deleteFailure.message
+                : "Failed to delete the sprint.";
+            setDeleteError(message);
+            setNotification({ type: "error", message });
+        } finally {
+            setIsDeleting(false);
+        }
+    };
+
+    const togglePlanningLock = (sprintId: number) => {
+        setPlanningLockedBySprint((current) => ({
+            ...current,
+            [sprintId]: !current[sprintId],
+        }));
+    };
+
+    const retryLoad = () => {
+        if (selectedSprintId === null) {
+            void loadSprints();
+        } else {
+            void loadPlanningData(selectedSprintId);
+        }
+    };
+
+    return {
+        permissions: { canCreateSprint, canPlanSprint, canEditTickets },
+        data: {
+            teams,
+            activeTeams,
+            availableTeams,
+            sprints,
+            sprint,
+            setSelectedSprintId,
+            plannedBySprint,
+            plannedTickets,
+            overviewBacklogTickets,
+            editingTickets,
+            selectedTeamId,
+            isSprintsLoading,
+            error,
+            notification,
+            setNotification,
+            planningLocked,
+            planningLockedBySprint,
+            canDeleteSprint,
+            isDeleting,
+            deleteError,
+        },
+        view: {
+            viewMode,
+            setViewMode,
+            search,
+            setSearch,
+            overviewTypeFilter,
+            setOverviewTypeFilter,
+            overviewStatusFilter,
+            setOverviewStatusFilter,
+            backlogStatusFilter,
+            setBacklogStatusFilter,
+            overviewFilterOpen,
+            setOverviewFilterOpen,
+            backlogFilterOpen,
+            setBacklogFilterOpen,
+            teamModalTicketId,
+            setTeamModalTicketId,
+            teamModalSelection,
+            setTeamModalSelection,
+            teamModalSearch,
+            setTeamModalSearch,
+            viewedTicket,
+            setViewedTicket,
+            ticketToEdit,
+            setTicketToEdit,
+            isFormOpen,
+            setIsFormOpen,
+            editingSprint,
+            setEditingSprint,
+            isDeleteOpen,
+            setIsDeleteOpen,
+        },
+        actions: {
+            openCreateForm,
+            openEditForm,
+            openDeleteDialog,
+            handleSubmitSprint,
+            handleDeleteSprint,
+            moveTicket,
+            updateTicketState,
+            removeTeamAssignment,
+            saveTeamAssignments,
+            togglePlanningLock,
+            retryLoad,
+        },
+    };
+}

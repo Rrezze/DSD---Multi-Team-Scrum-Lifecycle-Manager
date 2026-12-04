@@ -1,0 +1,47 @@
+.deleteDialog {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 30px;
+}
+
+.deleteHeader {
+    padding-right: 36px;
+}
+
+.deleteHeader h2 {
+    margin: 0;
+    color: var(--color-text-heading);
+    font-size: 24px;
+}
+
+.deleteEyebrow {
+    margin: 0 0 8px;
+    color: var(--color-primary);
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: 0.1em;
+}
+
+.deleteText {
+    margin: 0;
+    color: var(--color-text-primary);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.deleteError {
+    padding: 10px 12px;
+    margin: 0;
+    border: 1px solid var(--color-danger-surface);
+    border-radius: 8px;
+    background: #fffafa;
+    color: var(--color-danger);
+    font-size: 12px;
+}
+
+.deleteActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}

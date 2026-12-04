@@ -1,15 +1,16 @@
 
-import Modal from "../../../../components/modal/Modal";
-import Button from "../../../../components/button/Button";
-import type { BacklogTicket } from "../../productBacklogTypes";
-import type { ApiTeam } from "../../../teams/teamsTypes";
+import Modal from "../modal/Modal";
+import Button from "../button/Button";
+import type { BacklogTicket } from "../../features/productBacklog/productBacklogTypes";
+import type { ApiTeam } from "../../features/teams/teamsTypes";
 
 import styles from "./viewTicket.module.css";
-import { formatLabel } from "../../../../utils/stringUtils";
+import { formatLabel } from "../../utils/stringUtils";
 
 interface TicketDetailsProps {
     ticket: BacklogTicket | null;
     teams: ApiTeam[];
+    canEdit?: boolean;
     onClose: () => void;
     onEdit: (ticket: BacklogTicket) => void;
 }
@@ -17,6 +18,7 @@ interface TicketDetailsProps {
 export default function TicketDetails({
     ticket,
     teams,
+    canEdit = false,
     onClose,
     onEdit
 }: TicketDetailsProps) {
@@ -37,9 +39,11 @@ export default function TicketDetails({
                                 View the chosen ticket's details
                             </p>
                         </div>
-                        <Button type="button" onClick={() => onEdit(ticket)}>
-                            Edit Ticket
-                        </Button>
+                        {canEdit && (
+                            <Button type="button" onClick={() => onEdit(ticket)}>
+                                Edit Ticket
+                            </Button>
+                        )}
                     </div>
                     <div className={styles.details}>
                         <div className={styles.field}>

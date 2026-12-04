@@ -1,0 +1,402 @@
+.individualHeader {
+    flex: 0 0 auto;
+    margin-bottom: 12px;
+}
+
+.backButton {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-primary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+}
+
+.individualTitleRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: end;
+    gap: 10px;
+    margin-top: 8px;
+}
+
+.individualTitleRow h1 {
+    margin: 0;
+    color: var(--color-text-heading);
+    font-size: 24px;
+}
+
+.individualTitleRow p {
+    margin: 3px 0 0;
+    color: var(--color-text-muted);
+    font-size: 11px;
+}
+
+.sprintStatus {
+    align-self: center;
+    padding: 5px 8px;
+    border-radius: 12px;
+    background: var(--color-primary-surface);
+    color: var(--color-primary);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.sprintActions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.closePlanning,
+.openPlanning {
+    align-self: center;
+    min-height: 34px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 7px;
+    color: white;
+    cursor: pointer;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.closePlanning {
+    background: #22a447;
+}
+
+.openPlanning {
+    background: var(--color-danger);
+}
+
+.menuWrap {
+    position: relative;
+}
+
+.moreButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--color-border-control);
+    border-radius: 12px;
+    background: var(--color-surface);
+    color: var(--color-text-secondary);
+    cursor: pointer;
+}
+
+.moreButton:hover {
+    background: var(--color-surface-hover);
+}
+
+.actionMenu {
+    position: absolute;
+    z-index: 3;
+    top: calc(100% + 6px);
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 60px;
+    padding: 5px 3px;
+    border: 1px solid var(--color-border);
+    border-radius: 18px;
+    background: var(--color-surface);
+    box-shadow: 0 2px 5px rgb(0 0 0 / 5%);
+}
+
+.iconAction {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 40px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--color-text-primary);
+    cursor: pointer;
+}
+
+.iconAction:hover {
+    color: var(--color-primary);
+}
+
+.deleteAction,
+.deleteAction:hover {
+    color: var(--color-danger);
+}
+
+.progressSummary {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 10px;
+}
+
+.progressSummary > div {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 5px;
+    color: var(--color-text-muted);
+    font-size: 10px;
+}
+
+.progressSummary strong {
+    color: var(--color-text-heading);
+}
+
+.progressTrack {
+    grid-column: 1 / -1;
+    overflow: hidden;
+    height: 7px;
+    border-radius: 20px;
+    background: var(--color-surface-hover);
+}
+
+.progressTrack > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-primary);
+}
+
+.individualGrid {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-columns: minmax(0, 1.65fr) minmax(280px, 0.75fr);
+    gap: 12px;
+    min-height: 0;
+}
+
+.sprintBacklogPanel,
+.teamDetailsPanel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-surface);
+    box-shadow: 0 2px 6px rgb(15 23 42 / 4%);
+}
+
+.panelHeading {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 52px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.panelHeading h2 {
+    margin: 0;
+    color: var(--color-text-heading);
+    font-size: 16px;
+}
+
+.filterButton {
+    padding: 6px 9px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 7px;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+}
+
+.individualTicketList,
+.teamDetailsList {
+    flex: 1 1 0;
+    min-height: 0;
+    padding: 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.detailedTicket,
+.teamDetailCard {
+    border: 1px solid var(--color-border);
+    border-radius: 9px;
+    background: var(--color-surface);
+}
+
+.detailedTicket {
+    padding: 10px;
+    margin-bottom: 8px;
+}
+
+.detailedTicketTop {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.detailedTicketTop strong {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: baseline;
+    gap: 5px;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-text-heading);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ticketBadges {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 5px;
+}
+
+.pointsBadge {
+    color: var(--color-text-secondary);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.detailedTicket > p {
+    margin: 7px 0;
+    color: var(--color-text-muted);
+    font-size: 11px;
+}
+
+.teamChips {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+    min-width: 0;
+    width: 100%;
+    margin-top: 8px;
+}
+
+.statusBadge,
+.teamChip {
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-surface-subtle);
+    color: var(--color-text-secondary);
+    font-size: 9px;
+}
+
+.statusBadge {
+    padding: 3px 7px;
+}
+
+.teamChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px 5px 3px 7px;
+}
+
+.teamChip button {
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+}
+
+.addTeamButton {
+    display: grid;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    place-items: center;
+    border: 1px solid var(--color-border);
+    border-radius: 7px;
+    background: var(--color-surface-subtle);
+    color: var(--color-text-heading);
+    cursor: pointer;
+    font-size: 24px;
+    line-height: 1;
+}
+
+.addTeamButton:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.teamDetailCard {
+    padding: 10px;
+    margin-bottom: 8px;
+}
+
+.teamDetailCard > strong {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--color-text-heading);
+    font-size: 12px;
+}
+
+.teamMetric {
+    display: flex;
+    justify-content: space-between;
+    margin: 6px 0 5px;
+    color: var(--color-text-muted);
+    font-size: 10px;
+}
+
+.teamMetric span:last-child {
+    color: var(--color-text-heading);
+    font-weight: 700;
+}
+
+.overCapacity {
+    color: var(--color-danger) !important;
+}
+
+.overCapacityBar {
+    background: var(--color-danger) !important;
+}
+
+.emptyState {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: 180px;
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: 14px;
+    text-align: center;
+}
+
+@media (max-width: 720px) {
+    .individualGrid {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(220px, 0.8fr) minmax(260px, 1.2fr);
+    }
+
+    .progressSummary {
+        grid-template-columns: 1fr;
+    }
+
+    .individualTitleRow {
+        grid-template-columns: 1fr auto;
+    }
+
+    .sprintActions {
+        grid-column: 1 / -1;
+    }
+}

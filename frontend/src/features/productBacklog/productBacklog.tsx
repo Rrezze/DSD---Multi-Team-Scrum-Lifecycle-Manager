@@ -23,8 +23,8 @@ import Button from "../../components/button/Button";
 import Notification from "../../components/notification/notification";
 
 import CreateTicket from "./components/createTicket/createTicket";
-import EditTicket from "./components/editTicket/editTicket";
-import ViewTicket from "./components/viewTicket/viewTicket";
+import EditTicket from "../../components/ticketEdit/editTicket";
+import ViewTicket from "../../components/ticketDetails/viewTicket";
 import ProductBacklogTable from "./components/productBacklogTable/productBacklogTable";
 
 import { getBacklogTickets } from "./productBacklogApi";
@@ -40,7 +40,8 @@ interface ProductBacklogProps {
 }
 
 export default function ProductBacklog({ focusHeading = false }: ProductBacklogProps) {
-    const { permissions } = useAuth();
+    const { permissions, user } = useAuth();
+    const canEditTickets = user?.role === "PRODUCT_OWNER";
     const heading = useRef<HTMLHeadingElement>(null);
 
     useEffect(() => {
@@ -356,17 +357,20 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
             <ViewTicket
                 ticket={selectedTicket}
                 teams={teams}
+                canEdit={canEditTickets}
                 onClose={() => setSelectedTicket(null)}
                 onEdit={handleEditTicket}
             />
 
             {/* Edit Ticket */}
-            <EditTicket
-                ticket={ticketToEdit}
-                tickets={allTickets}
-                onClose={() => setTicketToEdit(null)}
-                onSuccess={handleTicketUpdated}
-            />
+            {canEditTickets && (
+                <EditTicket
+                    ticket={ticketToEdit}
+                    tickets={allTickets}
+                    onClose={() => setTicketToEdit(null)}
+                    onSuccess={handleTicketUpdated}
+                />
+            )}
         </main>
     );
 }

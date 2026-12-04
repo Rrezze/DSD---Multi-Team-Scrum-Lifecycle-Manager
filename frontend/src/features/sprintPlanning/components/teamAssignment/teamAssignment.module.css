@@ -1,0 +1,51 @@
+.teamModal {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 320px;
+    padding: 24px;
+}
+
+.teamModal h2 {
+    margin: 0;
+    color: var(--color-text-heading);
+    font-size: 20px;
+}
+
+.teamModal input[type="search"] {
+    min-height: 38px;
+    padding: 8px 10px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 7px;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    font: inherit;
+}
+
+.teamModalOptions {
+    display: flex;
+    max-height: 220px;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+}
+
+.teamModalOptions label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--color-text-primary);
+    font-size: 13px;
+}
+
+.teamModalEmpty {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 12px;
+}
+
+.actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}

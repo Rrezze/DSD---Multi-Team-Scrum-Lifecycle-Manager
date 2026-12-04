@@ -266,6 +266,7 @@ describe("ProductBacklog", () => {
                 )
             );
 
+            saveSessionUser({ ...loginUser, role: "PRODUCT_OWNER" });
             render(<ProductBacklog />, { wrapper: AuthProvider });
             fireEvent.click(await screen.findByText(ticketToEdit.title));
             fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
@@ -383,6 +384,9 @@ describe("ProductBacklog", () => {
                 "Implement user authentication"
             );
             expect(dialog).toHaveTextContent("Story");
+            expect(
+                screen.queryByRole("button", { name: "Edit Ticket" })
+            ).not.toBeInTheDocument();
 
             fireEvent.click(
                 screen.getByRole("button", { name: "Close modal" })
@@ -418,6 +422,7 @@ describe("ProductBacklog", () => {
                 })
             );
 
+            saveSessionUser({ ...loginUser, role: "PRODUCT_OWNER" });
             render(<ProductBacklog />, { wrapper: AuthProvider });
             fireEvent.click(await screen.findByText("Implement login"));
 
@@ -463,6 +468,7 @@ describe("ProductBacklog", () => {
                 })
             );
 
+            saveSessionUser({ ...loginUser, role: "PRODUCT_OWNER" });
             render(<ProductBacklog />, { wrapper: AuthProvider });
             fireEvent.click(await screen.findByText("Implement login"));
             fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
