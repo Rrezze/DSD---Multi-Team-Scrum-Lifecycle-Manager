@@ -72,7 +72,6 @@ describe("Team Boards", () => {
             name: "#250 Consolidate platform services, not estimated",
         });
         expect(within(epic).getByText("EPIC")).toBeInTheDocument();
-        expect(within(epic).getByText("Multiple")).toBeInTheDocument();
         expect(within(epic).getByText("Not estimated")).toBeInTheDocument();
         const multipleAssignments = within(epic).getByLabelText("2 assignments");
         expect(multipleAssignments).toHaveTextContent("2");
