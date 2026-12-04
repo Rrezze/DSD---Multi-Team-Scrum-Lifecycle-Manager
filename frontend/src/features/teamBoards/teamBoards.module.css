@@ -1,7 +1,7 @@
 .page {
     min-height: 0;
     height: 100%;
-    width: max-content;
+    width: 100%;
     display: flex;
     min-width: 0;
     flex-direction: column;
@@ -9,10 +9,29 @@
     overflow: auto;
 }
 
-.pageHeader {
+.pageInner {
+    width: max-content;
+    min-width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    height: 100%;
+}
+
+/* .pageHeader {
     display: grid;
     width: max-content;
     min-width: 100%;
+    box-sizing: border-box;
+    grid-template-columns: max-content max-content;
+    align-items: center;
+    gap: 24px;
+    justify-content: space-between;
+} */
+
+.pageHeader {
+    display: grid;
+    width: 100%;
     box-sizing: border-box;
     grid-template-columns: max-content max-content;
     align-items: center;
@@ -77,20 +96,47 @@
     text-align: center;
 }
 
-.boardContent {
+/* .boardContent {
     display: flex;
     flex: 1;
     min-height: 0;
-    min-width: max-content;
     flex-direction: column;
     gap: 12px;
+    width: 100%;
+} */
+
+.boardContent {
+    width: 100%;
+    min-height: 0;
+    height: 100%;
 }
 
-.board {
+/* .board {
     display: grid;
     flex: 1;
     min-height: 0;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(250px, 1fr));
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+} */
+
+/* .board {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(5, minmax(250px, 1fr));
+    align-items: stretch;
+    gap: 8px;
+    height: 100%;
+} */
+
+.board {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    grid-template-columns: repeat(5, minmax(200px, 1fr));
+    min-width: calc(5 * 200px + 4 * 8px); /* 1032px: 5 columns + 4 gaps */
+    contain: inline-size;
     align-items: stretch;
     gap: 8px;
 }
@@ -216,13 +262,6 @@
     gap: 12px;
     align-items: stretch;
 }
-
-/* @media (max-width: 1100px) {
-    .sprintHeader {
-        gap: 12px;
-        padding: 14px;
-    }
-} */
 
 /* @media (max-width: 700px) {
     .pageHeader {
