@@ -57,7 +57,9 @@ describe("Team Boards", () => {
         // expect(screen.getByText("0 / 21 pts")).toBeInTheDocument();
         // expect(screen.getByText("21 / 37 pts")).toBeInTheDocument();
         expect(screen.getByText("16/11/2026 – 29/11/2026")).toBeInTheDocument();
-        expect(screen.getAllByRole("region")).toHaveLength(6);
+        expect(screen.getAllByRole("region").map((region) =>
+            region.getAttribute("aria-label")
+        )).toEqual(["To Do", "In Progress", "Waiting for QA", "In QA", "Done"]);
         expect(screen.getByText("Fix token refresh error")).toBeInTheDocument();
         expect(screen.queryByText("Team members")).not.toBeInTheDocument();
         expect(screen.queryByRole("group", { name: "Team members" })).not.toBeInTheDocument();

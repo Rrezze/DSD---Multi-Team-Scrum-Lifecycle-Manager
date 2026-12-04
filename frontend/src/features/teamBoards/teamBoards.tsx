@@ -6,7 +6,6 @@ import { getSprints } from "../sprintPlanning/sprintPlanningApi";
 import { getUsers } from "../users/usersApi";
 import type { ApiUser } from "../users/usersTypes";
 import BoardColumn, { boardColumns } from "./components/boardColumn/boardColumn";
-import BoardSummary from "./components/boardSummary/boardSummary";
 import TicketDetails from "./components/ticketDetails/ticketDetails";
 import EditTicket from "./components/editTicket/editTicket";
 import {
