@@ -13,7 +13,7 @@
     box-sizing: border-box;
     align-items: center;
     justify-content: space-between;
-    gap: 36px;
+    gap: 80px;
 }
 
 .selectors {
@@ -112,9 +112,10 @@
     height: 100%;
     border-radius: 5px;
     display: flex;
-    padding: 12px;
+    padding: 20px;
     border: 1px solid var(--color-border-control);
     gap: 24px;
+    justify-content: space-between;
 }
 
 .noTeam {
@@ -157,6 +158,20 @@
 
 .sprintDates{
     font-size: 14px;
+}
+
+.capacityHeader {
+    display: flex;
+    justify-content: space-between;
+    font-size: 14px;
+    color: var(--color-text-heading);
+    padding: 0 2px;
+}
+
+.capacity {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
 }
 
 @media (max-width: 1100px) {

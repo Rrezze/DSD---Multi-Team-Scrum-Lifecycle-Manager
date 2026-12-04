@@ -23,6 +23,7 @@ import type { BoardSprint, BoardTeam, BoardTicket, BoardTicketStatus } from "./t
 import type { ApiTeam } from "../teams/teamsTypes";
 import { useAuth } from "../authentication/authContext";
 import styles from "./teamBoards.module.css";
+import CapacityBar from "./components/capacityBar/capacityBar";
 
 export default function TeamBoards() {
     const { user, permissions } = useAuth();
@@ -50,6 +51,10 @@ export default function TeamBoards() {
     );
     const [teamLookupSprintId, setTeamLookupSprintId] = useState<number | null>(null);
     const isDeveloper = user?.role === "DEVELOPER";
+    const plannedPoints = useMemo(
+        () => tickets.reduce((sum, ticket) => sum + (ticket.estimatePoints ?? 0), 0),
+        [tickets]
+    );
 
     useEffect(() => {
         let cancelled = false;
@@ -336,6 +341,14 @@ export default function TeamBoards() {
         setRefreshKey((current) => current + 1);
     };
 
+    const donePointsByNow = tickets.reduce(
+        (sum, ticket) =>
+            sum + (ticket.status === "DONE"
+                ? (ticket.estimatePoints ?? 0)
+                : 0),
+        0
+    );
+
     return (
         <main className={styles.page}>
             <header className={styles.pageHeader}>
@@ -410,6 +423,28 @@ export default function TeamBoards() {
                                             : "Unknown"}
                             </span>
                         )}
+                    </div>
+                    <div className={styles.capacity}>
+                        <div className={styles.capacityHeader}>
+                            <span className={styles.capacityTitle}>Planned/Available</span>
+                            <span className={styles.capacityValue}>{plannedPoints}/{selectedTeam?.availablePoints || 0}</span>
+                        </div>
+                        <CapacityBar 
+                            first={plannedPoints} 
+                            second={selectedTeam?.availablePoints || 0} 
+                            width="200px" 
+                        />
+                    </div>
+                    <div className={styles.capacity}>
+                        <div className={styles.capacityHeader}>
+                            <span className={styles.capacityTitle}>Done</span>
+                            <span className={styles.capacityTitle}>{donePointsByNow}/{selectedTeam?.availablePoints ?? 0}</span>
+                        </div>
+                        <CapacityBar
+                            first={donePointsByNow}
+                            second={selectedTeam?.availablePoints ?? 0}
+                            width="200px"
+                        />
                     </div>
                 </div>
             </header>
