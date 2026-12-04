@@ -58,7 +58,7 @@ export function mapApiSprintToBoardSprint(
     return {
         id: sprint.id,
         name: sprint.name,
-        startDate: formatSprintDate(sprint.start_date, false),
+        startDate: formatSprintDate(sprint.start_date, true),
         endDate: formatSprintDate(sprint.end_date, true),
         durationDays,
         state: BOARD_SPRINT_STATES[sprint.status],

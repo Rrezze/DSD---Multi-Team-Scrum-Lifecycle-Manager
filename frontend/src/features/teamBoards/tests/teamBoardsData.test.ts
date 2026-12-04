@@ -7,7 +7,7 @@ describe("teamBoardsData", () => {
         expect(
             mapApiSprintToBoardSprint({ ...sprintsFixture[0], status: "Active" })
         ).toMatchObject({
-            startDate: "16/11",
+            startDate: "16/11/2026",
             endDate: "29/11/2026",
             state: "ACTIVE",
         });

@@ -1,12 +1,14 @@
 .card {
+    --assignment-border-color: var(--color-border);
+    --assignment-color-surface: var(--color-surface);
     display: flex;
     width: 100%;
     flex-direction: column;
     gap: 12px;
     padding: 12px;
-    border: 1px solid var(--color-border);
+    border: 2px solid var(--assignment-border-color);
     border-radius: 10px;
-    background: var(--color-surface);
+    background: var(--assignment-color-surface);
     color: inherit;
     text-align: left;
     cursor: grab;
@@ -14,8 +16,28 @@
     transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
 }
 
+/* .card[data-assignment-state="assigned"] {
+    --assignment-border-color: var(--color-primary);
+    --assignment-color-surface: #e1e6f6;
+} */
+
+/*
+.card[data-assignment-state="unassigned"] {
+    --assignment-border-color: #f59e0b;
+    --assignment-color-surface: #f8f3e1;
+} */
+
+.card[data-assignment-state="current-user"] {
+    --assignment-border-color: var(--color-success);
+    --assignment-color-surface: var(--color-success-surface);
+}
+
+.cannotMove{
+    cursor: default;
+}
+
 .card:hover {
-    border-color: #b7c3d5;
+    border-color: var(--assignment-border-color);
     box-shadow: 0 5px 14px rgb(15 23 42 / 8%);
     transform: translateY(-1px);
 }
@@ -27,6 +49,9 @@
 
 .card:active {
     cursor: grabbing;
+}
+.cannotMove:active{
+    cursor: default;
 }
 
 .cardTop,
@@ -118,12 +143,29 @@
     height: 23px;
     flex: 0 0 23px;
     place-items: center;
-    border: 1px solid #cbd5e1;
+    border: 1px solid;
     border-radius: 50%;
-    background: #fff;
-    color: #334155;
     font-size: 8px;
     font-weight: 700;
+}
+
+.assigned {
+    border-color: blue;
+    background: var(--color-primary-surface);
+    color: var(--color-primary-hover);
+}
+
+.unassigned {
+    border-color: #f59e0b;
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.currentUser {
+    border-color: var(--color-success);
+    background: var(--color-success-surface);
+    color: var(--color-success);
+    box-shadow: 0 0 0 2px var(--color-success-surface);
 }
 
 .points {
