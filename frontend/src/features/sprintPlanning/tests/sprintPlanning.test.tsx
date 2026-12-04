@@ -292,7 +292,8 @@ describe("Sprint Planning", () => {
             getData: (type: string) => data.get(type) ?? "",
             effectAllowed: "move",
         };
-        fireEvent.dragStart(within(sprintFive).getByText(sprintTicket.title), { dataTransfer });
+        const sprintTicketCard = await within(sprintFive).findByText(sprintTicket.title);
+        fireEvent.dragStart(sprintTicketCard, { dataTransfer });
         fireEvent.drop(sprintSix, { dataTransfer });
 
         await within(sprintSix).findByText(sprintTicket.title);
@@ -416,8 +417,8 @@ describe("Sprint Planning", () => {
         const updatedSprintColumn = screen.getByRole("region", { name: "Sprint 5" });
         fireEvent.click(within(updatedSprintColumn).getByRole("button", { name: "Remove Implement login from sprint" }));
 
-        expect(await screen.findByRole("region", { name: "Product Backlog" }))
-            .toHaveTextContent("Implement login");
+        const returnedBacklog = await screen.findByRole("region", { name: "Product Backlog" });
+        expect(await within(returnedBacklog).findByText("Implement login")).toBeInTheDocument();
         expect(await screen.findByRole("status")).toHaveTextContent("Ticket returned to backlog.");
     });
 
