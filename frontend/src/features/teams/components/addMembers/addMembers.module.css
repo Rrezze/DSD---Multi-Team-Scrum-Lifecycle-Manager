@@ -43,9 +43,21 @@
 
 /* Number of selected developers. */
 .selectionCount {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     margin: 0;
     color: var(--color-text-muted);
     font-size: 13px;
+}
+
+.selectAll {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--color-text-primary);
+    font-weight: 500;
+    cursor: pointer;
 }
 
 /* Scrollable list of available developers. */

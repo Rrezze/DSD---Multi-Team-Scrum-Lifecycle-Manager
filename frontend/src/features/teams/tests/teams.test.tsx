@@ -166,12 +166,6 @@ describe("Teams", () => {
         expect(newTeamButton.parentElement?.lastElementChild?.contains(sprintPicker)).toBe(true);
 
         expect(
-            screen.getByRole("heading", {
-                name: "Team Members",
-            })
-        ).toBeInTheDocument();
-
-        expect(
             screen.getByText(developerName(developerOne))
         ).toBeInTheDocument();
 
@@ -195,7 +189,7 @@ describe("Teams", () => {
         ).toBeInTheDocument();
 
         expect(
-            screen.getByText("Total Team Capacity")
+            screen.getByText("Capacity:")
         ).toBeInTheDocument();
     });
 
@@ -219,14 +213,50 @@ describe("Teams", () => {
                 name: `Remove ${developerName(developerOne)} from ${teamOne.name}`,
             })
         ).toBeNull();
+
         expect(screen.getByText(developerName(developerOne))).toBeVisible();
-        expect(screen.getByText(developerName(developerTwo))).toBeVisible();
+        // Developers see "My Team" instead of the developers not in a team.
+        expect(screen.queryByText(developerName(developerTwo))).toBeNull();
+        expect(screen.queryByRole("heading", { name: "Not in a Team" })).toBeNull();
         expect(
-            screen.queryByRole("button", {
-                name: `Drag ${developerName(developerTwo)} to assign to a team`,
-            })
-        ).toBeNull();
+            screen.getByText("You are not in a team in this sprint.")
+        ).toBeVisible();
         expect(screen.queryByText("Drop developers here to add to team")).toBeNull();
+    });
+
+    it("shows a developer their own team in My Team and the other teams in the list", async () => {
+        saveSessionUser({
+            id: developerOne.id,
+            username: "team-one-developer",
+            first_name: "Team",
+            last_name: "Developer",
+            role: "DEVELOPER",
+        });
+
+        render(<Teams />, { wrapper: AuthProvider });
+
+        // The middle column opens the first team that isn't the developer's.
+        expect(
+            await screen.findByRole("heading", { name: teamTwo.name })
+        ).toBeVisible();
+
+        const myTeam = screen.getByRole("region", { name: "My Team" });
+        expect(within(myTeam).getByText(teamOne.name)).toBeVisible();
+        expect(within(myTeam).getByText(`${initialCapacityPoints} PTS`)).toBeVisible();
+        expect(within(myTeam).getByText(developerName(developerOne))).toBeVisible();
+        expect(within(myTeam).getByText("(you)")).toBeVisible();
+
+        const teamList = screen
+            .getByRole("heading", { name: "Teams", level: 2 })
+            .closest("section");
+
+        if (!teamList) {
+            throw new Error("Teams section was not found.");
+        }
+
+        expect(
+            within(teamList).queryByRole("button", { name: new RegExp(teamOne.name, "i") })
+        ).toBeNull();
     });
 
     it("allows product owners to view teams without creating teams or changing membership", async () => {
@@ -431,6 +461,19 @@ describe("Teams", () => {
     /* Team selection and search                                              */
     /* ---------------------------------------------------------------------- */
 
+    it("shows each team's capacity in the team list", async () => {
+        await renderTeams();
+
+        const teamOneButton = screen.getByRole("button", {
+            name: new RegExp(teamOne.name, "i"),
+            pressed: true,
+        });
+
+        expect(
+            within(teamOneButton).getByText(`${initialCapacityPoints} pts`)
+        ).toBeInTheDocument();
+    });
+
     it("selects another team and displays its details", async () => {
         await renderTeams();
 
@@ -486,6 +529,37 @@ describe("Teams", () => {
             })
         ).not.toBeInTheDocument();
         });
+
+    it("clears the team search with the clear button", async () => {
+        await renderTeams();
+
+        const search = screen.getByRole("searchbox", {
+            name: "Search teams",
+        });
+
+        fireEvent.change(search, {
+            target: { value: teamTwo.name },
+        });
+
+        const teamList = screen
+            .getByRole("heading", { name: "Teams", level: 2 })
+            .closest("section");
+
+        if (!teamList) {
+            throw new Error("Teams section was not found.");
+        }
+
+        fireEvent.click(
+            within(teamList).getByRole("button", { name: "Clear search" })
+        );
+
+        expect(search).toHaveValue("");
+        expect(
+            within(teamList).getByRole("button", {
+                name: new RegExp(teamOne.name, "i"),
+            })
+        ).toBeInTheDocument();
+    });
 
     it("displays an empty search result when no team matches", async () => {
         await renderTeams();
@@ -1004,12 +1078,7 @@ describe("Teams", () => {
     /* ---------------------------------------------------------------------- */
     /* Delete Team                                                            */
     /* ---------------------------------------------------------------------- */
-
     it("deletes a team after confirmation", async () => {
-        const confirmSpy = vi
-            .spyOn(window, "confirm")
-            .mockReturnValue(true);
-
         await renderTeams();
 
         fireEvent.click(
@@ -1024,13 +1093,28 @@ describe("Teams", () => {
             })
         );
 
-        expect(confirmSpy).toHaveBeenCalled();
+        // The confirmation is a modal, not window.confirm.
+        const dialog = screen.getByRole("dialog");
+
+        expect(
+            within(dialog).getByRole("heading", {
+                name: `Delete ${teamOne.name}?`,
+            })
+        ).toBeInTheDocument();
+
+        fireEvent.click(
+            within(dialog).getByRole("button", {
+                name: "Delete team",
+            })
+        );
 
         expect(
             await screen.findByText(
                 `"${teamOne.name}" deleted successfully!`
             )
         ).toBeInTheDocument();
+
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
         expect(
             screen.queryByRole("button", {
@@ -1046,10 +1130,6 @@ describe("Teams", () => {
     });
 
     it("does not delete a team when deletion is cancelled", async () => {
-        const confirmSpy = vi
-            .spyOn(window, "confirm")
-            .mockReturnValue(false);
-
         await renderTeams();
 
         fireEvent.click(
@@ -1064,14 +1144,22 @@ describe("Teams", () => {
             })
         );
 
-        expect(confirmSpy).toHaveBeenCalled();
+        const dialog = screen.getByRole("dialog");
+
+        fireEvent.click(
+            within(dialog).getByRole("button", {
+                name: "Cancel",
+            })
+        );
+
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
         expect(
-    screen.getByRole("button", {
-        name: new RegExp(teamOne.name, "i"),
-        pressed: true,
-    })
-).toBeInTheDocument();
+            screen.getByRole("button", {
+                name: new RegExp(teamOne.name, "i"),
+                pressed: true,
+            })
+        ).toBeInTheDocument();
 
         expect(
             screen.queryByText(
