@@ -7,7 +7,7 @@
  */
 
 import { useState } from "react";
-import { CloseIcon } from "../../../../components/icons/Icons";
+import { CloseIcon, SearchIcon } from "../../../../components/icons/Icons";
 import type { Team } from "../../teamsTypes";
 import styles from "./teamList.module.css";
 
@@ -38,17 +38,7 @@ export default function TeamList({
             </div>
 
             <div className={styles.searchContainer}>
-                <svg
-                    className={styles.searchIcon}
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden="true"
-                >
-                    <circle cx="11" cy="11" r="7" />
-                    <path d="m20 20-4-4" />
-                </svg>
+                <SearchIcon className={styles.searchIcon} />
 
                 <input
                     type="search"
