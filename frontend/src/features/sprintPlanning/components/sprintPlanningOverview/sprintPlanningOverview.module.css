@@ -1,0 +1,276 @@
+.overviewHeader {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+
+.overviewGrid {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-columns: 250px minmax(0, 1fr);
+    gap: 16px;
+    min-height: 0;
+}
+
+.backlogPanel,
+.sprintColumn {
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-surface);
+    box-shadow: 0 2px 6px rgb(15 23 42 / 4%);
+}
+
+.backlogPanel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.panelHeading {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 52px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.panelHeading h2 {
+    margin: 0;
+    color: var(--color-text-heading);
+    font-size: 16px;
+}
+
+.filterButton {
+    padding: 6px 9px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 7px;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+}
+
+.backlogSearch {
+    flex: 0 0 auto;
+    width: calc(100% - 20px);
+    padding: 8px 10px;
+    margin: 10px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 7px;
+    background: var(--color-surface);
+    font: inherit;
+    font-size: 12px;
+}
+
+.overviewBacklogList,
+.sprintColumnTickets {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.overviewBacklogList {
+    flex: 1 1 0;
+    min-height: 0;
+    padding: 0 8px 8px;
+}
+
+.overviewTicket,
+.overviewSprintTicket {
+    position: relative;
+    padding: 9px;
+    margin-bottom: 7px;
+    border: 1px solid var(--color-border);
+    border-radius: 9px;
+    background: var(--color-surface);
+    cursor: pointer;
+}
+
+.draggableTicket {
+    cursor: grab;
+}
+
+.draggableTicket:active {
+    cursor: grabbing;
+}
+
+.overviewTicket > div:first-child,
+.overviewSprintTicket > div:first-child {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.overviewTicket strong,
+.overviewSprintTicket strong {
+    overflow: hidden;
+    color: var(--color-text-heading);
+    font-size: 12px;
+    text-overflow: ellipsis;
+}
+
+.ticketId {
+    color: var(--color-text-secondary);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.overviewTicketMeta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 7px;
+    color: var(--color-text-muted);
+    font-size: 9px;
+}
+
+.overviewTicketMeta span {
+    padding: 2px 5px;
+    border-radius: 10px;
+    background: var(--color-surface-subtle);
+}
+
+.overviewTicketTeams {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    margin-top: 7px;
+}
+
+.overviewTicketTeams > span {
+    padding: 4px 7px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    color: var(--color-text-secondary);
+    font-size: 9px;
+}
+
+.addTeamButton {
+    display: grid;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    place-items: center;
+    border: 1px solid var(--color-border);
+    border-radius: 7px;
+    background: var(--color-surface-subtle);
+    color: var(--color-text-heading);
+    cursor: pointer;
+    font-size: 24px;
+    line-height: 1;
+}
+
+.overviewTicketTeams .addTeamButton {
+    width: 28px;
+    height: 28px;
+    flex-basis: 28px;
+    font-size: 20px;
+}
+
+.sprintCarousel {
+    display: flex;
+    min-width: 0;
+    gap: 12px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 4px;
+}
+
+.sprintColumn {
+    display: flex;
+    flex: 0 0 260px;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.sprintColumnHeader {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 68px;
+    padding: 10px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text-heading);
+    cursor: pointer;
+    text-align: left;
+}
+
+.sprintColumnHeader div {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.sprintColumnHeader strong {
+    font-size: 14px;
+}
+
+.sprintColumnHeader span {
+    color: var(--color-text-muted);
+    font-size: 10px;
+}
+
+.sprintColumnTickets {
+    flex: 1 1 0;
+    min-height: 0;
+    padding: 8px;
+}
+
+.compactDropZone {
+    display: grid;
+    flex: 0 0 48px;
+    place-items: center;
+    margin: 8px;
+    border: 1px dashed var(--color-border-control);
+    border-radius: 8px;
+    color: var(--color-text-muted);
+    font-size: 11px;
+}
+
+.removeTicket {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid var(--color-border-control);
+    border-radius: 5px;
+    background: var(--color-surface);
+    color: var(--color-text-secondary);
+    cursor: pointer;
+}
+
+.emptyState {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: 180px;
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: 14px;
+    text-align: center;
+}
+
+@media (max-width: 720px) {
+    .overviewGrid {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(220px, 0.8fr) minmax(260px, 1.2fr);
+    }
+
+    .sprintCarousel {
+        min-height: 260px;
+    }
+}

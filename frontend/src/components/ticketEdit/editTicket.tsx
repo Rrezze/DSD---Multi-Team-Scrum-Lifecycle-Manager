@@ -7,21 +7,21 @@ import {
     type FormEvent,
 } from "react";
 
-import Button from "../../../../components/button/Button";
-import Modal from "../../../../components/modal/Modal";
+import Button from "../button/Button";
+import Modal from "../modal/Modal";
 
-import { updateTicket } from "../../productBacklogApi";
-import { truncateBacklogTitle } from "../../productBacklogUtils";
-import { getTeams } from "../../../teams/teamsApi";
+import { updateTicket } from "../../features/productBacklog/productBacklogApi";
+import { truncateBacklogTitle } from "../../features/productBacklog/productBacklogUtils";
+import { getTeams } from "../../features/teams/teamsApi";
 import type {
     BacklogTicket,
     UpdateTicketPayload,
     TicketFormErrors,
     TicketType,
-} from "../../productBacklogTypes";
-import type { ApiTeam } from "../../../teams/teamsTypes";
+} from "../../features/productBacklog/productBacklogTypes";
+import type { ApiTeam } from "../../features/teams/teamsTypes";
 import styles from "./editTicket.module.css";
-import { formatLabel } from "../../../../utils/stringUtils";
+import { formatLabel } from "../../utils/stringUtils";
 
 const MAX_PARENT_OPTION_CHARACTERS = 60;
 
@@ -29,7 +29,7 @@ interface EditTicketProps {
     ticket: BacklogTicket | null;
     tickets: BacklogTicket[];
     onClose: () => void;
-    onSuccess: () => void;
+    onSuccess: (ticket: BacklogTicket) => void;
 }
 
 export default function EditTicket({
@@ -209,9 +209,9 @@ export default function EditTicket({
             setIsSubmitting(true);
             setApiError("");
 
-            await updateTicket(ticket.id, payload);
+            const updatedTicket = await updateTicket(ticket.id, payload);
 
-            onSuccess();
+            onSuccess(updatedTicket);
             onClose();
         } catch (error) {
             setApiError(

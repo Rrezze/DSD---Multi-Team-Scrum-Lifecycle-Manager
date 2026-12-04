@@ -1,0 +1,37 @@
+.filterDialog {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 320px;
+    padding: 24px;
+}
+
+.filterDialog h2 {
+    margin: 0;
+    color: var(--color-text-heading);
+    font-size: 20px;
+}
+
+.filterDialog label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.filterDialog select {
+    min-height: 38px;
+    padding: 8px 10px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 7px;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    font: inherit;
+}
+
+.filterActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
