@@ -1,51 +1,94 @@
 
 import Modal from "../modal/Modal";
+import modalStyles from "../modal/Modal.module.css";
 import Button from "../button/Button";
-import type { BacklogTicket } from "../../features/productBacklog/productBacklogTypes";
+import type {
+    PriorityLevel,
+    TicketType,
+} from "../../features/productBacklog/productBacklogTypes";
 import type { ApiTeam } from "../../features/teams/teamsTypes";
 
 import styles from "./viewTicket.module.css";
 import { formatLabel } from "../../utils/stringUtils";
 
-interface TicketDetailsProps {
-    ticket: BacklogTicket | null;
-    teams: ApiTeam[];
-    canEdit?: boolean;
-    onClose: () => void;
-    onEdit: (ticket: BacklogTicket) => void;
+export interface TicketDetailsData {
+    id: number;
+    type: TicketType;
+    title: string;
+    description: string | null;
+    estimate_points: number | null;
+    status: string;
+    teams: number[];
+    priority_level?: PriorityLevel | null;
+    parent?: number | null;
+    parentTitle?: string | null;
+    parentType?: TicketType | null;
+    assigneeNames?: string[];
+    teamNames?: string[];
 }
 
-export default function TicketDetails({
+interface TicketDetailsProps<TTicket extends TicketDetailsData> {
+    ticket: TTicket | null;
+    teams: ApiTeam[];
+    canEdit?: boolean;
+    showPriority?: boolean;
+    headerTitle?: string;
+    emptyEstimateLabel?: string;
+    onClose: () => void;
+    onEdit: (ticket: TTicket) => void;
+}
+
+function getInitials(name: string): string {
+    return name
+        .split(/\s+/)
+        .map((part) => part[0] ?? "")
+        .join("")
+        .slice(0, 2)
+        .toUpperCase();
+}
+
+export default function TicketDetails<TTicket extends TicketDetailsData>({
     ticket,
     teams,
     canEdit = false,
+    showPriority = false,
+    headerTitle,
+    emptyEstimateLabel = "-",
     onClose,
     onEdit
-}: TicketDetailsProps) {
+}: TicketDetailsProps<TTicket>) {
+    const trailingFieldCount =
+        Number(showPriority) +
+        1 +
+        1 +
+        Number(ticket?.parent !== undefined) +
+        Number(ticket?.assigneeNames !== undefined) +
+        1;
+    const teamsFieldClassName = `${styles.field}${
+        trailingFieldCount % 2 === 1 ? ` ${styles.fullWidth}` : ""
+    }`;
+
     return (
         <Modal
             isOpen={ticket !== null}
             onClose={onClose}
             labelledBy="ticket-details-title"
+            fixedLayout
+            showCloseButton={false}
         >
             {ticket && (
-                <div className={styles.container}>
-                    <div className={styles.header}>
+                <div className={`${styles.container} ${modalStyles.content}`}>
+                    <header className={modalStyles.header}>
                         <div className="form-title">
                             <h2 id="ticket-details-title">
-                                View Ticket #{ticket.id}
+                                {headerTitle ?? `View Ticket #${ticket.id}`}
                             </h2>
                             <p className="form-description">
                                 View the chosen ticket's details
                             </p>
                         </div>
-                        {canEdit && (
-                            <Button type="button" onClick={() => onEdit(ticket)}>
-                                Edit Ticket
-                            </Button>
-                        )}
-                    </div>
-                    <div className={styles.details}>
+                    </header>
+                    <div className={`${styles.details} ${modalStyles.scrollArea}`}>
                         <div className={styles.field}>
                             <label>Title</label>
                             <p className={styles.fieldValue}>
@@ -67,30 +110,83 @@ export default function TicketDetails({
                             </p>
                         </div>
 
+                        {showPriority && (
+                            <div className={styles.field}>
+                                <label>Priority</label>
+                                <p className={styles.fieldValue}>
+                                    {ticket.priority_level ? (
+                                        <span
+                                            className={`${styles.priorityBadge} ${styles[ticket.priority_level.toLowerCase()]}`}
+                                        >
+                                            {formatLabel(ticket.priority_level)}
+                                        </span>
+                                    ) : "-"}
+                                </p>
+                            </div>
+                        )}
+
                         <div className={styles.field}>
                             <label>Estimate</label>
                             <p className={styles.fieldValue}>
                                 {ticket.estimate_points !== null
                                     ? `${ticket.estimate_points} pts`
-                                    : "-"}
+                                    : emptyEstimateLabel}
                             </p>
                         </div>
 
                         <div className={styles.field}>
                             <label>Status</label>
-                            <p className={`${styles.fieldValue} ${styles.statusValue}`}>
+                            <p className={styles.fieldValue}>
                                 {formatLabel(ticket.status.replace(/_/g, " "))}
                             </p>
                         </div>
 
-                        <div className={`${styles.field} ${styles.teams}`}>
+                        {ticket.parent !== undefined && (
+                            <div className={styles.field}>
+                                <label>Parent</label>
+                                <p className={styles.fieldValue}>
+                                    {ticket.parent === null
+                                        ? "No parent"
+                                        : `${ticket.parentType ??
+                                            (ticket.type === "STORY" ? "EPIC" : "TICKET")} #${ticket.parent}${
+                                            ticket.parentTitle ? ` · ${ticket.parentTitle}` : ""
+                                        }`}
+                                </p>
+                            </div>
+                        )}
+
+                        {ticket.assigneeNames && (
+                            <div className={styles.field}>
+                                <label>Assignees</label>
+                                <div className={styles.assigneeList}>
+                                    {ticket.assigneeNames.length > 0 ? (
+                                        ticket.assigneeNames.map((name, index) => (
+                                            <span
+                                                key={`${name}-${index}`}
+                                                className={styles.assigneeBadge}
+                                            >
+                                                <span className={styles.avatar} aria-hidden="true">
+                                                    {getInitials(name)}
+                                                </span>
+                                                {name}
+                                            </span>
+                                        ))
+                                    ) : (
+                                        <p className={styles.fieldValue}>Unassigned</p>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        <div className={teamsFieldClassName}>
                             <label>Teams</label>
 
                             <div className={styles.teamList}>
                                 {ticket.teams.length > 0 ? (
-                                    ticket.teams.map((teamId) => (
+                                    ticket.teams.map((teamId, index) => (
                                         <span key={teamId} className={styles.teamBadge}>
-                                            {teams.find((team) => team.id === teamId)?.name
+                                            {ticket.teamNames?.[index]
+                                                ?? teams.find((team) => team.id === teamId)?.name
                                                 ?? "Team name unavailable"}
                                         </span>
                                     ))
@@ -100,6 +196,16 @@ export default function TicketDetails({
                             </div>
                         </div>
                     </div>
+                    <footer className={modalStyles.footer}>
+                        <Button type="button" variant="secondary" onClick={onClose}>
+                            Cancel
+                        </Button>
+                        {canEdit && (
+                            <Button type="button" onClick={() => onEdit(ticket)}>
+                                Edit Ticket
+                            </Button>
+                        )}
+                    </footer>
                 </div>
             )}
         </Modal>

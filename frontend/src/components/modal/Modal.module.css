@@ -35,6 +35,46 @@
     box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18);
 }
 
+.fixedLayout {
+    overflow: hidden;
+}
+
+.content {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    min-height: 0;
+    padding: 24px;
+}
+
+.content :global(.form-title) {
+    margin-bottom: 0;
+}
+
+.header {
+    flex: 0 0 auto;
+    min-width: 0;
+}
+
+.scrollArea {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.footer {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    padding-top: 16px;
+    border-top: 1px solid var(--color-border-subtle);
+}
+
 /* Close button */
 .closeButton {
     position: absolute;
@@ -68,6 +108,10 @@
 @media (max-width: 600px) {
     .overlay {
         padding: 12px;
+    }
+
+    .content {
+        padding: 20px;
     }
 
     .closeButton {

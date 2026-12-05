@@ -5,10 +5,12 @@ import {
     useRef,
     useState,
     type FormEvent,
+    type ReactNode,
 } from "react";
 
 import Button from "../button/Button";
 import Modal from "../modal/Modal";
+import modalStyles from "../modal/Modal.module.css";
 
 import { updateTicket } from "../../features/productBacklog/productBacklogApi";
 import { truncateBacklogTitle } from "../../features/productBacklog/productBacklogUtils";
@@ -18,6 +20,7 @@ import type {
     UpdateTicketPayload,
     TicketFormErrors,
     TicketType,
+    PriorityLevel,
 } from "../../features/productBacklog/productBacklogTypes";
 import type { ApiTeam } from "../../features/teams/teamsTypes";
 import styles from "./editTicket.module.css";
@@ -25,25 +28,86 @@ import { formatLabel } from "../../utils/stringUtils";
 
 const MAX_PARENT_OPTION_CHARACTERS = 60;
 
+export interface EditTicketData {
+    id: number;
+    type: TicketType;
+    title: string;
+    description: string | null;
+    estimate_points: number | null;
+    parent: number | null;
+    parentTitle?: string | null;
+    parentType?: TicketType | null;
+    status: string;
+    teams: number[];
+    priority_level?: PriorityLevel | null;
+}
+
+export interface EditTicketFormPayload {
+    type: TicketType;
+    title: string;
+    description: string;
+    estimate_points: number | null;
+    parent: number | null;
+    teams: number[];
+    priority_level?: PriorityLevel;
+    status?: string;
+}
+
+export interface EditTicketStatusOption {
+    value: string;
+    label: string;
+}
+
 interface EditTicketProps {
-    ticket: BacklogTicket | null;
-    tickets: BacklogTicket[];
+    ticket: EditTicketData | null;
+    tickets: Pick<EditTicketData, "id" | "type" | "title">[];
+    showPriority?: boolean;
+    showStatus?: boolean;
+    editableStatus?: boolean;
+    statusOptions?: readonly EditTicketStatusOption[];
+    showTeams?: boolean;
+    estimateRequired?: boolean;
+    estimateLabel?: string;
+    parentLabel?: string;
+    priorityRequiredMessage?: string;
+    submitLabel?: string;
+    submittingLabel?: string;
+    additionalFields?: ReactNode;
+    additionalValidationError?: string;
+    onSave?: (ticketId: number, payload: EditTicketFormPayload) => Promise<void>;
     onClose: () => void;
-    onSuccess: (ticket: BacklogTicket) => void;
+    onSuccess?: (ticket: BacklogTicket) => void;
 }
 
 export default function EditTicket({
     ticket,
     tickets,
+    showPriority = false,
+    showStatus = true,
+    editableStatus = false,
+    statusOptions,
+    showTeams = true,
+    estimateRequired = true,
+    estimateLabel,
+    parentLabel = "Parent Ticket",
+    priorityRequiredMessage = "Priority level is required.",
+    submitLabel = "Save Changes",
+    submittingLabel = "Saving...",
+    additionalFields,
+    additionalValidationError,
+    onSave,
     onClose,
     onSuccess,
 }: EditTicketProps) {
 
     // 1. State declarations
     const [ticketType, setTicketType] = useState<TicketType>("STORY");
+    const [priorityLevel, setPriorityLevel] = useState<PriorityLevel | "">("");
     const [title, setTitle] = useState("");
     const [description, setDescription] = useState("");
     const [estimatePoints, setEstimatePoints] = useState("");
+    const [status, setStatus] = useState("");
+    const [statusError, setStatusError] = useState("");
     const [parent, setParent] = useState("");
     const [errors, setErrors] = useState<TicketFormErrors>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -59,6 +123,7 @@ export default function EditTicket({
         if (!ticket) return;
 
         setTicketType(ticket.type);
+        setPriorityLevel(ticket.priority_level ?? "");
         setTitle(ticket.title);
         setDescription(ticket.description ?? "");
         setEstimatePoints(
@@ -66,6 +131,8 @@ export default function EditTicket({
                 ? String(ticket.estimate_points)
                 : ""
         );
+        setStatus(ticket.status);
+        setStatusError("");
         setSelectedTeamIds(ticket.teams ?? []);
         setParent(
             ticket.parent !== null ? String(ticket.parent) : ""
@@ -85,6 +152,8 @@ export default function EditTicket({
 
     // Fetch available teams when the Edit Ticket component loads.
     useEffect(() => {
+        if (!showTeams) return;
+
         let isMounted = true;
 
         const fetchTeams = async () => {
@@ -117,7 +186,7 @@ export default function EditTicket({
         return () => {
             isMounted = false;
         };
-    }, []);
+    }, [showTeams]);
 
     // 3. Parent ticket filtering
     const showParentField = ticketType !== "EPIC";
@@ -134,6 +203,10 @@ export default function EditTicket({
             availableTicket.id !== ticket?.id &&
             allowedParentTypes.includes(availableTicket.type)
     );
+    const hasAdditionalFields =
+        additionalFields !== null &&
+        additionalFields !== undefined &&
+        additionalFields !== false;
 
     // 4. Handle ticket type changes
     const handleTicketTypeChange = (newType: TicketType) => {
@@ -169,15 +242,21 @@ export default function EditTicket({
             newErrors.title = "Title is required.";
         }
 
-        const estimate = Number(estimatePoints);
+        if (showPriority && !priorityLevel) {
+            newErrors.priorityLevel = priorityRequiredMessage;
+        }
 
+        const hasEstimate = estimatePoints.trim() !== "";
+        const estimate = Number(estimatePoints);
         if (
-            !estimatePoints.trim() ||
-            !Number.isInteger(estimate) ||
-            estimate <= 0
+            (estimateRequired && !hasEstimate) ||
+            (hasEstimate &&
+                (!Number.isInteger(estimate) ||
+                    estimate < (estimateRequired ? 1 : 0)))
         ) {
-            newErrors.estimatePoints =
-                "Estimate must be a positive whole number.";
+            newErrors.estimatePoints = estimateRequired
+                ? "Estimate must be a positive whole number."
+                : "Estimate must be a non-negative whole number.";
         }
 
         setErrors(newErrors);
@@ -191,27 +270,59 @@ export default function EditTicket({
     ) => {
         event.preventDefault();
 
-        if (!ticket || !validateForm()) {
+        if (!ticket || !validateForm() || additionalValidationError) {
             return;
         }
 
-        const payload: UpdateTicketPayload = {
+        if (
+            editableStatus &&
+            !statusOptions?.some((option) => option.value === status)
+        ) {
+            setStatusError("Select a valid status.");
+            return;
+        }
+
+        const estimateValue =
+            estimatePoints.trim() === "" ? null : Number(estimatePoints);
+        const payload: EditTicketFormPayload = {
             type: ticketType,
             title: title.trim(),
             description: description.trim(),
-            estimate_points: Number(estimatePoints),
+            estimate_points: estimateValue,
             parent: parent ? Number(parent) : null,
             teams: selectedTeamIds,
-
+            ...(showPriority && priorityLevel
+                ? { priority_level: priorityLevel }
+                : {}),
+            ...(editableStatus ? { status } : {}),
         };
 
         try {
             setIsSubmitting(true);
             setApiError("");
 
-            const updatedTicket = await updateTicket(ticket.id, payload);
-
-            onSuccess(updatedTicket);
+            if (onSave) {
+                await onSave(ticket.id, payload);
+            } else {
+                const updatePayload: UpdateTicketPayload = {
+                    type: payload.type,
+                    title: payload.title,
+                    description: payload.description,
+                    ...(payload.estimate_points !== null
+                        ? { estimate_points: payload.estimate_points }
+                        : {}),
+                    parent: payload.parent,
+                    teams: payload.teams,
+                    ...(payload.priority_level
+                        ? { priority_level: payload.priority_level }
+                        : {}),
+                    ...(editableStatus && payload.status
+                        ? { status: payload.status }
+                        : {}),
+                };
+                const updatedTicket = await updateTicket(ticket.id, updatePayload);
+                onSuccess?.(updatedTicket);
+            }
             onClose();
         } catch (error) {
             setApiError(
@@ -230,22 +341,24 @@ export default function EditTicket({
             isOpen={ticket !== null}
             onClose={onClose}
             labelledBy="edit-ticket-title"
+            fixedLayout
+            showCloseButton={false}
         >
             {ticket && (
-                <div className={styles.container}>
-                    <div className={styles.header}>
+                <form
+                    className={`${styles.container} ${modalStyles.content}`}
+                    onSubmit={handleSubmit}
+                >
+                    <header className={modalStyles.header}>
                         <div className="form-title">
                             <h2 id="edit-ticket-title"> Edit Ticket </h2>
                             <p className="form-description">
                                 Modify the chosen ticket's details.
                             </p>
                         </div>
-                    </div>
+                    </header>
 
-                    <form
-                        onSubmit={handleSubmit}
-                        className={styles.formBody}
-                    >
+                    <div className={`${styles.formBody} ${modalStyles.scrollArea}`}>
                         <div className={styles.formGrid}>
 
                             {/* Title */}
@@ -295,31 +408,6 @@ export default function EditTicket({
                                 </select>
                             </div>
 
-                            {/* Estimate Points */}
-                            <div className={styles.formGroup}>
-                                <label htmlFor="edit-estimate">
-                                    Estimate Points <span>*</span>
-                                </label>
-
-                                <input
-                                    id="edit-estimate"
-                                    type="number"
-                                    min="1"
-                                    step="1"
-                                    value={estimatePoints}
-                                    onChange={(e) =>
-                                        setEstimatePoints(e.target.value)
-                                    }
-                                    placeholder="e.g. 5"
-                                />
-
-                                {errors.estimatePoints && (
-                                    <span className={styles.error}>
-                                        {errors.estimatePoints}
-                                    </span>
-                                )}
-                            </div>
-
                             {/* Description */}
                             <div className={`${styles.formGroup} ${styles.fullWidth}`}>
                                 <label htmlFor="edit-description">
@@ -337,24 +425,138 @@ export default function EditTicket({
                                 />
                             </div>
 
-                            <div
-                                className={styles.formGroup}
-                                title="Editable only in Team Boards"
-                            >
-                                <label htmlFor="edit-status">Status</label>
+                            {showPriority && (
+                                <div className={styles.formGroup}>
+                                    <label htmlFor="edit-priority-level">
+                                        Priority <span aria-hidden="true">*</span>
+                                    </label>
+
+                                    <select
+                                        id="edit-priority-level"
+                                        aria-label="Priority"
+                                        value={priorityLevel}
+                                        onChange={(e) =>
+                                            setPriorityLevel(
+                                                e.target.value as PriorityLevel | ""
+                                            )
+                                        }
+                                        aria-invalid={!!errors.priorityLevel}
+                                        aria-describedby={
+                                            errors.priorityLevel
+                                                ? "edit-priority-level-error"
+                                                : undefined
+                                        }
+                                    >
+                                        <option value="">Select priority</option>
+                                        <option value="HIGH">High</option>
+                                        <option value="MEDIUM">Medium</option>
+                                        <option value="LOW">Low</option>
+                                    </select>
+
+                                    {errors.priorityLevel && (
+                                        <span
+                                            id="edit-priority-level-error"
+                                            className={styles.error}
+                                            role="alert"
+                                        >
+                                            {errors.priorityLevel}
+                                        </span>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Estimate Points */}
+                            <div className={styles.formGroup}>
+                                <label htmlFor="edit-estimate">
+                                    {estimateLabel ?? "Estimate Points"}
+                                    {estimateRequired && <span> *</span>}
+                                </label>
+
                                 <input
-                                    id="edit-status"
-                                    type="text"
-                                    value={formatLabel(ticket.status.replace(/_/g, " "))}
-                                    disabled
+                                    id="edit-estimate"
+                                    type="number"
+                                    min={estimateRequired ? "1" : "0"}
+                                    step="1"
+                                    value={estimatePoints}
+                                    onChange={(e) =>
+                                        setEstimatePoints(e.target.value)
+                                    }
+                                    placeholder="e.g. 5"
                                 />
+
+                                {errors.estimatePoints && (
+                                    <span className={styles.error}>
+                                        {errors.estimatePoints}
+                                    </span>
+                                )}
                             </div>
+
+                            {showStatus && (
+                                <div
+                                    className={`${styles.formGroup} ${styles.statusField} ${
+                                        !showParentField ? styles.fullWidth : ""
+                                    }`}
+                                    title="Editable only in Team Boards"
+                                >
+                                    <label htmlFor="edit-status">Status</label>
+                                    {editableStatus ? (
+                                        <>
+                                            <select
+                                                id="edit-status"
+                                                value={status}
+                                                onChange={(event) => {
+                                                    setStatus(event.target.value);
+                                                    setStatusError("");
+                                                }}
+                                                aria-invalid={!!statusError}
+                                                aria-describedby={
+                                                    statusError
+                                                        ? "edit-status-error"
+                                                        : undefined
+                                                }
+                                                required
+                                            >
+                                                {statusOptions?.map((option) => (
+                                                    <option
+                                                        key={option.value}
+                                                        value={option.value}
+                                                    >
+                                                        {option.label}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            {statusError && (
+                                                <span
+                                                    id="edit-status-error"
+                                                    className={styles.error}
+                                                    role="alert"
+                                                >
+                                                    {statusError}
+                                                </span>
+                                            )}
+                                        </>
+                                    ) : (
+                                        <input
+                                            id="edit-status"
+                                            type="text"
+                                            value={formatLabel(ticket.status.replace(/_/g, " "))}
+                                            disabled
+                                        />
+                                    )}
+                                </div>
+                            )}
 
                             {/* Parent Ticket */}
                             {showParentField && (
-                                <div className={styles.formGroup}>
+                                <div
+                                    className={`${styles.formGroup} ${
+                                        hasAdditionalFields && !showStatus
+                                            ? styles.fullWidth
+                                            : ""
+                                    }`}
+                                >
                                     <label htmlFor="edit-parent">
-                                        Parent Ticket
+                                        {parentLabel}
                                     </label>
 
                                     <select
@@ -367,6 +569,21 @@ export default function EditTicket({
                                         <option value="">
                                             No parent selected
                                         </option>
+
+                                        {parent &&
+                                            !availableParentTickets.some(
+                                                (parentTicket) => parentTicket.id === Number(parent)
+                                            ) && (
+                                                <option value={parent}>
+                                                    {ticket.parentType
+                                                        ? formatLabel(ticket.parentType)
+                                                        : "Ticket"}{" "}
+                                                    #{parent}
+                                                    {ticket.parentTitle
+                                                        ? ` · ${ticket.parentTitle}`
+                                                        : ""}
+                                                </option>
+                                            )}
 
                                         {availableParentTickets.map((parentTicket) => {
                                             const prefix = `(#${parentTicket.id} - ${formatLabel(parentTicket.type)}) `;
@@ -389,71 +606,81 @@ export default function EditTicket({
                                     </select>
                                 </div>
                             )}
+
                             {/* Assigned Teams - Multiple Team Selection */}
-                            <div className={`${styles.formGroup} ${styles.fullWidth}`}>
-                                <label>Assigned Teams</label>
+                            {showTeams && (
+                                <div className={`${styles.formGroup} ${styles.fullWidth}`}>
+                                    <label>Assigned Teams</label>
 
-                                {isLoadingTeams ? (
-                                    <p>Loading teams...</p>
-                                ) : teamsError ? (
-                                    <p role="alert" className={styles.error}>
-                                        {teamsError}
-                                    </p>
-                                ) : availableTeams.length === 0 ? (
-                                    <p className={styles.noTeams}>
-                                        No teams available.
-                                    </p>
-                                ) : (
-                                    <div className={styles.teamList}>
-                                        {availableTeams.map((team) => {
-                                            const isSelected = selectedTeamIds.includes(team.id);
+                                    {isLoadingTeams ? (
+                                        <p>Loading teams...</p>
+                                    ) : teamsError ? (
+                                        <p role="alert" className={styles.error}>
+                                            {teamsError}
+                                        </p>
+                                    ) : availableTeams.length === 0 ? (
+                                        <p className={styles.noTeams}>
+                                            No teams available.
+                                        </p>
+                                    ) : (
+                                        <div className={styles.teamList}>
+                                            {availableTeams.map((team) => {
+                                                const isSelected = selectedTeamIds.includes(team.id);
 
-                                            // An inactive team can remain assigned,
-                                            // but cannot be newly selected.
-                                            const isDisabled = !team.is_active && !isSelected;
+                                                // An inactive team can remain assigned,
+                                                // but cannot be newly selected.
+                                                const isDisabled = !team.is_active && !isSelected;
 
-                                            return (
-                                                <label
-                                                    key={team.id}
-                                                    className={styles.teamBadge}
-                                                >
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={isSelected}
-                                                        disabled={isDisabled}
-                                                        onChange={(e) => {
-                                                            setSelectedTeamIds((currentTeams) =>
-                                                                e.target.checked
-                                                                    ? [...currentTeams, team.id]
-                                                                    : currentTeams.filter(
-                                                                        (id) => id !== team.id
-                                                                    )
-                                                            );
-                                                        }}
-                                                    />
+                                                return (
+                                                    <label
+                                                        key={team.id}
+                                                        className={styles.teamBadge}
+                                                    >
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={isSelected}
+                                                            disabled={isDisabled}
+                                                            onChange={(e) => {
+                                                                setSelectedTeamIds((currentTeams) =>
+                                                                    e.target.checked
+                                                                        ? [...currentTeams, team.id]
+                                                                        : currentTeams.filter(
+                                                                            (id) => id !== team.id
+                                                                        )
+                                                                );
+                                                            }}
+                                                        />
 
-                                                    <span>{team.name}</span>
+                                                        <span>{team.name}</span>
 
-                                                    {!team.is_active && (
-                                                        <span>(Inactive)</span>
-                                                    )}
-                                                </label>
-                                            );
-                                        })}
-                                    </div>
-                                )}
-                            </div>
+                                                        {!team.is_active && (
+                                                            <span>(Inactive)</span>
+                                                        )}
+                                                    </label>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
+                            {hasAdditionalFields && (
+                                <div className={styles.additionalFields}>
+                                    {additionalFields}
+                                </div>
+                            )}
                         </div>
 
                         {/* API Error */}
-                        {apiError && (
-                            <div className={styles.apiError}>
-                                {apiError}
+                        {(apiError || additionalValidationError) && (
+                            <div className={styles.apiError} role="alert">
+                                {apiError || additionalValidationError}
                             </div>
                         )}
+                    </div>
 
                         {/* Form Actions */}
-                        <div className={styles.ticketFooter}>
+                        <footer className={`${styles.ticketFooter} ${modalStyles.footer}`}>
                             <Button
                                 variant="secondary"
                                 type="button"
@@ -464,15 +691,14 @@ export default function EditTicket({
 
                             <Button
                                 type="submit"
-                                disabled={isSubmitting}
+                                disabled={isSubmitting || !!additionalValidationError}
                             >
                                 {isSubmitting
-                                    ? "Saving..."
-                                    : "Save Changes"}
+                                    ? submittingLabel
+                                    : submitLabel}
                             </Button>
-                        </div>
-                    </form>
-                </div>
+                        </footer>
+                </form>
             )}
         </Modal>
     );

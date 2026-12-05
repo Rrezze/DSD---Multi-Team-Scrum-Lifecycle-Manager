@@ -105,8 +105,15 @@ export const capacitiesFixture: ApiTeamCapacity[] = [
 function createTicket(
     ticket: Pick<
         ApiBoardTicket,
-        "id" | "type" | "title" | "estimate_points" | "status" | "sprint" | "assignees" | "teams"
-    > & Partial<Pick<ApiBoardTicket, "parent">>
+        | "id"
+        | "type"
+        | "title"
+        | "estimate_points"
+        | "status"
+        | "sprint"
+        | "assignees"
+        | "teams"
+    > & Partial<Pick<ApiBoardTicket, "parent" | "priority_level">>
 ): ApiBoardTicket {
     return {
         description: `${ticket.title} description`,
@@ -130,6 +137,7 @@ export const ticketsFixture: ApiBoardTicket[] = [
         sprint: 5,
         assignees: [101],
         teams: [10],
+        priority_level: "HIGH",
     }),
     createTicket({
         id: 229,
@@ -140,6 +148,7 @@ export const ticketsFixture: ApiBoardTicket[] = [
         sprint: 5,
         assignees: [102],
         teams: [10],
+        priority_level: "MEDIUM",
     }),
     createTicket({
         id: 241,
@@ -151,6 +160,7 @@ export const ticketsFixture: ApiBoardTicket[] = [
         sprint: 5,
         assignees: [103],
         teams: [10],
+        priority_level: "LOW",
     }),
     createTicket({
         id: 230,

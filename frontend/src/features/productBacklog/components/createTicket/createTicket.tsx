@@ -2,12 +2,14 @@ import { useState, type FormEvent } from "react";
 
 import Button from "../../../../components/button/Button";
 import Modal from "../../../../components/modal/Modal";
+import modalStyles from "../../../../components/modal/Modal.module.css";
 import Notification from "../../../../components/notification/notification";
 import { createTicket } from "../../productBacklogApi";
 import type {
     CreateTicketPayload,
     TicketFormErrors,
     TicketType,
+    PriorityLevel,
     BacklogTicket,
 } from "../../productBacklogTypes";
 import styles from "./createTicket.module.css";
@@ -27,6 +29,7 @@ export default function CreateTicket({
     tickets,
 }: CreateTicketProps) {
     const [ticketType, setTicketType] = useState<TicketType>("STORY");
+    const [priorityLevel, setPriorityLevel] = useState<PriorityLevel | "">("");
     const [title, setTitle] = useState("");
     const [description, setDescription] = useState("");
     const [estimatePoints, setEstimatePoints] = useState("");
@@ -37,6 +40,7 @@ export default function CreateTicket({
 
     const resetForm = () => {
         setTicketType("STORY");
+        setPriorityLevel("");
         setTitle("");
         setDescription("");
         setEstimatePoints("");
@@ -59,9 +63,11 @@ export default function CreateTicket({
             newErrors.title = "Ticket title is required.";
         }
 
-        if (!estimatePoints.trim()) {
-            newErrors.estimatePoints = "Estimate points are required.";
-        } else {
+        if (!priorityLevel) {
+            newErrors.priorityLevel = "Priority level is required.";
+        }
+
+        if (estimatePoints.trim()) {
             const estimate = Number(estimatePoints);
 
             if (!Number.isInteger(estimate) || estimate <= 0) {
@@ -81,7 +87,7 @@ export default function CreateTicket({
         event.preventDefault();
         setApiError("");
 
-        if (!validateForm()) {
+        if (!validateForm() || !priorityLevel) {
             return;
         }
 
@@ -92,8 +98,11 @@ export default function CreateTicket({
                 type: ticketType,
                 title: title.trim(),
                 description: description.trim(),
-                estimate_points: Number(estimatePoints),
                 parent: parent ? Number(parent) : null,
+                ...(estimatePoints.trim()
+                    ? { estimate_points: Number(estimatePoints) }
+                    : {}),
+                priority_level: priorityLevel,
             };
 
             await createTicket(ticketData);
@@ -128,9 +137,15 @@ export default function CreateTicket({
             isOpen={isOpen}
             onClose={handleCloseModal}
             labelledBy="create-ticket-title"
+            fixedLayout
+            showCloseButton={false}
         >
-            <div className={styles.container}>
-                <div className={styles.header}>
+            <form
+                className={`${styles.container} ${modalStyles.content}`}
+                noValidate
+                onSubmit={handleSubmit}
+            >
+                <header className={modalStyles.header}>
                     <div className="form-title">
                         <h2 id="create-ticket-title">
                             Create new ticket
@@ -140,11 +155,10 @@ export default function CreateTicket({
                             Add a new item to your product backlog.
                         </p>
                     </div>
-                </div>
+                </header>
 
-                <form noValidate onSubmit={handleSubmit}>
-                    <div className={styles.formBody}>
-                        <div className={styles.formGrid}>
+                <div className={modalStyles.scrollArea}>
+                    <div className={styles.formGrid}>
                             <div className={styles.formGroup}>
                                 <label htmlFor="ticket-type">
                                     Ticket type <span>*</span>
@@ -186,8 +200,45 @@ export default function CreateTicket({
                             </div>
 
                             <div className={styles.formGroup}>
+                                <label htmlFor="ticket-priority-level">
+                                    Priority <span>*</span>
+                                </label>
+
+                                <select
+                                    id="ticket-priority-level"
+                                    value={priorityLevel}
+                                    required
+                                    onChange={(event) =>
+                                        setPriorityLevel(
+                                            event.target.value as PriorityLevel | ""
+                                        )
+                                    }
+                                    aria-invalid={!!errors.priorityLevel}
+                                    aria-describedby={
+                                        errors.priorityLevel
+                                            ? "priority-level-error"
+                                            : undefined
+                                    }
+                                >
+                                    <option value="">Select priority</option>
+                                    <option value="HIGH">High</option>
+                                    <option value="MEDIUM">Medium</option>
+                                    <option value="LOW">Low</option>
+                                </select>
+
+                                {errors.priorityLevel && (
+                                    <small
+                                        id="priority-level-error"
+                                        className={styles.error}
+                                    >
+                                        {errors.priorityLevel}
+                                    </small>
+                                )}
+                            </div>
+
+                            <div className={styles.formGroup}>
                                 <label htmlFor="ticket-estimate">
-                                    Estimate points <span>*</span>
+                                    Estimate points
                                 </label>
 
                                 <div className={styles.estimateWrapper}>
@@ -293,33 +344,32 @@ export default function CreateTicket({
                                     }
                                 />
                             </div>
-                        </div>
-                    </div>
-
-                    <div className={styles.ticketFooter}>
-
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={handleCloseModal}
-                            disabled={isSubmitting}
-                        >
-                            Cancel
-                        </Button>
-
-                        <Button
-                            type="submit"
-                            disabled={isSubmitting}
-                        >
-                            {isSubmitting ? "Creating..." : "Create ticket"}
-                        </Button>
                     </div>
                     <Notification
                         type="error"
                         message={apiError}
                     />
-                </form>
-            </div>
+                </div>
+
+                <footer className={modalStyles.footer}>
+
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={handleCloseModal}
+                        disabled={isSubmitting}
+                    >
+                        Cancel
+                    </Button>
+
+                    <Button
+                        type="submit"
+                        disabled={isSubmitting}
+                    >
+                        {isSubmitting ? "Creating..." : "Create ticket"}
+                    </Button>
+                </footer>
+            </form>
         </Modal>
     );
 }

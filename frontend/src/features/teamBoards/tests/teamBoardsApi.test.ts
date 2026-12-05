@@ -59,7 +59,7 @@ describe("teamBoardsApi", () => {
         expect(receivedPayload).toEqual({ status: "DONE" });
     });
 
-    it("patches editable ticket fields without changing status", async () => {
+    it("patches editable ticket fields including status", async () => {
         let receivedPayload: unknown;
         server.use(
             http.patch(API_ENDPOINTS.TICKET_DETAIL(233), async ({ request }) => {
@@ -73,6 +73,8 @@ describe("teamBoardsApi", () => {
 
         await expect(updateTeamBoardTicket(233, {
             type: "BUG",
+            priority_level: "LOW",
+            status: "IN_PROGRESS",
             title: "Updated ticket title",
             description: "Updated description",
             estimate_points: null,
@@ -83,6 +85,8 @@ describe("teamBoardsApi", () => {
 
         expect(receivedPayload).toEqual({
             type: "BUG",
+            priority_level: "LOW",
+            status: "IN_PROGRESS",
             title: "Updated ticket title",
             description: "Updated description",
             estimate_points: null,
@@ -90,7 +94,7 @@ describe("teamBoardsApi", () => {
             assignees: [101, 102],
             teams: [10, 20],
         });
-        expect(receivedPayload).not.toHaveProperty("status");
+        expect(receivedPayload).toHaveProperty("status", "IN_PROGRESS");
     });
 
     it("deletes a ticket", async () => {

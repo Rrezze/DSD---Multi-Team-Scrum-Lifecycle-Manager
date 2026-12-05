@@ -2,15 +2,9 @@
     width: 100%;
     max-width: 760px;
     margin: 0 auto;
-    padding: 28px;
     box-sizing: border-box;
     color: #1f2937;
     font-family: inherit;
-}
-
-.header {
-    margin-bottom: 28px;
-    border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .formGrid {
@@ -113,18 +107,6 @@
     color: var(--color-danger, #dc2626);
 }
 
-.ticketFooter {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin: 5px 0 0 0;
-    padding: 28px 0 0 0;
-    background: var(--color-surface);
-    border-top: 1px solid var(--color-border-subtle);
-}
-
 .error {
     color: var(--color-danger);
     font-size: 12px;
@@ -139,12 +121,6 @@
 }
 
 @media (max-width: 600px) {
-
-    .ticketHeader,
-    .formBody {
-        padding: 20px;
-    }
-
     .formGrid {
         grid-template-columns: 1fr;
         gap: 18px;
@@ -152,9 +128,5 @@
 
     .fullWidth {
         grid-column: auto;
-    }
-
-    .ticketFooter {
-        padding: 16px 20px;
     }
 }

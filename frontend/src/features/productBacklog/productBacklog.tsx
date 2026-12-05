@@ -29,7 +29,7 @@ import ProductBacklogTable from "./components/productBacklogTable/productBacklog
 
 import { getBacklogTickets } from "./productBacklogApi";
 import { getTeams } from "../teams/teamsApi";
-import type { BacklogTicket } from "./productBacklogTypes";
+import type { BacklogTicket, PriorityLevel } from "./productBacklogTypes";
 import type { ApiTeam } from "../teams/teamsTypes";
 
 import { useAuth } from "../authentication/authContext";
@@ -53,6 +53,8 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedType, setSelectedType] = useState("");
     const [selectedStatus, setSelectedStatus] = useState("");
+    const [selectedPriorityLevel, setSelectedPriorityLevel] =
+        useState<PriorityLevel | "">("");
     const [teams, setTeams] = useState<ApiTeam[]>([]);
     const [selectedTeam, setSelectedTeam] = useState("");
     const [isLoadingTeams, setIsLoadingTeams] = useState(true);
@@ -81,6 +83,7 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
                 search: searchTerm,
                 type: selectedType,
                 status: selectedStatus,
+                priority_level: selectedPriorityLevel || undefined,
                 team: selectedTeam,
                 includeSprintTickets: true,
             });
@@ -95,7 +98,7 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
         } finally {
             setIsLoadingTickets(false);
         }
-    }, [searchTerm, selectedType, selectedStatus, selectedTeam]);
+    }, [searchTerm, selectedType, selectedStatus, selectedPriorityLevel, selectedTeam]);
 
     // Fetch all tickets for looking up parent ticket titles.
     const fetchAllTickets = useCallback(async () => {
@@ -284,6 +287,27 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
                             <option value="DONE">Done</option>
                         </select>
                     </div>
+                    {/* Filter by Priority */}
+                    <div className={styles.filterGroup}>
+                        <label htmlFor="ticket-priority-level-filter">
+                            Priority
+                        </label>
+
+                        <select
+                            id="ticket-priority-level-filter"
+                            value={selectedPriorityLevel}
+                            onChange={(e) =>
+                                setSelectedPriorityLevel(
+                                    e.target.value as PriorityLevel | ""
+                                )
+                            }
+                        >
+                            <option value="">All</option>
+                            <option value="HIGH">High</option>
+                            <option value="MEDIUM">Medium</option>
+                            <option value="LOW">Low</option>
+                        </select>
+                    </div>
                     {/* Filter by Team */}
                     <div className={styles.filterGroup}>
                         <label htmlFor="ticket-team-filter">
@@ -358,6 +382,7 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
                 ticket={selectedTicket}
                 teams={teams}
                 canEdit={canEditTickets}
+                showPriority
                 onClose={() => setSelectedTicket(null)}
                 onEdit={handleEditTicket}
             />
@@ -367,6 +392,7 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
                 <EditTicket
                     ticket={ticketToEdit}
                     tickets={allTickets}
+                    showPriority
                     onClose={() => setTicketToEdit(null)}
                     onSuccess={handleTicketUpdated}
                 />

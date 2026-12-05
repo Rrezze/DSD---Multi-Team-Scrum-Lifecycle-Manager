@@ -11,6 +11,8 @@ import type {
 
 export interface UpdateTeamBoardTicketPayload {
     type: BoardTicketType;
+    priority_level: BoardPriorityLevel;
+    status: BoardTicketStatus;
     title: string;
     description: string;
     estimate_points: number | null;
@@ -73,7 +75,9 @@ function isApiBoardTicket(value: unknown): value is ApiBoardTicket {
         && (typeof ticket.estimate_points === "number" || ticket.estimate_points === null)
         && (typeof ticket.parent === "number" || ticket.parent === null)
         && typeof ticket.priority === "number"
-        && isOneOf(ticket.priority_level, priorityLevels)
+        && (ticket.priority_level === undefined
+            || ticket.priority_level === null
+            || isOneOf(ticket.priority_level, priorityLevels))
         && isOneOf(ticket.status, ticketStatuses)
         && (typeof ticket.sprint === "number" || ticket.sprint === null)
         && isNumberArray(ticket.assignees)

@@ -1,15 +1,12 @@
 .teamModal {
+    min-width: 0;
+}
+
+.teamModalBody {
     display: flex;
     flex-direction: column;
     gap: 14px;
-    min-width: 320px;
-    padding: 24px;
-}
-
-.teamModal h2 {
-    margin: 0;
-    color: var(--color-text-heading);
-    font-size: 20px;
+    min-height: 0;
 }
 
 .teamModal input[type="search"] {
@@ -24,10 +21,8 @@
 
 .teamModalOptions {
     display: flex;
-    max-height: 220px;
     flex-direction: column;
     gap: 8px;
-    overflow-y: auto;
 }
 
 .teamModalOptions label {

@@ -9,6 +9,7 @@ import { server } from "../../../tests/mocks/server";
 import { AuthProvider } from "../../authentication/authContext";
 import { saveSessionUser } from "../../authentication/authenticationSession";
 import { backlogTickets } from "../../productBacklog/tests/productBacklog.fixtures";
+import type { PriorityLevel } from "../../productBacklog/productBacklogTypes";
 import {
     capacityFixtures,
     sprintFiveFixture,
@@ -93,6 +94,86 @@ describe("Sprint Planning", () => {
         expect(screen.queryByRole("button", { name: "Edit Ticket" })).not.toBeInTheDocument();
     });
 
+    it("displays all priority values on backlog, sprint, and sprint backlog tickets", async () => {
+        const priorityTickets = [
+            { ...backlogTickets[0], title: "High priority work", priority_level: "HIGH" as const },
+            { ...backlogTickets[1], id: 31, title: "Medium priority work", priority_level: "MEDIUM" as const },
+            {
+                ...backlogTickets[0],
+                id: 32,
+                title: "Low priority work",
+                priority_level: "LOW" as const,
+                sprint: sprintFiveFixture.id,
+            },
+        ];
+        server.use(
+            ...createSprintPlanningHandlers({
+                sprints: [sprintFiveFixture],
+                teams: teamFixtures,
+                capacities: capacityFixtures,
+                tickets: priorityTickets,
+            })
+        );
+        renderSprintPlanning(<SprintPlanning />);
+        await openOverview();
+
+        const backlog = await screen.findByRole("region", { name: "Product Backlog" });
+        for (const [title, priority] of [
+            ["High priority work", "High"],
+            ["Medium priority work", "Medium"],
+        ]) {
+            const card = (await within(backlog).findByText(title)).closest("article");
+            if (!card) throw new Error(`${title} card was not rendered.`);
+            expect(within(card).getByText(priority)).toBeInTheDocument();
+        }
+
+        const sprintColumn = screen.getByRole("region", { name: "Sprint 5" });
+        const plannedCard = within(sprintColumn).getByText("Low priority work").closest("article");
+        if (!plannedCard) throw new Error("Planned ticket card was not rendered.");
+        expect(within(plannedCard).getByText("Low")).toBeInTheDocument();
+
+        fireEvent.click(within(sprintColumn).getByRole("button", { name: /Sprint 5/ }));
+        const sprintBacklog = await screen.findByRole("region", { name: "Sprint Backlog" });
+        const detailedCard = within(sprintBacklog).getByText("Low priority work").closest("article");
+        if (!detailedCard) throw new Error("Sprint backlog ticket was not rendered.");
+        expect(within(detailedCard).getByText("Low")).toBeInTheDocument();
+    });
+
+    it("shows priority in the shared ticket details view", async () => {
+        server.use(
+            ...createSprintPlanningHandlers({
+                sprints: [sprintFiveFixture],
+                teams: teamFixtures,
+                capacities: capacityFixtures,
+                tickets: [{ ...backlogTickets[0], priority_level: "HIGH" }],
+            })
+        );
+        renderSprintPlanning(<SprintPlanning />);
+        await openOverview();
+        fireEvent.click(await screen.findByText("Implement login"));
+
+        const details = await screen.findByRole("dialog");
+        expect(within(details).getByText("Priority")).toBeInTheDocument();
+        expect(within(details).getByText("High")).toBeInTheDocument();
+    });
+
+    it("renders tickets without priority values safely", async () => {
+        const { priority_level: _priorityLevel, ...ticketWithoutPriority } = backlogTickets[0];
+        server.use(
+            ...createSprintPlanningHandlers({
+                sprints: [sprintFiveFixture],
+                tickets: [ticketWithoutPriority],
+            })
+        );
+        renderSprintPlanning(<SprintPlanning />);
+        await openOverview();
+
+        const backlog = await screen.findByRole("region", { name: "Product Backlog" });
+        const card = (await within(backlog).findByText("Implement login")).closest("article");
+        if (!card) throw new Error("Ticket without priority was not rendered.");
+        expect(within(card).getByText("-", { exact: true })).toBeInTheDocument();
+    });
+
     it("lists active teams in the ticket assignment dialog", async () => {
         server.use(
             ...createSprintPlanningHandlers({
@@ -175,7 +256,7 @@ describe("Sprint Planning", () => {
         await openOverview();
 
         const backlog = await screen.findByRole("region", { name: "Product Backlog" });
-        const card = within(backlog).getByText("Implement login").closest("article");
+        const card = (await within(backlog).findByText("Implement login")).closest("article");
         if (!card) throw new Error("Backlog ticket card was not rendered.");
 
         const dataTransfer = createDataTransfer();
@@ -238,7 +319,69 @@ describe("Sprint Planning", () => {
         fireEvent.click(await screen.findByRole("button", { name: "Edit Ticket" }));
 
         expect(await screen.findByRole("button", { name: "Save Changes" })).toBeInTheDocument();
+        expect(screen.getByText("Assigned Teams")).toBeInTheDocument();
+        expect(screen.queryByText("Assignees", { exact: true })).not.toBeInTheDocument();
+        expect(
+            screen.getByLabelText("Status").parentElement?.nextElementSibling
+        ).toBe(screen.getByLabelText("Parent Ticket").parentElement);
     });
+
+    it.each([
+        ["MEDIUM", "HIGH", "Medium", "High"],
+        ["HIGH", "LOW", "High", "Low"],
+    ] as const)(
+        "updates Sprint Planning ticket priority from %s to %s",
+        async (currentPriority, nextPriority, currentLabel, nextLabel) => {
+            const ticket = {
+                ...backlogTickets[0],
+                priority_level: currentPriority,
+            };
+            let receivedPayload: unknown;
+            server.use(
+                ...createSprintPlanningHandlers({
+                    sprints: [sprintFiveFixture],
+                    teams: teamFixtures,
+                    capacities: capacityFixtures,
+                    tickets: [ticket],
+                })
+            );
+            server.use(
+                http.patch(API_ENDPOINTS.TICKET_DETAIL(ticket.id), async ({ request }) => {
+                    const payload = await request.json() as {
+                        priority_level?: PriorityLevel;
+                    };
+                    receivedPayload = payload;
+                    return HttpResponse.json({
+                        ...ticket,
+                        priority_level: payload.priority_level ?? ticket.priority_level,
+                    });
+                })
+            );
+
+            renderSprintPlanning(<SprintPlanning />);
+            await openOverview();
+
+            const backlog = await screen.findByRole("region", { name: "Product Backlog" });
+            fireEvent.click(await within(backlog).findByText(ticket.title));
+            const details = await screen.findByRole("dialog");
+            expect(within(details).getByText("Priority")).toBeInTheDocument();
+            expect(within(details).getByText(currentLabel)).toBeInTheDocument();
+            fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
+
+            const editDialog = await screen.findByRole("dialog");
+            const prioritySelect = within(editDialog).getByLabelText(/^Priority/);
+            expect(prioritySelect).toHaveValue(currentPriority);
+            fireEvent.change(prioritySelect, { target: { value: nextPriority } });
+            fireEvent.click(within(editDialog).getByRole("button", { name: "Save Changes" }));
+
+            await waitFor(() => {
+                expect(receivedPayload).toMatchObject({
+                    priority_level: nextPriority,
+                });
+            });
+            expect(await within(backlog).findByText(nextLabel)).toBeInTheDocument();
+        }
+    );
 
     it("shows a team-assignment action on Product Backlog overview tickets", async () => {
         const backlogTicket = { ...backlogTickets[0], sprint: null, teams: [1] };
@@ -401,7 +544,7 @@ describe("Sprint Planning", () => {
 
         const backlog = await screen.findByRole("region", { name: "Product Backlog" });
         const sprintColumn = screen.getByRole("region", { name: "Sprint 5" });
-        const card = within(backlog).getByText("Implement login").closest("article");
+        const card = (await within(backlog).findByText("Implement login")).closest("article");
         if (!card) throw new Error("Backlog ticket card was not rendered.");
         const dataTransfer = createDataTransfer();
         fireEvent.dragStart(card, { dataTransfer });

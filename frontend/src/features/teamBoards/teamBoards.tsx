@@ -261,17 +261,21 @@ export default function TeamBoards() {
     const selectedSprint =
         sprints.find((sprint) => sprint.id === selectedSprintId) ?? null;
     const selectedTicket = tickets.find((ticket) => ticket.id === selectedTicketId) ?? null;
-    const ticketWithParentTitle = selectedTicket
-        ? {
-            ...selectedTicket,
-            parentTitle: selectedTicket.parent === null
-                ? null
-                : tickets.find((ticket) => ticket.id === selectedTicket.parent)?.title ?? null,
-            parentType: selectedTicket.parent === null
-                ? null
-                : tickets.find((ticket) => ticket.id === selectedTicket.parent)?.type ?? null,
-        }
-        : null;
+    const ticketWithParentTitle = useMemo(
+        () =>
+            selectedTicket
+                ? {
+                    ...selectedTicket,
+                    parentTitle: selectedTicket.parent === null
+                        ? null
+                        : tickets.find((ticket) => ticket.id === selectedTicket.parent)?.title ?? null,
+                    parentType: selectedTicket.parent === null
+                        ? null
+                        : tickets.find((ticket) => ticket.id === selectedTicket.parent)?.type ?? null,
+                }
+                : null,
+        [selectedTicket, tickets]
+    );
 
     const updateTicketStatus = async (
         ticketId: number,
@@ -352,7 +356,28 @@ export default function TeamBoards() {
         if (!canMoveTickets) {
             throw new Error("You do not have permission to edit team board tickets.");
         }
-        await updateTeamBoardTicket(ticketId, payload);
+        const updatedTicket = await updateTeamBoardTicket(ticketId, payload);
+        const updatedBoardTicket = mapApiTicketToBoardTicket(
+            updatedTicket,
+            apiTeams,
+            users
+        );
+        setTickets((current) => {
+            const ticketIndex = current.findIndex((ticket) => ticket.id === ticketId);
+            if (ticketIndex < 0) return current;
+
+            if (
+                updatedTicket.sprint !== selectedSprintId ||
+                !selectedTeam ||
+                !updatedTicket.teams.includes(selectedTeam.id)
+            ) {
+                return current.filter((ticket) => ticket.id !== ticketId);
+            }
+
+            const nextTickets = [...current];
+            nextTickets[ticketIndex] = updatedBoardTicket;
+            return nextTickets;
+        });
         setSelectedTicketId(null);
         setIsEditingTicket(false);
         setRefreshKey((current) => current + 1);
@@ -524,6 +549,7 @@ export default function TeamBoards() {
 
             <TicketDetails
                 ticket={isEditingTicket ? null : ticketWithParentTitle}
+                teams={apiTeams}
                 canEdit={canMoveTickets}
                 onClose={() => {
                     setSelectedTicketId(null);
@@ -538,6 +564,7 @@ export default function TeamBoards() {
                 users={users}
                 memberships={memberships}
                 sprintId={selectedSprintId ?? -1}
+                statusOptions={boardColumns}
                 onClose={() => setIsEditingTicket(false)}
                 onSave={handleTicketSave}
             />

@@ -83,12 +83,12 @@ export default function CreateUser({ onCreated }: CreateUserProps) {
                 isOpen={isOpen}
                 onClose={() => setIsOpen(false)}
                 labelledBy="create-user-title"
+                showCloseButton={false}
             >
                 <div className={styles.header}>
-                    <div>
-                        <span className={styles.eyebrow}>USERS</span>
+                    <div className="form-title">
                         <h2 id="create-user-title">Create new user</h2>
-                        <p>Add a new user to your workspace.</p>
+                        <p className="form-description">Add a new user to your workspace.</p>
                     </div>
                 </div>
 

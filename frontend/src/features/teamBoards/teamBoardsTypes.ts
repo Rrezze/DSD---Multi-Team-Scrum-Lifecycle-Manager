@@ -1,3 +1,5 @@
+import type { PriorityLevel } from "../productBacklog/productBacklogTypes";
+
 export type BoardTicketStatus =
     | "TODO"
     | "IN_PROGRESS"
@@ -6,7 +8,7 @@ export type BoardTicketStatus =
     | "DONE";
 
 export type BoardTicketType = "EPIC" | "BUG" | "STORY" | "TASK";
-export type BoardPriorityLevel = "HIGH" | "MEDIUM" | "LOW";
+export type BoardPriorityLevel = PriorityLevel;
 
 export interface ApiBoardTicket {
     id: number;
@@ -16,7 +18,7 @@ export interface ApiBoardTicket {
     estimate_points: number | null;
     parent: number | null;
     priority: number;
-    priority_level: BoardPriorityLevel;
+    priority_level?: BoardPriorityLevel | null;
     status: BoardTicketStatus;
     sprint: number | null;
     assignees: number[];
@@ -35,6 +37,7 @@ export interface BoardTicket {
     parent: number | null;
     parentTitle: string | null;
     parentType: BoardTicketType | null;
+    priority_level?: BoardPriorityLevel | null;
     assigneeIds: number[];
     assigneeNames: string[];
     assignee: string;

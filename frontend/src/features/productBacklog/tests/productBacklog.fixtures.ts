@@ -10,6 +10,7 @@ export const validTicket: CreateTicketPayload = {
     description: "Implement user authentication",
     estimate_points: 5,
     parent: null,
+    priority_level: "HIGH",
 };
 
 export const createdTicket = {
@@ -26,6 +27,7 @@ export const backlogTickets: BacklogTicket[] = [
         estimate_points: 5,
         parent: null,
         priority: 1,
+        priority_level: "HIGH",
         status: "TODO",
         sprint: null,
         assignees: [101],
@@ -42,6 +44,7 @@ export const backlogTickets: BacklogTicket[] = [
         estimate_points: 3,
         parent: null,
         priority: 2,
+        priority_level: "MEDIUM",
         status: "IN_PROGRESS",
         sprint: null,
         assignees: [103],
