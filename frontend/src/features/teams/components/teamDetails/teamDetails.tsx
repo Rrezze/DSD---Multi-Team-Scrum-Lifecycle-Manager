@@ -6,7 +6,7 @@
  * member list, team actions and developer drop zone.
  */
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { EditIcon, TrashIcon, ArrowDownIcon } from "../../../../components/icons/Icons";
 
@@ -19,6 +19,8 @@ interface TeamDetailsProps {
     onDeleteTeam: (team: Team) => void;
     onRemoveMember: (teamId: number, userId: number) => void;
     onAddMembers: (team: Team) => void;
+    // Opens the Refine Capacity dialog (EM only, so not in read-only mode).
+    onRefineCapacity?: (team: Team) => void;
     readOnly?: boolean;
 }
 
@@ -42,10 +44,27 @@ export default function TeamDetails({
     onDeleteTeam,
     onRemoveMember,
     onAddMembers,
+    onRefineCapacity,
     readOnly = false,
 }: TeamDetailsProps) {
     // Controls the visibility of the three-dot actions menu.
     const [menuOpen, setMenuOpen] = useState(false);
+
+
+    // Long descriptions are cut to two lines; "Show more" opens the rest
+    // (in a scrollable box, so the members stay visible).
+    const descriptionRef = useRef<HTMLParagraphElement>(null);
+    const [expandedTeamId, setExpandedTeamId] = useState<number | null>(null);
+    const [isDescriptionLong, setIsDescriptionLong] = useState(false);
+    const showFullDescription = team !== null && expandedTeamId === team.id;
+
+    useLayoutEffect(() => {
+        if (showFullDescription) return;
+        const element = descriptionRef.current;
+        setIsDescriptionLong(
+            element !== null && element.scrollHeight > element.clientHeight + 1
+        );
+    }, [team?.id, team?.description, showFullDescription]);
 
     // Register the developer drop zone with the drag-and-drop system.
     const { setNodeRef, isOver } = useDroppable({
@@ -64,14 +83,37 @@ export default function TeamDetails({
 
     }
 
+    const isRefined =
+        team.refinedCapacityPoints !== null
+        && team.refinedCapacityPoints !== undefined;
+
     const capacity = (
         <span className={styles.capacity}>
             <span className={styles.capacityLabel}>Capacity:</span>
             <strong className={styles.capacityValue}>
                 {`${team.capacityPoints ?? 0} PTS`}
             </strong>
+            {isRefined && (
+                <span
+                    className={styles.refinedTag}
+                    title={`Calculated: ${team.calculatedCapacityPoints ?? 0} PTS`}
+                >
+                    Refined
+                </span>
+            )}
+            {!readOnly && onRefineCapacity && (
+                <button
+                    type="button"
+                    className={styles.refineButton}
+                    onClick={() => onRefineCapacity(team)}
+                    aria-label="Refine team capacity"
+                    title="Refine team capacity"
+                >
+                    <EditIcon size={16} />
+                </button>
+            )}
         </span>
-    );
+    );   
 
     return (
         <section className={styles.teamDetails}>
@@ -79,7 +121,29 @@ export default function TeamDetails({
             <div className={styles.teamHeader}>
                 <div className={styles.teamHeading}>
                     <h2>{team.name}</h2>
-                    {team.description && <p>{team.description}</p>}
+                    {team.description && (
+                        <p
+                            ref={descriptionRef}
+                            className={
+                                showFullDescription
+                                    ? styles.descriptionFull
+                                    : styles.descriptionClamped
+                            }
+                        >
+                            {team.description}
+                        </p>
+                    )}
+                    {(isDescriptionLong || showFullDescription) && (
+                        <button
+                            type="button"
+                            className={styles.descriptionToggle}
+                            onClick={() =>
+                                setExpandedTeamId(showFullDescription ? null : team.id)
+                            }
+                        >
+                            {showFullDescription ? "Show less" : "Show more"}
+                        </button>
+                    )}
                 </div>
 
                 {/* Read-only: capacity next to the name. Otherwise: team actions. */}

@@ -42,12 +42,19 @@ export interface ApiMembership {
 }
 
 /**
- * Calculated total capacity for a team in a particular sprint.
+ * Total capacity of a team in a particular sprint.
+ *
+ * capacity_points is the refined value if the EM set one,
+ * otherwise the calculated one.
  */
 export interface ApiTeamCapacity {
     team: number;
     team_name: string;
     capacity_points: number;
+    // Always sent by the backend; optional so other features'
+    // test fixtures don't have to list them.
+    calculated_capacity_points?: number;
+    refined_capacity_points?: number | null;
 }
 /**
  * Whether a membership change is only for the selected sprint
@@ -351,6 +358,35 @@ export async function getTeamCapacities(
     }
 
     return data as ApiTeamCapacity[];
+}
+/**
+ * Sets the refined capacity of a team in a sprint (EM only).
+ *
+ * @param teamId - ID of the team.
+ * @param sprintId - ID of the sprint.
+ * @param refinedPoints - The new capacity, or null to go back
+ * to the calculated capacity.
+ * @param applyTo - Only this sprint, or also the sprints after it.
+ */
+export async function setRefinedCapacity(
+    teamId: number,
+    sprintId: number,
+    refinedPoints: number | null,
+    applyTo: ApplyTo = "sprint"
+): Promise<void> {
+    const response = await apiClient.request(
+        `${API_ENDPOINTS.TEAMS}${teamId}/capacity/`,
+        {
+            method: "PUT",
+            body: JSON.stringify({
+                sprint: sprintId,
+                refined_points: refinedPoints,
+                apply_to: applyTo,
+            }),
+        }
+    );
+
+    await parseResponse<unknown>(response);
 }
 /**
  * Adds a developer to a team for a particular sprint.

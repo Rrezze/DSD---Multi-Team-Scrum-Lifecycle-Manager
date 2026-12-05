@@ -1,0 +1,111 @@
+/**
+ * Refine Capacity Dialog Styles
+ *
+ * The layout (content, header, scroll area, footer) comes from the
+ * shared Modal styles; this file only styles the form inside it.
+ */
+
+.form {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 0;
+}
+
+.formBody {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 0;
+}
+
+/* Calculated / Custom choice */
+.options {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 10px 16px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 10px;
+    background: var(--color-surface);
+    cursor: pointer;
+}
+
+.option:hover {
+    background: var(--color-surface-subtle);
+}
+
+.optionSelected,
+.optionSelected:hover {
+    border-color: var(--color-primary);
+    background: var(--color-primary-surface);
+}
+
+.option > input[type="radio"] {
+    margin: 0;
+    accent-color: var(--color-primary);
+}
+
+.optionLabel {
+    flex: 1;
+    color: var(--color-text-primary);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.optionValue {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--color-text-heading);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.pointsInput {
+    width: 90px;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 8px;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: right;
+    outline: none;
+}
+
+.pointsInput:focus {
+    border-color: var(--color-primary);
+}
+
+/* "Also apply to the sprints after ..." checkbox */
+.applyToOption {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.applyToOption input {
+    margin: 0;
+    accent-color: var(--color-primary);
+}
+
+.errorMessage {
+    margin: 0;
+    color: var(--color-danger);
+    font-size: 12px;
+}

@@ -14,6 +14,7 @@ import AddMembers from "./components/addMembers/addMembers";
 import ApplyToDialog from "./components/applyToDialog/applyToDialog";
 import DeleteTeamDialog from "./components/deleteTeamDialog/deleteTeamDialog";
 import MyTeam from "./components/myTeam/myTeam";
+import RefineCapacityDialog from "./components/refineCapacityDialog/refineCapacityDialog";
 
 import MemberPool from "../../components/memberPool/memberPool";
 import Notification from "../../components/notification/notification";
@@ -28,8 +29,9 @@ import {
     deleteMembership,
     updateTeam,
     deleteTeam,
+    setRefinedCapacity,
 } from "./teamsApi";
-import type { ApiMembership, ApplyTo } from "./teamsApi";
+import type { ApiMembership, ApiTeamCapacity, ApplyTo } from "./teamsApi";
 import type { ApiTeam, Team, TeamMember } from "./teamsTypes";
 import { getSprints } from "../sprintPlanning/sprintPlanningApi";
 import type { ApiSprint } from "../sprintPlanning/sprintPlanningTypes";
@@ -48,6 +50,17 @@ type NotificationType = "success" | "error" | "warning" | "info";
 interface TeamsNotification {
     type: NotificationType;
     message: string;
+}
+
+/**
+ * Capacity fields of a team, from the backend capacity response.
+ */
+function capacityFields(capacity: ApiTeamCapacity | undefined) {
+    return {
+        capacityPoints: capacity?.capacity_points,
+        calculatedCapacityPoints: capacity?.calculated_capacity_points,
+        refinedCapacityPoints: capacity?.refined_capacity_points ?? null,
+    };
 }
 
 /**
@@ -151,6 +164,9 @@ export default function Teams() {
 
     // Stores the team for which the Team Details Add Members modal is open.
     const [addingMembersTeam, setAddingMembersTeam] = useState<Team | null>(null);
+
+    // Stores the team for which the Refine Capacity dialog is open.
+    const [refiningTeam, setRefiningTeam] = useState<Team | null>(null);
 
     // Open "only this sprint or also the following ones?" question.
     // resolve gives the answer (or null if cancelled) back to the caller.
@@ -267,7 +283,7 @@ export default function Teams() {
                         ...team,
                         members: teamMembers,
                         memberCount: teamMembers.length,
-                        capacityPoints: teamCapacity?.capacity_points,
+                        ...capacityFields(teamCapacity),
                     };
                 }));
             } catch (error) {
@@ -342,6 +358,48 @@ export default function Teams() {
         if (!canManageTeams) return;
         setNotification(null);
         setEditingTeam(team);
+    };
+
+    // Open the Refine Capacity dialog.
+    const handleOpenRefineCapacity = (team: Team) => {
+        if (!canManageTeams) return;
+        setNotification(null);
+        setRefiningTeam(team);
+    };
+
+    // Save the refined capacity (null: back to the calculated one)
+    // and show the new capacity from the backend.
+    const handleRefineCapacity = async (
+        refinedPoints: number | null,
+        applyTo: ApplyTo
+    ) => {
+        if (!canManageTeams) {
+            throw new Error("You do not have permission to manage teams.");
+        }
+        if (!refiningTeam || selectedSprintId === null) return;
+
+        const teamId = refiningTeam.id;
+        await setRefinedCapacity(teamId, selectedSprintId, refinedPoints, applyTo);
+
+        const apiCapacities = await getTeamCapacities(selectedSprintId);
+        const teamCapacity = apiCapacities.find(
+            (capacity) => capacity.team === teamId
+        );
+
+        setTeams((currentTeams) =>
+            currentTeams.map((team) =>
+                team.id === teamId
+                    ? { ...team, ...capacityFields(teamCapacity) }
+                    : team
+            )
+        );
+        setRefiningTeam(null);
+        setNotification({
+            type: "success",
+            message: refinedPoints === null
+                ? "Team capacity is calculated again."
+                : "Team capacity refined successfully!",
+        });
     };
 
     // Save the edited team.
@@ -437,7 +495,7 @@ const handleSaveTeam = async (
                         ...updatedTeam,
                         members: updatedMembers,
                         memberCount: updatedMembers.length,
-                        capacityPoints: teamCapacity?.capacity_points,
+                        ...capacityFields(teamCapacity),
                     }
                     : team
             )
@@ -579,7 +637,7 @@ const handleRemoveMember = async (teamId: number, userId: number) => {
                         ...team,
                         members: teamMembers,
                         memberCount: teamMembers.length,
-                        capacityPoints: teamCapacity?.capacity_points,
+                        ...capacityFields(teamCapacity),
                     }
                     : team
             )
@@ -712,7 +770,7 @@ const handleDragEnd = async (event: DragEndEvent) => {
                         ...team,
                         members: teamMembers,
                         memberCount: teamMembers.length,
-                        capacityPoints: teamCapacity?.capacity_points,
+                        ...capacityFields(teamCapacity),
                     }
                     : team
             )
@@ -882,7 +940,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                         ...team,
                         members: teamMembers,
                         memberCount: teamMembers.length,
-                        capacityPoints: teamCapacity?.capacity_points,
+                        ...capacityFields(teamCapacity),
                     }
                     : team
             )
@@ -1063,6 +1121,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                         onDeleteTeam={handleDeleteTeam}
                         onRemoveMember={handleRemoveMember}
                         onAddMembers={setAddingMembersTeam}
+                        onRefineCapacity={handleOpenRefineCapacity}
                         readOnly={isReadOnly}
                     />
 
@@ -1125,6 +1184,15 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                     availableDevelopers={availableDevelopers}
                     onClose={() => setAddingMembersTeam(null)}
                     onConfirm={handleAddMembersToTeam}
+                />
+            )}
+            {/* Refine Capacity modal opened from Team Details */}
+            {!isReadOnly && refiningTeam && (
+                <RefineCapacityDialog
+                    team={refiningTeam}
+                    sprintName={selectedSprint?.name ?? "this sprint"}
+                    onClose={() => setRefiningTeam(null)}
+                    onSave={handleRefineCapacity}
                 />
             )}
             {/* "Only this sprint or also the following ones?" question */}
