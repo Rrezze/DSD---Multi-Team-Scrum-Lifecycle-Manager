@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 
-import { CloseIcon, SearchIcon } from "../../../../components/icons/Icons";
+import { CloseIcon, FilterIcon, SearchIcon } from "../../../../components/icons/Icons";
 import type { BacklogTicket } from "../../../productBacklog/productBacklogTypes";
 import type { PlannedTicket, PlanningTeam } from "../../sprintPlanningTypes";
 import { formatLabel } from "../../../../utils/stringUtils";
@@ -41,6 +41,9 @@ export default function SprintBacklog({
     const [teamFilter, setTeamFilter] = useState("");
     const filterButtonRef = useRef<HTMLButtonElement>(null);
     const searchTerm = search.trim().toLowerCase();
+    const backlogFilterCount = Number(Boolean(typeFilter))
+        + Number(Boolean(statusFilter))
+        + Number(Boolean(teamFilter));
     const filteredTickets = plannedTickets.filter(({ ticket, teamIds }) =>
         (!statusFilter || ticket.status === statusFilter)
         && (!typeFilter || ticket.type === typeFilter)
@@ -65,8 +68,17 @@ export default function SprintBacklog({
                     ref={filterButtonRef}
                     type="button"
                     className={styles.filterButton}
+                    title={backlogFilterCount > 0
+                        ? `${backlogFilterCount} filters applied`
+                        : "Filter backlog"}
                     onClick={filterOpen ? onCloseFilter : onOpenFilter}
                 >
+                    <span className={styles.filterIconWrapper} aria-hidden="true">
+                        <FilterIcon size={16} />
+                        {backlogFilterCount > 0 && (
+                            <span className={styles.filterCountBadge}>{backlogFilterCount}</span>
+                        )}
+                    </span>
                     Filters
                 </button>
             </div>

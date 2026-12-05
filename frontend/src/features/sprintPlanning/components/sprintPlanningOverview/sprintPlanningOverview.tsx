@@ -1,7 +1,7 @@
 import { useRef, useState, type DragEvent } from "react";
 
 import Button from "../../../../components/button/Button";
-import { CloseIcon, SearchIcon } from "../../../../components/icons/Icons";
+import { CloseIcon, FilterIcon, SearchIcon } from "../../../../components/icons/Icons";
 import type { BacklogTicket } from "../../../productBacklog/productBacklogTypes";
 import type { PlannedTicket, PlanningTeam, SprintDraft } from "../../sprintPlanningTypes";
 import { formatSprintDate } from "../../sprintPlanningUtils";
@@ -99,6 +99,7 @@ export default function SprintPlanningOverview({
     const [sprintDateFrom, setSprintDateFrom] = useState("");
     const [sprintDateTo, setSprintDateTo] = useState("");
     const searchTerm = search.trim().toLowerCase();
+    const overviewFilterCount = Number(Boolean(typeFilter)) + Number(Boolean(statusFilter));
     const backlogTickets = tickets
         .filter((ticket) => !typeFilter || ticket.type === typeFilter)
         .filter((ticket) => !statusFilter || ticket.status === statusFilter)
@@ -190,8 +191,17 @@ export default function SprintPlanningOverview({
                             ref={filterButtonRef}
                             type="button"
                             className={styles.filterButton}
+                            title={overviewFilterCount > 0
+                                ? `${overviewFilterCount} filters applied`
+                                : "Filter backlog"}
                             onClick={filterOpen ? onCloseFilter : onOpenFilter}
                         >
+                            <span className={styles.filterIconWrapper} aria-hidden="true">
+                                <FilterIcon size={16} />
+                                {overviewFilterCount > 0 && (
+                                    <span className={styles.filterCountBadge}>{overviewFilterCount}</span>
+                                )}
+                            </span>
                             Filters
                         </button>
                     </div>
@@ -349,6 +359,9 @@ export default function SprintPlanningOverview({
                         {filteredSprints.map((sprint) => {
                         const planned = plannedBySprint[sprint.id] ?? [];
                         const filters = sprintColumnFilters[sprint.id] ?? emptySprintColumnFilters;
+                        const sprintFilterCount = Number(Boolean(filters.type))
+                            + Number(Boolean(filters.status))
+                            + Number(Boolean(filters.team));
                         const sprintSearchTerm = filters.search.trim().toLowerCase();
                         const filteredPlanned = planned.filter(({ ticket }) =>
                             (!filters.type || ticket.type === filters.type)
@@ -393,10 +406,19 @@ export default function SprintPlanningOverview({
                                         className={styles.filterButton}
                                         aria-label="Filter tickets"
                                         aria-expanded={openSprintFilterId === sprint.id}
+                                        title={sprintFilterCount > 0
+                                            ? `${sprintFilterCount} filters applied`
+                                            : "Filter tickets"}
                                         onClick={() => setOpenSprintFilterId((current) =>
                                             current === sprint.id ? null : sprint.id
                                         )}
                                     >
+                                        <span className={styles.filterIconWrapper} aria-hidden="true">
+                                            <FilterIcon size={16} />
+                                            {sprintFilterCount > 0 && (
+                                                <span className={styles.filterCountBadge}>{sprintFilterCount}</span>
+                                            )}
+                                        </span>
                                         Filters
                                     </button>
                                 </div>

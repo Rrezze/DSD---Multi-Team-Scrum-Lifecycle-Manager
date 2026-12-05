@@ -82,7 +82,10 @@ export default function SprintPlanning() {
                     backlogFilterOpen={view.backlogFilterOpen}
                     onCloseBacklogFilter={() => view.setBacklogFilterOpen(false)}
                     onBacklogStatusFilterChange={view.setBacklogStatusFilter}
-                    onBack={() => view.setViewMode("overview")}
+                    onBack={() => {
+                        data.setSelectedSprintId(null);
+                        view.setViewMode("overview");
+                    }}
                     onTogglePlanning={() => actions.togglePlanningLock(sprint.id)}
                     onOpenFilter={() => view.setBacklogFilterOpen(true)}
                     onViewTicket={view.setViewedTicket}

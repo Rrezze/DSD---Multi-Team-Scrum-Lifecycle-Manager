@@ -211,6 +211,10 @@
 }
 
 .filterButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     min-height: 36px;
     padding: 8px 12px;
     border: 1px solid var(--color-border-control);
@@ -229,6 +233,32 @@
 .filterButton:focus-visible {
     outline: 2px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
     outline-offset: 2px;
+}
+
+.filterIconWrapper {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.filterCountBadge {
+    position: absolute;
+    top: -7px;
+    right: -8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 14px;
+    height: 14px;
+    padding: 0 3px;
+    border: 1px solid var(--color-surface);
+    border-radius: 999px;
+    background: var(--color-primary);
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
 }
 
 .ticketSearch,
