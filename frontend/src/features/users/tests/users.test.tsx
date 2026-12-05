@@ -370,18 +370,8 @@ describe("Users", () => {
             target: { value: firstEnd },
         });
         fireEvent.click(screen.getByRole("button", { name: "+ Add Period" }));
+        await screen.findByText("Existing Periods (1)");
 
-        await waitFor(() => {
-            expect(
-                screen.queryByRole("heading", {
-                    name: "Manage Unavailability",
-                })
-            ).not.toBeInTheDocument();
-        });
-
-        fireEvent.click(
-            screen.getByRole("button", { name: "Manage Unavailability" })
-        );
         const secondStart = dateOffset(8);
         const secondEnd = dateOffset(10);
         fireEvent.change(screen.getByLabelText(/^Start date/), {
@@ -391,14 +381,10 @@ describe("Users", () => {
             target: { value: secondEnd },
         });
         fireEvent.click(screen.getByRole("button", { name: "+ Add Period" }));
+        await screen.findByText("Existing Periods (2)");
 
-        await waitFor(() => {
-            expect(
-                screen.queryByRole("heading", {
-                    name: "Manage Unavailability",
-                })
-            ).not.toBeInTheDocument();
-        });
+        const dialogs = screen.getAllByRole("dialog");
+        fireEvent.click(dialogs[dialogs.length - 1].parentElement!);
 
         expect(
             screen.getByRole("button", {

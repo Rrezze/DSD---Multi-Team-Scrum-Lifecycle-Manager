@@ -233,6 +233,15 @@
     list-style: none;
 }
 
+.emptyPeriods {
+    margin: 0;
+    padding: 12px;
+    border: 1px dashed var(--color-border-control);
+    border-radius: 7px;
+    color: var(--color-text-muted);
+    font-size: 13px;
+}
+
 .periodList {
     max-height: 240px;
     overflow-y: auto;
@@ -318,98 +327,53 @@
 }
 
 /* MANAGE AVAILABILITY MODAL */
-
-/* OLD */
-
-
-.headerActions .details {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 22px 18px;
-    margin: 14px 16px;
-    padding: 18px;
-    border: 1px solid var(--color-border);
-    border-radius: 9px;
-    background: var(--color-surface-subtle);
-}
-
-.emptyPeriods {
-    margin: 0;
-    padding: 12px;
-    border: 1px dashed var(--color-border-control);
-    border-radius: 7px;
-    color: var(--color-text-muted);
-    font-size: 13px;
-}
-
 .manageHeader {
     position: relative;
-    padding: 24px 56px 20px 28px;
     border-bottom: 1px solid var(--color-border-subtle);
 }
 
-.manageIcon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 38px;
-    height: 38px;
-    margin-bottom: 8px;
-    border-radius: 8px;
-    background: var(--color-primary-surface);
-    color: var(--color-primary);
-}
-
-.manageIcon svg {
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.7;
-}
-
-.manageHeader h2 {
-    margin: 0 0 5px;
-    color: var(--color-text-heading);
-    font-size: 23px;
-    font-weight: 700;
-}
-
-.manageHeader p {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: 13px;
-}
-
 .manageContent {
-    display: grid;
-    grid-template-columns: minmax(180px, 0.85fr) minmax(250px, 1.25fr);
-    gap: 16px;
-    padding: 20px;
+    min-height: 300px;
+
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 20px;
 }
 
-.manageForm {
+.manageLhs {
+    width: 35%;
+    padding: 15px;
+
     display: flex;
     flex-direction: column;
+    justify-content: space-between;
     gap: 14px;
-    align-self: start;
-    padding: 16px;
+
     border: 1px solid var(--color-primary-border);
     border-radius: 8px;
     background: var(--color-primary-surface);
 }
 
-.manageForm h3,
-.existingPeriods h3 {
-    margin: 0 0 3px;
-    color: var(--color-text-heading);
-    font-size: 13px;
-    font-weight: 600;
+.manageLhs>button {
+    width: 100%;
+    font-size: 14px;
+}
+
+.manageForm {
+    width: 100%;
+    height: 70%;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
 }
 
 .dateField {
+    width: 100%;
+
     display: flex;
     flex-direction: column;
     gap: 7px;
@@ -437,18 +401,26 @@
     font-size: 13px;
 }
 
-.manageForm>button {
-    width: 100%;
-    padding: 10px 14px;
-    font-size: 14px;
-}
-
 .existingPeriods {
-    min-width: 0;
+    width: 65%;
+    padding: 15px;
+    contain: size;
+
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
 }
 
-.existingPeriods h3 {
-    margin-bottom: 10px;
+.periodList {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
 }
 
 .periodRow {
@@ -464,16 +436,6 @@
 
 .periodRow .periodDates {
     font-size: 12px;
-}
-
-.periodAction svg {
-    width: 15px;
-    height: 15px;
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.8;
 }
 
 .deletePeriod {
@@ -492,7 +454,7 @@
 
 @media (max-width: 900px) {
     .container {
-        padding: 20px;
+        padding: 30px;
         overflow-y: auto;
     }
 
@@ -513,14 +475,5 @@
         flex: none;
         max-height: 180px;
         overflow-y: auto;
-    }
-
-    .manageHeader {
-        padding: 20px 52px 18px 20px;
-    }
-
-    .manageContent {
-        grid-template-columns: 1fr;
-        padding: 16px 20px 20px;
     }
 }
