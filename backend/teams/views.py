@@ -289,11 +289,18 @@ class TeamRefinedCapacityView(APIView):
         sprint = serializer.validated_data["sprint"]
         refined_points = serializer.validated_data["refined_points"]
         apply_to = serializer.validated_data["apply_to"]
-
+        
         if sprint.end_date < date.today():
             raise ValidationError(
                 {"sprint": "This sprint has already ended, so its teams can't be changed."}
             )
+        if not team.is_active:
+            raise ValidationError({"team": "This team has been deleted."})
+        if not TeamMembership.objects.filter(team=team, sprint=sprint).exists():
+            raise ValidationError({"team": "This team has no members in this sprint."})
+
+        sprints = [sprint]
+        ...
 
         sprints = [sprint]
         if apply_to == "following":
