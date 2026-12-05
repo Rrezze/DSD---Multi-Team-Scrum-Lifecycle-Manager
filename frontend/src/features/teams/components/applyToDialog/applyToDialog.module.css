@@ -1,16 +1,9 @@
 .dialog {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 24px 28px;
     color: var(--color-text);
 }
 
-.dialog h2 {
-    margin: 0;
-    padding-right: 35px;
-    font-size: 20px;
-    font-weight: 700;
+.actions {
+    flex-wrap: wrap;
 }
 
 .dialog p {
@@ -19,14 +12,17 @@
     font-size: 14px;
 }
 
-.actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-    margin-top: 8px;
-}
-
-
 .dialog p strong {
     color: var(--color-text);
+}
+
+@media (max-width: 600px) {
+    .actions {
+        align-items: stretch;
+        flex-direction: column-reverse;
+    }
+
+    .actions button {
+        width: 100%;
+    }
 }

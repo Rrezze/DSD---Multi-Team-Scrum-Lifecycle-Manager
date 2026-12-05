@@ -8,6 +8,7 @@
 
 import Button from "../../../../components/button/Button";
 import Modal from "../../../../components/modal/Modal";
+import modalStyles from "../../../../components/modal/Modal.module.css";
 import type { Team } from "../../teamsTypes";
 import styles from "./deleteTeamDialog.module.css";
 
@@ -33,16 +34,23 @@ export default function DeleteTeamDialog({
                 if (!isDeleting) onCancel();
             }}
             labelledBy={titleId}
+            fixedLayout
+            showCloseButton={false}
         >
-            <div className={styles.content}>
-                <div className="form-title">
-                    <h2 id={titleId}>Delete {team.name}?</h2>
+            <div className={`${styles.content} ${modalStyles.content}`}>
+                <header className={modalStyles.header}>
+                    <div className="form-title">
+                        <h2 id={titleId}>Delete {team.name}?</h2>
+                    </div>
+                </header>
+
+                <div className={modalStyles.scrollArea}>
                     <p className="form-description">
                         Its members will go back to "Not in a Team".
                     </p>
                 </div>
 
-                <div className={styles.footer}>
+                <footer className={`${styles.footer} ${modalStyles.footer}`}>
                     <Button
                         type="button"
                         variant="secondary"
@@ -59,7 +67,7 @@ export default function DeleteTeamDialog({
                     >
                         {isDeleting ? "Deleting..." : "Delete team"}
                     </Button>
-                </div>
+                </footer>
             </div>
         </Modal>
     );

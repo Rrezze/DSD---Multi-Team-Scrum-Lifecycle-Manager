@@ -4,6 +4,7 @@ import Button from "../../../../components/button/Button";
 import type { BacklogTicket } from "../../../productBacklog/productBacklogTypes";
 import type { PlannedTicket, PlanningTeam, SprintDraft } from "../../sprintPlanningTypes";
 import { formatSprintDate } from "../../sprintPlanningUtils";
+import { formatLabel } from "../../../../utils/stringUtils";
 import styles from "./sprintPlanningOverview.module.css";
 
 interface SprintPlanningOverviewProps {
@@ -163,6 +164,13 @@ export default function SprintPlanningOverview({
                                     <span>{ticket.type}</span>
                                     <span>{ticket.status.replace(/_/g, " ")}</span>
                                     <span>{ticket.estimate_points} pts</span>
+                                    {ticket.priority_level ? (
+                                        <span
+                                            className={`${styles.priorityBadge} ${styles[ticket.priority_level.toLowerCase()]}`}
+                                        >
+                                            {formatLabel(ticket.priority_level)}
+                                        </span>
+                                    ) : "-"}
                                 </div>
                                 <div className={styles.overviewTicketTeams}>
                                     {canPlanSprint && (
@@ -246,6 +254,13 @@ export default function SprintPlanningOverview({
                                                 <span>{ticket.type}</span>
                                                 <span>{ticket.status.replace(/_/g, " ")}</span>
                                                 <span>{ticket.estimate_points} pts</span>
+                                                {ticket.priority_level ? (
+                                                    <span
+                                                        className={`${styles.priorityBadge} ${styles[ticket.priority_level.toLowerCase()]}`}
+                                                    >
+                                                        {formatLabel(ticket.priority_level)}
+                                                    </span>
+                                                ) : "-"}
                                             </div>
                                             {canPlanSprint && (
                                                 <button

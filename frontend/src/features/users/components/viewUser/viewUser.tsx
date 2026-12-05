@@ -254,10 +254,11 @@ export default function ViewUser({
                                     {initials}
                                 </span>
                                 <div>
-                                <p className={styles.eyebrow}>VIEW USER</p>
-                                <h2 id="user-details-title" className={styles.title}>
+                                    <div className="form-title">
+                                        <h2 id="user-details-title">
                                     {user.name}
-                                </h2>
+                                        </h2>
+                                    </div>
                                     <span
                                         className={`${styles.roleBadge} ${styles[roleClassNames[user.role]]}`}
                                     >
@@ -387,12 +388,14 @@ export default function ViewUser({
                                     <path d="M16 3v4M8 3v4M3 11h18" />
                                 </svg>
                             </span>
-                            <h2 id="update-unavailability-title">
-                                Manage Unavailability
-                            </h2>
-                            <p>
-                                Add, edit, or remove unavailability periods for {user.name}.
-                            </p>
+                            <div className="form-title">
+                                <h2 id="update-unavailability-title">
+                                    Manage Unavailability
+                                </h2>
+                                <p className="form-description">
+                                    Add, edit, or remove unavailability periods for {user.name}.
+                                </p>
+                            </div>
                         </div>
 
                         <div className={styles.manageContent}>

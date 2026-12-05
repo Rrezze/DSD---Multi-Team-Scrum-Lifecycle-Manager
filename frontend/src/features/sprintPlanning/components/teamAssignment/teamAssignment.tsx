@@ -1,5 +1,6 @@
 import Button from "../../../../components/button/Button";
 import Modal from "../../../../components/modal/Modal";
+import modalStyles from "../../../../components/modal/Modal.module.css";
 import type { PlanningTeam } from "../../sprintPlanningTypes";
 import styles from "./teamAssignment.module.css";
 
@@ -34,39 +35,47 @@ export default function TeamAssignment({
             isOpen={isOpen}
             onClose={onClose}
             labelledBy="team-assignment-title"
+            fixedLayout
+            showCloseButton={false}
         >
-            <div className={styles.teamModal}>
-                <h2 id="team-assignment-title">Assign teams</h2>
-                <input
-                    type="search"
-                    value={search}
-                    onChange={(event) => onSearchChange(event.target.value)}
-                    placeholder="Search teams..."
-                    aria-label="Search teams"
-                />
-                <div className={styles.teamModalOptions}>
-                    {visibleTeams.map((team) => (
-                        <label key={team.id}>
-                            <input
-                                type="checkbox"
-                                checked={selection.includes(team.id)}
-                                onChange={(event) => onSelectionChange(
-                                    event.target.checked
-                                        ? [...selection, team.id]
-                                        : selection.filter((id) => id !== team.id)
-                                )}
-                            />
-                            {team.name}
-                        </label>
-                    ))}
-                    {activeTeams.length === 0 && (
-                        <p className={styles.teamModalEmpty}>No active teams are available.</p>
-                    )}
-                    {activeTeams.length > 0 && visibleTeams.length === 0 && (
-                        <p className={styles.teamModalEmpty}>No teams match this search.</p>
-                    )}
+            <div className={`${styles.teamModal} ${modalStyles.content}`}>
+                <header className={modalStyles.header}>
+                    <div className="form-title">
+                        <h2 id="team-assignment-title">Assign teams</h2>
+                    </div>
+                </header>
+                <div className={`${styles.teamModalBody} ${modalStyles.scrollArea}`}>
+                    <input
+                        type="search"
+                        value={search}
+                        onChange={(event) => onSearchChange(event.target.value)}
+                        placeholder="Search teams..."
+                        aria-label="Search teams"
+                    />
+                    <div className={styles.teamModalOptions}>
+                        {visibleTeams.map((team) => (
+                            <label key={team.id}>
+                                <input
+                                    type="checkbox"
+                                    checked={selection.includes(team.id)}
+                                    onChange={(event) => onSelectionChange(
+                                        event.target.checked
+                                            ? [...selection, team.id]
+                                            : selection.filter((id) => id !== team.id)
+                                    )}
+                                />
+                                {team.name}
+                            </label>
+                        ))}
+                        {activeTeams.length === 0 && (
+                            <p className={styles.teamModalEmpty}>No active teams are available.</p>
+                        )}
+                        {activeTeams.length > 0 && visibleTeams.length === 0 && (
+                            <p className={styles.teamModalEmpty}>No teams match this search.</p>
+                        )}
+                    </div>
                 </div>
-                <div className={styles.actions}>
+                <footer className={`${styles.actions} ${modalStyles.footer}`}>
                     <Button type="button" variant="secondary" onClick={onClose}>
                         Cancel
                     </Button>
@@ -77,7 +86,7 @@ export default function TeamAssignment({
                     >
                         Save
                     </Button>
-                </div>
+                </footer>
             </div>
         </Modal>
     );

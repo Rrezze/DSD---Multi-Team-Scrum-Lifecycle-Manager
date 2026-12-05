@@ -1,74 +1,31 @@
-.container {
-    padding: 28px;
-    color: var(--color-text-primary);
-}
-
-.header {
-    margin: 0 -28px 20px;
-    padding: 0 28px 16px;
-    border-bottom: 1px solid var(--color-border);
-}
-
-.eyebrow {
-    margin: 0 38px 6px 0;
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.6px;
-}
-
-.header h2 {
-    margin: 0 38px 0 0;
-    color: var(--color-text-heading);
-    font-size: 23px;
-}
-
-.form {
-    display: grid;
-    gap: 20px;
-}
-
-.formGrid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 17px 20px;
-}
-
 .field {
     display: grid;
     align-content: start;
-    gap: 7px;
+    gap: 8px;
     min-width: 0;
 }
 
 .field label {
     color: var(--color-text-secondary);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
 }
 
-.field input,
-.field select,
-.field textarea {
+.field select {
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
-    padding: 10px 12px;
+    min-height: 43px;
+    padding: 11px 14px;
     border: 1px solid var(--color-border-control);
-    border-radius: 7px;
+    border-radius: 8px;
     background: var(--color-surface);
     color: var(--color-text-primary);
     font: inherit;
     font-size: 13px;
 }
 
-.field textarea {
-    resize: vertical;
-}
-
-.field input:focus-visible,
-.field select:focus-visible,
-.field textarea:focus-visible {
+.field select:focus-visible {
     outline: 3px solid rgb(37 99 235 / 20%);
     border-color: var(--color-primary);
 }
@@ -76,45 +33,13 @@
 .field select.addSelect {
     width: auto;
     max-width: 150px;
+    min-height: 0;
     padding: 7px 25px 7px 10px;
     border-style: dashed;
     border-radius: 999px;
     color: var(--color-text-secondary);
     font-size: 11px;
     font-weight: 600;
-}
-
-.fullWidth {
-    grid-column: 1 / -1;
-}
-
-.optional {
-    color: var(--color-text-muted);
-    font-weight: 400;
-}
-
-.estimateInput {
-    position: relative;
-}
-
-.estimateInput input {
-    padding-right: 58px;
-}
-
-.estimateInput span {
-    position: absolute;
-    top: 50%;
-    right: 12px;
-    color: var(--color-text-muted);
-    font-size: 11px;
-    transform: translateY(-50%);
-}
-
-.hint {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: 10px;
-    line-height: 1.4;
 }
 
 .chipBox {
@@ -132,18 +57,23 @@
 .chip {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 4px 8px;
+    gap: 5px;
+    max-width: 100%;
+    min-width: 0;
+    padding: 3px 7px;
     border: 1px solid var(--color-border-control);
     border-radius: 999px;
     background: var(--color-surface);
     color: var(--color-text-secondary);
-    font-size: 11px;
-    white-space: nowrap;
+    font-size: 10px;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+    white-space: normal;
 }
 
 .chip button {
     display: inline-grid;
+    flex-shrink: 0;
     width: 16px;
     height: 16px;
     place-items: center;
@@ -171,63 +101,4 @@
     border-radius: 50%;
     font-size: 8px;
     font-weight: 700;
-}
-
-.error {
-    margin: 0;
-    padding: 10px 12px;
-    border-radius: 7px;
-    background: var(--color-danger-surface);
-    color: var(--color-danger);
-    font-size: 12px;
-}
-
-.actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 12px;
-    margin: 0 -28px -28px;
-    padding: 16px 28px 20px;
-    border-top: 1px solid var(--color-border);
-}
-
-.actionGroup {
-    display: flex;
-    gap: 9px;
-}
-
-@media (max-width: 600px) {
-    .container {
-        padding: 24px 18px;
-    }
-
-    .header {
-        margin: 0 -18px 18px;
-        padding: 0 18px 14px;
-    }
-
-    .formGrid {
-        grid-template-columns: 1fr;
-    }
-
-    .fullWidth {
-        grid-column: auto;
-    }
-
-    .actions,
-    .actionGroup {
-        align-items: stretch;
-        flex-direction: column-reverse;
-    }
-
-    .actions {
-        margin: 0 -18px -24px;
-        padding: 14px 18px 18px;
-    }
-
-    .actions > button,
-    .actionGroup button {
-        width: 100%;
-    }
 }

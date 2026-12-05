@@ -6,6 +6,7 @@ import type {
     UpdateTicketPayload,
     BacklogTicket,
     ReorderBacklogTicketPayload,
+    PriorityLevel,
 } from "./productBacklogTypes";
 import API_ENDPOINTS from "../../constants/apiEndPoints";
 
@@ -43,6 +44,7 @@ interface BacklogTicketFilters {
     type?: string;
     status?: string;
     team?: string;
+    priority_level?: PriorityLevel;
     sprint?: number;
     includeSprintTickets?: boolean;
 }
@@ -62,6 +64,10 @@ export async function getBacklogTickets(
 
     if (filters.status) {
         params.set("status", filters.status);
+    }
+
+    if (filters.priority_level) {
+        params.set("priority_level", filters.priority_level);
     }
 
     if (filters.team) {

@@ -33,6 +33,7 @@ import {
 import Notification from "../../../../components/notification/notification";
 import { GripVerticalIcon } from "../../../../components/icons/Icons";
 import type { ApiTeam } from "../../../teams/teamsTypes";
+import { formatLabel } from "../../../../utils/stringUtils";
 
 import styles from "./productBacklogTable.module.css";
 
@@ -149,6 +150,17 @@ function SortableTicketRow({
                 >
                     {truncateBacklogTitle(ticket.title)}
                 </span>
+            </td>
+
+            {/* Priority */}
+            <td>
+                {ticket.priority_level ? (
+                    <span
+                        className={`${styles.priorityBadge} ${styles[ticket.priority_level.toLowerCase()]}`}
+                    >
+                        {formatLabel(ticket.priority_level)}
+                    </span>
+                ) : "-"}
             </td>
 
             {/* Parent ticket */}
@@ -401,6 +413,7 @@ export default function ProductBacklogTable({
                             <th>ID</th>
                             <th>TYPE</th>
                             <th>TITLE</th>
+                            <th>PRIORITY</th>
                             <th>PARENT</th>
                             <th>TEAM</th>
                             <th>PTS</th>
@@ -473,6 +486,15 @@ export default function ProductBacklogTable({
                                 >
                                     {truncateBacklogTitle(activeTicket.title)}
                                 </strong>
+                            </div>
+                            <div className={styles.dragOverlayCell}>
+                                {activeTicket.priority_level ? (
+                                    <span
+                                        className={`${styles.priorityBadge} ${styles[activeTicket.priority_level.toLowerCase()]}`}
+                                    >
+                                        {formatLabel(activeTicket.priority_level)}
+                                    </span>
+                                ) : "-"}
                             </div>
                             <div className={styles.dragOverlayCell}>
                                 {activeTicket.parent !== null

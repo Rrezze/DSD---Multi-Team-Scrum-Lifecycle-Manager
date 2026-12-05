@@ -19,47 +19,20 @@
 
 /* Modal header */
 
-.pageHeader {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 24px 28px;
-    border-bottom: 1px solid var(--color-border-subtle);
-}
-
-.pageHeader::before {
-    content: "TEAMS";
-    color: var(--color-primary);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1px;
-}
-
-.pageHeader h1 {
-    margin: 8px 0 5px;
-    color: var(--color-text-heading);
-    font-size: 23px;
-    font-weight: 700;
-}
-
-.pageHeader p {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: 13px;
-    line-height: 1.5;
-}
-
-.pageHeader strong {
-    color: var(--color-text-primary);
-}
-
 /* Form body */
 
 .form {
     display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.formBody {
+    display: flex;
     flex-direction: column;
     gap: 22px;
-    padding: 26px 28px;
+    min-height: 0;
     box-sizing: border-box;
 }
 
@@ -347,51 +320,9 @@
 /* Full-width modal footer */
 
 .formActions {
-    display: flex;
     justify-content: flex-end;
     align-items: center;
     flex-wrap: wrap;
-    gap: 10px;
-
-    /* Extend the footer border to the modal edges. */
-    margin: 0 -28px -26px;
-    padding: 18px 28px;
-
-    border-top: 1px solid var(--color-border-subtle);
-    background: var(--color-surface);
-    box-sizing: border-box;
-}
-
-.cancelButton,
-.createButton {
-    min-width: 105px;
-    min-height: 42px;
-    padding: 10px 18px;
-    border-radius: 8px;
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.cancelButton {
-    border: 1px solid var(--color-border-control);
-    background: var(--color-surface);
-    color: var(--color-text-primary);
-}
-
-.cancelButton:hover {
-    background: var(--color-surface-hover);
-}
-
-.createButton {
-    border: 1px solid var(--color-primary);
-    background: var(--color-primary);
-    color: white;
-}
-
-.createButton:hover {
-    background: var(--color-primary-hover);
 }
 
 /* Keyboard accessibility */
@@ -399,9 +330,7 @@
 .dropdownButton:focus-visible,
 .developerOption:focus-visible,
 .clearAllButton:focus-visible,
-.memberChip button:focus-visible,
-.cancelButton:focus-visible,
-.createButton:focus-visible {
+.memberChip button:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 3px;
 }
@@ -409,24 +338,12 @@
 /* Responsive layout */
 
 @media (max-width: 600px) {
-    .pageHeader {
-        padding: 20px;
-    }
-
-    .form {
-        gap: 18px;
-        padding: 20px;
-    }
-
     .formActions {
         flex-direction: column-reverse;
         align-items: stretch;
-        margin: 0 -20px -20px;
-        padding: 16px 20px;
     }
 
-    .cancelButton,
-    .createButton {
+    .formActions button {
         width: 100%;
     }
 }

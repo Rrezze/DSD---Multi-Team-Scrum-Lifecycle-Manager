@@ -59,10 +59,12 @@ export default function DeleteUser({ user, onDeleted }: DeleteUserProps) {
                 isOpen={isOpen}
                 onClose={() => setIsOpen(false)}
                 labelledBy={titleId}
+                showCloseButton={false}
             >
                 <div className={confirmationStyles.header}>
-                    <span className={confirmationStyles.eyebrow}>USERS</span>
-                    <h2 id={titleId}>Delete user</h2>
+                    <div className="form-title">
+                        <h2 id={titleId}>Delete user</h2>
+                    </div>
                 </div>
                 <div className={confirmationStyles.formBody}>
                     <p className={styles.confirmationText}>
