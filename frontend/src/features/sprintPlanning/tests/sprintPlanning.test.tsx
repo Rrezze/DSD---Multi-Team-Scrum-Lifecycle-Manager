@@ -239,7 +239,8 @@ describe("Sprint Planning", () => {
 
         const sprintFive = screen.getByRole("region", { name: "Sprint 5" });
         const sprintSixColumn = screen.getByRole("region", { name: "Sprint 6" });
-        const platformCard = within(sprintFive).getByText("Platform sprint work").closest("article");
+        const platformCard = (await within(sprintFive).findByText("Platform sprint work"))
+            .closest("article");
         if (!platformCard) throw new Error("Platform ticket was not rendered.");
         expect(within(platformCard).getByText("Platform")).toBeInTheDocument();
 
