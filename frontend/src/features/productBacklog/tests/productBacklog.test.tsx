@@ -388,10 +388,7 @@ describe("ProductBacklog", () => {
                 screen.queryByRole("button", { name: "Edit Ticket" })
             ).not.toBeInTheDocument();
 
-            fireEvent.click(
-                screen.getByRole("button", { name: "Close modal" })
-            );
-
+            fireEvent.click(dialog.parentElement!);
             expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
         });
 

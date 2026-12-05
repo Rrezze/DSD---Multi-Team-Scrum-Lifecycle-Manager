@@ -73,11 +73,11 @@ describe("Users", () => {
     it("loads users from the API, creates a user, shows its details, and allows editing", async () => {
         server.use(
             http.get(API_ENDPOINTS.USERS, () =>
-            HttpResponse.json([existingUser])
+                HttpResponse.json([existingUser])
             ),
             http.get("/api/users/:userId/absences/", ({ params }) =>
                 Number(params.userId) === 12
-                ? HttpResponse.json([existingUserAbsence])
+                    ? HttpResponse.json([existingUserAbsence])
                     : HttpResponse.json([])
             ),
             http.patch("/api/users/:userId/", async ({ params, request }) => {
@@ -161,10 +161,10 @@ describe("Users", () => {
     it("shows total unavailable days across all periods in the table", async () => {
         server.use(
             http.get(API_ENDPOINTS.USERS, () =>
-            HttpResponse.json([sampleAna])
+                HttpResponse.json([sampleAna])
             ),
             http.get("/api/users/:userId/absences/", () =>
-            HttpResponse.json(sampleAnaAbsences)
+                HttpResponse.json(sampleAnaAbsences)
             )
         );
         render(<Users />, { wrapper: AuthProvider });
@@ -178,8 +178,8 @@ describe("Users", () => {
         server.use(
             http.get(API_ENDPOINTS.USERS, () =>
                 HttpResponse.json([
-                { ...sampleAna, id: 10, username: "high-id", first_name: "High", last_name: "ID" },
-                { ...sampleAna, id: 2, username: "low-id", first_name: "Low", last_name: "ID" },
+                    { ...sampleAna, id: 10, username: "high-id", first_name: "High", last_name: "ID" },
+                    { ...sampleAna, id: 2, username: "low-id", first_name: "Low", last_name: "ID" },
                 ])
             )
         );
@@ -205,7 +205,7 @@ describe("Users", () => {
     it("confirms user deletion before removing the user from the table", async () => {
         server.use(
             http.get(API_ENDPOINTS.USERS, () =>
-            HttpResponse.json([{ ...sampleAna, id: 44, email: "" }])
+                HttpResponse.json([{ ...sampleAna, id: 44, email: "" }])
             )
         );
         render(<Users />, { wrapper: AuthProvider });
@@ -218,7 +218,7 @@ describe("Users", () => {
                 (_, element) =>
                     element?.tagName === "P" &&
                     element.textContent?.replace(/\s+/g, " ").trim() ===
-                        "Are you sure you want to delete ana?"
+                    "Are you sure you want to delete ana?"
             )
         ).toBeInTheDocument();
         expect(row).toBeInTheDocument();
@@ -241,7 +241,7 @@ describe("Users", () => {
     it("loads existing absences for the selected user", async () => {
         server.use(
             http.get(API_ENDPOINTS.USERS, () =>
-            HttpResponse.json([sampleAna])
+                HttpResponse.json([sampleAna])
             ),
             http.get("/api/users/:userId/absences/", () =>
                 HttpResponse.json([
@@ -284,15 +284,18 @@ describe("Users", () => {
             screen.getByRole("heading", { name: "Manage Unavailability" })
         ).toBeInTheDocument();
 
-        const closeButtons = screen.getAllByRole("button", {
-            name: "Close modal",
-        });
-        fireEvent.click(closeButtons[closeButtons.length - 1]);
+        const dialogs = screen.getAllByRole("dialog");
+        fireEvent.click(dialogs[dialogs.length - 1].parentElement!);
 
         expect(
             screen.queryByRole("heading", { name: "Manage Unavailability" })
         ).not.toBeInTheDocument();
-        expect(screen.getByRole("heading", { name: "Ada" })).toBeInTheDocument();
+        expect(
+            screen.getByRole("heading", { name: "View User" })
+        ).toBeInTheDocument();
+        expect(
+            within(screen.getByRole("dialog")).getByText("Ada", { selector: "p" })
+        ).toBeInTheDocument();
     });
 
     it("returns to the users list when Edit User closes", async () => {
@@ -348,7 +351,7 @@ describe("Users", () => {
     });
 
     it("adds multiple upcoming unavailability periods and removes a selected period", async () => {
-        const consoleLog = vi.spyOn(console, "log").mockImplementation(() => {});
+        const consoleLog = vi.spyOn(console, "log").mockImplementation(() => { });
         await renderUsers();
 
         fillCreateUser("ada", "Ada Lovelace");

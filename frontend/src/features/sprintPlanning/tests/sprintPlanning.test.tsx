@@ -175,7 +175,7 @@ describe("Sprint Planning", () => {
         await openOverview();
 
         const backlog = await screen.findByRole("region", { name: "Product Backlog" });
-        const card = within(backlog).getByText("Implement login").closest("article");
+        const card = (await within(backlog).findByText("Implement login")).closest("article");
         if (!card) throw new Error("Backlog ticket card was not rendered.");
 
         const dataTransfer = createDataTransfer();
@@ -401,7 +401,7 @@ describe("Sprint Planning", () => {
 
         const backlog = await screen.findByRole("region", { name: "Product Backlog" });
         const sprintColumn = screen.getByRole("region", { name: "Sprint 5" });
-        const card = within(backlog).getByText("Implement login").closest("article");
+        const card = (await within(backlog).findByText("Implement login")).closest("article");
         if (!card) throw new Error("Backlog ticket card was not rendered.");
         const dataTransfer = createDataTransfer();
         fireEvent.dragStart(card, { dataTransfer });

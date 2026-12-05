@@ -274,6 +274,7 @@ export default function ViewUser({
                                         className={styles.editButton}
                                         type="button"
                                         variant="primary"
+                                        aria-label="Edit User"
                                         disabled={isLoadingAbsences}
                                         onClick={() => setIsEditUserOpen(true)}
                                     >
