@@ -140,7 +140,7 @@ class TicketListCreateView(generics.ListCreateAPIView):
             serializer.save(priority=(last or 0) + 1, created_by=creator)
 
 
-class TicketDetailView(generics.RetrieveUpdateAPIView):
+class TicketDetailView(generics.RetrieveUpdateDestroyAPIView):
     """One ticket.
 
     GET returns the ticket. PATCH edits it: type, title, description,
@@ -150,12 +150,30 @@ class TicketDetailView(generics.RetrieveUpdateAPIView):
     back at its previous position in the product backlog). A ticket can't be
     moved into a sprint that has already ended. Backlog order is managed by
     reordering and preserved when tickets return from a sprint.
+    DELETE removes the ticket and all its children (e.g. an epic with its
+    stories and their tasks) and returns 204.
     """
 
     queryset = Ticket.objects.all()
     serializer_class = TicketUpdateSerializer
     # only partial updates, no PUT
-    http_method_names = ["get", "patch", "head", "options"]
+    http_method_names = ["get", "patch", "delete", "head", "options"]
+
+    def perform_destroy(self, instance):
+        # Collect the ticket and everything under it, level by level, then
+        # delete from the deepest level up (a parent can't be deleted while
+        # it still has children).
+        with transaction.atomic():
+            levels = [[instance.pk]]
+            while True:
+                children = list(
+                    Ticket.objects.filter(parent_id__in=levels[-1]).values_list("pk", flat=True)
+                )
+                if not children:
+                    break
+                levels.append(children)
+            for ids in reversed(levels):
+                Ticket.objects.filter(pk__in=ids).delete()
 
     def perform_update(self, serializer):
         with transaction.atomic():
