@@ -6,6 +6,7 @@ from .views import (
     TeamListCreateView,
     TeamMembershipDetailView,
     TeamMembershipListCreateView,
+    TeamRefinedCapacityView,
 )
 
 urlpatterns = [
@@ -15,4 +16,6 @@ urlpatterns = [
     path("memberships/", TeamMembershipListCreateView.as_view(), name="membership-list"),
     path("memberships/<int:pk>/", TeamMembershipDetailView.as_view(),
          name="membership-detail"),
+    path("teams/<int:pk>/capacity/", TeamRefinedCapacityView.as_view(),
+         name="team-refined-capacity"),
 ]

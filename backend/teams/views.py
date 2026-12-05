@@ -12,8 +12,9 @@ from rest_framework.views import APIView
 from sprints.models import Sprint
 
 from .capacity import team_capacity_points
-from .models import Team, TeamMembership
+from .models import Team, TeamMembership, TeamSprintCapacity
 from .serializers import (
+    RefinedCapacitySerializer,
     TeamCapacitySerializer,
     TeamMembershipSerializer,
     TeamSerializer,
@@ -246,14 +247,56 @@ class TeamCapacityView(APIView):
         for membership in memberships:
             by_team.setdefault(membership.team, []).append(membership)
 
-        result = [
-            {
-                "team": team.pk,
-                "team_name": team.name,
-                "capacity_points": team_capacity_points(team_memberships),
-            }
-            for team, team_memberships in by_team.items()
-        ]
+        refined = dict(
+            TeamSprintCapacity.objects.filter(sprint=sprint).values_list(
+                "team_id", "refined_points"
+            )
+        )
+
+        result = []
+        for team, team_memberships in by_team.items():
+            calculated = team_capacity_points(team_memberships)
+            refined_points = refined.get(team.pk)
+            result.append(
+                {
+                    "team": team.pk,
+                    "team_name": team.name,
+                    "capacity_points": (
+                        calculated if refined_points is None else refined_points
+                    ),
+                    "calculated_capacity_points": calculated,
+                    "refined_capacity_points": refined_points,
+                }
+            )
         return Response(TeamCapacitySerializer(result, many=True).data)
     
+class TeamRefinedCapacityView(APIView):
+    """Refined capacity of one team in one sprint.
 
+    PUT {"sprint": <id>, "refined_points": <points>} sets it: from then on,
+    capacity_points in GET /teams/capacity/ is this value instead of the
+    calculated one. PUT with "refined_points": null removes it, so the team
+    goes back to the calculated capacity. Teams of a sprint that has already
+    ended can't be changed.
+    """
+
+    @extend_schema(request=RefinedCapacitySerializer, responses=RefinedCapacitySerializer)
+    def put(self, request, pk):
+        team = get_object_or_404(Team, pk=pk)
+        serializer = RefinedCapacitySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        sprint = serializer.validated_data["sprint"]
+        refined_points = serializer.validated_data["refined_points"]
+
+        if sprint.end_date < date.today():
+            raise ValidationError(
+                {"sprint": "This sprint has already ended, so its teams can't be changed."}
+            )
+
+        if refined_points is None:
+            TeamSprintCapacity.objects.filter(team=team, sprint=sprint).delete()
+        else:
+            TeamSprintCapacity.objects.update_or_create(
+                team=team, sprint=sprint, defaults={"refined_points": refined_points}
+            )
+        return Response({"sprint": sprint.pk, "refined_points": refined_points})

@@ -3,6 +3,7 @@ from datetime import date
 from rest_framework import serializers
 
 from users.models import User
+from sprints.models import Sprint
 
 from .models import Team, TeamMembership
 
@@ -103,5 +104,15 @@ class TeamCapacitySerializer(serializers.Serializer):
     team = serializers.IntegerField()
     team_name = serializers.CharField()
     capacity_points = serializers.IntegerField()
+    calculated_capacity_points = serializers.IntegerField()
+    refined_capacity_points = serializers.IntegerField(allow_null=True)
 
 
+class RefinedCapacitySerializer(serializers.Serializer):
+    """Body of PUT /teams/<id>/capacity/ (S4-18).
+
+    refined_points: the new capacity, or null to go back to the calculated one.
+    """
+
+    sprint = serializers.PrimaryKeyRelatedField(queryset=Sprint.objects.all())
+    refined_points = serializers.IntegerField(min_value=0, allow_null=True)

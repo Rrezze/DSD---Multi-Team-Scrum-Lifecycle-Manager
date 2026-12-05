@@ -43,3 +43,28 @@ class TeamMembership(models.Model):
 
     def __str__(self):
         return f"{self.user} in {self.team} ({self.sprint})"
+    
+class TeamSprintCapacity(models.Model):
+    """Capacity the EM set by hand for a team in one sprint (refined capacity).
+
+    Optional: without a row, the team's capacity is the one calculated from
+    its members' absences. With a row, refined_points replaces it.
+    """
+
+    team = models.ForeignKey(
+        Team, on_delete=models.CASCADE, related_name="sprint_capacities"
+    )
+    sprint = models.ForeignKey(
+        "sprints.Sprint", on_delete=models.CASCADE, related_name="team_capacities"
+    )
+    refined_points = models.PositiveIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["team", "sprint"], name="one_refined_capacity_per_team_per_sprint"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.team} in {self.sprint}: {self.refined_points} points"
