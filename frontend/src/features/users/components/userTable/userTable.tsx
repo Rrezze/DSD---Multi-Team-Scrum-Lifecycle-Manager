@@ -8,6 +8,7 @@ import {
 } from "../../usersTypes";
 import DeleteUser from "../deleteUser/deleteUser";
 import styles from "./userTable.module.css";
+import { CalendarIcon, CloseIcon, SearchIcon } from "../../../../components/icons/Icons";
 
 interface UserTableProps {
     users: User[];
@@ -65,11 +66,8 @@ export default function UserTable({
         <div className={styles.userTable}>
             <div className={styles.toolbar}>
                 <div className={styles.searchContainer}>
-                    <span className={styles.searchIcon} aria-hidden="true">
-                        <svg viewBox="0 0 24 24">
-                            <circle cx="11" cy="11" r="7" />
-                            <path d="m20 20-4-4" />
-                        </svg>
+                    <span aria-hidden="true">
+                        <SearchIcon size={16} />
                     </span>
                     <input
                         type="text"
@@ -86,7 +84,7 @@ export default function UserTable({
                             onClick={() => setSearchTerm("")}
                             aria-label="Clear search"
                         >
-                            ×
+                            <CloseIcon size={16} />
                         </button>
                     )}
                 </div>
@@ -156,10 +154,7 @@ export default function UserTable({
                                         <td>
                                             {user.unavailabilities.length > 0 ? (
                                                 <span className={styles.periodCount}>
-                                                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                                                        <rect x="3" y="5" width="18" height="16" rx="2" />
-                                                        <path d="M16 3v4M8 3v4M3 11h18" />
-                                                    </svg>
+                                                    <CalendarIcon size={12} />
                                                     {user.unavailabilities.length}{" "}
                                                     {user.unavailabilities.length === 1 ? "period" : "periods"}{" "}
                                                     ({unavailableDays}{" "}
