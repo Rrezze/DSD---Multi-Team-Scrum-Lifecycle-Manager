@@ -3,7 +3,6 @@ import Notification from "../../components/notification/notification";
 import ViewTicket from "../../components/ticketDetails/viewTicket";
 import EditTicket from "../../components/ticketEdit/editTicket";
 import DeleteSprint from "./components/deleteSprint/deleteSprint";
-import SprintPlanningFilters from "./components/sprintPlanningFilters/sprintPlanningFilters";
 import SprintPlanningDetails from "./components/sprintPlanningDetails/sprintPlanningDetails";
 import SprintPlanningOverview from "./components/sprintPlanningOverview/sprintPlanningOverview";
 import SprintForm from "./components/sprintForm/sprintForm";
@@ -57,6 +56,10 @@ export default function SprintPlanning() {
                     typeFilter={view.overviewTypeFilter}
                     statusFilter={view.overviewStatusFilter}
                     onOpenFilter={() => view.setOverviewFilterOpen(true)}
+                    filterOpen={view.overviewFilterOpen}
+                    onCloseFilter={() => view.setOverviewFilterOpen(false)}
+                    onTypeFilterChange={view.setOverviewTypeFilter}
+                    onStatusFilterChange={view.setOverviewStatusFilter}
                     onCreateSprint={actions.openCreateForm}
                     onSelectSprint={(sprintId) => {
                         data.setSelectedSprintId(sprintId);
@@ -76,9 +79,13 @@ export default function SprintPlanning() {
                     canDeleteSprint={data.canDeleteSprint}
                     planningLocked={data.planningLocked}
                     backlogStatusFilter={view.backlogStatusFilter}
+                    backlogFilterOpen={view.backlogFilterOpen}
+                    onCloseBacklogFilter={() => view.setBacklogFilterOpen(false)}
+                    onBacklogStatusFilterChange={view.setBacklogStatusFilter}
                     onBack={() => view.setViewMode("overview")}
                     onTogglePlanning={() => actions.togglePlanningLock(sprint.id)}
                     onOpenFilter={() => view.setBacklogFilterOpen(true)}
+                    onViewTicket={view.setViewedTicket}
                     onOpenTeamAssignment={openTeamAssignment}
                     onRemoveTeamAssignment={actions.removeTeamAssignment}
                     onEditSprint={actions.openEditForm}
@@ -121,18 +128,6 @@ export default function SprintPlanning() {
                 />
             )}
 
-            <SprintPlanningFilters
-                overviewOpen={view.overviewFilterOpen}
-                onCloseOverview={() => view.setOverviewFilterOpen(false)}
-                overviewType={view.overviewTypeFilter}
-                onOverviewTypeChange={view.setOverviewTypeFilter}
-                overviewStatus={view.overviewStatusFilter}
-                onOverviewStatusChange={view.setOverviewStatusFilter}
-                backlogOpen={view.backlogFilterOpen}
-                onCloseBacklog={() => view.setBacklogFilterOpen(false)}
-                backlogStatus={view.backlogStatusFilter}
-                onBacklogStatusChange={view.setBacklogStatusFilter}
-            />
             <TeamAssignment
                 isOpen={view.teamModalTicketId !== null}
                 teams={data.teams}

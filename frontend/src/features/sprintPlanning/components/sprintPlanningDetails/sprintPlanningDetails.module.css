@@ -10,13 +10,13 @@
     color: var(--color-primary);
     cursor: pointer;
     font: inherit;
-    font-size: 12px;
+    font-size: 13px;
 }
 
 .individualTitleRow {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    align-items: end;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
     gap: 10px;
     margin-top: 8px;
 }
@@ -24,23 +24,27 @@
 .individualTitleRow h1 {
     margin: 0;
     color: var(--color-text-heading);
-    font-size: 24px;
+    font-size: 26px;
 }
 
 .individualTitleRow p {
     margin: 3px 0 0;
     color: var(--color-text-muted);
-    font-size: 11px;
+    font-size: 13px;
 }
 
 .sprintStatus {
-    align-self: center;
-    padding: 5px 8px;
-    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 0 12px;
+    border-radius: 8px;
     background: var(--color-primary-surface);
     color: var(--color-primary);
-    font-size: 10px;
-    font-weight: 700;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
 }
 
 .sprintActions {
@@ -51,16 +55,15 @@
 
 .closePlanning,
 .openPlanning {
-    align-self: center;
-    min-height: 34px;
-    padding: 0 12px;
+    min-height: 36px;
+    padding: 0 16px;
     border: 0;
-    border-radius: 7px;
+    border-radius: 8px;
     color: white;
     cursor: pointer;
     font: inherit;
-    font-size: 11px;
-    font-weight: 700;
+    font-size: 13px;
+    font-weight: 600;
 }
 
 .closePlanning {
@@ -145,7 +148,7 @@
     grid-template-columns: 1fr auto;
     gap: 5px;
     color: var(--color-text-muted);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .progressSummary strong {
@@ -175,6 +178,10 @@
     min-height: 0;
 }
 
+.sprintBacklogPanel {
+    position: relative;
+}
+
 .sprintBacklogPanel,
 .teamDetailsPanel {
     display: flex;
@@ -192,7 +199,7 @@
     flex: 0 0 auto;
     align-items: center;
     justify-content: space-between;
-    min-height: 52px;
+    min-height: 68px;
     padding: 10px 12px;
     border-bottom: 1px solid var(--color-border);
 }
@@ -204,14 +211,83 @@
 }
 
 .filterButton {
-    padding: 6px 9px;
+    min-height: 36px;
+    padding: 8px 12px;
     border: 1px solid var(--color-border-control);
-    border-radius: 7px;
+    border-radius: 8px;
     background: var(--color-surface);
     color: var(--color-text-primary);
     cursor: pointer;
     font: inherit;
-    font-size: 12px;
+    font-size: 13px;
+}
+
+.filterButton:hover {
+    background: var(--color-surface-subtle);
+}
+
+.filterButton:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
+    outline-offset: 2px;
+}
+
+.ticketSearch,
+.teamSearch {
+    flex: 0 0 auto;
+}
+
+.searchContainer {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: calc(100% - 20px);
+    min-width: 0;
+    padding: 11px 14px;
+    margin: 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    background: var(--color-surface, #fff);
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.searchContainer:focus-within {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgb(37 99 235 / 10%);
+}
+
+.searchIcon {
+    flex-shrink: 0;
+    color: #64748b;
+}
+
+.searchInput {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+}
+
+.searchInput::placeholder {
+    color: #94a3b8;
+}
+
+.clearSearchButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #64748b;
+    cursor: pointer;
+}
+
+.clearSearchButton:hover {
+    color: #dc2626;
 }
 
 .individualTicketList,
@@ -233,6 +309,7 @@
 .detailedTicket {
     padding: 10px;
     margin-bottom: 8px;
+    cursor: pointer;
 }
 
 .detailedTicketTop {
@@ -250,7 +327,7 @@
     min-width: 0;
     overflow: hidden;
     color: var(--color-text-heading);
-    font-size: 12px;
+    font-size: 13px;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -264,7 +341,7 @@
 
 .pointsBadge {
     color: var(--color-text-secondary);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
 }
 
@@ -307,7 +384,7 @@
 .detailedTicket > p {
     margin: 7px 0;
     color: var(--color-text-muted);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .teamChips {
@@ -322,24 +399,54 @@
     margin-top: 8px;
 }
 
+.typeBadge,
 .statusBadge,
 .teamChip {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 5px;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.statusBadge {
+    padding: 4px 8px;
+    background: var(--color-surface-hover);
+    color: var(--color-text-tertiary);
+}
+
+.typeBadge {
+    padding: 4px 8px;
+}
+
+.epic {
+    background: var(--color-ticket-epic-background);
+    color: var(--color-ticket-epic-text);
+}
+
+.story {
+    background: var(--color-ticket-story-background);
+    color: var(--color-ticket-story-text);
+}
+
+.task {
+    background: var(--color-ticket-task-background);
+    color: var(--color-ticket-task-text);
+}
+
+.bug {
+    background: var(--color-ticket-bug-background);
+    color: var(--color-ticket-bug-text);
+}
+
+.teamChip {
+    gap: 3px;
+    padding: 3px 5px 3px 7px;
     border: 1px solid var(--color-border);
     border-radius: 12px;
     background: var(--color-surface-subtle);
     color: var(--color-text-secondary);
-    font-size: 9px;
-}
-
-.statusBadge {
-    padding: 3px 7px;
-}
-
-.teamChip {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    padding: 3px 5px 3px 7px;
+    font-size: 12px;
 }
 
 .teamChip button {
@@ -382,7 +489,7 @@
     display: block;
     margin-bottom: 8px;
     color: var(--color-text-heading);
-    font-size: 12px;
+    font-size: 13px;
 }
 
 .teamMetric {
@@ -390,7 +497,7 @@
     justify-content: space-between;
     margin: 6px 0 5px;
     color: var(--color-text-muted);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .teamMetric span:last-child {

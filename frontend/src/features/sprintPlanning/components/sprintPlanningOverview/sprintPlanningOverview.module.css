@@ -9,7 +9,7 @@
 .overviewGrid {
     display: grid;
     flex: 1 1 0;
-    grid-template-columns: 250px minmax(0, 1fr);
+    grid-template-columns: 260px minmax(0, 1fr);
     gap: 16px;
     min-height: 0;
 }
@@ -25,6 +25,7 @@
 .backlogPanel {
     display: flex;
     flex-direction: column;
+    height: 100%;
     min-height: 0;
     overflow: hidden;
 }
@@ -34,7 +35,7 @@
     flex: 0 0 auto;
     align-items: center;
     justify-content: space-between;
-    min-height: 52px;
+    min-height: 68px;
     padding: 10px 12px;
     border-bottom: 1px solid var(--color-border);
 }
@@ -46,26 +47,24 @@
 }
 
 .filterButton {
-    padding: 6px 9px;
+    min-height: 36px;
+    padding: 8px 12px;
     border: 1px solid var(--color-border-control);
-    border-radius: 7px;
+    border-radius: 8px;
     background: var(--color-surface);
     color: var(--color-text-primary);
     cursor: pointer;
     font: inherit;
-    font-size: 12px;
+    font-size: 13px;
 }
 
-.backlogSearch {
-    flex: 0 0 auto;
-    width: calc(100% - 20px);
-    padding: 8px 10px;
-    margin: 10px;
-    border: 1px solid var(--color-border-control);
-    border-radius: 7px;
-    background: var(--color-surface);
-    font: inherit;
-    font-size: 12px;
+.filterButton:hover {
+    background: var(--color-surface-subtle);
+}
+
+.filterButton:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
+    outline-offset: 2px;
 }
 
 .overviewBacklogList,
@@ -110,13 +109,13 @@
 .overviewSprintTicket strong {
     overflow: hidden;
     color: var(--color-text-heading);
-    font-size: 12px;
+    font-size: 13px;
     text-overflow: ellipsis;
 }
 
 .ticketId {
     color: var(--color-text-secondary);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
 }
 
@@ -126,13 +125,50 @@
     gap: 5px;
     margin-top: 7px;
     color: var(--color-text-muted);
-    font-size: 9px;
+    font-size: 12px;
 }
 
-.overviewTicketMeta > span:not(.priorityBadge) {
-    padding: 2px 5px;
-    border-radius: 10px;
-    background: var(--color-surface-subtle);
+.typeBadge,
+.statusBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 8px;
+    border-radius: 5px;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.epic {
+    background: var(--color-ticket-epic-background);
+    color: var(--color-ticket-epic-text);
+}
+
+.story {
+    background: var(--color-ticket-story-background);
+    color: var(--color-ticket-story-text);
+}
+
+.task {
+    background: var(--color-ticket-task-background);
+    color: var(--color-ticket-task-text);
+}
+
+.bug {
+    background: var(--color-ticket-bug-background);
+    color: var(--color-ticket-bug-text);
+}
+
+.statusBadge {
+    background: var(--color-surface-hover);
+    color: var(--color-text-tertiary);
+}
+
+.pointsBadge {
+    display: inline-flex;
+    align-items: center;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    font-weight: 600;
 }
 
 .priorityBadge {
@@ -180,11 +216,11 @@
 }
 
 .overviewTicketTeams > span {
-    padding: 4px 7px;
+    padding: 4px 8px;
     border: 1px solid var(--color-border);
     border-radius: 12px;
     color: var(--color-text-secondary);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .addTeamButton {
@@ -210,9 +246,130 @@
     font-size: 20px;
 }
 
+.sprintArea {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding-left: 16px;
+    border-left: 1px solid var(--color-border);
+}
+
+.sprintSearchControls {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.sprintSearchContainer {
+    display: flex;
+    flex: 2 1 220px;
+    align-items: center;
+    gap: 10px;
+    min-width: 250px;
+    padding: 11px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    background: var(--color-surface, #fff);
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.panelSearchContainer {
+    flex: 0 0 auto;
+    width: calc(100% - 20px);
+    min-width: 0;
+    margin: 10px;
+}
+
+.sprintSearchContainer:focus-within {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgb(37 99 235 / 10%);
+}
+
+.sprintSearchIcon {
+    flex-shrink: 0;
+    color: #64748b;
+}
+
+.sprintSearchInput {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+}
+
+.sprintSearchInput::placeholder {
+    color: #94a3b8;
+}
+
+.clearSprintSearchButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #64748b;
+    cursor: pointer;
+}
+
+.clearSprintSearchButton:hover {
+    color: #dc2626;
+}
+
+.sprintDateFilter input {
+    min-height: 44px;
+    padding: 11px 13px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: var(--color-surface, #fff);
+    font: inherit;
+    font-size: 14px;
+}
+
+.sprintDateFilter {
+    display: grid;
+    flex: 1 1 145px;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 7px;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.sprintDateFilter input {
+    width: 100%;
+    min-width: 0;
+}
+
+.sprintDateFilter input:focus {
+    border-color: var(--color-primary);
+    outline: 2px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
+    outline-offset: 0;
+}
+
+.sprintDateError {
+    flex: 0 0 auto;
+    margin: -4px 0 10px;
+    color: var(--color-danger);
+    font-size: 12px;
+}
+
 .sprintCarousel {
     display: flex;
+    flex: 1 1 0;
+    align-items: stretch;
+    height: 100%;
     min-width: 0;
+    min-height: 0;
     gap: 12px;
     overflow-x: auto;
     overflow-y: hidden;
@@ -223,6 +380,7 @@
     display: flex;
     flex: 0 0 260px;
     flex-direction: column;
+    height: 100%;
     min-height: 0;
     overflow: hidden;
 }
@@ -231,36 +389,55 @@
     display: flex;
     flex: 0 0 auto;
     align-items: center;
-    justify-content: space-between;
     min-height: 68px;
     padding: 10px 12px;
-    border: 0;
     border-bottom: 1px solid var(--color-border);
-    background: var(--color-surface);
+    gap: 8px;
+}
+
+.sprintColumnTitle {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
     color: var(--color-text-heading);
     cursor: pointer;
     text-align: left;
 }
 
-.sprintColumnHeader div {
+.sprintColumnTitle div {
     display: flex;
     flex-direction: column;
     gap: 5px;
 }
 
-.sprintColumnHeader strong {
-    font-size: 14px;
+.sprintColumnTitle strong {
+    font-size: 16px;
 }
 
-.sprintColumnHeader span {
+.sprintColumnTitle span {
     color: var(--color-text-muted);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .sprintColumnTickets {
     flex: 1 1 0;
     min-height: 0;
     padding: 8px;
+}
+
+.overviewSprintTicketTeams {
+    padding-right: 22px;
+}
+
+.overviewSprintTicketTeams > span {
+    padding: 3px 7px;
+    border-radius: 10px;
+    font-size: 11px;
 }
 
 .compactDropZone {
@@ -271,7 +448,7 @@
     border: 1px dashed var(--color-border-control);
     border-radius: 8px;
     color: var(--color-text-muted);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .removeTicket {
@@ -308,5 +485,17 @@
 
     .sprintCarousel {
         min-height: 260px;
+    }
+
+    .sprintSearchControls .sprintSearchContainer {
+        flex-basis: 100%;
+        min-width: 0;
+    }
+
+    .sprintArea {
+        padding-top: 12px;
+        padding-left: 0;
+        border-top: 1px solid var(--color-border);
+        border-left: 0;
     }
 }

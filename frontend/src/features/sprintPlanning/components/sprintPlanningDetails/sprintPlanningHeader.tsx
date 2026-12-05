@@ -47,9 +47,10 @@ export default function SprintPlanningHeader({
                     <h1>{sprint.name}</h1>
                     <p>{formatSprintDate(sprint.startDate)} - {formatSprintDate(sprint.endDate)}</p>
                 </div>
-                <span className={styles.sprintStatus}>{sprint.status}</span>
-                {canPlanSprint && (
-                    <div className={styles.sprintActions}>
+                <div className={styles.sprintActions}>
+                    <span className={styles.sprintStatus}>{sprint.status}</span>
+                    {canPlanSprint && (
+                        <>
                         <button
                             type="button"
                             className={planningLocked ? styles.openPlanning : styles.closePlanning}
@@ -99,8 +100,9 @@ export default function SprintPlanningHeader({
                                 </div>
                             )}
                         </div>
-                    </div>
-                )}
+                        </>
+                    )}
+                </div>
             </div>
             <div className={styles.progressSummary}>
                 <div>

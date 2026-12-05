@@ -1,5 +1,24 @@
-.filterDialog {
-    min-width: 0;
+.filterPopover {
+    position: fixed;
+    z-index: 1001;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: min(280px, calc(100% - 16px));
+    box-sizing: border-box;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-surface);
+    box-shadow: 0 8px 24px rgb(15 23 42 / 16%);
+}
+
+.filterPopover h2 {
+    margin: 0;
+    color: var(--color-text-heading);
+    font-size: 16px;
 }
 
 .filterFields {
@@ -9,37 +28,38 @@
     min-height: 0;
 }
 
-.filterDialog label {
+.filterPopover label {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    color: var(--color-text-secondary);
-    font-size: 12px;
+    gap: 7px;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
 }
 
-.filterDialog select {
-    min-height: 38px;
-    padding: 8px 10px;
-    border: 1px solid var(--color-border-control);
-    border-radius: 7px;
-    background: var(--color-surface);
-    color: var(--color-text-primary);
-    font: inherit;
+.filterPopover select {
+    width: 100%;
+    min-width: 0;
+    padding: 11px 13px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background-color: #fff;
+    color: #334155;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 400;
+    cursor: pointer;
+}
+
+.filterPopover select:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgb(37 99 235 / 10%);
 }
 
 .filterActions {
-    justify-content: space-between;
-}
-
-.filterActionGroup {
     display: flex;
+    align-items: center;
+    justify-content: flex-end;
     gap: 8px;
-}
-
-@media (max-width: 480px) {
-    .filterActions,
-    .filterActionGroup {
-        align-items: stretch;
-        flex-direction: column-reverse;
-    }
 }
