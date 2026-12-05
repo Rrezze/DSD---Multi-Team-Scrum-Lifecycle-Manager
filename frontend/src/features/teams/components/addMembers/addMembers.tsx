@@ -9,6 +9,8 @@
 
 import { useState } from "react";
 import Modal from "../../../../components/modal/Modal";
+import modalStyles from "../../../../components/modal/Modal.module.css";
+import Button from "../../../../components/button/Button";
 import type { User } from "../../../../types/userTypes";
 import styles from "./addMembers.module.css";
 
@@ -56,16 +58,24 @@ export default function AddMembers({
     };
 
     return (
-        <Modal isOpen={true} onClose={onClose}>
-            <div className={styles.addMembersPage}>
-                <header className={styles.pageHeader}>
-                    <h1 id="add-members-title">Add Members</h1>
-                    <p>
-                        Select developers to add to <strong>{teamName}</strong>.
-                    </p>
+        <Modal
+            isOpen={true}
+            onClose={onClose}
+            labelledBy="add-members-title"
+            fixedLayout
+            showCloseButton={false}
+        >
+            <div className={`${styles.addMembersPage} ${modalStyles.content}`}>
+                <header className={modalStyles.header}>
+                    <div className="form-title">
+                        <h2 id="add-members-title">Add Members</h2>
+                        <p className="form-description">
+                            Select developers to add to <strong>{teamName}</strong>.
+                        </p>
+                    </div>
                 </header>
 
-                <div className={styles.content}>
+                <div className={`${styles.content} ${modalStyles.scrollArea}`}>
                     <div className={styles.selectionCount}>
                         <label className={styles.selectAll}>
                             <input
@@ -107,24 +117,23 @@ export default function AddMembers({
                     </div>
                 </div>
 
-                <div className={styles.formActions}>
-                    <button
+                <footer className={`${styles.formActions} ${modalStyles.footer}`}>
+                    <Button
                         type="button"
-                        className={styles.cancelButton}
+                        variant="secondary"
                         onClick={onClose}
                     >
                         Cancel
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button
                         type="button"
-                        className={styles.primaryButton}
                         onClick={handleConfirm}
                         disabled={selectedIds.length === 0}
                     >
                         Confirm Assignment
-                    </button>
-                </div>
+                    </Button>
+                </footer>
             </div>
         </Modal>
     );

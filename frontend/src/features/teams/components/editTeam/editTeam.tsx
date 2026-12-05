@@ -9,6 +9,8 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
 import Modal from "../../../../components/modal/Modal";
+import modalStyles from "../../../../components/modal/Modal.module.css";
+import Button from "../../../../components/button/Button";
 
 import type { User } from "../../../../types/userTypes";
 import type { Team } from "../../teamsTypes";
@@ -76,14 +78,23 @@ export default function EditTeam({
     };
 
     return (
-        <Modal isOpen={isOpen} onClose={onClose}>
-            <div className={styles.editTeamPage}>
-                <header className={styles.pageHeader}>
-                    <h1 id="edit-team-title">Edit Team</h1>
-                    <p>Update team information.</p>
+        <Modal
+            isOpen={isOpen}
+            onClose={onClose}
+            labelledBy="edit-team-title"
+            fixedLayout
+            showCloseButton={false}
+        >
+            <div className={`${styles.editTeamPage} ${modalStyles.content}`}>
+                <header className={modalStyles.header}>
+                    <div className="form-title">
+                        <h2 id="edit-team-title">Edit Team</h2>
+                        <p className="form-description">Update team information.</p>
+                    </div>
                 </header>
 
                 <form className={styles.form} onSubmit={handleSubmit}>
+                    <div className={`${styles.formBody} ${modalStyles.scrollArea}`}>
                     {/* Team name */}
                     <div className={styles.formGroup}>
                         <label htmlFor="edit-team-name">
@@ -126,25 +137,25 @@ export default function EditTeam({
                         </p>
                     )}
 
-                    {/* Form actions */}
-                    <div className={styles.formActions}>
-                        <button
+                    </div>
+
+                    <footer className={`${styles.formActions} ${modalStyles.footer}`}>
+                        <Button
                             type="button"
-                            className={styles.cancelButton}
+                            variant="secondary"
                             onClick={onClose}
                             disabled={isSaving}
                         >
                             Cancel
-                        </button>
+                        </Button>
 
-                        <button
+                        <Button
                             type="submit"
-                            className={styles.saveButton}
                             disabled={isSaving}
                         >
                             {isSaving ? "Saving..." : "Save Changes"}
-                        </button>
-                    </div>
+                        </Button>
+                    </footer>
                 </form>
             </div>
         </Modal>

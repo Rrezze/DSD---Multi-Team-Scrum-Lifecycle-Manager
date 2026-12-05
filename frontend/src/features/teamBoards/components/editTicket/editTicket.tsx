@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import Button from "../../../../components/button/Button";
-import Modal from "../../../../components/modal/Modal";
+import SharedEditTicket from "../../../../components/ticketEdit/editTicket";
+import type {
+    EditTicketData,
+    EditTicketFormPayload,
+    EditTicketStatusOption,
+} from "../../../../components/ticketEdit/editTicket";
 import type { ApiMembership } from "../../../teams/teamsApi";
 import type { ApiTeam } from "../../../teams/teamsTypes";
 import { UserRole, type ApiUser } from "../../../users/usersTypes";
-import type {
-    BoardTicket,
-    BoardTicketType,
-} from "../../teamBoardsTypes";
 import type { UpdateTeamBoardTicketPayload } from "../../teamBoardsApi";
+import type { BoardTicket, BoardTicketStatus } from "../../teamBoardsTypes";
 import styles from "./editTicket.module.css";
 
 interface EditTicketProps {
@@ -19,20 +20,16 @@ interface EditTicketProps {
     users: ApiUser[];
     memberships: ApiMembership[];
     sprintId: number;
+    statusOptions: readonly {
+        status: BoardTicketStatus;
+        label: string;
+    }[];
     onClose: () => void;
     onSave: (ticketId: number, payload: UpdateTeamBoardTicketPayload) => Promise<void>;
 }
 
-const ticketTypes: BoardTicketType[] = ["EPIC", "STORY", "TASK", "BUG"];
-
 function getUserName(user: ApiUser): string {
     return `${user.first_name} ${user.last_name}`.trim() || user.username;
-}
-
-function getAllowedParentTypes(type: BoardTicketType): BoardTicketType[] {
-    if (type === "STORY") return ["EPIC"];
-    if (type === "TASK" || type === "BUG") return ["EPIC", "STORY"];
-    return [];
 }
 
 export default function EditTicket({
@@ -42,43 +39,59 @@ export default function EditTicket({
     users,
     memberships,
     sprintId,
+    statusOptions,
     onClose,
     onSave,
 }: EditTicketProps) {
-    const [type, setType] = useState<BoardTicketType>("STORY");
-    const [title, setTitle] = useState("");
-    const [description, setDescription] = useState("");
-    const [estimate, setEstimate] = useState("");
-    const [parent, setParent] = useState("");
     const [teamIds, setTeamIds] = useState<number[]>([]);
     const [assigneeIds, setAssigneeIds] = useState<number[]>([]);
     const [teamToAdd, setTeamToAdd] = useState("");
     const [assigneeToAdd, setAssigneeToAdd] = useState("");
-    const [error, setError] = useState("");
-    const [isSubmitting, setIsSubmitting] = useState(false);
+
+    const sharedTicket = useMemo<EditTicketData | null>(
+        () =>
+            ticket
+                ? {
+                    id: ticket.id,
+                    type: ticket.type,
+                    title: ticket.title,
+                    description: ticket.description,
+                    estimate_points: ticket.estimatePoints,
+                    parent: ticket.parent,
+                    parentTitle: ticket.parentTitle,
+                    parentType: ticket.parentType,
+                    status: ticket.status,
+                    teams: ticket.teamIds,
+                    priority_level: ticket.priority_level,
+                }
+                : null,
+        [ticket]
+    );
+    const sharedTickets = useMemo(
+        () =>
+            tickets.map((item) => ({
+                id: item.id,
+                type: item.type,
+                title: item.title,
+            })),
+        [tickets]
+    );
+    const sharedStatusOptions = useMemo<EditTicketStatusOption[]>(
+        () =>
+            statusOptions.map(({ status, label }) => ({
+                value: status,
+                label,
+            })),
+        [statusOptions]
+    );
 
     useEffect(() => {
         if (!ticket) return;
-        setType(ticket.type);
-        setTitle(ticket.title);
-        setDescription(ticket.description);
-        setEstimate(
-            ticket.estimatePoints === null ? "" : String(ticket.estimatePoints)
-        );
-        setParent(ticket.parent === null ? "" : String(ticket.parent));
         setTeamIds(ticket.teamIds);
         setAssigneeIds(ticket.assigneeIds);
         setTeamToAdd("");
         setAssigneeToAdd("");
-        setError("");
     }, [ticket]);
-
-    const availableParentTickets = useMemo(() => {
-        const allowedTypes = getAllowedParentTypes(type);
-        return tickets.filter(
-            (item) => item.id !== ticket?.id && allowedTypes.includes(item.type)
-        );
-    }, [ticket?.id, tickets, type]);
 
     const eligibleAssigneeIds = useMemo(
         () =>
@@ -106,7 +119,6 @@ export default function EditTicket({
     const availableAssigneeIds = new Set(
         availableAssignees.map((user) => user.id)
     );
-
     const selectedAssignees = assigneeIds.map((id) => {
         const user = users.find((item) => item.id === id);
         return {
@@ -120,6 +132,11 @@ export default function EditTicket({
     const assigneesToAdd = availableAssignees.filter(
         (user) => !assigneeIds.includes(user.id)
     );
+    const additionalValidationError = invalidAssignees.length
+        ? `Remove ineligible assignees before saving: ${invalidAssignees
+            .map(({ name }) => name)
+            .join(", ")}. They must be active Developers who belong to a selected team for this sprint.`
+        : undefined;
 
     const handleAddTeam = (teamId: string) => {
         if (teamId) {
@@ -141,273 +158,142 @@ export default function EditTicket({
         setAssigneeToAdd("");
     };
 
-    const handleTypeChange = (nextType: BoardTicketType) => {
-        setType(nextType);
-        const allowedTypes = getAllowedParentTypes(nextType);
-        const selectedParent = tickets.find(
-            (item) => item.id === Number(parent)
-        );
-        if (
-            !allowedTypes.length ||
-            (parent &&
-                (!selectedParent || !allowedTypes.includes(selectedParent.type)))
-        ) {
-            setParent("");
-        }
-    };
+    const additionalFields = (
+        <>
+            <div className={styles.field}>
+                <label>Teams</label>
+                <div className={styles.chipBox}>
+                    {teamIds.map((id) => {
+                        const name =
+                            teams.find((team) => team.id === id)?.name ?? `Team #${id}`;
+                        return (
+                            <span className={styles.chip} key={id}>
+                                {name}
+                                <button
+                                    type="button"
+                                    aria-label={`Remove ${name}`}
+                                    onClick={() =>
+                                        setTeamIds((current) =>
+                                            current.filter((teamId) => teamId !== id)
+                                        )
+                                    }
+                                >
+                                    ×
+                                </button>
+                            </span>
+                        );
+                    })}
+                    <select
+                        className={styles.addSelect}
+                        aria-label="Add team"
+                        value={teamToAdd}
+                        onChange={(event) => handleAddTeam(event.target.value)}
+                    >
+                        <option value="">+ Add Team</option>
+                        {teams
+                            .filter((team) => !teamIds.includes(team.id))
+                            .map((team) => (
+                                <option key={team.id} value={team.id}>
+                                    {team.name}
+                                </option>
+                            ))}
+                    </select>
+                </div>
+            </div>
+            <div className={styles.field}>
+                <label>Assignees</label>
+                <div className={styles.chipBox}>
+                    {selectedAssignees.map((assignee) => (
+                        <span className={styles.chip} key={assignee.id}>
+                            <span className={styles.avatar}>
+                                {assignee.name
+                                    .split(/\s+/)
+                                    .map((part) => part[0] ?? "")
+                                    .join("")
+                                    .slice(0, 2)
+                                    .toUpperCase()}
+                            </span>
+                            {assignee.name}
+                            <button
+                                type="button"
+                                aria-label={`Remove ${assignee.name}`}
+                                onClick={() =>
+                                    setAssigneeIds((current) =>
+                                        current.filter((id) => id !== assignee.id)
+                                    )
+                                }
+                            >
+                                ×
+                            </button>
+                        </span>
+                    ))}
+                    <select
+                        className={styles.addSelect}
+                        aria-label="Add assignee"
+                        value={assigneeToAdd}
+                        onChange={(event) =>
+                            handleAddAssignee(event.target.value)
+                        }
+                        disabled={assigneesToAdd.length === 0}
+                    >
+                        <option value="">+ Add</option>
+                        {assigneesToAdd.map((user) => (
+                            <option key={user.id} value={user.id}>
+                                {getUserName(user)}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+            </div>
+        </>
+    );
 
-    const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        if (!ticket || invalidAssignees.length > 0) return;
-
-        const trimmedTitle = title.trim();
-        const estimateValue = estimate.trim() === "" ? null : Number(estimate);
-        if (!trimmedTitle) {
-            setError("Title is required.");
-            return;
+    const handleSave = async (
+        ticketId: number,
+        payload: EditTicketFormPayload
+    ) => {
+        if (!payload.priority_level) {
+            throw new Error("Priority is required.");
         }
-        if (
-            estimateValue !== null &&
-            (!Number.isInteger(estimateValue) || estimateValue < 0)
-        ) {
-            setError("Estimate must be a non-negative whole number.");
-            return;
+        const status = statusOptions.find(
+            (option) => option.status === payload.status
+        )?.status;
+        if (!status) {
+            throw new Error("Select a valid status.");
         }
 
-        setError("");
-        setIsSubmitting(true);
-        try {
-            await onSave(ticket.id, {
-                type,
-                title: trimmedTitle,
-                description: description.trim(),
-                estimate_points: estimateValue,
-                parent: type === "EPIC" || !parent ? null : Number(parent),
-                assignees: assigneeIds,
-                teams: teamIds,
-            });
-        } catch (saveError) {
-            setError(
-                saveError instanceof Error
-                    ? saveError.message
-                    : "Unable to update the ticket."
-            );
-        } finally {
-            setIsSubmitting(false);
-        }
+        await onSave(ticketId, {
+            type: payload.type,
+            priority_level: payload.priority_level,
+            status,
+            title: payload.title,
+            description: payload.description,
+            estimate_points: payload.estimate_points,
+            parent: payload.type === "EPIC" ? null : payload.parent,
+            assignees: assigneeIds,
+            teams: teamIds,
+        });
     };
 
     return (
-        <Modal isOpen={ticket !== null} onClose={onClose} labelledBy="edit-board-ticket-title">
-            {ticket && (
-                <div className={styles.container}>
-                    <header className={styles.header}>
-                        <p className={styles.eyebrow}>TICKET #{ticket.id}</p>
-                        <h2 id="edit-board-ticket-title">Edit Ticket</h2>
-                    </header>
-                    <form className={styles.form} onSubmit={handleSubmit}>
-                        <div className={styles.formGrid}>
-                            <div className={`${styles.field} ${styles.fullWidth}`}>
-                                <label htmlFor="board-ticket-title">Title *</label>
-                                <input
-                                    id="board-ticket-title"
-                                    value={title}
-                                    onChange={(event) => setTitle(event.target.value)}
-                                    required
-                                />
-                            </div>
-                            <div className={styles.field}>
-                                <label htmlFor="board-ticket-type">Ticket type</label>
-                                <select
-                                    id="board-ticket-type"
-                                    value={type}
-                                    onChange={(event) => {
-                                        const nextType = ticketTypes.find(
-                                            (option) => option === event.target.value
-                                        );
-                                        if (nextType) handleTypeChange(nextType);
-                                    }}
-                                >
-                                    {ticketTypes.map((ticketType) => (
-                                        <option key={ticketType} value={ticketType}>
-                                            {ticketType[0] + ticketType.slice(1).toLowerCase()}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div className={styles.field}>
-                                <label htmlFor="board-ticket-estimate">
-                                    Estimate <span className={styles.optional}>(optional)</span>
-                                </label>
-                                <div className={styles.estimateInput}>
-                                    <input
-                                        id="board-ticket-estimate"
-                                        type="number"
-                                        min="0"
-                                        step="1"
-                                        value={estimate}
-                                        onChange={(event) => setEstimate(event.target.value)}
-                                        placeholder="Not estimated"
-                                    />
-                                    <span>points</span>
-                                </div>
-                            </div>
-                            <div className={`${styles.field} ${styles.fullWidth}`}>
-                                <label htmlFor="board-ticket-description">Description</label>
-                                <textarea
-                                    id="board-ticket-description"
-                                    rows={4}
-                                    value={description}
-                                    onChange={(event) => setDescription(event.target.value)}
-                                />
-                            </div>
-                            {type !== "EPIC" && (
-                                <div className={`${styles.field} ${styles.fullWidth}`}>
-                                    <label htmlFor="board-ticket-parent">Parent ticket</label>
-                                    <select
-                                        id="board-ticket-parent"
-                                        value={parent}
-                                        onChange={(event) => setParent(event.target.value)}
-                                    >
-                                        <option value="">No parent selected</option>
-                                        {parent &&
-                                            !availableParentTickets.some(
-                                                (item) => item.id === Number(parent)
-                                            ) && (
-                                                <option value={parent}>
-                                                    {ticket.parentType ?? "Ticket"} #{parent}
-                                                    {ticket.parentTitle ? ` · ${ticket.parentTitle}` : ""}
-                                                </option>
-                                            )}
-                                        {availableParentTickets.map((item) => (
-                                            <option key={item.id} value={item.id}>
-                                                {item.type} #{item.id} · {item.title}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <p className={styles.hint}>
-                                        {type === "STORY"
-                                            ? "Only epics can be the parent of a story."
-                                            : "Only epics or stories can be the parent of a task or bug."}
-                                    </p>
-                                </div>
-                            )}
-                            <div className={styles.field}>
-                                <label>Teams</label>
-                                <div className={styles.chipBox}>
-                                    {teamIds.map((id) => (
-                                        <span className={styles.chip} key={id}>
-                                            {teams.find((team) => team.id === id)?.name ??
-                                                `Team #${id}`}
-                                            <button
-                                                type="button"
-                                                aria-label={`Remove ${teams.find((team) => team.id === id)?.name ?? `Team ${id}`}`}
-                                                onClick={() =>
-                                                    setTeamIds((current) =>
-                                                        current.filter((teamId) => teamId !== id)
-                                                    )
-                                                }
-                                            >
-                                                ×
-                                            </button>
-                                        </span>
-                                    ))}
-                                    <select
-                                        className={styles.addSelect}
-                                        aria-label="Add team"
-                                        value={teamToAdd}
-                                        onChange={(event) => handleAddTeam(event.target.value)}
-                                    >
-                                        <option value="">+ Add Team</option>
-                                        {teams
-                                            .filter((team) => !teamIds.includes(team.id))
-                                            .map((team) => (
-                                                <option key={team.id} value={team.id}>
-                                                    {team.name}
-                                                </option>
-                                            ))}
-                                    </select>
-                                </div>
-                            </div>
-                            <div className={styles.field}>
-                                <label>Assignees</label>
-                                <div className={styles.chipBox}>
-                                    {selectedAssignees.map((assignee) => (
-                                        <span className={styles.chip} key={assignee.id}>
-                                            <span className={styles.avatar}>
-                                                {assignee.name
-                                                    .split(/\s+/)
-                                                    .map((part) => part[0] ?? "")
-                                                    .join("")
-                                                    .slice(0, 2)
-                                                    .toUpperCase()}
-                                            </span>
-                                            {assignee.name}
-                                            <button
-                                                type="button"
-                                                aria-label={`Remove ${assignee.name}`}
-                                                onClick={() =>
-                                                    setAssigneeIds((current) =>
-                                                        current.filter((id) => id !== assignee.id)
-                                                    )
-                                                }
-                                            >
-                                                ×
-                                            </button>
-                                        </span>
-                                    ))}
-                                    <select
-                                        className={styles.addSelect}
-                                        aria-label="Add assignee"
-                                        value={assigneeToAdd}
-                                        onChange={(event) =>
-                                            handleAddAssignee(event.target.value)
-                                        }
-                                        disabled={assigneesToAdd.length === 0}
-                                    >
-                                        <option value="">+ Add</option>
-                                        {assigneesToAdd.map((user) => (
-                                            <option key={user.id} value={user.id}>
-                                                {getUserName(user)}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
-                        {invalidAssignees.length > 0 && (
-                            <p className={styles.error} role="alert">
-                                Remove ineligible assignees before saving:{" "}
-                                {invalidAssignees.map(({ name }) => name).join(", ")}.
-                                They must be active Developers who belong to a selected team
-                                for this sprint.
-                            </p>
-                        )}
-                        {error && <p className={styles.error} role="alert">{error}</p>}
-                        <footer className={styles.actions}>
-                            <div className={styles.actionGroup}>
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    onClick={onClose}
-                                    disabled={isSubmitting}
-                                >
-                                    Cancel
-                                </Button>
-                                <Button
-                                    type="submit"
-                                    disabled={
-                                        isSubmitting ||
-                                        invalidAssignees.length > 0
-                                    }
-                                >
-                                    {isSubmitting ? "Saving..." : "Save"}
-                                </Button>
-                            </div>
-                        </footer>
-                    </form>
-                </div>
-            )}
-        </Modal>
+        <SharedEditTicket
+            ticket={sharedTicket}
+            tickets={sharedTickets}
+            showPriority
+            showStatus
+            editableStatus
+            statusOptions={sharedStatusOptions}
+            showTeams={false}
+            estimateRequired={false}
+            estimateLabel="Estimate (optional)"
+            parentLabel="Parent ticket"
+            priorityRequiredMessage="Priority is required."
+            submitLabel="Save"
+            submittingLabel="Saving..."
+            additionalFields={additionalFields}
+            additionalValidationError={additionalValidationError}
+            onClose={onClose}
+            onSave={handleSave}
+        />
     );
 }

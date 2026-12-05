@@ -1,4 +1,5 @@
 import type { PlannedTicket, PlanningTeam } from "../../sprintPlanningTypes";
+import { formatLabel } from "../../../../utils/stringUtils";
 import styles from "./sprintPlanningDetails.module.css";
 
 interface SprintBacklogProps {
@@ -47,6 +48,13 @@ export default function SprintBacklog({
                             </strong>
                             <div className={styles.ticketBadges}>
                                 <span className={styles.pointsBadge}>{ticket.estimate_points} pts</span>
+                                {ticket.priority_level ? (
+                                    <span
+                                        className={`${styles.priorityBadge} ${styles[ticket.priority_level.toLowerCase()]}`}
+                                    >
+                                        {formatLabel(ticket.priority_level)}
+                                    </span>
+                                ) : "-"}
                                 <span className={styles.statusBadge}>{ticket.status.replace(/_/g, " ")}</span>
                             </div>
                         </div>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import Button from "../../../../components/button/Button";
 import Modal from "../../../../components/modal/Modal";
+import modalStyles from "../../../../components/modal/Modal.module.css";
 import type { SprintDraft, SprintPayload } from "../../sprintPlanningTypes";
 import {
     addCalendarDays,
@@ -153,16 +154,25 @@ export default function SprintForm({
             isOpen={isOpen}
             onClose={onClose}
             labelledBy="sprint-form-title"
+            fixedLayout
+            showCloseButton={false}
         >
-            <form className={styles.form} onSubmit={(event) => void handleSubmit(event)}>
-                <header className={styles.header}>
-                    <p className={styles.eyebrow}>SPRINT PLANNING</p>
-                    <h2 id="sprint-form-title">
-                        {sprint ? "Edit sprint" : "Create sprint"}
-                    </h2>
-                    <p>Set the sprint dates and goal for all teams.</p>
+            <form
+                className={`${styles.form} ${modalStyles.content}`}
+                onSubmit={(event) => void handleSubmit(event)}
+            >
+                <header className={modalStyles.header}>
+                    <div className="form-title">
+                        <h2 id="sprint-form-title">
+                            {sprint ? "Edit sprint" : "Create sprint"}
+                        </h2>
+                        <p className="form-description">
+                            Set the sprint dates and goal for all teams.
+                        </p>
+                    </div>
                 </header>
 
+                <div className={`${styles.formFields} ${modalStyles.scrollArea}`}>
                 <label className={styles.field}>
                     <span>Sprint name <span className={styles.required}>*</span></span>
                     <input
@@ -291,8 +301,9 @@ export default function SprintForm({
                 </p>
 
                 {error && <p className={styles.error} role="alert">{error}</p>}
+                </div>
 
-                <footer className={styles.actions}>
+                <footer className={`${styles.actions} ${modalStyles.footer}`}>
                     <Button type="button" variant="secondary" onClick={onClose} disabled={isSaving}>
                         Cancel
                     </Button>

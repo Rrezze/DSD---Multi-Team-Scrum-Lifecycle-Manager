@@ -23,6 +23,7 @@ describe("createTicket", () => {
         description: "Implement user authentication",
         estimate_points: 5,
         parent: null,
+        priority_level: "HIGH",
     };
 
     beforeEach(() => {
@@ -178,6 +179,69 @@ describe("createTicket", () => {
         expect(receivedQuery).toBe("?include_sprint_tickets=true");
     });
 
+    it.each(["HIGH", "MEDIUM", "LOW"] as const)(
+        "filters backlog tickets by priority level %s",
+        async (priorityLevel) => {
+            let receivedPriority: string | null = null;
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                    receivedPriority = new URL(request.url).searchParams.get(
+                        "priority_level"
+                    );
+                    return HttpResponse.json(backlogTickets);
+                })
+            );
+
+            await getBacklogTickets({ priority_level: priorityLevel });
+
+            expect(receivedPriority).toBe(priorityLevel);
+        }
+    );
+
+    it("omits the priority-level query parameter when no level is selected", async () => {
+        let receivedParams: URLSearchParams | undefined;
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                receivedParams = new URL(request.url).searchParams;
+                return HttpResponse.json(backlogTickets);
+            })
+        );
+
+        await getBacklogTickets();
+
+        expect(receivedParams?.has("priority_level")).toBe(false);
+    });
+
+    it("combines priority-level filtering with the existing backlog filters", async () => {
+        let receivedParams: URLSearchParams | undefined;
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                receivedParams = new URL(request.url).searchParams;
+                return HttpResponse.json(backlogTickets);
+            })
+        );
+
+        await getBacklogTickets({
+            search: " login ",
+            type: "STORY",
+            status: "TODO",
+            team: "3",
+            priority_level: "MEDIUM",
+            sprint: 4,
+            includeSprintTickets: true,
+        });
+
+        expect(Object.fromEntries(receivedParams ?? [])).toEqual({
+            search: "login",
+            type: "STORY",
+            status: "TODO",
+            priority_level: "MEDIUM",
+            team: "3",
+            sprint: "4",
+            include_sprint_tickets: "true",
+        });
+    });
+
     it("sends the moved ticket, anchor, and relative placement", async () => {
         let receivedPayload: unknown;
 
@@ -224,7 +288,8 @@ describe("updateTicket", () => {
         estimate_points: 8,
         status: "TODO",
         parent: null,
-        teams:[],
+        teams: [],
+        priority_level: "LOW",
 
     };
 

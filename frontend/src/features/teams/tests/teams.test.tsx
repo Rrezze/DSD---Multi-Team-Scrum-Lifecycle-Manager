@@ -995,9 +995,12 @@ describe("Teams", () => {
 
         await screen.findByRole("button", { name: "This and following sprints" });
 
-        // The question is the last modal opened, so its close button is the last one.
-        const closeButtons = screen.getAllByRole("button", { name: "Close modal" });
-        fireEvent.click(closeButtons[closeButtons.length - 1]);
+        const dialogs = screen.getAllByRole("dialog");
+        fireEvent.click(
+            within(dialogs[dialogs.length - 1]).getByRole("button", {
+                name: "Cancel",
+            })
+        );
 
         await waitFor(() =>
             expect(

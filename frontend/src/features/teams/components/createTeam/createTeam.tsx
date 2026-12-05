@@ -13,6 +13,8 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 
 import Modal from "../../../../components/modal/Modal";
+import modalStyles from "../../../../components/modal/Modal.module.css";
+import Button from "../../../../components/button/Button";
 import { ChevronDownIcon, SearchIcon } from "../../../../components/icons/Icons";
 import type { User } from "../../../../types/userTypes";
 import type { Team } from "../../teamsTypes";
@@ -151,16 +153,25 @@ export default function CreateTeam({
     };
 
     return (
-        <Modal isOpen={isOpen} onClose={onClose}>
-            <div className={styles.createTeamPage}>
-                <header className={styles.pageHeader}>
-                    <h1 id="create-team-title">Create Team</h1>
-                    <p>
-                        Create a new team and assign existing developers
-                    </p>
+        <Modal
+            isOpen={isOpen}
+            onClose={onClose}
+            labelledBy="create-team-title"
+            fixedLayout
+            showCloseButton={false}
+        >
+            <div className={`${styles.createTeamPage} ${modalStyles.content}`}>
+                <header className={modalStyles.header}>
+                    <div className="form-title">
+                        <h2 id="create-team-title">Create Team</h2>
+                        <p className="form-description">
+                            Create a new team and assign existing developers
+                        </p>
+                    </div>
                 </header>
 
                 <form className={styles.form} onSubmit={handleSubmit}>
+                    <div className={`${styles.formBody} ${modalStyles.scrollArea}`}>
                     {/* Team name */}
                     <div className={styles.formGroup}>
                         <label htmlFor="team-name">
@@ -353,25 +364,25 @@ export default function CreateTeam({
                         </p>
                     )}
 
-                    {/* Form actions */}
-                    <div className={styles.formActions}>
-                        <button
+                    </div>
+
+                    <footer className={`${styles.formActions} ${modalStyles.footer}`}>
+                        <Button
                             type="button"
-                            className={styles.cancelButton}
+                            variant="secondary"
                             onClick={onClose}
                             disabled={isSubmitting}
                         >
                             Cancel
-                        </button>
+                        </Button>
 
-                        <button
+                        <Button
                             type="submit"
-                            className={styles.createButton}
                             disabled={isSubmitting}
                         >
                             {isSubmitting ? "Creating..." : "Create Team"}
-                        </button>
-                    </div>
+                        </Button>
+                    </footer>
                 </form>
             </div>
         </Modal>

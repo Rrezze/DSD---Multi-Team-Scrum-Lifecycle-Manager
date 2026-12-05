@@ -23,8 +23,7 @@ export const productBacklogHandlers = [
         if (
             payload &&
             typeof payload === "object" &&
-            "title" in payload &&
-            "estimate_points" in payload
+            "title" in payload
         ) {
             return HttpResponse.json(createdTicket, {
                 status: 201,

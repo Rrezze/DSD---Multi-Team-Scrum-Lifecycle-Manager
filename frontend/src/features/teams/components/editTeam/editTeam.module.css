@@ -6,41 +6,19 @@
     color: var(--color-text);
 }
 
-.pageHeader {
-    padding: 24px 28px;
-    border-bottom: 1px solid var(--color-border);
-    pointer-events: none;
-    position: relative;
-}
-
-.pageHeader::before {
-    content: "TEAMS";
-    display: block;
-    margin-bottom: 8px;
-    color: #2563eb;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1.2px;
-}
-
-.pageHeader h1 {
-    margin: 0;
-    font-size: 22px;
-    font-weight: 700;
-}
-
-.pageHeader p {
-    margin: 7px 0 0;
-    color: var(--color-text-muted);
-    font-size: 13px;
-}
-
 /* Form layout and spacing. */
 .form {
     display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.formBody {
+    display: flex;
     flex-direction: column;
     gap: 20px;
-    padding: 26px 28px;
+    min-height: 0;
 }
 
 .formGroup {
@@ -137,57 +115,18 @@
 
 /* Modal footer actions. */
 .formActions {
-    display: flex;
     justify-content: flex-end;
-    gap: 10px;
-    margin: 0 -28px -26px;
-    padding: 18px 28px;
-    border-top: 1px solid var(--color-border);
-}
-
-.cancelButton,
-.saveButton {
-    min-height: 40px;
-    padding: 0 18px;
-    border-radius: 8px;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.cancelButton {
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-text);
-}
-
-.saveButton {
-    border: 1px solid var(--color-primary);
-    background: var(--color-primary);
-    color: white;
-}
-
-.cancelButton:hover {
-    background: var(--color-background);
-}
-
-.saveButton:hover {
-    opacity: 0.9;
 }
 
 /* Keep the form comfortable on smaller screens. */
 @media (max-width: 600px) {
-    .pageHeader {
-        padding: 22px 20px;
-    }
-
-    .form {
-        padding: 22px 20px;
-    }
-
     .formActions {
-        margin: 0 -20px -22px;
-        padding: 16px 20px;
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+
+    .formActions button {
+        width: 100%;
     }
 }
 

@@ -1,6 +1,7 @@
-import { GripVerticalIcon, ShareIcon } from "../../../../components/icons/Icons";
+import { GripVerticalIcon } from "../../../../components/icons/Icons";
 import type { BoardTicket } from "../../teamBoardsTypes";
 import { truncateBacklogTitle } from "../../../productBacklog/productBacklogUtils";
+import { formatLabel } from "../../../../utils/stringUtils";
 import styles from "./boardTicket.module.css";
 
 interface BoardTicketProps {
@@ -82,16 +83,14 @@ export default function BoardTicketCard({
                 <span className={`${styles.typeBadge} ${styles[ticket.type.toLowerCase()]}`}>
                     {ticket.type}
                 </span>
-                <span className={styles.ticketId}>#{ticket.id}</span>
-                {ticket.teamNames.length > 1 && (
+                {ticket.priority_level ? (
                     <span
-                        className={styles.sharedIcon}
-                        aria-label="Shared with multiple teams"
-                        title={`Shared with ${ticket.teamNames.join(" and ")}`}
+                        className={`${styles.priorityBadge} ${styles[ticket.priority_level.toLowerCase()]}`}
                     >
-                        <ShareIcon size={14} />
+                        {formatLabel(ticket.priority_level)}
                     </span>
-                )}
+                ) : "-"}
+                <span className={styles.ticketId}>#{ticket.id}</span>
                 {canMove && (
                     <span className={styles.dragIcon} aria-hidden="true">
                         <GripVerticalIcon size={15} />

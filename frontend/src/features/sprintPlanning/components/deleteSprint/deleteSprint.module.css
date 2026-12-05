@@ -1,26 +1,12 @@
 .deleteDialog {
+    color: var(--color-text-primary);
+}
+
+.deleteBody {
     display: flex;
     flex-direction: column;
     gap: 16px;
-    padding: 30px;
-}
-
-.deleteHeader {
-    padding-right: 36px;
-}
-
-.deleteHeader h2 {
-    margin: 0;
-    color: var(--color-text-heading);
-    font-size: 24px;
-}
-
-.deleteEyebrow {
-    margin: 0 0 8px;
-    color: var(--color-primary);
-    font-size: 10px;
-    font-weight: 750;
-    letter-spacing: 0.1em;
+    min-height: 0;
 }
 
 .deleteText {
@@ -41,7 +27,5 @@
 }
 
 .deleteActions {
-    display: flex;
     justify-content: flex-end;
-    gap: 10px;
 }

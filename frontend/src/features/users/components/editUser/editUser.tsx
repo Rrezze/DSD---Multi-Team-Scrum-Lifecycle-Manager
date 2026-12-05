@@ -66,12 +66,16 @@ export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
     return (
         <>
             <Notification type="success" message={successMessage} />
-            <Modal isOpen={user !== null} onClose={onClose} labelledBy="edit-user-title">
+            <Modal
+                isOpen={user !== null}
+                onClose={onClose}
+                labelledBy="edit-user-title"
+                showCloseButton={false}
+            >
                 {user && (
                     <>
                         <div className={styles.header}>
-                            <div>
-                                <span className={styles.eyebrow}>USERS</span>
+                            <div className="form-title">
                                 <h2 id="edit-user-title">Edit User</h2>
                             </div>
                         </div>
