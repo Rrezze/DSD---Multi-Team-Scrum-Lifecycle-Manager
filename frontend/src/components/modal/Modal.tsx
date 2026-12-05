@@ -1,4 +1,3 @@
-import { CloseIcon } from "../icons/Icons";
 import styles from "./Modal.module.css";
 
 interface ModalProps {
