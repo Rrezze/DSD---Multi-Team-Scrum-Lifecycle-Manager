@@ -391,7 +391,7 @@ export default function SprintPlanningOverview({
                                         }}
                                         type="button"
                                         className={styles.filterButton}
-                                        aria-label={`Filter ${sprint.name} tickets`}
+                                        aria-label="Filter tickets"
                                         aria-expanded={openSprintFilterId === sprint.id}
                                         onClick={() => setOpenSprintFilterId((current) =>
                                             current === sprint.id ? null : sprint.id

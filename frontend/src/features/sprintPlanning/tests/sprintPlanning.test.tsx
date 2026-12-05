@@ -220,19 +220,19 @@ describe("Sprint Planning", () => {
         await openOverview();
 
         const sprintFive = screen.getByRole("region", { name: "Sprint 5" });
-        const sprintSix = screen.getByRole("region", { name: "Sprint 6" });
+        const sprintSixColumn = screen.getByRole("region", { name: "Sprint 6" });
         const platformCard = within(sprintFive).getByText("Platform sprint work").closest("article");
         if (!platformCard) throw new Error("Platform ticket was not rendered.");
         expect(within(platformCard).getByText("Platform")).toBeInTheDocument();
 
-        fireEvent.click(within(sprintFive).getByRole("button", { name: "Filter Sprint 5 tickets" }));
+        fireEvent.click(within(sprintFive).getByRole("button", { name: "Filter tickets" }));
         const filters = await screen.findByRole("dialog", { name: "Filter sprint tickets" });
         fireEvent.change(within(filters).getByLabelText("Team"), { target: { value: "1" } });
         fireEvent.click(within(filters).getByRole("button", { name: "Apply" }));
 
         expect(within(sprintFive).getByText("Platform sprint work")).toBeInTheDocument();
         expect(within(sprintFive).queryByText("Integration sprint work")).not.toBeInTheDocument();
-        expect(within(sprintSix).getByText("Other sprint work")).toBeInTheDocument();
+        expect(within(sprintSixColumn).getByText("Other sprint work")).toBeInTheDocument();
     });
 
     it("filters sprints by name and overlapping date range", async () => {
