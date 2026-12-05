@@ -51,6 +51,14 @@ h2 {
     letter-spacing: -0.02em;
 }
 
+h3 {
+    margin: 0;
+    color: var(--color-text-heading);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
 .page-title {
     display: flex;
     flex-direction: column;

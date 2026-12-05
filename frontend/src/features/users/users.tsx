@@ -204,6 +204,7 @@ export default function Users() {
                 user={selectedUser}
                 onClose={() => setSelectedUserId(null)}
                 onUserChange={handleUserChange}
+                onUserDelete={handleUserDeleted}
             />
         </main>
     );

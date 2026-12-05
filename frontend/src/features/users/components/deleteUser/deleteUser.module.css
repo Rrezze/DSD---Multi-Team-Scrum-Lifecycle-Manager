@@ -3,3 +3,29 @@
     color: var(--color-text-primary);
     font-size: 13px;
 }
+
+.deleteButton {
+    width: 100%;
+    max-width: 36px;
+    height: 36px;
+    padding: 4px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--color-danger);
+    cursor: pointer;
+}
+
+.deleteButton:hover {
+    background: var(--color-danger-surface);
+    color: var(--color-danger-hover);
+}
+
+.deleteButton:focus-visible {
+    outline: 2px solid var(--color-danger);
+    outline-offset: 2px;
+}

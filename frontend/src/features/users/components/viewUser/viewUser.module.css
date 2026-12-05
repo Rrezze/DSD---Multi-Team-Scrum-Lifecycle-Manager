@@ -1,62 +1,150 @@
 .container {
+    height: 100%;
     width: 100%;
-    min-width: 0;
-    color: var(--color-text-primary);
-}
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 28px;
+    box-sizing: border-box;
+    color: #1f2937;
+    font-family: inherit;
 
-.header {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
+    flex-direction: column;
     gap: 20px;
-    padding: 24px 56px 24px 28px;
-    border-bottom: 1px solid var(--color-border-subtle);
+
+    overflow: hidden;
 }
 
-.userHeading {
+/* USER DETAILS MODAL */
+.userHeader {
+    padding-right: 50px;
+
     display: flex;
+    flex-direction: row;
     align-items: center;
-    gap: 12px;
-    min-width: 0;
+    gap: 30px;
+    flex-shrink: 0;
+}
+
+.userDetails {
+    width: 100%;
+
+    display: flex;
+    flex-direction: row;
+    gap: 20px;
+    flex-shrink: 0;
+}
+
+.userAvatar {
+    height: 100%;
+    width: 25%;
+    min-width: 120px;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
 }
 
 .avatar {
+    width: 120px;
+    height: 120px;
+
+    font-size: 35px;
+    font-weight: 700;
+
     display: inline-flex;
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    width: 42px;
-    height: 42px;
     border-radius: 50%;
     background: var(--color-primary-surface);
     color: var(--color-primary-hover);
-    font-size: 15px;
-    font-weight: 700;
 }
 
-.eyebrow {
-    margin: 0 0 4px;
+.userActions button {
+    width: 60px;
+    padding: 10px;
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.editButton {
+    width: 100%;
+    max-width: 36px;
+    height: 36px;
+    padding: 4px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
     color: var(--color-primary);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1px;
+    cursor: pointer;
 }
 
-.title {
-    margin: 0 0 5px;
-    color: var(--color-text-heading);
-    font-size: 23px;
-    font-weight: 700;
-    line-height: normal;
-    overflow-wrap: anywhere;
+.editButton:hover {
+    background: var(--color-primary-surface);
+    color: var(--color-text-inverse);
+}
+
+.deleteButton:focus-visible {
+    outline: 2px solid var(--color-danger);
+    outline-offset: 2px;
+}
+
+.formRow {
+    width: 100%;
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+}
+
+.userFields {
+    height: 100%;
+    width: 75%;
+
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.field {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.usernameField {
+    width: 50%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.roleField {
+    width: 50%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
 }
 
 .roleBadge {
+    width: fit-content;
     display: inline-flex;
     align-items: center;
-    padding: 4px 8px;
+
+    padding: 10px;
     border-radius: 5px;
-    font-size: 10px;
+    font-size: 13px;
     font-weight: 600;
 }
 
@@ -75,74 +163,81 @@
     color: var(--color-ticket-story-text);
 }
 
-.headerActions {
+.userActions {
     display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    gap: 8px;
+    flex-direction: row;
+    gap: 20px;
 }
 
-.headerActions button {
-    padding: 10px 14px;
-    font-size: 14px;
-    white-space: nowrap;
-}
-
-.details {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 22px 18px;
-    margin: 14px 16px;
-    padding: 18px;
-    border: 1px solid var(--color-border);
-    border-radius: 9px;
-    background: var(--color-surface-subtle);
-}
-
-.field {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    min-width: 0;
-}
-
-.field label {
+.field label,
+.roleField label,
+.usernameField label {
     color: var(--color-text-secondary);
     font-size: 13px;
     font-weight: 600;
 }
 
-.field p {
+.fieldValue {
+    width: 100%;
+    min-height: 43px;
     margin: 0;
+    padding: 11px 14px;
+    box-sizing: border-box;
+    border: 1px solid var(--color-border-control);
+    border-radius: 8px;
+    background: var(--color-surface);
     color: var(--color-text-primary);
+    font-family: inherit;
     font-size: 13px;
     font-weight: 400;
+    line-height: normal;
     overflow-wrap: anywhere;
-}
-
-.unavailability {
-    margin: 0 16px 18px;
-    padding-top: 16px;
-    border-top: 1px solid var(--color-border-subtle);
-}
-
-.unavailabilityHeader {
     display: flex;
     align-items: center;
+}
+
+.placeholder {
+    color: var(--color-text-subtle);
+}
+
+/* Availability Section */
+.unavail {
+    flex: 1;
+    min-height: 0;
+    padding-top: 20px;
+    border-top: 1px solid var(--color-border-subtle);
+
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.unavailHeader {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: 8px;
-    margin-bottom: 12px;
 }
 
-.unavailabilityHeader h3 {
-    margin: 0;
-    color: var(--color-text-heading);
-    font-size: 14px;
-    font-weight: 600;
-}
-
-.chipList,
-.periodList {
+.chipList {
+    flex: 1;
+    min-height: 0;
+    max-height: 180px;
+    overflow-y: auto;
     display: grid;
+    align-content: start;
+    gap: 8px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.periodList {
+    max-height: 240px;
+    overflow-y: auto;
+    display: grid;
+    align-content: start;
     gap: 8px;
     padding: 0;
     margin: 0;
@@ -172,16 +267,6 @@
     border-radius: 6px;
     background: var(--color-primary-border);
     color: var(--color-primary-hover);
-}
-
-.periodIcon svg {
-    width: 13px;
-    height: 13px;
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.7;
 }
 
 .periodDates {
@@ -230,6 +315,22 @@
 .removeChip {
     font-size: 18px;
     line-height: 1;
+}
+
+/* MANAGE AVAILABILITY MODAL */
+
+/* OLD */
+
+
+.headerActions .details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 18px;
+    margin: 14px 16px;
+    padding: 18px;
+    border: 1px solid var(--color-border);
+    border-radius: 9px;
+    background: var(--color-surface-subtle);
 }
 
 .emptyPeriods {
@@ -336,7 +437,7 @@
     font-size: 13px;
 }
 
-.manageForm > button {
+.manageForm>button {
     width: 100%;
     padding: 10px 14px;
     font-size: 14px;
@@ -389,24 +490,29 @@
     font-size: 12px;
 }
 
-@media (max-width: 600px) {
-    .header {
-        align-items: flex-start;
+@media (max-width: 900px) {
+    .container {
+        padding: 20px;
+        overflow-y: auto;
+    }
+
+    .userDetails {
         flex-direction: column;
-        padding: 20px 52px 20px 20px;
     }
 
-    .headerActions {
-        flex-wrap: wrap;
+    .userAvatar,
+    .userFields {
+        width: 100%;
     }
 
-    .details {
-        margin: 12px;
-        padding: 14px;
+    .unavail {
+        flex: none;
     }
 
-    .unavailability {
-        margin: 0 12px 14px;
+    .chipList {
+        flex: none;
+        max-height: 180px;
+        overflow-y: auto;
     }
 
     .manageHeader {
@@ -415,6 +521,6 @@
 
     .manageContent {
         grid-template-columns: 1fr;
-        padding: 16px;
+        padding: 16px 20px 20px;
     }
 }

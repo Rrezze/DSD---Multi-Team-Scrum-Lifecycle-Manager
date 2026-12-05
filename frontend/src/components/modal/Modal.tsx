@@ -28,15 +28,6 @@ export default function Modal({
                 aria-modal="true"
                 onClick={(event) => event.stopPropagation()}
             >
-                <button
-                    type="button"
-                    className={styles.closeButton}
-                    onClick={onClose}
-                    aria-label="Close modal"
-                >
-                    <CloseIcon size={16} />
-                </button>
-
                 {children}
             </div>
         </div>

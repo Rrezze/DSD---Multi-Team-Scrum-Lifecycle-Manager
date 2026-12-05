@@ -20,11 +20,14 @@ import {
     type User,
 } from "../../usersTypes";
 import styles from "./viewUser.module.css";
+import { CalendarIcon, CloseIcon, EditIcon } from "../../../../components/icons/Icons";
+import DeleteUser from "../deleteUser/deleteUser";
 
 interface ViewUserProps {
     user: User | null;
     onClose: () => void;
     onUserChange: (user: User) => void;
+    onUserDelete: (userId: number) => void;
 }
 
 type UnavailabilityErrors = Partial<
@@ -64,6 +67,7 @@ export default function ViewUser({
     user,
     onClose,
     onUserChange,
+    onUserDelete,
 }: ViewUserProps) {
     const [startDate, setStartDate] = useState("");
     const [endDate, setEndDate] = useState("");
@@ -248,32 +252,89 @@ export default function ViewUser({
             >
                 {user && (
                     <div className={styles.container}>
-                        <div className={styles.header}>
-                            <div className={styles.userHeading}>
+                        {/* Modal Title */}
+                        <div className={styles.userHeader}>
+                            <div className="form-title">
+                                <h2 id="ticket-details-title">
+                                    View User
+                                </h2>
+                            </div>
+                        </div>
+
+                        {/* User details block  */}
+                        <div className={styles.userDetails}>
+                            {/* LHS */}
+                            <div className={styles.userAvatar}>
                                 <span className={styles.avatar} aria-hidden="true">
                                     {initials}
                                 </span>
-                                <div>
-                                <p className={styles.eyebrow}>VIEW USER</p>
-                                <h2 id="user-details-title" className={styles.title}>
-                                    {user.name}
-                                </h2>
-                                    <span
-                                        className={`${styles.roleBadge} ${styles[roleClassNames[user.role]]}`}
+
+                                <div className={styles.userActions}>
+                                    <Button
+                                        className={styles.editButton}
+                                        type="button"
+                                        variant="primary"
+                                        disabled={isLoadingAbsences}
+                                        onClick={() => setIsEditUserOpen(true)}
                                     >
-                                        {getUserRoleLabel(user.role)}
-                                    </span>
+                                        <EditIcon size={16} />
+                                    </Button>
+
+                                    <DeleteUser
+                                        user={user}
+                                        onDeleted={(userId) => {
+                                            onUserDelete(userId);
+                                            onClose();
+                                        }}
+                                    />
                                 </div>
                             </div>
-                            <div className={styles.headerActions}>
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    disabled={isLoadingAbsences}
-                                    onClick={() => setIsEditUserOpen(true)}
-                                >
-                                    Edit User
-                                </Button>
+
+                            {/* RHS */}
+                            <div className={styles.userFields}>
+
+                                <div className={styles.formRow}>
+                                    <div className={styles.usernameField}>
+                                        <label>Username</label>
+                                        <p className={styles.fieldValue}>{user.username}</p>
+                                    </div>
+
+                                    <div className={styles.roleField}>
+                                        <label>Role</label>
+                                        <span className={`${styles.roleBadge} ${styles[roleClassNames[user.role]]}`}>
+                                            {getUserRoleLabel(user.role)}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div className={styles.field}>
+                                    <label>First name</label>
+                                    <p className={`${styles.fieldValue} ${!user.first_name ? styles.placeholder : ""}`}>
+                                        {user.first_name || "—"}
+                                    </p>
+                                </div>
+
+                                <div className={styles.field}>
+                                    <label>Last name</label>
+                                    <p className={`${styles.fieldValue} ${!user.last_name ? styles.placeholder : ""}`}>
+                                        {user.last_name || "—"}
+                                    </p>
+                                </div>
+
+                                <div className={styles.field}>
+                                    <label>Email</label>
+                                    <p className={`${styles.fieldValue} ${!user.email ? styles.placeholder : ""}`}>
+                                        {user.email || "—"}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* User availabilities block  */}
+                        <section className={styles.unavail}>
+                            <div className={styles.unavailHeader}>
+                                <h3>Unavailability ({upcomingPeriods.length})</h3>
+
                                 <Button
                                     type="button"
                                     disabled={isLoadingAbsences || Boolean(absenceFetchError)}
@@ -282,37 +343,8 @@ export default function ViewUser({
                                     Manage Unavailability
                                 </Button>
                             </div>
-                        </div>
-
-                        <div className={styles.details}>
-                            <div className={styles.field}>
-                                <label>Username</label>
-                                <p>{user.username}</p>
-                            </div>
-                            <div className={styles.field}>
-                                <label>First name</label>
-                                <p>{user.first_name || "—"}</p>
-                            </div>
-                            <div className={styles.field}>
-                                <label>Last name</label>
-                                <p>{user.last_name || "—"}</p>
-                            </div>
-                            <div className={styles.field}>
-                                <label>Email</label>
-                                <p>{user.email || "—"}</p>
-                            </div>
-                            <div className={styles.field}>
-                                <label>Role</label>
-                                <p>{getUserRoleLabel(user.role)}</p>
-                            </div>
-                        </div>
-
-                        <section className={styles.unavailability}>
-                            <div className={styles.unavailabilityHeader}>
-                                <h3>Unavailability ({upcomingPeriods.length})</h3>
-                            </div>
                             {isLoadingAbsences ? (
-                                <p>Loading absences...</p>
+                                <p>Loading unavailabilities...</p>
                             ) : absenceFetchError ? (
                                 <div role="alert">
                                     <p>{absenceFetchError}</p>
@@ -331,10 +363,7 @@ export default function ViewUser({
                                     {upcomingPeriods.map((period) => (
                                         <li key={period.id} className={styles.chip}>
                                             <span className={styles.periodIcon} aria-hidden="true">
-                                                <svg viewBox="0 0 24 24">
-                                                    <rect x="3" y="5" width="18" height="16" rx="2" />
-                                                    <path d="M16 3v4M8 3v4M3 11h18" />
-                                                </svg>
+                                                <CalendarIcon size={12} />
                                             </span>
                                             <span className={styles.periodDates}>
                                                 {formatDate(period.startDate)} – {formatDate(period.endDate)}
@@ -356,7 +385,7 @@ export default function ViewUser({
                                                     void handleRemoveUnavailability(period.id)
                                                 }
                                             >
-                                                ×
+                                                <CloseIcon size={12} />
                                             </button>
                                         </li>
                                     ))}

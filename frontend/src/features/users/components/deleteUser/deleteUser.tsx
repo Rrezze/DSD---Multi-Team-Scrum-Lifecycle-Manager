@@ -6,7 +6,7 @@ import { deleteUser } from "../../usersApi";
 import type { User } from "../../usersTypes";
 import confirmationStyles from "../createUser/createUser.module.css";
 import styles from "./deleteUser.module.css";
-import tableStyles from "../userTable/userTable.module.css";
+import { TrashIcon } from "../../../../components/icons/Icons";
 
 interface DeleteUserProps {
     user: User;
@@ -41,7 +41,7 @@ export default function DeleteUser({ user, onDeleted }: DeleteUserProps) {
         <>
             <button
                 type="button"
-                className={tableStyles.deleteButton}
+                className={styles.deleteButton}
                 aria-label={`Delete ${user.username}`}
                 title={`Delete ${user.username}`}
                 onClick={(event) => {
@@ -50,9 +50,7 @@ export default function DeleteUser({ user, onDeleted }: DeleteUserProps) {
                     setIsOpen(true);
                 }}
             >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3" />
-                </svg>
+                <TrashIcon size={16} />
             </button>
 
             <Modal
