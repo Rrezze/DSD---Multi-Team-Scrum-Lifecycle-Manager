@@ -1,0 +1,131 @@
+from django.contrib.auth import get_user_model
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from .models import Team, TeamMembership, TeamSprintCapacity
+from .test_sprint_fixtures import create_lifecycle_sprints
+
+User = get_user_model()
+
+
+class RefinedCapacityApiTests(APITestCase):
+    """Refined team capacity (S4-18). Team A (ana) and Team B (luka) in the
+    current and the future sprint, nobody absent, so each team's calculated
+    capacity is 10 points per week of the sprint."""
+
+    def setUp(self):
+        self.past, self.current, self.future = create_lifecycle_sprints()
+        self.team_a = Team.objects.create(name="Team A")
+        self.team_b = Team.objects.create(name="Team B")
+        ana = User.objects.create_user(username="ana")
+        luka = User.objects.create_user(username="luka")
+        for sprint in (self.past, self.current, self.future):
+            TeamMembership.objects.create(user=ana, team=self.team_a, sprint=sprint)
+            TeamMembership.objects.create(user=luka, team=self.team_b, sprint=sprint)
+
+    def refine(self, team, sprint, points):
+        return self.client.put(
+            f"/api/teams/{team.pk}/capacity/",
+            {"sprint": sprint.pk, "refined_points": points},
+            format="json",
+        )
+
+    def capacity(self, team, sprint=None):
+        sprint = sprint or self.current
+        response = self.client.get(f"/api/teams/capacity/?sprint={sprint.pk}")
+        return next(t for t in response.data if t["team"] == team.pk)
+
+    def test_without_refined_capacity_the_calculated_one_is_used(self):
+        team_a = self.capacity(self.team_a)
+        self.assertIsNone(team_a["refined_capacity_points"])
+        self.assertEqual(team_a["capacity_points"], team_a["calculated_capacity_points"])
+
+    def test_refined_capacity_replaces_the_calculated_one(self):
+        calculated = self.capacity(self.team_a)["calculated_capacity_points"]
+        response = self.refine(self.team_a, self.current, 7)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data, {"sprint": self.current.pk, "refined_points": 7})
+
+        team_a = self.capacity(self.team_a)
+        self.assertEqual(team_a["capacity_points"], 7)
+        self.assertEqual(team_a["refined_capacity_points"], 7)
+        self.assertEqual(team_a["calculated_capacity_points"], calculated)
+
+    def test_refined_capacity_can_be_changed(self):
+        self.refine(self.team_a, self.current, 7)
+        self.refine(self.team_a, self.current, 12)
+        self.assertEqual(self.capacity(self.team_a)["capacity_points"], 12)
+        self.assertEqual(TeamSprintCapacity.objects.count(), 1)
+
+    def test_null_goes_back_to_the_calculated_capacity(self):
+        self.refine(self.team_a, self.current, 7)
+        response = self.refine(self.team_a, self.current, None)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        team_a = self.capacity(self.team_a)
+        self.assertIsNone(team_a["refined_capacity_points"])
+        self.assertEqual(team_a["capacity_points"], team_a["calculated_capacity_points"])
+        self.assertFalse(TeamSprintCapacity.objects.exists())
+
+    def test_null_without_refined_capacity_does_nothing(self):
+        response = self.refine(self.team_a, self.current, None)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertFalse(TeamSprintCapacity.objects.exists())
+
+    def test_zero_is_allowed(self):
+        self.refine(self.team_a, self.current, 0)
+        self.assertEqual(self.capacity(self.team_a)["capacity_points"], 0)
+
+    def test_negative_points_are_rejected(self):
+        response = self.refine(self.team_a, self.current, -1)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("refined_points", response.data)
+
+    def test_refined_points_are_required(self):
+        response = self.client.put(
+            f"/api/teams/{self.team_a.pk}/capacity/",
+            {"sprint": self.current.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("refined_points", response.data)
+
+    def test_unknown_sprint_is_rejected(self):
+        response = self.client.put(
+            f"/api/teams/{self.team_a.pk}/capacity/",
+            {"sprint": 9999, "refined_points": 7},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("sprint", response.data)
+
+    def test_unknown_team_is_404(self):
+        response = self.client.put(
+            "/api/teams/9999/capacity/",
+            {"sprint": self.current.pk, "refined_points": 7},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_ended_sprint_cant_be_refined(self):
+        response = self.refine(self.team_a, self.past, 7)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("sprint", response.data)
+        self.assertFalse(TeamSprintCapacity.objects.exists())
+
+    def test_future_sprint_can_be_refined(self):
+        response = self.refine(self.team_a, self.future, 7)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.capacity(self.team_a, self.future)["capacity_points"], 7)
+
+    def test_other_teams_keep_their_capacity(self):
+        self.refine(self.team_a, self.current, 7)
+        team_b = self.capacity(self.team_b)
+        self.assertIsNone(team_b["refined_capacity_points"])
+        self.assertEqual(team_b["capacity_points"], team_b["calculated_capacity_points"])
+
+    def test_other_sprints_keep_their_capacity(self):
+        self.refine(self.team_a, self.current, 7)
+        team_a = self.capacity(self.team_a, self.future)
+        self.assertIsNone(team_a["refined_capacity_points"])
+        self.assertEqual(team_a["capacity_points"], team_a["calculated_capacity_points"])
