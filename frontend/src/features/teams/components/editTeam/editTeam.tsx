@@ -127,6 +127,7 @@ export default function EditTeam({
                                 setDescription(event.target.value)
                             }
                             rows={3}
+                            maxLength={1000}
                             disabled={isSaving}
                         />
                     </div>

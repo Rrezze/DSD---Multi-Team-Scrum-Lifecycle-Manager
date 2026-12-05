@@ -14,6 +14,8 @@ class TeamSerializer(serializers.ModelSerializer):
         fields = ["id", "name", "description", "is_active"]
         # is_active only changes through DELETE
         read_only_fields = ["id", "is_active"]
+        # Same limit as the Create and Edit Team forms.
+        extra_kwargs = {"description": {"max_length": 1000}}
 
     def validate_name(self, value):
         value = value.strip()

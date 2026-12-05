@@ -209,7 +209,7 @@ export default function CreateTeam({
                                 setDescription(event.target.value)
                             }
                             rows={3}
-                            maxLength={300}
+                            maxLength={1000}
                             disabled={isSubmitting}
                         />
                     </div>
