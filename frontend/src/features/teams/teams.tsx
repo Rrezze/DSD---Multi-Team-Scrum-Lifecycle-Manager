@@ -859,7 +859,7 @@ const handleCreateTeam = async (teamData: {
         ...mapApiTeamToTeam(createdApiTeam),
         members: teamMembers,
         memberCount: teamMembers.length,
-        capacityPoints: teamCapacity?.capacity_points,
+        ...capacityFields(teamCapacity),
     };
 
     setTeams((previousTeams) => [...previousTeams, newTeam]);

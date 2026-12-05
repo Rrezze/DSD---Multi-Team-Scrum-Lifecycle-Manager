@@ -51,8 +51,8 @@ export default function TeamDetails({
     const [menuOpen, setMenuOpen] = useState(false);
 
 
-    // Long descriptions are cut to two lines; "Show more" opens the rest
-    // (in a scrollable box, so the members stay visible).
+    // Long descriptions are cut to two lines; "Show more" shows the rest
+    // (the members table below scrolls if there isn't enough room).
     const descriptionRef = useRef<HTMLParagraphElement>(null);
     const [expandedTeamId, setExpandedTeamId] = useState<number | null>(null);
     const [isDescriptionLong, setIsDescriptionLong] = useState(false);
