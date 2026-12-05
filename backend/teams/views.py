@@ -214,12 +214,15 @@ class TeamMembershipDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 
 class TeamCapacityView(APIView):
-    """Capacity of every team in a sprint, in story points (TEAM-7).
+    """Capacity of every team in a sprint, in story points (TEAM-7, S4-18).
 
     GET ?sprint= (required, a sprint id) returns each team that has members
-    in that sprint, ordered by name, with its capacity_points. Capacity is
-    only given per team, never per member. It is calculated from the
-    members' absences and can't be edited.
+    in that sprint, ordered by name, with:
+    - calculated_capacity_points: calculated from the members' absences,
+    - refined_capacity_points: the value the EM set for this sprint, or null,
+    - capacity_points: the refined value if set, otherwise the calculated one.
+    Capacity is only given per team, never per member. The refined value is
+    set with PUT /teams/<id>/capacity/.
     """
 
     @extend_schema(
@@ -298,9 +301,6 @@ class TeamRefinedCapacityView(APIView):
             raise ValidationError({"team": "This team has been deleted."})
         if not TeamMembership.objects.filter(team=team, sprint=sprint).exists():
             raise ValidationError({"team": "This team has no members in this sprint."})
-
-        sprints = [sprint]
-        ...
 
         sprints = [sprint]
         if apply_to == "following":
