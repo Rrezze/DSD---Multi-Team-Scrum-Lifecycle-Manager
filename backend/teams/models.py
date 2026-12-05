@@ -1,11 +1,24 @@
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
+from django.db.models.functions import Lower
 
 
 class Team(models.Model):
-    name = models.CharField(max_length=100, unique=True)
+    name = models.CharField(max_length=100)
     description = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            # Only active teams need different names (any letter case),
+            # so a deleted team's name can be used again.
+            models.UniqueConstraint(
+                Lower("name"),
+                condition=Q(is_active=True),
+                name="unique_active_team_name",
+            )
+        ]
 
     def __str__(self):
         return self.name

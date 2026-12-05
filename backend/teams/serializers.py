@@ -19,7 +19,8 @@ class TeamSerializer(serializers.ModelSerializer):
         value = value.strip()
         if not value:
             raise serializers.ValidationError("Team name cannot be empty.")
-        others = Team.objects.filter(name__iexact=value)
+        # Deleted teams don't count, so their names can be used again.
+        others = Team.objects.filter(is_active=True, name__iexact=value)
         if self.instance is not None:
             others = others.exclude(pk=self.instance.pk)
         if others.exists():
