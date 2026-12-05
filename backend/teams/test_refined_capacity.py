@@ -23,11 +23,12 @@ class RefinedCapacityApiTests(APITestCase):
             TeamMembership.objects.create(user=ana, team=self.team_a, sprint=sprint)
             TeamMembership.objects.create(user=luka, team=self.team_b, sprint=sprint)
 
-    def refine(self, team, sprint, points):
+    def refine(self, team, sprint, points, apply_to=None):
+        body = {"sprint": sprint.pk, "refined_points": points}
+        if apply_to is not None:
+            body["apply_to"] = apply_to
         return self.client.put(
-            f"/api/teams/{team.pk}/capacity/",
-            {"sprint": sprint.pk, "refined_points": points},
-            format="json",
+            f"/api/teams/{team.pk}/capacity/", body, format="json"
         )
 
     def capacity(self, team, sprint=None):
@@ -44,7 +45,9 @@ class RefinedCapacityApiTests(APITestCase):
         calculated = self.capacity(self.team_a)["calculated_capacity_points"]
         response = self.refine(self.team_a, self.current, 7)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data, {"sprint": self.current.pk, "refined_points": 7})
+        self.assertEqual(response.data, {
+            "sprint": self.current.pk, "refined_points": 7, "apply_to": "sprint",
+        })
 
         team_a = self.capacity(self.team_a)
         self.assertEqual(team_a["capacity_points"], 7)
@@ -129,3 +132,72 @@ class RefinedCapacityApiTests(APITestCase):
         team_a = self.capacity(self.team_a, self.future)
         self.assertIsNone(team_a["refined_capacity_points"])
         self.assertEqual(team_a["capacity_points"], team_a["calculated_capacity_points"])
+
+    def test_deleted_team_cant_be_refined(self):
+        self.team_a.is_active = False
+        self.team_a.save()
+        response = self.refine(self.team_a, self.current, 7)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("team", response.data)
+
+    def test_team_without_members_in_the_sprint_cant_be_refined(self):
+        team_c = Team.objects.create(name="Team C")
+        response = self.refine(team_c, self.current, 7)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("team", response.data)
+        self.assertFalse(TeamSprintCapacity.objects.exists())
+
+    def test_only_this_sprint_by_default(self):
+        self.refine(self.team_a, self.current, 7)
+        self.assertIsNone(
+            self.capacity(self.team_a, self.future)["refined_capacity_points"]
+        )
+
+    def test_following_also_refines_later_sprints(self):
+        response = self.refine(self.team_a, self.current, 7, apply_to="following")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.capacity(self.team_a)["capacity_points"], 7)
+        self.assertEqual(self.capacity(self.team_a, self.future)["capacity_points"], 7)
+
+    def test_following_overwrites_a_later_refined_capacity(self):
+        self.refine(self.team_a, self.future, 3)
+        self.refine(self.team_a, self.current, 7, apply_to="following")
+        self.assertEqual(self.capacity(self.team_a, self.future)["capacity_points"], 7)
+
+    def test_following_doesnt_change_earlier_sprints(self):
+        TeamSprintCapacity.objects.create(
+            team=self.team_a, sprint=self.past, refined_points=5
+        )
+        self.refine(self.team_a, self.current, 7, apply_to="following")
+        self.assertEqual(
+            TeamSprintCapacity.objects.get(team=self.team_a, sprint=self.past).refined_points,
+            5,
+        )
+
+    def test_following_doesnt_change_other_teams(self):
+        self.refine(self.team_a, self.current, 7, apply_to="following")
+        self.assertIsNone(
+            self.capacity(self.team_b, self.future)["refined_capacity_points"]
+        )
+
+    def test_following_skips_sprints_where_the_team_has_no_members(self):
+        TeamMembership.objects.filter(team=self.team_a, sprint=self.future).delete()
+        self.refine(self.team_a, self.current, 7, apply_to="following")
+        self.assertFalse(
+            TeamSprintCapacity.objects.filter(team=self.team_a, sprint=self.future).exists()
+        )
+
+    def test_null_with_following_resets_later_sprints_too(self):
+        self.refine(self.team_a, self.current, 7, apply_to="following")
+        self.refine(self.team_a, self.current, None, apply_to="following")
+        self.assertFalse(TeamSprintCapacity.objects.filter(team=self.team_a).exists())
+
+    def test_null_for_this_sprint_keeps_later_sprints(self):
+        self.refine(self.team_a, self.current, 7, apply_to="following")
+        self.refine(self.team_a, self.current, None)
+        self.assertEqual(self.capacity(self.team_a, self.future)["capacity_points"], 7)
+
+    def test_unknown_apply_to_is_rejected(self):
+        response = self.refine(self.team_a, self.current, 7, apply_to="all")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("apply_to", response.data)

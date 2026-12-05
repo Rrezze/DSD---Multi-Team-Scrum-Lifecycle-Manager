@@ -4,7 +4,7 @@ from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from teams.models import TeamMembership
+from teams.models import TeamMembership, TeamSprintCapacity
 
 from .models import Sprint
 from .serializers import SprintSerializer
@@ -15,7 +15,9 @@ class SprintListCreateView(generics.ListCreateAPIView):
 
     A new sprint starts with the same teams as the sprint before it:
     every membership of that sprint is copied (only active Developers in
-    active teams), so stable teams don't have to be set up again.
+    active teams), so stable teams don't have to be set up again. A team's
+    refined capacity (set by the EM) is copied too; teams without one keep
+    using the calculated capacity.
     """
 
     serializer_class = SprintSerializer
@@ -47,6 +49,19 @@ class SprintListCreateView(generics.ListCreateAPIView):
                     role=membership.role,
                 )
                 for membership in memberships
+            ])
+            # A team the EM refined keeps that capacity in the new sprint;
+            # the others go on with the calculated one.
+            TeamSprintCapacity.objects.bulk_create([
+                TeamSprintCapacity(
+                    team_id=capacity.team_id,
+                    sprint=sprint,
+                    refined_points=capacity.refined_points,
+                )
+                for capacity in TeamSprintCapacity.objects.filter(
+                    sprint=previous,
+                    team__in=memberships.values("team"),
+                )
             ])
 
 

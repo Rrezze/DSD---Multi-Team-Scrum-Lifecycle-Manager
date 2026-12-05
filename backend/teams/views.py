@@ -276,8 +276,9 @@ class TeamRefinedCapacityView(APIView):
     PUT {"sprint": <id>, "refined_points": <points>} sets it: from then on,
     capacity_points in GET /teams/capacity/ is this value instead of the
     calculated one. PUT with "refined_points": null removes it, so the team
-    goes back to the calculated capacity. Teams of a sprint that has already
-    ended can't be changed.
+    goes back to the calculated capacity. With "apply_to": "following", the
+    same change is made in the sprints after this one where the team has
+    members. Teams of a sprint that has already ended can't be changed.
     """
 
     @extend_schema(request=RefinedCapacitySerializer, responses=RefinedCapacitySerializer)
@@ -287,16 +288,35 @@ class TeamRefinedCapacityView(APIView):
         serializer.is_valid(raise_exception=True)
         sprint = serializer.validated_data["sprint"]
         refined_points = serializer.validated_data["refined_points"]
+        apply_to = serializer.validated_data["apply_to"]
 
         if sprint.end_date < date.today():
             raise ValidationError(
                 {"sprint": "This sprint has already ended, so its teams can't be changed."}
             )
 
-        if refined_points is None:
-            TeamSprintCapacity.objects.filter(team=team, sprint=sprint).delete()
-        else:
-            TeamSprintCapacity.objects.update_or_create(
-                team=team, sprint=sprint, defaults={"refined_points": refined_points}
-            )
-        return Response({"sprint": sprint.pk, "refined_points": refined_points})
+        sprints = [sprint]
+        if apply_to == "following":
+            # Later sprints where the team has members (the others don't
+            # show the team, so they get no capacity).
+            sprints += Sprint.objects.filter(
+                start_date__gt=sprint.start_date,
+                team_memberships__team=team,
+            ).distinct()
+
+        with transaction.atomic():
+            for each_sprint in sprints:
+                if refined_points is None:
+                    TeamSprintCapacity.objects.filter(
+                        team=team, sprint=each_sprint
+                    ).delete()
+                else:
+                    TeamSprintCapacity.objects.update_or_create(
+                        team=team, sprint=each_sprint,
+                        defaults={"refined_points": refined_points},
+                    )
+        return Response({
+            "sprint": sprint.pk,
+            "refined_points": refined_points,
+            "apply_to": apply_to,
+        })

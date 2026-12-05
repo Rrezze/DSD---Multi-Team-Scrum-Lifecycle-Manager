@@ -112,7 +112,13 @@ class RefinedCapacitySerializer(serializers.Serializer):
     """Body of PUT /teams/<id>/capacity/ (S4-18).
 
     refined_points: the new capacity, or null to go back to the calculated one.
+    apply_to: only this sprint, or also the sprints after it.
     """
 
     sprint = serializers.PrimaryKeyRelatedField(queryset=Sprint.objects.all())
     refined_points = serializers.IntegerField(min_value=0, allow_null=True)
+    apply_to = serializers.ChoiceField(
+        choices=["sprint", "following"], default="sprint",
+        help_text="sprint: only this sprint. following: this sprint and "
+                  "the sprints after it.",
+    )

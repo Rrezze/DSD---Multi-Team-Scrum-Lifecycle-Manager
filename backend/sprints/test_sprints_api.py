@@ -363,6 +363,40 @@ class SprintCreateCopiesTeamsTests(APITestCase):
 
         self.assertFalse(self.Membership.objects.filter(sprint=sprint).exists())
 
+    def test_refined_capacity_is_copied(self):
+        from teams.models import TeamSprintCapacity
+
+        TeamSprintCapacity.objects.create(
+            team=self.team, sprint=self.previous, refined_points=15
+        )
+
+        sprint = self.create_next_sprint()
+
+        self.assertEqual(
+            TeamSprintCapacity.objects.get(team=self.team, sprint=sprint).refined_points,
+            15,
+        )
+
+    def test_calculated_capacity_stays_calculated(self):
+        from teams.models import TeamSprintCapacity
+
+        sprint = self.create_next_sprint()
+
+        self.assertFalse(TeamSprintCapacity.objects.filter(sprint=sprint).exists())
+
+    def test_refined_capacity_of_a_deleted_team_is_not_copied(self):
+        from teams.models import TeamSprintCapacity
+
+        TeamSprintCapacity.objects.create(
+            team=self.team, sprint=self.previous, refined_points=15
+        )
+        self.team.is_active = False
+        self.team.save()
+
+        sprint = self.create_next_sprint()
+
+        self.assertFalse(TeamSprintCapacity.objects.filter(sprint=sprint).exists())
+
 
 
 class SprintStatusApiTests(APITestCase):
