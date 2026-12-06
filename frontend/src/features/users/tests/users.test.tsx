@@ -74,11 +74,11 @@ describe("Users", () => {
     it("loads users from the API, creates a user, shows its details, and allows editing", async () => {
         server.use(
             http.get(API_ENDPOINTS.USERS, () =>
-            HttpResponse.json([existingUser])
+                HttpResponse.json([existingUser])
             ),
             http.get("/api/users/:userId/absences/", ({ params }) =>
                 Number(params.userId) === 12
-                ? HttpResponse.json([existingUserAbsence])
+                    ? HttpResponse.json([existingUserAbsence])
                     : HttpResponse.json([])
             ),
             http.patch("/api/users/:userId/", async ({ params, request }) => {
@@ -107,7 +107,7 @@ describe("Users", () => {
         expect(screen.getByRole("columnheader", { name: "USERNAME" })).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "+ Create User" }));
         expect(
-            within(screen.getByRole("dialog")).getByLabelText("Role")
+            within(screen.getByRole("dialog")).getByLabelText("Role *")
         ).toBeDisabled();
         fireEvent.change(screen.getByLabelText(/^Username \*$/), {
             target: { value: "ada" },
@@ -138,7 +138,7 @@ describe("Users", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "Edit User" }));
         expect(
-            screen.getByLabelText("Role", { selector: "#edit-user-role" })
+            screen.getByLabelText("Role *", { selector: "#edit-user-role" })
         ).toBeDisabled();
         fireEvent.change(screen.getByLabelText("First name"), {
             target: { value: "Ada" },
@@ -159,13 +159,50 @@ describe("Users", () => {
         expect(screen.queryByText("Ada Lovelace")).not.toBeInTheDocument();
     });
 
+    it("shows full NAME and USERNAME values at maximum length in the table, with title attributes", async () => {
+        const maxFirstName = "F".repeat(30);
+        const maxLastName = "L".repeat(30);
+        const maxUsername = "u".repeat(30);
+        // 61 characters
+        const expectedFullName = `${maxFirstName} ${maxLastName}`;
+
+        server.use(
+            http.get(API_ENDPOINTS.USERS, () =>
+                HttpResponse.json([
+                    {
+                        ...sampleAna,
+                        id: 99,
+                        username: maxUsername,
+                        first_name: maxFirstName,
+                        last_name: maxLastName,
+                    },
+                ])
+            )
+        );
+
+        render(<Users />, { wrapper: AuthProvider });
+
+        const row = await screen.findByRole("row", {
+            name: `View ${expectedFullName}`,
+        });
+        const [nameCell, usernameCell] = within(row).getAllByRole("cell");
+
+        expect(nameCell).toHaveTextContent(expectedFullName);
+        expect(nameCell).toHaveAttribute("title", expectedFullName);
+        expect(nameCell.textContent).toHaveLength(61);
+
+        expect(usernameCell).toHaveTextContent(maxUsername);
+        expect(usernameCell).toHaveAttribute("title", maxUsername);
+        expect(usernameCell.textContent).toHaveLength(30);
+    });
+
     it("shows total unavailable days across all periods in the table", async () => {
         server.use(
             http.get(API_ENDPOINTS.USERS, () =>
-            HttpResponse.json([sampleAna])
+                HttpResponse.json([sampleAna])
             ),
             http.get("/api/users/:userId/absences/", () =>
-            HttpResponse.json(sampleAnaAbsences)
+                HttpResponse.json(sampleAnaAbsences)
             )
         );
         render(<Users />, { wrapper: AuthProvider });
@@ -179,8 +216,8 @@ describe("Users", () => {
         server.use(
             http.get(API_ENDPOINTS.USERS, () =>
                 HttpResponse.json([
-                { ...sampleAna, id: 10, username: "high-id", first_name: "High", last_name: "ID" },
-                { ...sampleAna, id: 2, username: "low-id", first_name: "Low", last_name: "ID" },
+                    { ...sampleAna, id: 10, username: "high-id", first_name: "High", last_name: "ID" },
+                    { ...sampleAna, id: 2, username: "low-id", first_name: "Low", last_name: "ID" },
                 ])
             )
         );
@@ -194,19 +231,60 @@ describe("Users", () => {
         ).toEqual(["View Low ID", "View High ID"]);
     });
 
-    it("requires a username before creating a user", async () => {
+    it("requires a username and enforces 30 chars limit on it before creating a user", async () => {
         await renderUsers();
 
         fireEvent.click(screen.getByRole("button", { name: "+ Create User" }));
         fireEvent.click(screen.getByRole("button", { name: "Create User" }));
 
         expect(screen.getByText("Username is required.")).toBeInTheDocument();
+
+        const usernameInput = screen.getByLabelText(/^Username \*$/);
+        expect(usernameInput).toHaveAttribute("maxLength", "30");
+
+        fireEvent.change(usernameInput, {
+            target: { value: "u".repeat(31) },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Create User" }));
+
+        expect(
+            screen.getByText("Username must be at most 30 characters.")
+        ).toBeInTheDocument();
+        expect(
+            screen.queryByText("Username is required.")
+        ).not.toBeInTheDocument();
+    });
+
+    it("enforces 30 chars limit on first name and last name when creating a user", async () => {
+        await renderUsers();
+
+        fireEvent.click(screen.getByRole("button", { name: "+ Create User" }));
+
+        const firstNameInput = screen.getByLabelText("First name");
+        const lastNameInput = screen.getByLabelText("Last name");
+
+        expect(firstNameInput).toHaveAttribute("maxLength", "30");
+        expect(lastNameInput).toHaveAttribute("maxLength", "30");
+
+        fireEvent.change(screen.getByLabelText(/^Username \*$/), {
+            target: { value: "valid-user" },
+        });
+        fireEvent.change(firstNameInput, { target: { value: "f".repeat(31) } });
+        fireEvent.change(lastNameInput, { target: { value: "l".repeat(31) } });
+        fireEvent.click(screen.getByRole("button", { name: "Create User" }));
+
+        expect(
+            screen.getByText("First name must be at most 30 characters.")
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText("Last name must be at most 30 characters.")
+        ).toBeInTheDocument();
     });
 
     it("confirms user deletion before removing the user from the table", async () => {
         server.use(
             http.get(API_ENDPOINTS.USERS, () =>
-            HttpResponse.json([{ ...sampleAna, id: 44, email: "" }])
+                HttpResponse.json([{ ...sampleAna, id: 44, email: "" }])
             )
         );
         render(<Users />, { wrapper: AuthProvider });
@@ -219,7 +297,7 @@ describe("Users", () => {
                 (_, element) =>
                     element?.tagName === "P" &&
                     element.textContent?.replace(/\s+/g, " ").trim() ===
-                        "Are you sure you want to delete ana?"
+                    "Are you sure you want to delete ana?"
             )
         ).toBeInTheDocument();
         expect(row).toBeInTheDocument();
@@ -242,7 +320,7 @@ describe("Users", () => {
     it("loads existing absences for the selected user", async () => {
         server.use(
             http.get(API_ENDPOINTS.USERS, () =>
-            HttpResponse.json([sampleAna])
+                HttpResponse.json([sampleAna])
             ),
             http.get("/api/users/:userId/absences/", () =>
                 HttpResponse.json([
@@ -288,15 +366,49 @@ describe("Users", () => {
             screen.getByRole("heading", { name: "Manage Unavailability" })
         ).toBeInTheDocument();
 
-        const closeButtons = screen.getAllByRole("button", {
-            name: "Close modal",
-        });
-        fireEvent.click(closeButtons[closeButtons.length - 1]);
+        const dialogs = screen.getAllByRole("dialog");
+        fireEvent.click(dialogs[dialogs.length - 1].parentElement!);
 
         expect(
             screen.queryByRole("heading", { name: "Manage Unavailability" })
         ).not.toBeInTheDocument();
-        expect(screen.getByRole("heading", { name: "Ada" })).toBeInTheDocument();
+        expect(
+            screen.getByRole("heading", { name: "View User" })
+        ).toBeInTheDocument();
+        expect(
+            within(screen.getByRole("dialog")).getByText("Ada", { selector: "p" })
+        ).toBeInTheDocument();
+    });
+
+    it("enforces 30 chars limit on first name and last name when editing a user", async () => {
+        server.use(
+            http.get(API_ENDPOINTS.USERS, () => HttpResponse.json([sampleAna]))
+        );
+        render(<Users />, { wrapper: AuthProvider });
+
+        await openUserDetails("Ana Dev");
+        fireEvent.click(screen.getByRole("button", { name: "Edit User" }));
+
+        const firstNameInput = screen.getByLabelText("First name");
+        const lastNameInput = screen.getByLabelText("Last name");
+
+        expect(firstNameInput).toHaveAttribute("maxLength", "30");
+        expect(lastNameInput).toHaveAttribute("maxLength", "30");
+
+        fireEvent.change(firstNameInput, { target: { value: "f".repeat(31) } });
+        fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+        expect(screen.getByRole("alert")).toHaveTextContent(
+            "First name and last name must be at most 30 characters."
+        );
+
+        fireEvent.change(firstNameInput, { target: { value: "Ana" } });
+        fireEvent.change(lastNameInput, { target: { value: "l".repeat(31) } });
+        fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+        expect(screen.getByRole("alert")).toHaveTextContent(
+            "First name and last name must be at most 30 characters."
+        );
     });
 
     it("returns to the users list when Edit User closes", async () => {
@@ -313,7 +425,12 @@ describe("Users", () => {
         expect(
             screen.queryByRole("heading", { name: "Edit User" })
         ).not.toBeInTheDocument();
-        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        expect(
+            screen.getByRole("heading", { name: "View User" })
+        ).toBeInTheDocument();
+        expect(
+            within(screen.getByRole("dialog")).getByText("Ada", { selector: "p" })
+        ).toBeInTheDocument();
     });
 
     it("searches users by name or role and clears the search", async () => {
@@ -352,7 +469,7 @@ describe("Users", () => {
     });
 
     it("adds multiple upcoming unavailability periods and removes a selected period", async () => {
-        const consoleLog = vi.spyOn(console, "log").mockImplementation(() => {});
+        const consoleLog = vi.spyOn(console, "log").mockImplementation(() => { });
         await renderUsers();
 
         fillCreateUser("ada", "Ada Lovelace");
@@ -371,18 +488,8 @@ describe("Users", () => {
             target: { value: firstEnd },
         });
         fireEvent.click(screen.getByRole("button", { name: "+ Add Period" }));
+        await screen.findByText("Existing Periods (1)");
 
-        await waitFor(() => {
-            expect(
-                screen.queryByRole("heading", {
-                    name: "Manage Unavailability",
-                })
-            ).not.toBeInTheDocument();
-        });
-
-        fireEvent.click(
-            screen.getByRole("button", { name: "Manage Unavailability" })
-        );
         const secondStart = dateOffset(8);
         const secondEnd = dateOffset(10);
         fireEvent.change(screen.getByLabelText(/^Start date/), {
@@ -392,14 +499,10 @@ describe("Users", () => {
             target: { value: secondEnd },
         });
         fireEvent.click(screen.getByRole("button", { name: "+ Add Period" }));
+        await screen.findByText("Existing Periods (2)");
 
-        await waitFor(() => {
-            expect(
-                screen.queryByRole("heading", {
-                    name: "Manage Unavailability",
-                })
-            ).not.toBeInTheDocument();
-        });
+        const dialogs = screen.getAllByRole("dialog");
+        fireEvent.click(dialogs[dialogs.length - 1].parentElement!);
 
         expect(
             screen.getByRole("button", {
