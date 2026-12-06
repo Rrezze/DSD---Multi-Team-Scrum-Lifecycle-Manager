@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useAuth } from "../authentication/authContext";
 import { updateTicket } from "../productBacklog/productBacklogApi";
 import type { BacklogTicket } from "../productBacklog/productBacklogTypes";
+import { getUserSprintTeams } from "../teams/teamsApi";
 import {
     createSprint,
     deleteSprint,
@@ -41,10 +42,12 @@ function getStoredViewMode(): "overview" | "planning" {
 export default function useSprintPlanning() {
     const { permissions, user } = useAuth();
     // Keep permission checks here so UI actions and data updates use the same rules.
-    const canEditTickets = user?.role === "PRODUCT_OWNER";
+    const canEditTickets = user?.role === "PRODUCT_OWNER" || user?.role === "DEVELOPER";
+    const canEditTicketTeams = user?.role === "PRODUCT_OWNER";
     const canTogglePlanning = user?.role === "PRODUCT_OWNER";
     const canCreateSprint = permissions.canCreateSprints;
     const canPlanSprint = permissions.canPlanSprints;
+    const isDeveloper = user?.role === "DEVELOPER";
 
     // Keep source data and per-sprint plans separate so the overview can show several sprints at once.
     const [tickets, setTickets] = useState<BacklogTicket[]>([]);
@@ -54,6 +57,8 @@ export default function useSprintPlanning() {
         () => getStoredSelection(SELECTED_SPRINT_STORAGE_KEY)
     );
     const [plannedBySprint, setPlannedBySprint] = useState<Record<number, PlannedTicket[]>>({});
+    const [developerTeamBySprint, setDeveloperTeamBySprint] = useState<Record<number, number | null>>({});
+    const developerTeamsRequestId = useRef(0);
     const [selectedTeamId, setSelectedTeamId] = useState<number | null>(
         () => getStoredSelection(SELECTED_TEAM_STORAGE_KEY)
     );
@@ -141,9 +146,39 @@ export default function useSprintPlanning() {
         }
     }, [viewMode]);
 
+    const loadDeveloperTeams = useCallback(async () => {
+        const requestId = ++developerTeamsRequestId.current;
+        if (!isDeveloper || user?.id === undefined || sprints.length === 0) {
+            setDeveloperTeamBySprint({});
+            return;
+        }
+
+        setDeveloperTeamBySprint({});
+        try {
+            const memberships = await Promise.all(sprints.map(async (item) => {
+                const userTeams = await getUserSprintTeams(user.id, item.id);
+                return [item.id, userTeams[0]?.id ?? null] as const;
+            }));
+            if (developerTeamsRequestId.current !== requestId) return;
+            setDeveloperTeamBySprint(Object.fromEntries(memberships));
+        } catch (loadError) {
+            if (developerTeamsRequestId.current !== requestId) return;
+            setDeveloperTeamBySprint({});
+            setError(
+                loadError instanceof Error
+                    ? loadError.message
+                    : "Failed to load your sprint team assignments."
+            );
+        }
+    }, [isDeveloper, sprints, user?.id]);
+
     useEffect(() => {
         void loadSprints();
     }, [loadSprints]);
+
+    useEffect(() => {
+        void loadDeveloperTeams();
+    }, [loadDeveloperTeams]);
 
     useEffect(() => {
         if (viewMode !== "overview" || sprints.length === 0) return;
@@ -206,11 +241,44 @@ export default function useSprintPlanning() {
     const plannedTickets = (selectedSprintId === null ? [] : plannedBySprint[selectedSprintId] ?? [])
         .slice()
         .sort((a, b) => a.ticket.priority - b.ticket.priority || a.ticket.id - b.ticket.id);
+    const selectedDeveloperTeamId = selectedSprintId === null
+        ? null
+        : developerTeamBySprint[selectedSprintId] ?? null;
+    const visiblePlannedTickets = isDeveloper
+        ? plannedTickets.filter(({ teamIds }) =>
+            selectedDeveloperTeamId !== null && teamIds.includes(selectedDeveloperTeamId)
+        )
+        : plannedTickets;
+    const overviewPlannedBySprint = isDeveloper
+        ? Object.fromEntries(Object.entries(plannedBySprint).map(([sprintId, planned]) => {
+            const teamId = developerTeamBySprint[Number(sprintId)] ?? null;
+            return [
+                Number(sprintId),
+                teamId === null
+                    ? []
+                    : planned.filter(({ teamIds }) => teamIds.includes(teamId)),
+            ];
+        }))
+        : plannedBySprint;
     const availableTeams = teams;
-    const activeTeams = availableTeams.filter((team) => team.is_active);
+    const activeTeams = availableTeams.filter((team) =>
+        team.is_active && (
+            !isDeveloper
+            || (selectedDeveloperTeamId !== null && team.id === selectedDeveloperTeamId)
+        )
+    );
     const plannedTicketIds = new Set(plannedTickets.map(({ ticket }) => ticket.id));
+    const backlogTeamIds = new Set(
+        sprints
+            .filter((item) => item.status !== "Finished")
+            .map((item) => developerTeamBySprint[item.id])
+            .filter((teamId): teamId is number => teamId !== null && teamId !== undefined)
+    );
     const overviewBacklogTickets = tickets
         .filter((ticket) => !plannedTicketIds.has(ticket.id))
+        .filter((ticket) =>
+            !isDeveloper || ticket.teams.some((teamId) => backlogTeamIds.has(teamId))
+        )
         .sort((a, b) => a.priority - b.priority || a.id - b.id);
     const editingTickets = Array.from(new Map(
         [
@@ -242,6 +310,7 @@ export default function useSprintPlanning() {
     };
 
     const updateTeamAssignments = async (ticketId: number, teamIds: number[]) => {
+        if (!canEditTicketTeams) return false;
         try {
             const updatedTicket = await updateTicket(ticketId, { teams: teamIds });
             updateTicketState(updatedTicket);
@@ -259,6 +328,7 @@ export default function useSprintPlanning() {
     };
 
     const removeTeamAssignment = (ticketId: number, teamId: number, currentTeamIds: number[]) => {
+        if (!canEditTicketTeams) return;
         const remainingTeamIds = currentTeamIds.filter((id) => id !== teamId);
         const sourceSprintId = Object.entries(plannedBySprint).find(([, planned]) =>
             planned.some(({ ticket }) => ticket.id === ticketId)
@@ -284,7 +354,7 @@ export default function useSprintPlanning() {
     };
 
     const saveTeamAssignments = async () => {
-        if (teamModalTicketId === null) return;
+        if (!canEditTicketTeams || teamModalTicketId === null) return;
         const succeeded = await updateTeamAssignments(teamModalTicketId, teamModalSelection);
         if (succeeded) setTeamModalTicketId(null);
     };
@@ -317,6 +387,38 @@ export default function useSprintPlanning() {
                 .flat()
                 .find((item) => item.ticket.id === ticketId)?.ticket;
         if (!ticket) return;
+        if (isDeveloper) {
+            const sourceTeamId = sourceSprint === null
+                ? null
+                : developerTeamBySprint[sourceSprint];
+            const canAccessSource = sourceSprint === null
+                ? ticket.teams.some((teamId) => backlogTeamIds.has(teamId))
+                : sourceTeamId !== undefined
+                    && sourceTeamId !== null
+                    && ticket.teams.includes(sourceTeamId);
+            const destinationTeamId = destinationSprintId === null
+                ? null
+                : developerTeamBySprint[destinationSprintId] ?? null;
+            const keepsTeamAssignments = teamIds === undefined
+                || (
+                    teamIds.length === ticket.teams.length
+                    && ticket.teams.every((teamId) => teamIds.includes(teamId))
+                );
+            if (
+                !canAccessSource
+                || (destinationSprintId !== null && (
+                    destinationTeamId === null
+                    || !ticket.teams.includes(destinationTeamId)
+                ))
+                || !keepsTeamAssignments
+            ) {
+                setNotification({
+                    type: "error",
+                    message: "Only tickets assigned to your team can be moved, and team assignments cannot be changed.",
+                });
+                return;
+            }
+        }
         const selectedTeam = teams.find((team) => team.id === selectedTeamId);
         const destinationTeams = destinationSprintId === null
             ? undefined
@@ -482,11 +584,18 @@ export default function useSprintPlanning() {
         } else {
             void loadPlanningData(selectedSprintId);
         }
+        void loadDeveloperTeams();
     };
 
     // Group the hook's contract by purpose so the page can pass only the relevant values to each child.
     return {
-        permissions: { canCreateSprint, canPlanSprint, canEditTickets, canTogglePlanning },
+        permissions: {
+            canCreateSprint,
+            canPlanSprint,
+            canEditTickets,
+            canEditTicketTeams,
+            canTogglePlanning,
+        },
         data: {
             teams,
             activeTeams,
@@ -495,7 +604,9 @@ export default function useSprintPlanning() {
             sprint,
             setSelectedSprintId,
             plannedBySprint,
+            overviewPlannedBySprint,
             plannedTickets,
+            visiblePlannedTickets,
             overviewBacklogTickets,
             editingTickets,
             selectedTeamId,

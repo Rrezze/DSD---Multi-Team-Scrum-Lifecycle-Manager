@@ -28,6 +28,7 @@ interface SprintPlanningOverviewProps {
     selectedTeamId: number | null;
     canCreateSprint: boolean;
     canPlanSprint: boolean;
+    canEditTeams: boolean;
     planningLockedBySprint: Record<number, boolean>;
     search: string;
     onSearchChange: (value: string) => void;
@@ -72,6 +73,7 @@ export default function SprintPlanningOverview({
     selectedTeamId,
     canCreateSprint,
     canPlanSprint,
+    canEditTeams,
     planningLockedBySprint,
     search,
     onSearchChange,
@@ -253,7 +255,7 @@ export default function SprintPlanningOverview({
                                 <TicketCardTitle title={ticket.title} />
                                 <div className={ticketCardStyles.cardFooter}>
                                     <div className={styles.overviewTicketTeams}>
-                                        {canPlanSprint && (
+                                        {canEditTeams && (
                                             <button
                                                 type="button"
                                                 className={styles.addTeamButton}
@@ -273,7 +275,7 @@ export default function SprintPlanningOverview({
                                             return (
                                                 <span className={styles.overviewTeamChip} key={teamId}>
                                                     {teamName}
-                                                    {canPlanSprint && (
+                                                    {canEditTeams && (
                                                         <button
                                                             type="button"
                                                             aria-label={`Remove ${teamName} from ${ticket.title}`}
@@ -370,6 +372,7 @@ export default function SprintPlanningOverview({
                         {filteredSprints.map((sprint) => {
                         const planned = plannedBySprint[sprint.id] ?? [];
                         const canDragSprintTickets = canPlanSprint && !planningLockedBySprint[sprint.id];
+                        const canChangeSprintTeams = canEditTeams && !planningLockedBySprint[sprint.id];
                         return (
                             <Column
                                 key={sprint.id}
@@ -446,7 +449,7 @@ export default function SprintPlanningOverview({
                                                         return (
                                                             <span className={styles.overviewTeamChip} key={teamId}>
                                                                 {teamName}
-                                                                {canDragSprintTickets && (
+                                                                {canChangeSprintTeams && (
                                                                     <button
                                                                         type="button"
                                                                         aria-label={`Remove ${teamName} from ${ticket.title}`}

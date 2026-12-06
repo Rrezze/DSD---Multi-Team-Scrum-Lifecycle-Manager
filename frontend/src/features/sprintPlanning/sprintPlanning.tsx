@@ -18,6 +18,7 @@ export default function SprintPlanning() {
         || (!sprint && !data.isSprintsLoading && permissions.canCreateSprint);
 
     const openTeamAssignment = (ticketId: number, teamIds: number[]) => {
+        if (!permissions.canEditTicketTeams) return;
         view.setTeamModalTicketId(ticketId);
         view.setTeamModalSelection(teamIds);
         view.setTeamModalSearch("");
@@ -46,10 +47,11 @@ export default function SprintPlanning() {
                     tickets={data.overviewBacklogTickets}
                     sprints={data.sprints}
                     teams={data.teams}
-                    plannedBySprint={data.plannedBySprint}
+                    plannedBySprint={data.overviewPlannedBySprint}
                     selectedTeamId={data.selectedTeamId}
                     canCreateSprint={permissions.canCreateSprint}
                     canPlanSprint={permissions.canPlanSprint}
+                    canEditTeams={permissions.canEditTicketTeams}
                     planningLockedBySprint={data.planningLockedBySprint}
                     search={view.search}
                     onSearchChange={view.setSearch}
@@ -73,10 +75,11 @@ export default function SprintPlanning() {
             ) : sprint ? (
                 <SprintPlanningDetails
                     sprint={sprint}
-                    plannedTickets={data.plannedTickets}
+                    plannedTickets={data.visiblePlannedTickets}
                     activeTeams={data.activeTeams}
                     availableTeams={data.availableTeams}
                     canPlanSprint={permissions.canPlanSprint}
+                    canEditTeams={permissions.canEditTicketTeams}
                     canTogglePlanning={permissions.canTogglePlanning}
                     canDeleteSprint={data.canDeleteSprint}
                     planningLocked={data.planningLocked}
@@ -122,6 +125,7 @@ export default function SprintPlanning() {
                     ticket={view.ticketToEdit}
                     tickets={data.editingTickets}
                     showPriority
+                    showTeams={permissions.canEditTicketTeams}
                     onClose={() => view.setTicketToEdit(null)}
                     onSuccess={(updatedTicket) => {
                         actions.updateTicketState(updatedTicket);
@@ -134,7 +138,7 @@ export default function SprintPlanning() {
             )}
 
             <TeamAssignment
-                isOpen={view.teamModalTicketId !== null}
+                isOpen={permissions.canEditTicketTeams && view.teamModalTicketId !== null}
                 teams={data.teams}
                 selection={view.teamModalSelection}
                 onSelectionChange={view.setTeamModalSelection}

@@ -11,6 +11,7 @@ interface SprintPlanningDetailsProps {
     activeTeams: PlanningTeam[];
     availableTeams: PlanningTeam[];
     canPlanSprint: boolean;
+    canEditTeams: boolean;
     canTogglePlanning: boolean;
     canDeleteSprint: boolean;
     planningLocked: boolean;
@@ -34,6 +35,7 @@ export default function SprintPlanningDetails({
     activeTeams,
     availableTeams,
     canPlanSprint,
+    canEditTeams,
     canTogglePlanning,
     canDeleteSprint,
     planningLocked,
@@ -68,7 +70,7 @@ export default function SprintPlanningDetails({
                 <SprintBacklog
                     plannedTickets={plannedTickets}
                     availableTeams={availableTeams}
-                    canPlanSprint={canPlanSprint}
+                    canEditTeams={canEditTeams}
                     planningLocked={planningLocked}
                     statusFilter={backlogStatusFilter}
                     filterOpen={backlogFilterOpen}

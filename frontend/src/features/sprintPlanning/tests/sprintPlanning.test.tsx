@@ -9,7 +9,10 @@ import { server } from "../../../tests/mocks/server";
 import { AuthProvider } from "../../authentication/authContext";
 import { saveSessionUser } from "../../authentication/authenticationSession";
 import { backlogTickets } from "../../productBacklog/tests/productBacklog.fixtures";
-import type { PriorityLevel } from "../../productBacklog/productBacklogTypes";
+import type {
+    BacklogTicket,
+    PriorityLevel,
+} from "../../productBacklog/productBacklogTypes";
 import {
     capacityFixtures,
     sprintFiveFixture,
@@ -86,6 +89,92 @@ describe("Sprint Planning", () => {
             .not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "+ New Sprint" }))
             .not.toBeInTheDocument();
+    });
+
+    it("limits developers to their sprint team while showing shared tickets", async () => {
+        const sprintTickets = [
+            { ...backlogTickets[0], id: 11, title: "Own sprint ticket", sprint: 5, teams: [1] },
+            { ...backlogTickets[0], id: 12, title: "Shared sprint ticket", sprint: 5, teams: [1, 2] },
+            { ...backlogTickets[0], id: 13, title: "Other sprint ticket", sprint: 5, teams: [2] },
+            { ...backlogTickets[0], id: 14, title: "Unassigned sprint ticket", sprint: 5, teams: [] },
+            { ...backlogTickets[0], id: 15, title: "Future team sprint ticket", sprint: 6, teams: [2] },
+            { ...backlogTickets[0], id: 16, title: "Other future sprint ticket", sprint: 6, teams: [1] },
+            { ...backlogTickets[0], id: 17, title: "Shared future sprint ticket", sprint: 6, teams: [1, 2] },
+        ];
+        const backlogItems = [
+            { ...backlogTickets[0], id: 21, title: "Own backlog ticket", teams: [1] },
+            { ...backlogTickets[0], id: 22, title: "Shared backlog ticket", teams: [1, 2] },
+            { ...backlogTickets[0], id: 23, title: "Future team backlog ticket", teams: [2] },
+            { ...backlogTickets[0], id: 24, title: "Unassigned backlog ticket", teams: [] },
+        ];
+        server.use(...createSprintPlanningHandlers({
+            sprints: [
+                sprintFiveFixture,
+                {
+                    id: 6,
+                    name: "Sprint 6",
+                    start_date: "2026-12-14",
+                    end_date: "2026-12-27",
+                    goal: "",
+                    status: "Planning",
+                },
+            ],
+            teams: teamFixtures,
+            tickets: [...sprintTickets, ...backlogItems],
+            userTeamsBySprint: {
+                [sprintFiveFixture.id]: teamFixtures[0].id,
+                6: teamFixtures[1].id,
+            },
+        }));
+        saveSessionUser({
+            id: 2,
+            username: "developer",
+            first_name: "Dev",
+            last_name: "User",
+            role: "DEVELOPER",
+        });
+        renderSprintPlanning(<SprintPlanning />);
+
+        await openOverview();
+
+        expect(await screen.findByText("Own backlog ticket")).toBeInTheDocument();
+        expect(screen.getByText("Shared backlog ticket")).toBeInTheDocument();
+        expect(screen.getByText("Future team backlog ticket")).toBeInTheDocument();
+        expect(screen.queryByText("Unassigned backlog ticket")).not.toBeInTheDocument();
+        expect(screen.getByText("Own sprint ticket")).toBeInTheDocument();
+        expect(screen.getByText("Shared sprint ticket")).toBeInTheDocument();
+        expect(screen.queryByText("Other sprint ticket")).not.toBeInTheDocument();
+        expect(screen.queryByText("Unassigned sprint ticket")).not.toBeInTheDocument();
+        expect(screen.getByText("Future team sprint ticket")).toBeInTheDocument();
+        expect(screen.queryByText("Other future sprint ticket")).not.toBeInTheDocument();
+        expect(screen.getByText("Shared future sprint ticket")).toBeInTheDocument();
+        expect(screen.queryByRole("button", {
+            name: "Add teams to Own backlog ticket",
+        })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", {
+            name: "Remove Platform from Shared sprint ticket",
+        })).not.toBeInTheDocument();
+
+        const ownSprintCard = screen.getByText("Own sprint ticket").closest("article");
+        if (!ownSprintCard) throw new Error("Expected the own-team sprint ticket card.");
+        const transfer = createDataTransfer();
+        fireEvent.dragStart(ownSprintCard, { dataTransfer: transfer });
+        const futureSprintColumn = screen.getByRole("region", { name: "Sprint 6" });
+        fireEvent.dragOver(futureSprintColumn, { dataTransfer: transfer });
+        fireEvent.drop(futureSprintColumn, { dataTransfer: transfer });
+        expect(await screen.findByText(
+            "Only tickets assigned to your team can be moved, and team assignments cannot be changed."
+        )).toBeInTheDocument();
+
+        const sprintColumn = screen.getByRole("region", { name: "Sprint 5" });
+        fireEvent.click(within(sprintColumn).getByRole("button", { name: /Sprint 5/ }));
+        const sprintBacklog = await screen.findByRole("region", { name: "Sprint Backlog" });
+        expect(within(sprintBacklog).getByText("Own sprint ticket")).toBeInTheDocument();
+        expect(within(sprintBacklog).getByText("Shared sprint ticket")).toBeInTheDocument();
+        expect(within(sprintBacklog).queryByText("Other sprint ticket")).not.toBeInTheDocument();
+        expect(within(sprintBacklog).queryByRole("button", {
+            name: "Add teams to Shared sprint ticket",
+        })).not.toBeInTheDocument();
     });
 
     it("only shows the Open/Close Planning control to product owners", async () => {
@@ -561,6 +650,55 @@ describe("Sprint Planning", () => {
         expect(
             screen.getByLabelText("Status").parentElement?.nextElementSibling
         ).toBe(screen.getByLabelText("Parent Ticket").parentElement);
+    });
+
+    it("lets developers edit ticket fields without changing assigned teams or users", async () => {
+        const ticket = { ...backlogTickets[0], sprint: null, teams: [1] };
+        let receivedPayload: Partial<BacklogTicket> | undefined;
+        server.use(...createSprintPlanningHandlers({
+            sprints: [sprintFiveFixture],
+            teams: teamFixtures,
+            capacities: capacityFixtures,
+            tickets: [ticket],
+            userTeamsBySprint: { [sprintFiveFixture.id]: teamFixtures[0].id },
+        }));
+        server.use(http.patch(API_ENDPOINTS.TICKET_DETAIL(ticket.id), async ({ request }) => {
+            receivedPayload = await request.json() as Partial<BacklogTicket>;
+            return HttpResponse.json({ ...ticket, ...receivedPayload });
+        }));
+        saveSessionUser({
+            id: 2,
+            username: "developer",
+            first_name: "Dev",
+            last_name: "User",
+            role: "DEVELOPER",
+        });
+        renderSprintPlanning(<SprintPlanning />);
+        await openOverview();
+
+        const backlog = await screen.findByRole("region", { name: "Product Backlog" });
+        fireEvent.click(await within(backlog).findByText(ticket.title));
+        const details = await screen.findByRole("dialog");
+        fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
+
+        const editDialog = await screen.findByRole("dialog");
+        expect(within(editDialog).getByLabelText("Title *")).toHaveValue(ticket.title);
+        expect(within(editDialog).queryByText("Assigned Teams")).not.toBeInTheDocument();
+        expect(within(editDialog).queryByText("Assignees", { exact: true }))
+            .not.toBeInTheDocument();
+        fireEvent.change(within(editDialog).getByLabelText("Title *"), {
+            target: { value: "Updated by developer" },
+        });
+        fireEvent.click(within(editDialog).getByRole("button", { name: "Save Changes" }));
+
+        await waitFor(() => {
+            expect(receivedPayload).toMatchObject({
+                title: "Updated by developer",
+                teams: [1],
+            });
+        });
+        expect(receivedPayload).not.toHaveProperty("assignees");
+        expect(await within(backlog).findByText("Updated by developer")).toBeInTheDocument();
     });
 
     it.each([

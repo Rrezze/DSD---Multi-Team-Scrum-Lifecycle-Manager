@@ -16,7 +16,7 @@ import styles from "./sprintPlanningDetails.module.css";
 interface SprintBacklogProps {
     plannedTickets: PlannedTicket[];
     availableTeams: PlanningTeam[];
-    canPlanSprint: boolean;
+    canEditTeams: boolean;
     planningLocked: boolean;
     statusFilter: string;
     filterOpen: boolean;
@@ -31,7 +31,7 @@ interface SprintBacklogProps {
 export default function SprintBacklog({
     plannedTickets,
     availableTeams,
-    canPlanSprint,
+    canEditTeams,
     planningLocked,
     statusFilter,
     filterOpen,
@@ -124,7 +124,7 @@ export default function SprintBacklog({
                         </p>
                         <div className={ticketCardStyles.cardFooter}>
                             <div className={styles.teamChips}>
-                                {canPlanSprint && (
+                                {canEditTeams && (
                                     <button
                                         type="button"
                                         className={styles.addTeamButton}
@@ -145,7 +145,7 @@ export default function SprintBacklog({
                                     return (
                                         <span className={styles.teamChip} key={teamId}>
                                             {teamName}
-                                            {canPlanSprint && !planningLocked && (
+                                            {canEditTeams && !planningLocked && (
                                                 <button
                                                     type="button"
                                                     aria-label={`Remove ${teamName} from ${ticket.title}`}
