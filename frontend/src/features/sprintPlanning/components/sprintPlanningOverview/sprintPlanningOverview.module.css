@@ -9,13 +9,12 @@
 .overviewGrid {
     display: grid;
     flex: 1 1 0;
-    grid-template-columns: 250px minmax(0, 1fr);
+    grid-template-columns: var(--board-column-width, 200px) minmax(0, 1fr);
     gap: 16px;
     min-height: 0;
 }
 
-.backlogPanel,
-.sprintColumn {
+.backlogPanel {
     border: 1px solid var(--color-border);
     border-radius: 12px;
     background: var(--color-surface);
@@ -25,6 +24,7 @@
 .backlogPanel {
     display: flex;
     flex-direction: column;
+    height: 100%;
     min-height: 0;
     overflow: hidden;
 }
@@ -34,7 +34,7 @@
     flex: 0 0 auto;
     align-items: center;
     justify-content: space-between;
-    min-height: 52px;
+    min-height: 68px;
     padding: 10px 12px;
     border-bottom: 1px solid var(--color-border);
 }
@@ -46,26 +46,54 @@
 }
 
 .filterButton {
-    padding: 6px 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 8px 12px;
     border: 1px solid var(--color-border-control);
-    border-radius: 7px;
+    border-radius: 8px;
     background: var(--color-surface);
     color: var(--color-text-primary);
     cursor: pointer;
     font: inherit;
-    font-size: 12px;
+    font-size: 13px;
 }
 
-.backlogSearch {
-    flex: 0 0 auto;
-    width: calc(100% - 20px);
-    padding: 8px 10px;
-    margin: 10px;
-    border: 1px solid var(--color-border-control);
-    border-radius: 7px;
-    background: var(--color-surface);
-    font: inherit;
-    font-size: 12px;
+.filterButton:hover {
+    background: var(--color-surface-subtle);
+}
+
+.filterButton:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
+    outline-offset: 2px;
+}
+
+.filterIconWrapper {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.filterCountBadge {
+    position: absolute;
+    top: -7px;
+    right: -8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 14px;
+    height: 14px;
+    padding: 0 3px;
+    border: 1px solid var(--color-surface);
+    border-radius: 999px;
+    background: var(--color-primary);
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
 }
 
 .overviewBacklogList,
@@ -83,108 +111,99 @@
 .overviewTicket,
 .overviewSprintTicket {
     position: relative;
-    padding: 9px;
+}
+
+.overviewTicket {
     margin-bottom: 7px;
-    border: 1px solid var(--color-border);
-    border-radius: 9px;
-    background: var(--color-surface);
-    cursor: pointer;
 }
 
-.draggableTicket {
-    cursor: grab;
-}
-
-.draggableTicket:active {
-    cursor: grabbing;
-}
-
-.overviewTicket > div:first-child,
-.overviewSprintTicket > div:first-child {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-}
-
-.overviewTicket strong,
-.overviewSprintTicket strong {
-    overflow: hidden;
-    color: var(--color-text-heading);
-    font-size: 12px;
-    text-overflow: ellipsis;
-}
-
-.ticketId {
-    color: var(--color-text-secondary);
-    font-size: 10px;
-    font-weight: 700;
-}
-
-.overviewTicketMeta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    margin-top: 7px;
-    color: var(--color-text-muted);
-    font-size: 9px;
-}
-
-.overviewTicketMeta > span:not(.priorityBadge) {
-    padding: 2px 5px;
-    border-radius: 10px;
-    background: var(--color-surface-subtle);
-}
-
-.priorityBadge {
+.statusBadge {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 3px 7px;
-    border-radius: 9px;
+    padding: 4px 8px;
+    border-radius: 5px;
     font-size: 10px;
     font-weight: 600;
-    line-height: 1.2;
-    white-space: nowrap;
 }
 
-.priorityBadge::before {
-    width: 6px;
-    height: 6px;
-    flex: 0 0 6px;
-    border-radius: 50%;
-    background: currentColor;
-    content: "";
+.epic {
+    background: var(--color-ticket-epic-background);
+    color: var(--color-ticket-epic-text);
 }
 
-.high {
-    background: #FFEDD5;
-    color: #C2410C;
+.story {
+    background: var(--color-ticket-story-background);
+    color: var(--color-ticket-story-text);
 }
 
-.medium {
-    background: #F5E6D3;
-    color: #79502D;
+.task {
+    background: var(--color-ticket-task-background);
+    color: var(--color-ticket-task-text);
 }
 
-.low {
-    background: #CCFBF1;
-    color: #0F766E;
+.bug {
+    background: var(--color-ticket-bug-background);
+    color: var(--color-ticket-bug-text);
+}
+
+.statusBadge {
+    background: var(--color-surface-hover);
+    color: var(--color-text-tertiary);
+}
+
+.statusBadgeBeforeDrag {
+    margin-left: 0;
+}
+
+.dragIcon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    margin-left: auto;
+    color: var(--color-text-muted);
 }
 
 .overviewTicketTeams {
     display: flex;
+    flex: 1 1 auto;
     flex-wrap: wrap;
     align-items: center;
     gap: 5px;
-    margin-top: 7px;
+    min-width: 0;
 }
 
 .overviewTicketTeams > span {
-    padding: 4px 7px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
     border: 1px solid var(--color-border);
     border-radius: 12px;
     color: var(--color-text-secondary);
-    font-size: 9px;
+    font-size: 12px;
+}
+
+.overviewTicket .overviewTeamChip {
+    padding: 3px 7px;
+    font-size: 11px;
+}
+
+.overviewTeamChip button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    font: inherit;
+    line-height: 1;
+}
+
+.overviewTeamChip button:hover {
+    color: var(--color-danger);
+}
+
+.statusBadge {
+    margin-left: auto;
 }
 
 .addTeamButton {
@@ -204,88 +223,190 @@
 }
 
 .overviewTicketTeams .addTeamButton {
-    width: 28px;
-    height: 28px;
-    flex-basis: 28px;
+    width: 22px;
+    height: 22px;
+    flex-basis: 22px;
     font-size: 20px;
+}
+
+.sprintArea {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding-left: 16px;
+    border-left: 1px solid var(--color-border);
+}
+
+.sprintSearchControls {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.sprintSearchContainer {
+    display: flex;
+    flex: 2 1 220px;
+    align-items: center;
+    gap: 10px;
+    min-width: 250px;
+    padding: 11px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    background: var(--color-surface, #fff);
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.panelSearchContainer {
+    flex: 0 0 auto;
+    width: calc(100% - 20px);
+    min-width: 0;
+    margin: 10px;
+}
+
+.sprintSearchContainer:focus-within {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgb(37 99 235 / 10%);
+}
+
+.sprintSearchIcon {
+    flex-shrink: 0;
+    color: #64748b;
+}
+
+.sprintSearchInput {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+}
+
+.sprintSearchInput::placeholder {
+    color: #94a3b8;
+}
+
+.clearSprintSearchButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #64748b;
+    cursor: pointer;
+}
+
+.clearSprintSearchButton:hover {
+    color: #dc2626;
+}
+
+.sprintDateFilter input {
+    min-height: 44px;
+    padding: 11px 13px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: var(--color-surface, #fff);
+    font: inherit;
+    font-size: 14px;
+}
+
+.sprintDateFilter {
+    display: grid;
+    flex: 1 1 145px;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 7px;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.sprintDateFilter input {
+    width: 100%;
+    min-width: 0;
+}
+
+.sprintDateFilter input:focus {
+    border-color: var(--color-primary);
+    outline: 2px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
+    outline-offset: 0;
+}
+
+.sprintDateError {
+    flex: 0 0 auto;
+    margin: -4px 0 10px;
+    color: var(--color-danger);
+    font-size: 12px;
 }
 
 .sprintCarousel {
     display: flex;
+    flex: 1 1 0;
+    align-items: stretch;
+    height: auto;
     min-width: 0;
-    gap: 12px;
+    min-height: 0;
+    gap: 8px;
     overflow-x: auto;
     overflow-y: hidden;
-    padding-bottom: 4px;
 }
 
 .sprintColumn {
-    display: flex;
-    flex: 0 0 260px;
-    flex-direction: column;
-    min-height: 0;
-    overflow: hidden;
+    flex: 0 0 var(--board-column-width, 200px);
 }
 
-.sprintColumnHeader {
+.sprintColumnTitle {
     display: flex;
-    flex: 0 0 auto;
+    flex: 1 1 0;
     align-items: center;
     justify-content: space-between;
-    min-height: 68px;
-    padding: 10px 12px;
+    min-width: 0;
+    padding: 0;
     border: 0;
-    border-bottom: 1px solid var(--color-border);
-    background: var(--color-surface);
+    background: transparent;
     color: var(--color-text-heading);
     cursor: pointer;
     text-align: left;
 }
 
-.sprintColumnHeader div {
+.sprintColumnTitle div {
     display: flex;
     flex-direction: column;
     gap: 5px;
 }
 
-.sprintColumnHeader strong {
-    font-size: 14px;
+.sprintColumnTitle strong {
+    font-size: 16px;
 }
 
-.sprintColumnHeader span {
+.sprintColumnTitle span {
     color: var(--color-text-muted);
-    font-size: 10px;
+    font-size: 12px;
 }
 
-.sprintColumnTickets {
-    flex: 1 1 0;
-    min-height: 0;
-    padding: 8px;
+.sprintColumnTitle > span {
+    flex: 0 0 auto;
 }
 
-.compactDropZone {
-    display: grid;
-    flex: 0 0 48px;
-    place-items: center;
-    margin: 8px;
-    border: 1px dashed var(--color-border-control);
-    border-radius: 8px;
-    color: var(--color-text-muted);
+.overviewSprintTicketTeams {
+    min-width: 0;
+}
+
+.overviewSprintTicketTeams > span {
+    padding: 3px 7px;
+    border-radius: 10px;
     font-size: 11px;
 }
 
-.removeTicket {
-    position: absolute;
-    right: 6px;
-    bottom: 6px;
-    width: 22px;
-    height: 22px;
-    padding: 0;
-    border: 1px solid var(--color-border-control);
-    border-radius: 5px;
-    background: var(--color-surface);
-    color: var(--color-text-secondary);
-    cursor: pointer;
+.overviewSprintTicketTeams .overviewTeamChip button {
+    font-size: 11px;
 }
 
 .emptyState {
@@ -301,12 +422,13 @@
 }
 
 @media (max-width: 720px) {
-    .overviewGrid {
-        grid-template-columns: 1fr;
-        grid-template-rows: minmax(220px, 0.8fr) minmax(260px, 1.2fr);
-    }
-
     .sprintCarousel {
         min-height: 260px;
     }
+
+    .sprintSearchControls .sprintSearchContainer {
+        flex-basis: 100%;
+        min-width: 0;
+    }
+
 }

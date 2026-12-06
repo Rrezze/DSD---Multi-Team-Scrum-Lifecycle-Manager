@@ -46,5 +46,5 @@ export function getSprintDurationDays(sprint: SprintDraft): number {
 export function plannedPoints(tickets: PlannedTicket[], teamId: number) {
     return tickets
         .filter((planned) => planned.teamIds.includes(teamId))
-        .reduce((total, planned) => total + planned.ticket.estimate_points, 0);
+        .reduce((total, planned) => total + (planned.ticket.estimate_points ?? 0), 0);
 }

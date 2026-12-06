@@ -47,7 +47,7 @@ export interface BacklogTicket {
     type: TicketType;
     title: string;
     description: string;
-    estimate_points: number;
+    estimate_points: number | null;
     parent: number | null;
     priority: number;
     priority_level?: PriorityLevel | null;

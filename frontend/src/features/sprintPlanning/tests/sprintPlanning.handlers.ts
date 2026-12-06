@@ -15,6 +15,7 @@ interface SprintPlanningHandlerOptions {
     teams?: ApiTeam[];
     capacities?: ApiTeamCapacity[];
     tickets?: BacklogTicket[];
+    userTeamsBySprint?: Record<number, number | null>;
 }
 
 export function createSprintPlanningHandlers({
@@ -22,6 +23,7 @@ export function createSprintPlanningHandlers({
     teams = [],
     capacities = [],
     tickets: initialTickets = backlogTickets,
+    userTeamsBySprint = {},
 }: SprintPlanningHandlerOptions = {}) {
     let sprints = initialSprints.map((sprint) => ({ ...sprint }));
     let tickets = initialTickets.map((ticket) => ({ ...ticket }));
@@ -89,6 +91,16 @@ export function createSprintPlanningHandlers({
             return HttpResponse.json(updatedTicket);
         }),
         http.get(API_ENDPOINTS.TEAMS, () => HttpResponse.json(teams)),
+        http.get(`${API_ENDPOINTS.USERS}:userId/teams/`, ({ request }) => {
+            const sprintId = Number(new URL(request.url).searchParams.get("sprintId"));
+            const teamId = userTeamsBySprint[sprintId];
+            const team = teamId === null || teamId === undefined
+                ? undefined
+                : teams.find((item) => item.id === teamId);
+            return HttpResponse.json(
+                team ? [{ id: team.id, name: team.name }] : []
+            );
+        }),
         http.get(`${API_ENDPOINTS.TEAMS}capacity/`, () =>
             HttpResponse.json(capacities)
         ),

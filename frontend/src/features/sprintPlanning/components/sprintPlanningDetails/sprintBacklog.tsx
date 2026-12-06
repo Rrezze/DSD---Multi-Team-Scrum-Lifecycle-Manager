@@ -1,14 +1,29 @@
+import { useRef, useState } from "react";
+
+import Column from "../../../../components/column/column";
+import TicketCard, {
+    getTicketCardPriorityClass,
+    TicketCardTitle,
+    ticketCardStyles,
+} from "../../../../components/ticketCard/ticketCard";
+import { FilterIcon } from "../../../../components/icons/Icons";
+import type { BacklogTicket } from "../../../productBacklog/productBacklogTypes";
 import type { PlannedTicket, PlanningTeam } from "../../sprintPlanningTypes";
 import { formatLabel } from "../../../../utils/stringUtils";
+import SprintPlanningFilters from "../sprintPlanningFilters/sprintPlanningFilters";
 import styles from "./sprintPlanningDetails.module.css";
 
 interface SprintBacklogProps {
     plannedTickets: PlannedTicket[];
     availableTeams: PlanningTeam[];
-    canPlanSprint: boolean;
+    canEditTeams: boolean;
     planningLocked: boolean;
     statusFilter: string;
+    filterOpen: boolean;
+    onCloseFilter: () => void;
+    onStatusFilterChange: (value: string) => void;
     onOpenFilter: () => void;
+    onViewTicket: (ticket: BacklogTicket) => void;
     onOpenTeamAssignment: (ticketId: number, teamIds: number[]) => void;
     onRemoveTeamAssignment: (ticketId: number, teamId: number, teamIds: number[]) => void;
 }
@@ -16,90 +31,151 @@ interface SprintBacklogProps {
 export default function SprintBacklog({
     plannedTickets,
     availableTeams,
-    canPlanSprint,
+    canEditTeams,
     planningLocked,
     statusFilter,
+    filterOpen,
+    onCloseFilter,
+    onStatusFilterChange,
     onOpenFilter,
+    onViewTicket,
     onOpenTeamAssignment,
     onRemoveTeamAssignment,
 }: SprintBacklogProps) {
-    const filteredTickets = plannedTickets.filter(({ ticket }) =>
-        !statusFilter || ticket.status === statusFilter
+    const [typeFilter, setTypeFilter] = useState("");
+    const [teamFilter, setTeamFilter] = useState("");
+    const filterButtonRef = useRef<HTMLButtonElement>(null);
+    const backlogFilterCount = Number(Boolean(typeFilter))
+        + Number(Boolean(statusFilter))
+        + Number(Boolean(teamFilter));
+    const filteredTickets = plannedTickets.filter(({ ticket, teamIds }) =>
+        (!statusFilter || ticket.status === statusFilter)
+        && (!typeFilter || ticket.type === typeFilter)
+        && (!teamFilter || (teamFilter === "unassigned"
+            ? teamIds.length === 0
+            : teamIds.includes(Number(teamFilter))))
     );
 
     return (
-        <section
+        <Column
+            title="Sprint Backlog"
+            ariaLabel="Backlog items"
+            headingId="backlog-heading"
             className={styles.sprintBacklogPanel}
-            aria-labelledby="backlog-heading"
-            aria-label="Backlog items"
-        >
-            <div className={styles.panelHeading}>
-                <h2 id="backlog-heading">Sprint Backlog</h2>
-                <button type="button" className={styles.filterButton} onClick={onOpenFilter}>
+            contentClassName={styles.sprintBacklogContent}
+            headerActions={
+                <button
+                    ref={filterButtonRef}
+                    type="button"
+                    className={styles.filterButton}
+                    title={backlogFilterCount > 0
+                        ? `${backlogFilterCount} filters applied`
+                        : "Filter backlog"}
+                    onClick={filterOpen ? onCloseFilter : onOpenFilter}
+                >
+                    <span className={styles.filterIconWrapper} aria-hidden="true">
+                        <FilterIcon size={16} />
+                        {backlogFilterCount > 0 && (
+                            <span className={styles.filterCountBadge}>{backlogFilterCount}</span>
+                        )}
+                    </span>
                     Filters
                 </button>
-            </div>
+            }
+        >
+            <SprintPlanningFilters
+                variant="backlog"
+                isOpen={filterOpen}
+                anchorElement={filterButtonRef.current}
+                onClose={onCloseFilter}
+                typeFilter={typeFilter}
+                onTypeFilterChange={setTypeFilter}
+                teamFilter={teamFilter}
+                onTeamFilterChange={setTeamFilter}
+                teams={availableTeams}
+                statusFilter={statusFilter}
+                onStatusFilterChange={onStatusFilterChange}
+            />
             <div className={styles.individualTicketList}>
                 {filteredTickets.map(({ ticket, teamIds }) => (
-                    <article key={ticket.id} className={styles.detailedTicket}>
-                        <div className={styles.detailedTicketTop}>
-                            <strong>
-                                <span className={styles.ticketId}>#{ticket.id}</span> {ticket.title}
-                            </strong>
-                            <div className={styles.ticketBadges}>
-                                <span className={styles.pointsBadge}>{ticket.estimate_points} pts</span>
-                                {ticket.priority_level ? (
-                                    <span
-                                        className={`${styles.priorityBadge} ${styles[ticket.priority_level.toLowerCase()]}`}
-                                    >
-                                        {formatLabel(ticket.priority_level)}
-                                    </span>
-                                ) : "-"}
-                                <span className={styles.statusBadge}>{ticket.status.replace(/_/g, " ")}</span>
-                            </div>
-                        </div>
-                        <p>{ticket.description || "No description provided."}</p>
-                        <div className={styles.teamChips}>
-                            {canPlanSprint && (
-                                <button
-                                    type="button"
-                                    className={styles.addTeamButton}
-                                    aria-label={`Add teams to ${ticket.title}`}
-                                    title={planningLocked ? "Open planning to change team assignments" : "Add teams"}
-                                    disabled={planningLocked}
-                                    onClick={() => onOpenTeamAssignment(ticket.id, teamIds)}
+                    <TicketCard
+                        as="article"
+                        key={ticket.id}
+                        className={styles.detailedTicket}
+                        onClick={() => onViewTicket(ticket)}
+                    >
+                        <div className={ticketCardStyles.cardTop}>
+                            <span className={`${ticketCardStyles.typeBadge} ${styles[ticket.type.toLowerCase()]}`}>
+                                {ticket.type}
+                            </span>
+                            {ticket.priority_level ? (
+                                <span
+                                    className={`${ticketCardStyles.priorityBadge} ${getTicketCardPriorityClass(ticket.priority_level)}`}
                                 >
-                                    +
-                                </button>
-                            )}
-                            {teamIds.map((teamId) => {
-                                const team = availableTeams.find((candidate) => candidate.id === teamId);
-                                const teamName = team?.name ?? `Team ${teamId}`;
-                                return (
-                                    <span className={styles.teamChip} key={teamId}>
-                                        {teamName}
-                                        {canPlanSprint && !planningLocked && (
-                                            <button
-                                                type="button"
-                                                aria-label={`Remove ${teamName} from ${ticket.title}`}
-                                                onClick={() => onRemoveTeamAssignment(ticket.id, teamId, teamIds)}
-                                            >
-                                                ×
-                                            </button>
-                                        )}
-                                    </span>
-                                );
-                            })}
+                                    {formatLabel(ticket.priority_level)}
+                                </span>
+                            ) : "-"}
+                            <span className={ticketCardStyles.ticketId}>#{ticket.id}</span>
+                            <span className={styles.statusBadge}>{ticket.status.replace(/_/g, " ")}</span>
                         </div>
-                    </article>
+                        <TicketCardTitle title={ticket.title} />
+                        <p className={styles.description}>
+                            {ticket.description || "No description provided."}
+                        </p>
+                        <div className={ticketCardStyles.cardFooter}>
+                            <div className={styles.teamChips}>
+                                {canEditTeams && (
+                                    <button
+                                        type="button"
+                                        className={styles.addTeamButton}
+                                        aria-label={`Add teams to ${ticket.title}`}
+                                        title={planningLocked ? "Open planning to change team assignments" : "Add teams"}
+                                        disabled={planningLocked}
+                                        onClick={(event) => {
+                                            event.stopPropagation();
+                                            onOpenTeamAssignment(ticket.id, teamIds);
+                                        }}
+                                    >
+                                        +
+                                    </button>
+                                )}
+                                {teamIds.map((teamId) => {
+                                    const team = availableTeams.find((candidate) => candidate.id === teamId);
+                                    const teamName = team?.name ?? `Team ${teamId}`;
+                                    return (
+                                        <span className={styles.teamChip} key={teamId}>
+                                            {teamName}
+                                            {canEditTeams && !planningLocked && (
+                                                <button
+                                                    type="button"
+                                                    aria-label={`Remove ${teamName} from ${ticket.title}`}
+                                                    onClick={(event) => {
+                                                        event.stopPropagation();
+                                                        onRemoveTeamAssignment(ticket.id, teamId, teamIds);
+                                                    }}
+                                                >
+                                                    ×
+                                                </button>
+                                            )}
+                                        </span>
+                                    );
+                                })}
+                            </div>
+                            <strong className={ticketCardStyles.points}>
+                                {ticket.estimate_points === null
+                                    ? "Not estimated"
+                                    : `${ticket.estimate_points} pts`}
+                            </strong>
+                        </div>
+                    </TicketCard>
                 ))}
                 {!plannedTickets.length && (
                     <p className={styles.emptyState}>No tickets planned for this sprint.</p>
                 )}
                 {plannedTickets.length > 0 && !filteredTickets.length && (
-                    <p className={styles.emptyState}>No sprint tickets match this filter.</p>
+                    <p className={styles.emptyState}>No sprint tickets match the selected filters.</p>
                 )}
             </div>
-        </section>
+        </Column>
     );
 }
