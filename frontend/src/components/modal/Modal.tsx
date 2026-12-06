@@ -1,3 +1,4 @@
+import { CloseIcon } from "../icons/Icons";
 import styles from "./Modal.module.css";
 
 interface ModalProps {
@@ -14,6 +15,7 @@ export default function Modal({
     onClose,
     labelledBy,
     fixedLayout = false,
+    showCloseButton = true,
     children,
 }: ModalProps) {
     if (!isOpen) {
@@ -32,6 +34,18 @@ export default function Modal({
                 aria-labelledby={labelledBy}
                 onClick={(event) => event.stopPropagation()}
             >
+
+                {showCloseButton && (
+                    <button
+                        type="button"
+                        className={styles.closeButton}
+                        onClick={onClose}
+                        aria-label="Close modal"
+                    >
+                        <CloseIcon size={16} />
+                    </button>
+                )}
+
                 {children}
             </div>
         </div>

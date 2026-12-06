@@ -250,6 +250,7 @@ export default function ViewUser({
                 isOpen={user !== null && !isEditUserOpen}
                 onClose={onClose}
                 labelledBy="user-details-title"
+                showCloseButton={true}
             >
                 {user && (
                     <div className={styles.container}>
@@ -400,11 +401,12 @@ export default function ViewUser({
                         </section>
                     </div>
                 )}
-            </Modal>
+            </Modal >
 
             {/* Manage Availability Modal */}
-            <Modal
-                isOpen={user !== null && isUpdateModalOpen && !isLoadingAbsences && !absenceFetchError}
+            < Modal
+                isOpen={user !== null && isUpdateModalOpen && !isLoadingAbsences && !absenceFetchError
+                }
                 onClose={() => {
                     setIsUpdateModalOpen(false);
                     setEditingPeriodId(null);
@@ -566,7 +568,7 @@ export default function ViewUser({
                         </div>
                     </div>
                 )}
-            </Modal>
+            </Modal >
 
             <EditUser
                 user={isEditUserOpen ? user : null}
