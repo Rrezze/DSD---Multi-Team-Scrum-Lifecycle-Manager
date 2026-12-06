@@ -142,8 +142,12 @@ export default function UserTable({
                                         onClick={() => onUserClick(user)}
                                         onKeyDown={(event) => handleRowKeyDown(event, user)}
                                     >
-                                        <td className={styles.nameCell}>{user.name}</td>
-                                        <td>{user.username}</td>
+                                        <td className={styles.nameCell} title={user.name}>
+                                            {user.name}
+                                        </td>
+                                        <td title={user.username}>
+                                            {user.username}
+                                        </td>
                                         <td>
                                             <span
                                                 className={`${styles.roleBadge} ${styles[roleClassNames[user.role]]}`}

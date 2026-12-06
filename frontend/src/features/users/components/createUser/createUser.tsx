@@ -11,13 +11,19 @@ interface CreateUserProps {
     onCreated: (user: ApiUser) => void;
 }
 
+const MAX_USERNAME_LENGTH = 30;
+const MAX_NAME_LENGTH = 30;
+
+type FormField = "username" | "firstName" | "lastName";
+
 export default function CreateUser({ onCreated }: CreateUserProps) {
+
     const [isOpen, setIsOpen] = useState(false);
     const [username, setUsername] = useState("");
     const [firstName, setFirstName] = useState("");
     const [lastName, setLastName] = useState("");
     const [email, setEmail] = useState("");
-    const [errors, setErrors] = useState<Partial<Record<"username", string>>>({});
+    const [errors, setErrors] = useState<Partial<Record<FormField, string>>>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [successMessage, setSuccessMessage] = useState("");
     const [actionError, setActionError] = useState("");
@@ -37,11 +43,23 @@ export default function CreateUser({ onCreated }: CreateUserProps) {
         event.preventDefault();
         if (isSubmitting) return;
 
-        const newErrors: Partial<Record<"username", string>> = {};
+        const newErrors: Partial<Record<FormField, string>> = {};
         const trimmedUsername = username.trim();
+        const trimmedFirstName = firstName.trim();
+        const trimmedLastName = lastName.trim();
 
         if (!trimmedUsername) {
             newErrors.username = "Username is required.";
+        } else if (trimmedUsername.length > MAX_USERNAME_LENGTH) {
+            newErrors.username = `Username must be at most ${MAX_USERNAME_LENGTH} characters.`;
+        }
+
+        if (trimmedFirstName.length > MAX_NAME_LENGTH) {
+            newErrors.firstName = `First name must be at most ${MAX_NAME_LENGTH} characters.`;
+        }
+
+        if (trimmedLastName.length > MAX_NAME_LENGTH) {
+            newErrors.lastName = `Last name must be at most ${MAX_NAME_LENGTH} characters.`;
         }
 
         setErrors(newErrors);
@@ -100,6 +118,7 @@ export default function CreateUser({ onCreated }: CreateUserProps) {
                                     id="create-user-username"
                                     type="text"
                                     autoComplete="username"
+                                    maxLength={MAX_USERNAME_LENGTH}
                                     value={username}
                                     onChange={(event) => setUsername(event.target.value)}
                                     aria-invalid={Boolean(errors.username)}
@@ -118,9 +137,15 @@ export default function CreateUser({ onCreated }: CreateUserProps) {
                                     id="create-user-first-name"
                                     type="text"
                                     autoComplete="given-name"
+                                    maxLength={MAX_NAME_LENGTH}
                                     value={firstName}
                                     onChange={(event) => setFirstName(event.target.value)}
                                 />
+                                {errors.firstName && (
+                                    <small id="create-user-firstname-error" className={styles.error}>
+                                        {errors.firstName}
+                                    </small>
+                                )}
                             </div>
 
                             <div className={styles.formGroup}>
@@ -129,9 +154,15 @@ export default function CreateUser({ onCreated }: CreateUserProps) {
                                     id="create-user-last-name"
                                     type="text"
                                     autoComplete="family-name"
+                                    maxLength={MAX_NAME_LENGTH}
                                     value={lastName}
                                     onChange={(event) => setLastName(event.target.value)}
                                 />
+                                {errors.lastName && (
+                                    <small id="create-user-lastname-error" className={styles.error}>
+                                        {errors.lastName}
+                                    </small>
+                                )}
                             </div>
 
                             <div className={styles.formGroup}>

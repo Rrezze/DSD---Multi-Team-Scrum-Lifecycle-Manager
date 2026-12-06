@@ -16,8 +16,6 @@
 }
 
 .createHeader {
-    padding-right: 50px;
-
     display: flex;
     flex-direction: row;
     align-items: center;

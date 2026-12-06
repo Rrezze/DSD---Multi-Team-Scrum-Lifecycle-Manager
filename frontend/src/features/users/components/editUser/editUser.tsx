@@ -14,6 +14,9 @@ interface EditUserProps {
     onUpdate: (user: User) => void;
 }
 
+const MAX_USERNAME_LENGTH = 30;
+const MAX_NAME_LENGTH = 30;
+
 export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
     const [firstName, setFirstName] = useState("");
     const [lastName, setLastName] = useState("");
@@ -35,6 +38,14 @@ export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         if (!user || isSubmitting) return;
+
+        const trimmedFirstName = firstName.trim();
+        const trimmedLastName = lastName.trim();
+
+        if (trimmedFirstName.length > MAX_NAME_LENGTH || trimmedLastName.length > MAX_NAME_LENGTH) {
+            setActionError(`First name and last name must be at most ${MAX_NAME_LENGTH} characters.`);
+            return;
+        }
 
         setIsSubmitting(true);
         setActionError("");
@@ -91,6 +102,7 @@ export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
                                         id="edit-user-first-name"
                                         type="text"
                                         autoComplete="given-name"
+                                        maxLength={MAX_NAME_LENGTH}
                                         value={firstName}
                                         onChange={(event) => setFirstName(event.target.value)}
                                     />
@@ -102,6 +114,7 @@ export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
                                         id="edit-user-last-name"
                                         type="text"
                                         autoComplete="family-name"
+                                        maxLength={MAX_NAME_LENGTH}
                                         value={lastName}
                                         onChange={(event) => setLastName(event.target.value)}
                                     />
