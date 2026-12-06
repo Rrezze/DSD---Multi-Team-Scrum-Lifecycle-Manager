@@ -84,96 +84,97 @@ export default function CreateUser({ onCreated }: CreateUserProps) {
                 onClose={() => setIsOpen(false)}
                 labelledBy="create-user-title"
             >
-                <div className={styles.header}>
-                    <div>
-                        <span className={styles.eyebrow}>USERS</span>
-                        <h2 id="create-user-title">Create new user</h2>
-                        <p>Add a new user to your workspace.</p>
+                <div className={styles.container}>
+                    <div className={styles.createHeader}>
+                        <div className="form-title">
+                            <h2 id="create-user-title">Create new user</h2>
+                            <p className="form-description">Add a new user to your organization.</p>
+                        </div>
                     </div>
-                </div>
 
-                <form noValidate onSubmit={handleSubmit}>
-                    <div className={styles.formBody}>
-                        <div className={styles.formGroup}>
-                            <label htmlFor="create-user-username">Username <span>*</span></label>
-                            <input
-                                id="create-user-username"
-                                type="text"
-                                autoComplete="username"
-                                value={username}
-                                onChange={(event) => setUsername(event.target.value)}
-                                aria-invalid={Boolean(errors.username)}
-                                aria-describedby={errors.username ? "create-user-username-error" : undefined}
-                            />
-                            {errors.username && (
-                                <small id="create-user-username-error" className={styles.error}>
-                                    {errors.username}
-                                </small>
-                            )}
+                    <form noValidate onSubmit={handleSubmit}>
+                        <div className={styles.formBody}>
+                            <div className={styles.formGroup}>
+                                <label htmlFor="create-user-username">Username <span>*</span></label>
+                                <input
+                                    id="create-user-username"
+                                    type="text"
+                                    autoComplete="username"
+                                    value={username}
+                                    onChange={(event) => setUsername(event.target.value)}
+                                    aria-invalid={Boolean(errors.username)}
+                                    aria-describedby={errors.username ? "create-user-username-error" : undefined}
+                                />
+                                {errors.username && (
+                                    <small id="create-user-username-error" className={styles.error}>
+                                        {errors.username}
+                                    </small>
+                                )}
+                            </div>
+
+                            <div className={styles.formGroup}>
+                                <label htmlFor="create-user-first-name">First name</label>
+                                <input
+                                    id="create-user-first-name"
+                                    type="text"
+                                    autoComplete="given-name"
+                                    value={firstName}
+                                    onChange={(event) => setFirstName(event.target.value)}
+                                />
+                            </div>
+
+                            <div className={styles.formGroup}>
+                                <label htmlFor="create-user-last-name">Last name</label>
+                                <input
+                                    id="create-user-last-name"
+                                    type="text"
+                                    autoComplete="family-name"
+                                    value={lastName}
+                                    onChange={(event) => setLastName(event.target.value)}
+                                />
+                            </div>
+
+                            <div className={styles.formGroup}>
+                                <label htmlFor="create-user-email">Email</label>
+                                <input
+                                    id="create-user-email"
+                                    type="email"
+                                    autoComplete="email"
+                                    value={email}
+                                    onChange={(event) => setEmail(event.target.value)}
+                                />
+                            </div>
+
+                            <div className={styles.formGroup}>
+                                <label htmlFor="create-user-role">Role <span> * </span></label>
+                                <select
+                                    id="create-user-role"
+                                    value={UserRole.DEVELOPER}
+                                    disabled
+                                >
+                                    {USER_ROLE_OPTIONS.map((option) => (
+                                        <option key={option.value} value={option.value}>
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
                         </div>
 
-                        <div className={styles.formGroup}>
-                            <label htmlFor="create-user-first-name">First name</label>
-                            <input
-                                id="create-user-first-name"
-                                type="text"
-                                autoComplete="given-name"
-                                value={firstName}
-                                onChange={(event) => setFirstName(event.target.value)}
-                            />
-                        </div>
-
-                        <div className={styles.formGroup}>
-                            <label htmlFor="create-user-last-name">Last name</label>
-                            <input
-                                id="create-user-last-name"
-                                type="text"
-                                autoComplete="family-name"
-                                value={lastName}
-                                onChange={(event) => setLastName(event.target.value)}
-                            />
-                        </div>
-
-                        <div className={styles.formGroup}>
-                            <label htmlFor="create-user-email">Email</label>
-                            <input
-                                id="create-user-email"
-                                type="email"
-                                autoComplete="email"
-                                value={email}
-                                onChange={(event) => setEmail(event.target.value)}
-                            />
-                        </div>
-
-                        <div className={styles.formGroup}>
-                            <label htmlFor="create-user-role">Role</label>
-                            <select
-                                id="create-user-role"
-                                value={UserRole.DEVELOPER}
-                                disabled
+                        <div className={styles.createFooter}>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={() => setIsOpen(false)}
                             >
-                                {USER_ROLE_OPTIONS.map((option) => (
-                                    <option key={option.value} value={option.value}>
-                                        {option.label}
-                                    </option>
-                                ))}
-                            </select>
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={isSubmitting}>
+                                {isSubmitting ? "Creating..." : "Create User"}
+                            </Button>
                         </div>
-                    </div>
-
-                    <div className={styles.footer}>
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() => setIsOpen(false)}
-                        >
-                            Cancel
-                        </Button>
-                        <Button type="submit" disabled={isSubmitting}>
-                            {isSubmitting ? "Creating..." : "Create User"}
-                        </Button>
-                    </div>
-                </form>
+                    </form>
+                </div>
             </Modal>
         </>
     );

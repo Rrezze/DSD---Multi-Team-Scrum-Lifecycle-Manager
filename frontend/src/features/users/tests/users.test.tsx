@@ -106,7 +106,7 @@ describe("Users", () => {
         expect(screen.getByRole("columnheader", { name: "USERNAME" })).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "+ Create User" }));
         expect(
-            within(screen.getByRole("dialog")).getByLabelText("Role")
+            within(screen.getByRole("dialog")).getByLabelText("Role *")
         ).toBeDisabled();
         fireEvent.change(screen.getByLabelText(/^Username \*$/), {
             target: { value: "ada" },
@@ -137,7 +137,7 @@ describe("Users", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "Edit User" }));
         expect(
-            screen.getByLabelText("Role", { selector: "#edit-user-role" })
+            screen.getByLabelText("Role *", { selector: "#edit-user-role" })
         ).toBeDisabled();
         fireEvent.change(screen.getByLabelText("First name"), {
             target: { value: "Ada" },

@@ -6,7 +6,7 @@ import Notification from "../../../../components/notification/notification";
 import type { User } from "../../usersTypes";
 import { USER_ROLE_OPTIONS } from "../../usersTypes";
 import { updateUser } from "../../usersApi";
-import styles from "../createUser/createUser.module.css";
+import styles from "./editUser.module.css";
 
 interface EditUserProps {
     user: User | null;
@@ -66,16 +66,23 @@ export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
     return (
         <>
             <Notification type="success" message={successMessage} />
-            <Modal isOpen={user !== null} onClose={onClose} labelledBy="edit-user-title">
+            <Modal
+                isOpen={user !== null}
+                onClose={onClose}
+                labelledBy="edit-user-title"
+            >
                 {user && (
-                    <>
-                        <div className={styles.header}>
-                            <div>
-                                <span className={styles.eyebrow}>USERS</span>
-                                <h2 id="edit-user-title">Edit User</h2>
+                    <div className={styles.container}>
+                        {/* Modal Title */}
+                        <div className={styles.editHeader}>
+                            <div className="form-title">
+                                <h2 id="edit-user-title">
+                                    Edit User
+                                </h2>
                             </div>
                         </div>
 
+                        {/* Edit Form */}
                         <form noValidate onSubmit={handleSubmit}>
                             <div className={styles.formBody}>
                                 <div className={styles.formGroup}>
@@ -111,7 +118,7 @@ export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
                                     />
                                 </div>
                                 <div className={styles.formGroup}>
-                                    <label htmlFor="edit-user-role">Role</label>
+                                    <label htmlFor="edit-user-role">Role <span>*</span> </label>
                                     <select
                                         id="edit-user-role"
                                         value={user.role}
@@ -131,7 +138,8 @@ export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
                                 )}
                             </div>
 
-                            <div className={styles.footer}>
+                            {/* Form Actions */}
+                            <div className={styles.editFooter}>
                                 <Button
                                     type="button"
                                     variant="secondary"
@@ -145,7 +153,7 @@ export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
                                 </Button>
                             </div>
                         </form>
-                    </>
+                    </div>
                 )}
             </Modal>
         </>
