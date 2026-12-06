@@ -9,6 +9,7 @@ interface SprintPlanningHeaderProps {
     sprint: SprintDraft;
     plannedTickets: PlannedTicket[];
     canPlanSprint: boolean;
+    canTogglePlanning: boolean;
     canDeleteSprint: boolean;
     planningLocked: boolean;
     onBack: () => void;
@@ -21,6 +22,7 @@ export default function SprintPlanningHeader({
     sprint,
     plannedTickets,
     canPlanSprint,
+    canTogglePlanning,
     canDeleteSprint,
     planningLocked,
     onBack,
@@ -30,12 +32,12 @@ export default function SprintPlanningHeader({
 }: SprintPlanningHeaderProps) {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const assigned = plannedTickets.reduce(
-        (total, item) => total + item.ticket.estimate_points,
+        (total, item) => total + (item.ticket.estimate_points ?? 0),
         0
     );
     const completed = plannedTickets
         .filter((item) => item.ticket.status === "DONE")
-        .reduce((total, item) => total + item.ticket.estimate_points, 0);
+        .reduce((total, item) => total + (item.ticket.estimate_points ?? 0), 0);
 
     return (
         <header className={styles.individualHeader}>
@@ -49,8 +51,7 @@ export default function SprintPlanningHeader({
                 </div>
                 <div className={styles.sprintActions}>
                     <span className={styles.sprintStatus}>{sprint.status}</span>
-                    {canPlanSprint && (
-                        <>
+                    {canTogglePlanning && (
                         <button
                             type="button"
                             className={planningLocked ? styles.openPlanning : styles.closePlanning}
@@ -58,6 +59,8 @@ export default function SprintPlanningHeader({
                         >
                             {planningLocked ? "Open Planning" : "Close Planning"}
                         </button>
+                    )}
+                    {canPlanSprint && (
                         <div className={styles.menuWrap}>
                             <button
                                 type="button"
@@ -100,7 +103,6 @@ export default function SprintPlanningHeader({
                                 </div>
                             )}
                         </div>
-                        </>
                     )}
                 </div>
             </div>

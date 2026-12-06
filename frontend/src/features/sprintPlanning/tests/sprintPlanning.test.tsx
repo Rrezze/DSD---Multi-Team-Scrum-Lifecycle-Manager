@@ -88,6 +88,25 @@ describe("Sprint Planning", () => {
             .not.toBeInTheDocument();
     });
 
+    it("only shows the Open/Close Planning control to product owners", async () => {
+        saveSessionUser({
+            id: 2,
+            username: "developer",
+            first_name: "Dev",
+            last_name: "User",
+            role: "DEVELOPER",
+        });
+        renderSprintPlanning(<SprintPlanning />);
+        await openOverview();
+
+        const sprintColumn = screen.getByRole("region", { name: "Sprint 5" });
+        fireEvent.click(within(sprintColumn).getByRole("button", { name: /Sprint 5/ }));
+        await screen.findByRole("region", { name: "Sprint Backlog" });
+
+        expect(screen.queryByRole("button", { name: "Open Planning" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Close Planning" })).not.toBeInTheDocument();
+    });
+
     it("keeps sprint planning view-only for engineering managers", async () => {
         saveSessionUser({
             id: 3,
@@ -201,7 +220,7 @@ describe("Sprint Planning", () => {
         expect(await screen.findByRole("button", { name: "Save Changes" })).toBeInTheDocument();
     });
 
-    it("filters sprint columns independently and shows assigned team names", async () => {
+    it("renders sprint tickets without per-column search or filters", async () => {
         const sprintSix = sprintFixtures.find(({ id }) => id === 6);
         if (!sprintSix) throw new Error("Sprint 6 fixture is missing.");
 
@@ -239,22 +258,24 @@ describe("Sprint Planning", () => {
 
         const sprintFive = screen.getByRole("region", { name: "Sprint 5" });
         const sprintSixColumn = screen.getByRole("region", { name: "Sprint 6" });
+        expect(within(sprintFive).queryByRole("textbox", {
+            name: "Search Sprint 5 tickets",
+        })).not.toBeInTheDocument();
+        expect(within(sprintFive).queryByRole("button", {
+            name: "Filter tickets",
+        })).not.toBeInTheDocument();
+        expect(within(sprintFive).queryByRole("button", {
+            name: /Remove .* from sprint/,
+        })).not.toBeInTheDocument();
         const platformCard = (await within(sprintFive).findByText("Platform sprint work"))
             .closest("article");
         if (!platformCard) throw new Error("Platform ticket was not rendered.");
         expect(within(platformCard).getByText("Platform")).toBeInTheDocument();
-
-        fireEvent.click(within(sprintFive).getByRole("button", { name: "Filter tickets" }));
-        const filters = await screen.findByRole("dialog", { name: "Filter sprint tickets" });
-        fireEvent.change(within(filters).getByLabelText("Team"), { target: { value: "1" } });
-        fireEvent.click(within(filters).getByRole("button", { name: "Apply" }));
-
-        expect(within(sprintFive).getByText("Platform sprint work")).toBeInTheDocument();
-        expect(within(sprintFive).queryByText("Integration sprint work")).not.toBeInTheDocument();
+        expect(within(sprintFive).getByText("Integration sprint work")).toBeInTheDocument();
         expect(within(sprintSixColumn).getByText("Other sprint work")).toBeInTheDocument();
     });
 
-    it("filters sprints by name and overlapping date range", async () => {
+    it("filters sprints by overlapping date range", async () => {
         server.use(
             ...createSprintPlanningHandlers({
                 sprints: sprintFixtures,
@@ -284,6 +305,21 @@ describe("Sprint Planning", () => {
         expect(within(sprintArea).queryByRole("region", { name: "Sprint 6" })).not.toBeInTheDocument();
     });
 
+    it("uses the shared empty state instead of a drop zone in empty sprint columns", async () => {
+        server.use(
+            ...createSprintPlanningHandlers({
+                sprints: [sprintFiveFixture],
+                tickets: [],
+            })
+        );
+        renderSprintPlanning(<SprintPlanning />);
+        await openOverview();
+
+        const sprintColumn = screen.getByRole("region", { name: "Sprint 5" });
+        expect(within(sprintColumn).getByText("No tickets here")).toBeInTheDocument();
+        expect(within(sprintColumn).queryByText("Drop ticket here")).not.toBeInTheDocument();
+    });
+
     it("renders tickets without priority values safely", async () => {
         const { priority_level: _priorityLevel, ...ticketWithoutPriority } = backlogTickets[0];
         server.use(
@@ -299,6 +335,26 @@ describe("Sprint Planning", () => {
         const card = (await within(backlog).findByText("Implement login")).closest("article");
         if (!card) throw new Error("Ticket without priority was not rendered.");
         expect(within(card).getByText("-", { exact: true })).toBeInTheDocument();
+    });
+
+    it("labels unestimated sprint tickets", async () => {
+        server.use(
+            ...createSprintPlanningHandlers({
+                sprints: [sprintFiveFixture],
+                tickets: [{
+                    ...backlogTickets[0],
+                    estimate_points: null,
+                    sprint: sprintFiveFixture.id,
+                }],
+            })
+        );
+        renderSprintPlanning(<SprintPlanning />);
+        await openOverview();
+
+        const sprintColumn = screen.getByRole("region", { name: "Sprint 5" });
+        const card = (await within(sprintColumn).findByText("Implement login")).closest("article");
+        if (!card) throw new Error("Sprint ticket card was not rendered.");
+        expect(within(card).getByText("Not estimated")).toBeInTheDocument();
     });
 
     it("lists active teams in the ticket assignment dialog", async () => {
@@ -428,6 +484,54 @@ describe("Sprint Planning", () => {
         const updatedTicket = screen.getByText(plannedTickets[0].title).closest("article");
         if (!updatedTicket) throw new Error("Updated sprint ticket was not rendered.");
         expect(within(updatedTicket).getByText("Integration")).toBeInTheDocument();
+
+        fireEvent.click(within(updatedTicket).getByRole("button", {
+            name: "Remove Integration from Implement login",
+        }));
+        expect(await screen.findByRole("status")).toHaveTextContent("Team assignments updated.");
+        expect(within(updatedTicket).queryByText("Integration")).not.toBeInTheDocument();
+    });
+
+    it("removes team assignments from backlog and planned overview cards", async () => {
+        server.use(
+            ...createSprintPlanningHandlers({
+                sprints: [sprintFiveFixture],
+                teams: teamFixtures,
+                capacities: capacityFixtures,
+                tickets: [
+                    { ...backlogTickets[0], teams: [1, 2] },
+                    {
+                        ...backlogTickets[1],
+                        id: 33,
+                        sprint: sprintFiveFixture.id,
+                        teams: [1, 2],
+                    },
+                ],
+            })
+        );
+        renderSprintPlanning(<SprintPlanning />);
+        await openOverview();
+
+        const backlog = screen.getByRole("region", { name: "Product Backlog" });
+        await within(backlog).findByText("Implement login");
+        const backlogCard = within(backlog).getByText("Implement login").closest("article");
+        if (!backlogCard) throw new Error("Backlog ticket card was not rendered.");
+        fireEvent.click(within(backlogCard).getByRole("button", {
+            name: "Remove Integration from Implement login",
+        }));
+        expect(await screen.findByRole("status")).toHaveTextContent("Team assignments updated.");
+        expect(within(backlogCard).queryByText("Integration")).not.toBeInTheDocument();
+        expect(within(backlogCard).getByText("Platform")).toBeInTheDocument();
+
+        const sprintColumn = screen.getByRole("region", { name: "Sprint 5" });
+        const sprintCard = within(sprintColumn).getByText("Set up CI pipeline").closest("article");
+        if (!sprintCard) throw new Error("Planned sprint ticket card was not rendered.");
+        fireEvent.click(within(sprintCard).getByRole("button", {
+            name: "Remove Integration from Set up CI pipeline",
+        }));
+        expect(await screen.findByRole("status")).toHaveTextContent("Team assignments updated.");
+        expect(within(sprintCard).queryByText("Integration")).not.toBeInTheDocument();
+        expect(within(sprintCard).getByText("Platform")).toBeInTheDocument();
     });
 
     it("opens the existing edit form from a ticket details modal", async () => {
@@ -611,24 +715,39 @@ describe("Sprint Planning", () => {
         await within(backlog).findByText("Implement login");
         const visibleTitles = within(backlog)
             .getAllByRole("article")
-            .map((card) => card.querySelector("strong")?.textContent);
+            .map((card) => card.querySelector("span[title]")?.textContent);
 
         expect(visibleTitles).toEqual(["Implement login", "Set up CI pipeline"]);
     });
 
-    it("keeps the complete ticket title accessible in backlog items", async () => {
+    it("truncates overview ticket titles consistently and keeps full titles available", async () => {
         const fullTitle = "T".repeat(90);
+        const plannedTitle = "P".repeat(90);
         server.use(
             ...createSprintPlanningHandlers({
-                tickets: [{ ...backlogTickets[0], title: fullTitle }],
+                sprints: [sprintFiveFixture],
+                tickets: [
+                    { ...backlogTickets[0], title: fullTitle },
+                    {
+                        ...backlogTickets[1],
+                        id: 33,
+                        title: plannedTitle,
+                        sprint: sprintFiveFixture.id,
+                    },
+                ],
             })
         );
         renderSprintPlanning(<SprintPlanning />);
         await openOverview();
 
         const backlog = await screen.findByRole("region", { name: "Product Backlog" });
-        expect(await within(backlog).findByText(fullTitle)).toBeInTheDocument();
-        expect(within(backlog).getByText(fullTitle).closest("article")).toHaveAttribute("draggable", "true");
+        const backlogTitle = await within(backlog).findByTitle(fullTitle);
+        expect(backlogTitle).toHaveTextContent(`${"T".repeat(69)}…`);
+        expect(backlogTitle.closest("article")).toHaveAttribute("draggable", "true");
+
+        const sprintColumn = screen.getByRole("region", { name: "Sprint 5" });
+        const plannedCardTitle = await within(sprintColumn).findByTitle(plannedTitle);
+        expect(plannedCardTitle).toHaveTextContent(`${"P".repeat(69)}…`);
     });
 
     it("keeps sprint tickets and returned backlog tickets ordered by priority", async () => {
@@ -658,22 +777,34 @@ describe("Sprint Planning", () => {
 
         const sprintTitles = within(sprintColumn)
             .getAllByRole("article")
-            .map((card) => card.querySelector("strong")?.textContent?.replace(/^#\d+\s*/, ""));
+            .map((card) => card.querySelector("span[title]")?.textContent?.replace(/^#\d+\s*/, ""));
         expect(sprintTitles).toEqual(["Implement login", "Set up CI pipeline"]);
 
-        fireEvent.click(within(sprintColumn).getByRole("button", { name: "Remove Set up CI pipeline from sprint" }));
+        const secondSprintCard = within(sprintColumn)
+            .getByText("Set up CI pipeline")
+            .closest("article");
+        if (!secondSprintCard) throw new Error("Second sprint ticket card was not rendered.");
+        const returnSecondTicket = createDataTransfer();
+        fireEvent.dragStart(secondSprintCard, { dataTransfer: returnSecondTicket });
+        fireEvent.drop(backlog, { dataTransfer: returnSecondTicket });
         await waitFor(() => {
             const backlogTitles = within(backlog)
                 .getAllByRole("article")
-                .map((card) => card.querySelector("strong")?.textContent);
+                .map((card) => card.querySelector("span[title]")?.textContent);
             expect(backlogTitles).toEqual(["Set up CI pipeline"]);
         });
 
-        fireEvent.click(within(sprintColumn).getByRole("button", { name: "Remove Implement login from sprint" }));
+        const firstSprintCard = within(sprintColumn)
+            .getByText("Implement login")
+            .closest("article");
+        if (!firstSprintCard) throw new Error("First sprint ticket card was not rendered.");
+        const returnFirstTicket = createDataTransfer();
+        fireEvent.dragStart(firstSprintCard, { dataTransfer: returnFirstTicket });
+        fireEvent.drop(backlog, { dataTransfer: returnFirstTicket });
         await waitFor(() => {
             const backlogTitles = within(backlog)
                 .getAllByRole("article")
-                .map((card) => card.querySelector("strong")?.textContent);
+                .map((card) => card.querySelector("span[title]")?.textContent);
             expect(backlogTitles).toEqual(["Implement login", "Set up CI pipeline"]);
         });
     });
@@ -706,7 +837,15 @@ describe("Sprint Planning", () => {
 
         await openOverview();
         const updatedSprintColumn = screen.getByRole("region", { name: "Sprint 5" });
-        fireEvent.click(within(updatedSprintColumn).getByRole("button", { name: "Remove Implement login from sprint" }));
+        const updatedCard = within(updatedSprintColumn)
+            .getByText("Implement login")
+            .closest("article");
+        if (!updatedCard) throw new Error("Updated sprint ticket card was not rendered.");
+        const returnTicket = createDataTransfer();
+        fireEvent.dragStart(updatedCard, { dataTransfer: returnTicket });
+        fireEvent.drop(screen.getByRole("region", { name: "Product Backlog" }), {
+            dataTransfer: returnTicket,
+        });
 
         const returnedBacklog = await screen.findByRole("region", { name: "Product Backlog" });
         expect(await within(returnedBacklog).findByText("Implement login")).toBeInTheDocument();
@@ -749,7 +888,7 @@ describe("Sprint Planning", () => {
         expect(sprintCard).toHaveTextContent("Integration");
     });
 
-    it("filters and searches sprint tickets and searches the Teams panel", async () => {
+    it("filters sprint tickets, removes backlog search, and searches the Teams panel", async () => {
         server.use(
             ...createSprintPlanningHandlers({
                 sprints: [sprintFiveFixture],
@@ -782,12 +921,8 @@ describe("Sprint Planning", () => {
 
         expect(within(backlog).getByText("Set up CI pipeline")).toBeInTheDocument();
         expect(within(backlog).queryByText("Implement login")).not.toBeInTheDocument();
-
-        fireEvent.change(within(backlog).getByRole("textbox", { name: "Search sprint tickets" }), {
-            target: { value: "not found" },
-        });
-        expect(within(backlog).getByText("No sprint tickets match your search and filters."))
-            .toBeInTheDocument();
+        expect(within(backlog).queryByRole("textbox", { name: "Search sprint tickets" }))
+            .not.toBeInTheDocument();
 
         const teamsPanel = screen.getByRole("region", { name: "Teams" });
         fireEvent.change(within(teamsPanel).getByRole("textbox", { name: "Search teams" }), {
@@ -819,7 +954,7 @@ describe("Sprint Planning", () => {
             target: { value: "EPIC" },
         });
         fireEvent.click(within(filters).getByRole("button", { name: "Apply" }));
-        expect(within(backlog).getByText("No sprint tickets match your search and filters."))
+        expect(within(backlog).getByText("No sprint tickets match the selected filters."))
             .toBeInTheDocument();
 
         fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));

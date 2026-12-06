@@ -67,6 +67,7 @@ export default function SprintPlanning() {
                     }}
                     onViewTicket={view.setViewedTicket}
                     onAssignTeams={(ticket) => openTeamAssignment(ticket.id, ticket.teams)}
+                    onRemoveTeamAssignment={actions.removeTeamAssignment}
                     onMoveTicket={actions.moveTicket}
                 />
             ) : sprint ? (
@@ -76,6 +77,7 @@ export default function SprintPlanning() {
                     activeTeams={data.activeTeams}
                     availableTeams={data.availableTeams}
                     canPlanSprint={permissions.canPlanSprint}
+                    canTogglePlanning={permissions.canTogglePlanning}
                     canDeleteSprint={data.canDeleteSprint}
                     planningLocked={data.planningLocked}
                     backlogStatusFilter={view.backlogStatusFilter}

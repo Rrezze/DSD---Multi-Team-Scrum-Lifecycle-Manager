@@ -1,7 +1,7 @@
 import type { DragEvent } from "react";
+import Column from "../../../../components/column/column";
 import type { BoardTicket, BoardTicketStatus } from "../../teamBoardsTypes";
 import BoardTicketCard from "../boardTicket/boardTicket";
-import styles from "./boardColumn.module.css";
 
 export const boardColumns: {
     status: BoardTicketStatus;
@@ -41,36 +41,27 @@ export default function BoardColumn({
     };
 
     return (
-        <section
-            className={styles.column}
-            aria-label={label}
+        <Column
+            title={label}
+            count={tickets.length}
+            countLabel="tickets"
+            emptyMessage={tickets.length === 0 ? "No tickets here" : undefined}
             onDragOver={canMoveTickets ? handleDragOver : undefined}
             onDrop={canMoveTickets ? (event) => {
                 event.preventDefault();
                 onTicketDrop(status);
             } : undefined}
         >
-            <header className={styles.columnHeader}>
-                <h2>{label}</h2>
-                <span className={styles.count} aria-label={`${tickets.length} tickets`}>
-                    {tickets.length}
-                </span>
-            </header>
-            <div className={styles.ticketList}>
-                {tickets.map((ticket) => (
-                    <BoardTicketCard
-                        key={ticket.id}
-                        ticket={ticket}
-                        currentUserId={currentUserId}
-                        onSelect={onTicketSelect}
-                        onDragStart={onTicketDragStart}
-                        canMove={canMoveTickets}
-                    />
-                ))}
-                {tickets.length === 0 && (
-                    <div className={styles.emptyState}>No tickets here</div>
-                )}
-            </div>
-        </section>
+            {tickets.map((ticket) => (
+                <BoardTicketCard
+                    key={ticket.id}
+                    ticket={ticket}
+                    currentUserId={currentUserId}
+                    onSelect={onTicketSelect}
+                    onDragStart={onTicketDragStart}
+                    canMove={canMoveTickets}
+                />
+            ))}
+        </Column>
     );
 }

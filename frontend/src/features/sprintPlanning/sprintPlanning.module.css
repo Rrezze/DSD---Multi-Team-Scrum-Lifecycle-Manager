@@ -5,7 +5,7 @@
     min-width: 0;
     height: 100%;
     min-height: 0;
-    overflow: hidden;
+    overflow: auto;
     color: var(--color-text-primary);
     font-family: inherit;
     font-size: 14px;

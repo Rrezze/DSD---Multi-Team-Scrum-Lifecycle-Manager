@@ -1,6 +1,12 @@
 import { useRef, useState, type DragEvent } from "react";
 
 import Button from "../../../../components/button/Button";
+import Column from "../../../../components/column/column";
+import TicketCard, {
+    getTicketCardPriorityClass,
+    TicketCardTitle,
+    ticketCardStyles,
+} from "../../../../components/ticketCard/ticketCard";
 import { CloseIcon, FilterIcon, SearchIcon } from "../../../../components/icons/Icons";
 import type { BacklogTicket } from "../../../productBacklog/productBacklogTypes";
 import type { PlannedTicket, PlanningTeam, SprintDraft } from "../../sprintPlanningTypes";
@@ -31,6 +37,7 @@ interface SprintPlanningOverviewProps {
     onSelectSprint: (sprintId: number) => void;
     onViewTicket: (ticket: BacklogTicket) => void;
     onAssignTeams: (ticket: BacklogTicket) => void;
+    onRemoveTeamAssignment: (ticketId: number, teamId: number, teamIds: number[]) => void;
     onMoveTicket: (
         ticketId: number,
         destinationSprintId: number | null,
@@ -38,20 +45,6 @@ interface SprintPlanningOverviewProps {
         sourceSprintId?: number | null
     ) => void;
 }
-
-interface SprintColumnFilters {
-    search: string;
-    type: string;
-    status: string;
-    team: string;
-}
-
-const emptySprintColumnFilters: SprintColumnFilters = {
-    search: "",
-    type: "",
-    status: "",
-    team: "",
-};
 
 function readDraggedTicket(event: DragEvent<HTMLElement>) {
     const ticketValue = event.dataTransfer.getData("text/plain");
@@ -88,13 +81,10 @@ export default function SprintPlanningOverview({
     onSelectSprint,
     onViewTicket,
     onAssignTeams,
+    onRemoveTeamAssignment,
     onMoveTicket,
 }: SprintPlanningOverviewProps) {
     const filterButtonRef = useRef<HTMLButtonElement>(null);
-    const sprintFilterButtonRefs = useRef(new Map<number, HTMLButtonElement>());
-    const [sprintColumnFilters, setSprintColumnFilters] =
-        useState<Record<number, SprintColumnFilters>>({});
-    const [openSprintFilterId, setOpenSprintFilterId] = useState<number | null>(null);
     const [sprintNameSearch, setSprintNameSearch] = useState("");
     const [sprintDateFrom, setSprintDateFrom] = useState("");
     const [sprintDateTo, setSprintDateTo] = useState("");
@@ -109,26 +99,14 @@ export default function SprintPlanningOverview({
     const sprintDateRangeIsInvalid = Boolean(
         sprintDateFrom && sprintDateTo && sprintDateFrom > sprintDateTo
     );
+    const sprintSearchTerm = sprintNameSearch.trim().toLowerCase();
     const filteredSprints = sprintDateRangeIsInvalid
         ? []
         : sprints.filter((sprint) =>
-            sprint.name.toLowerCase().includes(sprintNameSearch.trim().toLowerCase())
+            sprint.name.toLowerCase().includes(sprintSearchTerm)
             && (!sprintDateFrom || sprint.endDate >= sprintDateFrom)
             && (!sprintDateTo || sprint.startDate <= sprintDateTo)
         );
-    const updateSprintColumnFilter = (
-        sprintId: number,
-        key: keyof SprintColumnFilters,
-        value: string
-    ) => {
-        setSprintColumnFilters((current) => ({
-            ...current,
-            [sprintId]: {
-                ...(current[sprintId] ?? emptySprintColumnFilters),
-                [key]: value,
-            },
-        }));
-    };
 
     const handleDrop = (
         event: DragEvent<HTMLElement>,
@@ -230,9 +208,11 @@ export default function SprintPlanningOverview({
                     </div>
                     <div className={styles.overviewBacklogList}>
                         {backlogTickets.map((ticket) => (
-                            <article
+                            <TicketCard
+                                as="article"
                                 key={ticket.id}
-                                className={`${styles.overviewTicket} ${canPlanSprint ? styles.draggableTicket : ""}`}
+                                compact
+                                className={styles.overviewTicket}
                                 draggable={canPlanSprint}
                                 onDragStart={(event) => {
                                     event.dataTransfer.setData("text/plain", String(ticket.id));
@@ -241,50 +221,66 @@ export default function SprintPlanningOverview({
                                 }}
                                 onClick={() => onViewTicket(ticket)}
                             >
-                                <div>
-                                    <span className={styles.ticketId}>#{ticket.id}</span>
-                                    <strong>{ticket.title}</strong>
-                                </div>
-                                <div className={styles.overviewTicketMeta}>
+                                <div className={ticketCardStyles.cardTop}>
+                                    <span className={`${ticketCardStyles.typeBadge} ${styles[ticket.type.toLowerCase()]}`}>
+                                        {ticket.type}
+                                    </span>
                                     {ticket.priority_level ? (
                                         <span
-                                            className={`${styles.priorityBadge} ${styles[ticket.priority_level.toLowerCase()]}`}
+                                            className={`${ticketCardStyles.priorityBadge} ${getTicketCardPriorityClass(ticket.priority_level)}`}
                                         >
                                             {formatLabel(ticket.priority_level)}
                                         </span>
                                     ) : "-"}
-                                    <span
-                                        className={`${styles.typeBadge} ${styles[ticket.type.toLowerCase()]}`}
-                                    >
-                                        {ticket.type}
-                                    </span>
-                                    <span className={styles.statusBadge}>
-                                        {ticket.status.replace(/_/g, " ")}
-                                    </span>
-                                    <span className={styles.pointsBadge}>{ticket.estimate_points} pts</span>
+                                    <span className={ticketCardStyles.ticketId}>#{ticket.id}</span>
+                                    <span className={styles.statusBadge}>{ticket.status.replace(/_/g, " ")}</span>
                                 </div>
-                                <div className={styles.overviewTicketTeams}>
-                                    {canPlanSprint && (
-                                        <button
-                                            type="button"
-                                            className={styles.addTeamButton}
-                                            aria-label={`Add teams to ${ticket.title}`}
-                                            title="Assign teams"
-                                            onClick={(event) => {
-                                                event.stopPropagation();
-                                                onAssignTeams(ticket);
-                                            }}
-                                        >
-                                            +
-                                        </button>
-                                    )}
-                                    {ticket.teams.map((teamId) => (
-                                        <span key={teamId}>
-                                            {teams.find((team) => team.id === teamId)?.name ?? `Team ${teamId}`}
-                                        </span>
-                                    ))}
+                                <TicketCardTitle title={ticket.title} />
+                                <div className={ticketCardStyles.cardFooter}>
+                                    <div className={styles.overviewTicketTeams}>
+                                        {canPlanSprint && (
+                                            <button
+                                                type="button"
+                                                className={styles.addTeamButton}
+                                                aria-label={`Add teams to ${ticket.title}`}
+                                                title="Assign teams"
+                                                onClick={(event) => {
+                                                    event.stopPropagation();
+                                                    onAssignTeams(ticket);
+                                                }}
+                                            >
+                                                +
+                                            </button>
+                                        )}
+                                        {ticket.teams.map((teamId) => {
+                                            const teamName = teams.find((team) => team.id === teamId)?.name
+                                                ?? `Team ${teamId}`;
+                                            return (
+                                                <span className={styles.overviewTeamChip} key={teamId}>
+                                                    {teamName}
+                                                    {canPlanSprint && (
+                                                        <button
+                                                            type="button"
+                                                            aria-label={`Remove ${teamName} from ${ticket.title}`}
+                                                            onClick={(event) => {
+                                                                event.stopPropagation();
+                                                                onRemoveTeamAssignment(ticket.id, teamId, ticket.teams);
+                                                            }}
+                                                        >
+                                                            ×
+                                                        </button>
+                                                    )}
+                                                </span>
+                                            );
+                                        })}
+                                    </div>
+                                    <strong className={ticketCardStyles.points}>
+                                        {ticket.estimate_points === null
+                                            ? "Not estimated"
+                                            : `${ticket.estimate_points} pts`}
+                                    </strong>
                                 </div>
-                            </article>
+                            </TicketCard>
                         ))}
                         {!tickets.length && (
                             <p className={styles.emptyState}>No tickets left in the backlog.</p>
@@ -358,34 +354,15 @@ export default function SprintPlanningOverview({
                     <div className={styles.sprintCarousel} aria-label="Sprint carousel">
                         {filteredSprints.map((sprint) => {
                         const planned = plannedBySprint[sprint.id] ?? [];
-                        const filters = sprintColumnFilters[sprint.id] ?? emptySprintColumnFilters;
-                        const sprintFilterCount = Number(Boolean(filters.type))
-                            + Number(Boolean(filters.status))
-                            + Number(Boolean(filters.team));
-                        const sprintSearchTerm = filters.search.trim().toLowerCase();
-                        const filteredPlanned = planned.filter(({ ticket }) =>
-                            (!filters.type || ticket.type === filters.type)
-                            && (!filters.status || ticket.status === filters.status)
-                            && (!filters.team || (filters.team === "unassigned"
-                                ? !ticket.teams.length
-                                : ticket.teams.includes(Number(filters.team))))
-                            && (!sprintSearchTerm
-                                || ticket.title.toLowerCase().includes(sprintSearchTerm)
-                                || ticket.description.toLowerCase().includes(sprintSearchTerm)
-                                || String(ticket.id).includes(sprintSearchTerm))
-                        );
                         const canDragSprintTickets = canPlanSprint && !planningLockedBySprint[sprint.id];
                         return (
-                            <section
+                            <Column
                                 key={sprint.id}
+                                title={sprint.name}
                                 className={styles.sprintColumn}
-                                aria-label={sprint.name}
-                                onDragOver={(event) => {
-                                    if (canPlanSprint) event.preventDefault();
-                                }}
-                                onDrop={(event) => handleDrop(event, sprint.id)}
-                            >
-                                <div className={styles.sprintColumnHeader}>
+                                ariaLabel={sprint.name}
+                                emptyMessage={planned.length === 0 ? "No tickets here" : undefined}
+                                headerContent={
                                     <button
                                         type="button"
                                         className={styles.sprintColumnTitle}
@@ -397,150 +374,85 @@ export default function SprintPlanningOverview({
                                         </div>
                                         <span aria-hidden="true">›</span>
                                     </button>
-                                    <button
-                                        ref={(element) => {
-                                            if (element) sprintFilterButtonRefs.current.set(sprint.id, element);
-                                            else sprintFilterButtonRefs.current.delete(sprint.id);
+                                }
+                                onDragOver={(event) => {
+                                    if (canPlanSprint) event.preventDefault();
+                                }}
+                                onDrop={(event) => handleDrop(event, sprint.id)}
+                            >
+                                {planned.map(({ ticket }) => (
+                                    <TicketCard
+                                        as="article"
+                                        key={ticket.id}
+                                        className={styles.overviewSprintTicket}
+                                        draggable={canDragSprintTickets}
+                                        onDragStart={(event) => {
+                                            event.stopPropagation();
+                                            event.dataTransfer.setData("text/plain", String(ticket.id));
+                                            event.dataTransfer.setData(
+                                                "application/x-scrumflow-sprint-id",
+                                                String(sprint.id)
+                                            );
+                                            event.dataTransfer.effectAllowed = "move";
                                         }}
-                                        type="button"
-                                        className={styles.filterButton}
-                                        aria-label="Filter tickets"
-                                        aria-expanded={openSprintFilterId === sprint.id}
-                                        title={sprintFilterCount > 0
-                                            ? `${sprintFilterCount} filters applied`
-                                            : "Filter tickets"}
-                                        onClick={() => setOpenSprintFilterId((current) =>
-                                            current === sprint.id ? null : sprint.id
-                                        )}
+                                        onClick={() => onViewTicket(ticket)}
                                     >
-                                        <span className={styles.filterIconWrapper} aria-hidden="true">
-                                            <FilterIcon size={16} />
-                                            {sprintFilterCount > 0 && (
-                                                <span className={styles.filterCountBadge}>{sprintFilterCount}</span>
-                                            )}
-                                        </span>
-                                        Filters
-                                    </button>
-                                </div>
-                                <div
-                                    className={`${styles.sprintSearchContainer} ${styles.panelSearchContainer}`}
-                                >
-                                    <span className={styles.sprintSearchIcon} aria-hidden="true">
-                                        <SearchIcon size={16} />
-                                    </span>
-                                    <input
-                                        className={styles.sprintSearchInput}
-                                        type="text"
-                                        value={filters.search}
-                                        onChange={(event) =>
-                                            updateSprintColumnFilter(sprint.id, "search", event.target.value)
-                                        }
-                                        placeholder="Search tickets..."
-                                        aria-label={`Search ${sprint.name} tickets`}
-                                    />
-                                    {filters.search && (
-                                        <button
-                                            type="button"
-                                            className={styles.clearSprintSearchButton}
-                                            onClick={() =>
-                                                updateSprintColumnFilter(sprint.id, "search", "")
-                                            }
-                                            aria-label={`Clear ${sprint.name} ticket search`}
-                                        >
-                                            <CloseIcon size={16} />
-                                        </button>
-                                    )}
-                                </div>
-                                <SprintPlanningFilters
-                                    variant="sprint"
-                                    isOpen={openSprintFilterId === sprint.id}
-                                    anchorElement={sprintFilterButtonRefs.current.get(sprint.id) ?? null}
-                                    onClose={() => setOpenSprintFilterId(null)}
-                                    typeFilter={filters.type}
-                                    onTypeFilterChange={(value) =>
-                                        updateSprintColumnFilter(sprint.id, "type", value)
-                                    }
-                                    teamFilter={filters.team}
-                                    onTeamFilterChange={(value) =>
-                                        updateSprintColumnFilter(sprint.id, "team", value)
-                                    }
-                                    teams={teams}
-                                    statusFilter={filters.status}
-                                    onStatusFilterChange={(value) =>
-                                        updateSprintColumnFilter(sprint.id, "status", value)
-                                    }
-                                />
-                                <div className={styles.sprintColumnTickets}>
-                                    {filteredPlanned.map(({ ticket }) => (
-                                        <article
-                                            key={ticket.id}
-                                            className={`${styles.overviewSprintTicket} ${canDragSprintTickets ? styles.draggableTicket : ""}`}
-                                            draggable={canDragSprintTickets}
-                                            onDragStart={(event) => {
-                                                event.stopPropagation();
-                                                event.dataTransfer.setData("text/plain", String(ticket.id));
-                                                event.dataTransfer.setData(
-                                                    "application/x-scrumflow-sprint-id",
-                                                    String(sprint.id)
-                                                );
-                                                event.dataTransfer.effectAllowed = "move";
-                                            }}
-                                            onClick={() => onViewTicket(ticket)}
-                                        >
-                                            <div>
-                                                <span className={styles.ticketId}>#{ticket.id}</span>
-                                                <strong>{ticket.title}</strong>
-                                            </div>
-                                            <div className={styles.overviewTicketMeta}>
-                                                {ticket.priority_level ? (
-                                                    <span
-                                                        className={`${styles.priorityBadge} ${styles[ticket.priority_level.toLowerCase()]}`}
-                                                    >
-                                                        {formatLabel(ticket.priority_level)}
-                                                    </span>
-                                                ) : "-"}
+                                        <div className={ticketCardStyles.cardTop}>
+                                            <span className={`${ticketCardStyles.typeBadge} ${styles[ticket.type.toLowerCase()]}`}>
+                                                {ticket.type}
+                                            </span>
+                                            {ticket.priority_level ? (
                                                 <span
-                                                    className={`${styles.typeBadge} ${styles[ticket.type.toLowerCase()]}`}
+                                                    className={`${ticketCardStyles.priorityBadge} ${getTicketCardPriorityClass(ticket.priority_level)}`}
                                                 >
-                                                    {ticket.type}
+                                                    {formatLabel(ticket.priority_level)}
                                                 </span>
-                                                <span className={styles.statusBadge}>
-                                                    {ticket.status.replace(/_/g, " ")}
-                                                </span>
-                                                <span className={styles.pointsBadge}>{ticket.estimate_points} pts</span>
-                                            </div>
+                                            ) : "-" }
+                                            <span className={ticketCardStyles.ticketId}>#{ticket.id}</span>
+                                            <span className={styles.statusBadge}>
+                                                {ticket.status.replace(/_/g, " ")}
+                                            </span>
+                                        </div>
+                                        <TicketCardTitle title={ticket.title} />
+                                        <div className={ticketCardStyles.cardFooter}>
                                             <div className={`${styles.overviewTicketTeams} ${styles.overviewSprintTicketTeams}`}>
                                                 {ticket.teams.length
-                                                    ? ticket.teams.map((teamId) => (
-                                                        <span key={teamId}>
-                                                            {teams.find((team) => team.id === teamId)?.name ?? `Team ${teamId}`}
-                                                        </span>
-                                                    ))
+                                                    ? ticket.teams.map((teamId) => {
+                                                        const teamName = teams.find((team) => team.id === teamId)?.name
+                                                            ?? `Team ${teamId}`;
+                                                        return (
+                                                            <span className={styles.overviewTeamChip} key={teamId}>
+                                                                {teamName}
+                                                                {canDragSprintTickets && (
+                                                                    <button
+                                                                        type="button"
+                                                                        aria-label={`Remove ${teamName} from ${ticket.title}`}
+                                                                        onClick={(event) => {
+                                                                            event.stopPropagation();
+                                                                            onRemoveTeamAssignment(
+                                                                                ticket.id,
+                                                                                teamId,
+                                                                                ticket.teams
+                                                                            );
+                                                                        }}
+                                                                    >
+                                                                        ×
+                                                                    </button>
+                                                                )}
+                                                            </span>
+                                                        );
+                                                    })
                                                     : <span>Unassigned</span>}
                                             </div>
-                                            {canPlanSprint && (
-                                                <button
-                                                    type="button"
-                                                    className={styles.removeTicket}
-                                                    aria-label={`Remove ${ticket.title} from sprint`}
-                                                    onClick={(event) => {
-                                                        event.stopPropagation();
-                                                        onMoveTicket(ticket.id, null, undefined, sprint.id);
-                                                    }}
-                                                >
-                                                    ×
-                                                </button>
-                                            )}
-                                        </article>
-                                    ))}
-                                    {planned.length > 0 && !filteredPlanned.length && (
-                                        <p className={styles.emptyState}>
-                                            No tickets match these filters.
-                                        </p>
-                                    )}
-                                </div>
-                                <div className={styles.compactDropZone}>Drop ticket here</div>
-                            </section>
+                                            <strong className={ticketCardStyles.points}>
+                                                {ticket.estimate_points === null
+                                                    ? "Not estimated"
+                                                    : `${ticket.estimate_points} pts`}
+                                            </strong>
+                                        </div>
+                                    </TicketCard>
+                                ))}
+                            </Column>
                         );
                         })}
                         {!sprints.length && (

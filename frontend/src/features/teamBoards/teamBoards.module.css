@@ -10,7 +10,7 @@
 }
 
 .pageInner {
-    width: max-content;
+    width: 100%;
     min-width: 100%;
     display: flex;
     flex-direction: column;
@@ -94,51 +94,6 @@
 .message {
     color: var(--color-text-muted);
     text-align: center;
-}
-
-/* .boardContent {
-    display: flex;
-    flex: 1;
-    min-height: 0;
-    flex-direction: column;
-    gap: 12px;
-    width: 100%;
-} */
-
-.boardContent {
-    width: 100%;
-    min-height: 0;
-    height: 100%;
-}
-
-/* .board {
-    display: grid;
-    flex: 1;
-    min-height: 0;
-    grid-template-columns: repeat(5, minmax(250px, 1fr));
-    align-items: stretch;
-    gap: 8px;
-    width: 100%;
-} */
-
-/* .board {
-    display: grid;
-    width: 100%;
-    grid-template-columns: repeat(5, minmax(250px, 1fr));
-    align-items: stretch;
-    gap: 8px;
-    height: 100%;
-} */
-
-.board {
-    display: grid;
-    width: 100%;
-    height: 100%;
-    grid-template-columns: repeat(5, minmax(200px, 1fr));
-    min-width: calc(5 * 200px + 4 * 8px); /* 1032px: 5 columns + 4 gaps */
-    contain: inline-size;
-    align-items: stretch;
-    gap: 8px;
 }
 
 .teamHeader {

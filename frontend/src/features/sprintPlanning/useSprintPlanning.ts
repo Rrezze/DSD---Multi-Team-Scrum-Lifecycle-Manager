@@ -42,6 +42,7 @@ export default function useSprintPlanning() {
     const { permissions, user } = useAuth();
     // Keep permission checks here so UI actions and data updates use the same rules.
     const canEditTickets = user?.role === "PRODUCT_OWNER";
+    const canTogglePlanning = user?.role === "PRODUCT_OWNER";
     const canCreateSprint = permissions.canCreateSprints;
     const canPlanSprint = permissions.canPlanSprints;
 
@@ -259,8 +260,20 @@ export default function useSprintPlanning() {
 
     const removeTeamAssignment = (ticketId: number, teamId: number, currentTeamIds: number[]) => {
         const remainingTeamIds = currentTeamIds.filter((id) => id !== teamId);
-        // Sprint tickets must always remain assigned to at least one team.
-        if (remainingTeamIds.length === 0) {
+        const sourceSprintId = Object.entries(plannedBySprint).find(([, planned]) =>
+            planned.some(({ ticket }) => ticket.id === ticketId)
+        )?.[0];
+        if (
+            sourceSprintId !== undefined
+            && planningLockedBySprint[Number(sourceSprintId)]
+        ) {
+            setNotification({
+                type: "error",
+                message: "Open planning before changing team assignments.",
+            });
+            return;
+        }
+        if (sourceSprintId !== undefined && remainingTeamIds.length === 0) {
             setNotification({
                 type: "error",
                 message: "A sprint ticket must have at least one assigned team.",
@@ -456,6 +469,7 @@ export default function useSprintPlanning() {
     };
 
     const togglePlanningLock = (sprintId: number) => {
+        if (!canTogglePlanning) return;
         setPlanningLockedBySprint((current) => ({
             ...current,
             [sprintId]: !current[sprintId],
@@ -472,7 +486,7 @@ export default function useSprintPlanning() {
 
     // Group the hook's contract by purpose so the page can pass only the relevant values to each child.
     return {
-        permissions: { canCreateSprint, canPlanSprint, canEditTickets },
+        permissions: { canCreateSprint, canPlanSprint, canEditTickets, canTogglePlanning },
         data: {
             teams,
             activeTeams,

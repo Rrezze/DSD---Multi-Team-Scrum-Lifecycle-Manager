@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import Column from "../../../../components/column/column";
 import { CloseIcon, SearchIcon } from "../../../../components/icons/Icons";
 import { plannedPoints } from "../../sprintPlanningUtils";
 import type { PlannedTicket, PlanningTeam } from "../../sprintPlanningTypes";
@@ -18,10 +19,11 @@ export default function TeamDetails({ teams, plannedTickets }: TeamDetailsProps)
     );
 
     return (
-        <section className={styles.teamDetailsPanel} aria-labelledby="teams-heading">
-            <div className={styles.panelHeading}>
-                <h2 id="teams-heading">Teams</h2>
-            </div>
+        <Column
+            title="Teams"
+            headingId="teams-heading"
+            contentClassName={styles.teamDetailsContent}
+        >
             <div className={styles.teamSearch}>
                 <div className={styles.searchContainer}>
                     <span className={styles.searchIcon} aria-hidden="true">
@@ -53,7 +55,7 @@ export default function TeamDetails({ teams, plannedTickets }: TeamDetailsProps)
                     const capacity = team.capacity_points;
                     const completed = plannedTickets
                         .filter((item) => item.teamIds.includes(team.id) && item.ticket.status === "DONE")
-                        .reduce((total, item) => total + item.ticket.estimate_points, 0);
+                        .reduce((total, item) => total + (item.ticket.estimate_points ?? 0), 0);
                     const overCapacity = capacity !== null && assigned > capacity;
 
                     return (
@@ -94,6 +96,6 @@ export default function TeamDetails({ teams, plannedTickets }: TeamDetailsProps)
                     <p className={styles.emptyState}>No teams match your search.</p>
                 )}
             </div>
-        </section>
+        </Column>
     );
 }
