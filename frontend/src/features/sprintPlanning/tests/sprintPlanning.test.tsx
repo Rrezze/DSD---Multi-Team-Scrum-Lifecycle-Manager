@@ -342,6 +342,13 @@ describe("Sprint Planning", () => {
                 tickets: [platformTicket, integrationTicket, otherSprintTicket],
             })
         );
+        saveSessionUser({
+            id: 1,
+            username: "owner",
+            first_name: "Product",
+            last_name: "Owner",
+            role: "PRODUCT_OWNER",
+        });
         renderSprintPlanning(<SprintPlanning />);
         await openOverview();
 
