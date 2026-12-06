@@ -80,6 +80,7 @@ export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
                 isOpen={user !== null}
                 onClose={onClose}
                 labelledBy="edit-user-title"
+                showCloseButton={false}
             >
                 {user && (
                     <div className={styles.container}>
