@@ -7,7 +7,12 @@ import TicketCard, {
     TicketCardTitle,
     ticketCardStyles,
 } from "../../../../components/ticketCard/ticketCard";
-import { CloseIcon, FilterIcon, SearchIcon } from "../../../../components/icons/Icons";
+import {
+    CloseIcon,
+    FilterIcon,
+    GripVerticalIcon,
+    SearchIcon,
+} from "../../../../components/icons/Icons";
 import type { BacklogTicket } from "../../../productBacklog/productBacklogTypes";
 import type { PlannedTicket, PlanningTeam, SprintDraft } from "../../sprintPlanningTypes";
 import { formatSprintDate } from "../../sprintPlanningUtils";
@@ -233,7 +238,17 @@ export default function SprintPlanningOverview({
                                         </span>
                                     ) : "-"}
                                     <span className={ticketCardStyles.ticketId}>#{ticket.id}</span>
-                                    <span className={styles.statusBadge}>{ticket.status.replace(/_/g, " ")}</span>
+                                    <span className={[
+                                        styles.statusBadge,
+                                        canPlanSprint ? styles.statusBadgeBeforeDrag : "",
+                                    ].filter(Boolean).join(" ")}>
+                                        {ticket.status.replace(/_/g, " ")}
+                                    </span>
+                                    {canPlanSprint && (
+                                        <span className={styles.dragIcon} aria-hidden="true">
+                                            <GripVerticalIcon size={15} />
+                                        </span>
+                                    )}
                                 </div>
                                 <TicketCardTitle title={ticket.title} />
                                 <div className={ticketCardStyles.cardFooter}>
@@ -409,9 +424,17 @@ export default function SprintPlanningOverview({
                                                 </span>
                                             ) : "-" }
                                             <span className={ticketCardStyles.ticketId}>#{ticket.id}</span>
-                                            <span className={styles.statusBadge}>
+                                            <span className={[
+                                                styles.statusBadge,
+                                                canDragSprintTickets ? styles.statusBadgeBeforeDrag : "",
+                                            ].filter(Boolean).join(" ")}>
                                                 {ticket.status.replace(/_/g, " ")}
                                             </span>
+                                            {canDragSprintTickets && (
+                                                <span className={styles.dragIcon} aria-hidden="true">
+                                                    <GripVerticalIcon size={15} />
+                                                </span>
+                                            )}
                                         </div>
                                         <TicketCardTitle title={ticket.title} />
                                         <div className={ticketCardStyles.cardFooter}>

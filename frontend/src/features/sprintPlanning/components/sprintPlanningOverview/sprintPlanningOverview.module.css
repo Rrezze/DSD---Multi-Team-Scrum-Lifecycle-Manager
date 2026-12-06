@@ -151,6 +151,18 @@
     color: var(--color-text-tertiary);
 }
 
+.statusBadgeBeforeDrag {
+    margin-left: 0;
+}
+
+.dragIcon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    margin-left: auto;
+    color: var(--color-text-muted);
+}
+
 .overviewTicketTeams {
     display: flex;
     flex: 1 1 auto;
