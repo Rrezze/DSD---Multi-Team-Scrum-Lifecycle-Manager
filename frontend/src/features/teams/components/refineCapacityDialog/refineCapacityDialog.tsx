@@ -88,8 +88,10 @@ export default function RefineCapacityDialog({
             <div className={modalStyles.content}>
                 <header className={modalStyles.header}>
                     <div className="form-title">
-                        <h2 id={titleId}>Team capacity – {team.name}</h2>
-                        <p className="form-description">{sprintName}</p>
+                        <h2 id={titleId}>Refine Team Capacity</h2>
+                        <p className="form-description">
+                            {team.name} · {sprintName}
+                        </p>
                     </div>
                 </header>
 
@@ -186,7 +188,7 @@ export default function RefineCapacityDialog({
                             Cancel
                         </Button>
                         <Button type="submit" disabled={isSaving}>
-                            {isSaving ? "Saving..." : "Save"}
+                            {isSaving ? "Saving..." : "Save Changes"}
                         </Button>
                     </footer>
                 </form>

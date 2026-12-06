@@ -56,7 +56,7 @@ class TeamMembership(models.Model):
 
     def __str__(self):
         return f"{self.user} in {self.team} ({self.sprint})"
-    
+ 
 class TeamSprintCapacity(models.Model):
     """Capacity the EM set by hand for a team in one sprint (refined capacity).
 

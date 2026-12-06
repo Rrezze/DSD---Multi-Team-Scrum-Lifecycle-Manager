@@ -114,7 +114,7 @@ async function openRefineCapacityDialog() {
     );
 
     return screen.findByRole("dialog", {
-        name: `Team capacity – ${teamOne.name}`,
+        name: "Refine Team Capacity",
     });
 }
 
@@ -1219,7 +1219,7 @@ describe("Teams", () => {
             await renderTeams();
 
             const dialog = await openRefineCapacityDialog();
-            expect(within(dialog).getByText("Sprint 1")).toBeInTheDocument();
+            expect(within(dialog).getByText(`${teamOne.name} · Sprint 1`)).toBeInTheDocument();
             expect(
                 within(dialog).getByRole("radio", { name: /Calculated from availability/ })
             ).toBeChecked();
@@ -1232,7 +1232,7 @@ describe("Teams", () => {
                 within(dialog).getByRole("radio", { name: /Custom capacity/ })
             ).toBeChecked();
 
-            fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+            fireEvent.click(within(dialog).getByRole("button", { name: "Save Changes" }));
 
             expect(
                 await screen.findByText("Team capacity refined successfully!")
@@ -1264,7 +1264,7 @@ describe("Teams", () => {
                     name: "Also apply to the sprints after Sprint 1",
                 })
             );
-            fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+            fireEvent.click(within(dialog).getByRole("button", { name: "Save Changes" }));
 
             await screen.findByText("Team capacity refined successfully!");
             expect(requests).toEqual([{
@@ -1294,7 +1294,7 @@ describe("Teams", () => {
             fireEvent.click(
                 within(dialog).getByRole("radio", { name: /Calculated from availability/ })
             );
-            fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+            fireEvent.click(within(dialog).getByRole("button", { name: "Save Changes" }));
 
             expect(
                 await screen.findByText("Team capacity is calculated again.")
@@ -1317,7 +1317,7 @@ describe("Teams", () => {
                 within(dialog).getByLabelText("Custom capacity in points"),
                 { target: { value: "" } }
             );
-            fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+            fireEvent.click(within(dialog).getByRole("button", { name: "Save Changes" }));
 
             expect(
                 await within(dialog).findByRole("alert")
@@ -1336,7 +1336,7 @@ describe("Teams", () => {
                     within(dialog).getByLabelText("Custom capacity in points"),
                     { target: { value } }
                 );
-                fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+                fireEvent.click(within(dialog).getByRole("button", { name: "Save Changes" }));
 
                 // The number input (min 0, step 1) blocks the form.
                 expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -1360,7 +1360,7 @@ describe("Teams", () => {
                 within(dialog).getByLabelText("Custom capacity in points"),
                 { target: { value: String(REFINED_POINTS) } }
             );
-            fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+            fireEvent.click(within(dialog).getByRole("button", { name: "Save Changes" }));
 
             expect(
                 await within(dialog).findByRole("alert")

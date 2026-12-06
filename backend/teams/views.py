@@ -292,7 +292,7 @@ class TeamRefinedCapacityView(APIView):
         sprint = serializer.validated_data["sprint"]
         refined_points = serializer.validated_data["refined_points"]
         apply_to = serializer.validated_data["apply_to"]
-        
+
         if sprint.end_date < date.today():
             raise ValidationError(
                 {"sprint": "This sprint has already ended, so its teams can't be changed."}

@@ -113,7 +113,7 @@ export default function TeamDetails({
                 </button>
             )}
         </span>
-    );   
+    );
 
     return (
         <section className={styles.teamDetails}>
