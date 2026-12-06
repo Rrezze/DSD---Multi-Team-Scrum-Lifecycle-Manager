@@ -574,7 +574,6 @@ export default function ViewUser({
                 user={isEditUserOpen ? user : null}
                 onClose={() => {
                     setIsEditUserOpen(false);
-                    onClose();
                 }}
                 onUpdate={onUserChange}
             />

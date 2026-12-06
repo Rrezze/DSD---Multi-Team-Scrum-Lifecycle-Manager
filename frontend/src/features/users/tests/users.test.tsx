@@ -425,7 +425,12 @@ describe("Users", () => {
         expect(
             screen.queryByRole("heading", { name: "Edit User" })
         ).not.toBeInTheDocument();
-        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        expect(
+            screen.getByRole("heading", { name: "View User" })
+        ).toBeInTheDocument();
+        expect(
+            within(screen.getByRole("dialog")).getByText("Ada", { selector: "p" })
+        ).toBeInTheDocument();
     });
 
     it("searches users by name or role and clears the search", async () => {
