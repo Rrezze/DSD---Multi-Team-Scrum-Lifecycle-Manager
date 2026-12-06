@@ -489,7 +489,9 @@ describe("Sprint Planning", () => {
             name: "Remove Integration from Implement login",
         }));
         expect(await screen.findByRole("status")).toHaveTextContent("Team assignments updated.");
-        expect(within(updatedTicket).queryByText("Integration")).not.toBeInTheDocument();
+        await waitFor(() => {
+            expect(within(updatedTicket).queryByText("Integration")).not.toBeInTheDocument();
+        });
     });
 
     it("removes team assignments from backlog and planned overview cards", async () => {
@@ -520,7 +522,9 @@ describe("Sprint Planning", () => {
             name: "Remove Integration from Implement login",
         }));
         expect(await screen.findByRole("status")).toHaveTextContent("Team assignments updated.");
-        expect(within(backlogCard).queryByText("Integration")).not.toBeInTheDocument();
+        await waitFor(() => {
+            expect(within(backlogCard).queryByText("Integration")).not.toBeInTheDocument();
+        });
         expect(within(backlogCard).getByText("Platform")).toBeInTheDocument();
 
         const sprintColumn = screen.getByRole("region", { name: "Sprint 5" });
@@ -530,7 +534,9 @@ describe("Sprint Planning", () => {
             name: "Remove Integration from Set up CI pipeline",
         }));
         expect(await screen.findByRole("status")).toHaveTextContent("Team assignments updated.");
-        expect(within(sprintCard).queryByText("Integration")).not.toBeInTheDocument();
+        await waitFor(() => {
+            expect(within(sprintCard).queryByText("Integration")).not.toBeInTheDocument();
+        });
         expect(within(sprintCard).getByText("Platform")).toBeInTheDocument();
     });
 
