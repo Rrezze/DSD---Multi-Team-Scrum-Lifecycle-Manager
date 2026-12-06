@@ -158,6 +158,43 @@ describe("Users", () => {
         expect(screen.queryByText("Ada Lovelace")).not.toBeInTheDocument();
     });
 
+    it("shows full NAME and USERNAME values at maximum length in the table, with title attributes", async () => {
+        const maxFirstName = "F".repeat(30);
+        const maxLastName = "L".repeat(30);
+        const maxUsername = "u".repeat(30);
+        // 61 characters
+        const expectedFullName = `${maxFirstName} ${maxLastName}`;
+
+        server.use(
+            http.get(API_ENDPOINTS.USERS, () =>
+                HttpResponse.json([
+                    {
+                        ...sampleAna,
+                        id: 99,
+                        username: maxUsername,
+                        first_name: maxFirstName,
+                        last_name: maxLastName,
+                    },
+                ])
+            )
+        );
+
+        render(<Users />, { wrapper: AuthProvider });
+
+        const row = await screen.findByRole("row", {
+            name: `View ${expectedFullName}`,
+        });
+        const [nameCell, usernameCell] = within(row).getAllByRole("cell");
+
+        expect(nameCell).toHaveTextContent(expectedFullName);
+        expect(nameCell).toHaveAttribute("title", expectedFullName);
+        expect(nameCell.textContent).toHaveLength(61);
+
+        expect(usernameCell).toHaveTextContent(maxUsername);
+        expect(usernameCell).toHaveAttribute("title", maxUsername);
+        expect(usernameCell.textContent).toHaveLength(30);
+    });
+
     it("shows total unavailable days across all periods in the table", async () => {
         server.use(
             http.get(API_ENDPOINTS.USERS, () =>
