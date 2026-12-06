@@ -14,7 +14,6 @@ interface EditUserProps {
     onUpdate: (user: User) => void;
 }
 
-const MAX_USERNAME_LENGTH = 30;
 const MAX_NAME_LENGTH = 30;
 
 export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {

@@ -193,13 +193,54 @@ describe("Users", () => {
         ).toEqual(["View Low ID", "View High ID"]);
     });
 
-    it("requires a username before creating a user", async () => {
+    it("requires a username and enforces 30 chars limit on it before creating a user", async () => {
         await renderUsers();
 
         fireEvent.click(screen.getByRole("button", { name: "+ Create User" }));
         fireEvent.click(screen.getByRole("button", { name: "Create User" }));
 
         expect(screen.getByText("Username is required.")).toBeInTheDocument();
+
+        const usernameInput = screen.getByLabelText(/^Username \*$/);
+        expect(usernameInput).toHaveAttribute("maxLength", "30");
+
+        fireEvent.change(usernameInput, {
+            target: { value: "u".repeat(31) },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Create User" }));
+
+        expect(
+            screen.getByText("Username must be at most 30 characters.")
+        ).toBeInTheDocument();
+        expect(
+            screen.queryByText("Username is required.")
+        ).not.toBeInTheDocument();
+    });
+
+    it("enforces 30 chars limit on first name and last name when creating a user", async () => {
+        await renderUsers();
+
+        fireEvent.click(screen.getByRole("button", { name: "+ Create User" }));
+
+        const firstNameInput = screen.getByLabelText("First name");
+        const lastNameInput = screen.getByLabelText("Last name");
+
+        expect(firstNameInput).toHaveAttribute("maxLength", "30");
+        expect(lastNameInput).toHaveAttribute("maxLength", "30");
+
+        fireEvent.change(screen.getByLabelText(/^Username \*$/), {
+            target: { value: "valid-user" },
+        });
+        fireEvent.change(firstNameInput, { target: { value: "f".repeat(31) } });
+        fireEvent.change(lastNameInput, { target: { value: "l".repeat(31) } });
+        fireEvent.click(screen.getByRole("button", { name: "Create User" }));
+
+        expect(
+            screen.getByText("First name must be at most 30 characters.")
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText("Last name must be at most 30 characters.")
+        ).toBeInTheDocument();
     });
 
     it("confirms user deletion before removing the user from the table", async () => {
@@ -296,6 +337,37 @@ describe("Users", () => {
         expect(
             within(screen.getByRole("dialog")).getByText("Ada", { selector: "p" })
         ).toBeInTheDocument();
+    });
+
+    it("enforces 30 chars limit on first name and last name when editing a user", async () => {
+        server.use(
+            http.get(API_ENDPOINTS.USERS, () => HttpResponse.json([sampleAna]))
+        );
+        render(<Users />, { wrapper: AuthProvider });
+
+        await openUserDetails("Ana Dev");
+        fireEvent.click(screen.getByRole("button", { name: "Edit User" }));
+
+        const firstNameInput = screen.getByLabelText("First name");
+        const lastNameInput = screen.getByLabelText("Last name");
+
+        expect(firstNameInput).toHaveAttribute("maxLength", "30");
+        expect(lastNameInput).toHaveAttribute("maxLength", "30");
+
+        fireEvent.change(firstNameInput, { target: { value: "f".repeat(31) } });
+        fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+        expect(screen.getByRole("alert")).toHaveTextContent(
+            "First name and last name must be at most 30 characters."
+        );
+
+        fireEvent.change(firstNameInput, { target: { value: "Ana" } });
+        fireEvent.change(lastNameInput, { target: { value: "l".repeat(31) } });
+        fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+        expect(screen.getByRole("alert")).toHaveTextContent(
+            "First name and last name must be at most 30 characters."
+        );
     });
 
     it("returns to the users list when Edit User closes", async () => {
