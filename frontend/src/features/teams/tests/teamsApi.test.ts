@@ -13,6 +13,7 @@ import {
     getMemberships,
     getTeamCapacities,
     getTeams,
+    setRefinedCapacity,
     updateMembership,
     updateTeam,
 } from "../teamsApi";
@@ -227,6 +228,81 @@ describe("teamsApi", () => {
         await expect(getTeamCapacities(1)).resolves.toEqual([capacity]);
 
         expect(receivedUrl?.searchParams.get("sprint")).toBe("1");
+    });
+
+    it("sets a refined team capacity using PUT", async () => {
+        let receivedMethod: string | undefined;
+        let receivedBody: unknown;
+
+        server.use(
+            http.put(
+                `${API_ENDPOINTS.TEAMS}:teamId/capacity/`,
+                async ({ request }) => {
+                    receivedMethod = request.method;
+                    receivedBody = await request.json();
+
+                    return HttpResponse.json({
+                        sprint: 1,
+                        refined_points: 25,
+                        apply_to: "sprint",
+                    });
+                }
+            )
+        );
+
+        await expect(setRefinedCapacity(1, 1, 25)).resolves.toBeUndefined();
+
+        expect(receivedMethod).toBe("PUT");
+        expect(receivedBody).toEqual({
+            sprint: 1,
+            refined_points: 25,
+            apply_to: "sprint",
+        });
+    });
+
+    it("sends null and apply_to=following to go back to the calculated capacity", async () => {
+        let receivedUrl: URL | undefined;
+        let receivedBody: unknown;
+
+        server.use(
+            http.put(
+                `${API_ENDPOINTS.TEAMS}:teamId/capacity/`,
+                async ({ request }) => {
+                    receivedUrl = new URL(request.url);
+                    receivedBody = await request.json();
+
+                    return HttpResponse.json({
+                        sprint: 2,
+                        refined_points: null,
+                        apply_to: "following",
+                    });
+                }
+            )
+        );
+
+        await setRefinedCapacity(3, 2, null, "following");
+
+        expect(receivedUrl?.pathname).toBe(`${API_ENDPOINTS.TEAMS}3/capacity/`);
+        expect(receivedBody).toEqual({
+            sprint: 2,
+            refined_points: null,
+            apply_to: "following",
+        });
+    });
+
+    it("throws the backend validation message when refining capacity fails", async () => {
+        server.use(
+            http.put(`${API_ENDPOINTS.TEAMS}:teamId/capacity/`, () =>
+                HttpResponse.json(
+                    { team: ["This team has been deleted."] },
+                    { status: 400 }
+                )
+            )
+        );
+
+        await expect(setRefinedCapacity(1, 1, 25)).rejects.toThrow(
+            "This team has been deleted."
+        );
     });
 
     it("creates a membership using the supplied payload", async () => {

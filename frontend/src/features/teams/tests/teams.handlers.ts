@@ -18,6 +18,8 @@ import {
 
 let teams: ApiTeam[] = [];
 let memberships: ApiMembership[] = [];
+// Refined capacities set by the EM, keyed by "teamId-sprintId".
+let refinedCapacities = new Map<string, number>();
 
 let nextTeamId = 0;
 let nextMembershipId = 0;
@@ -50,11 +52,17 @@ function getCapacitiesForSprint(sprintId: number): ApiTeamCapacity[] {
                 (membership) => membership.team === team.id
             ).length;
 
+            const calculated =
+                teamMembershipCount * MOCK_CAPACITY_POINTS_PER_MEMBER;
+            const refined =
+                refinedCapacities.get(`${team.id}-${sprintId}`) ?? null;
+
             return {
                 team: team.id,
                 team_name: team.name,
-                capacity_points:
-                    teamMembershipCount * MOCK_CAPACITY_POINTS_PER_MEMBER,
+                capacity_points: refined ?? calculated,
+                calculated_capacity_points: calculated,
+                refined_capacity_points: refined,
             };
         });
 }
@@ -69,9 +77,20 @@ export function resetTeamsApiState() {
     memberships = initialMemberships.map((membership) => ({
         ...membership,
     }));
-
+    refinedCapacities = new Map();
     nextTeamId = createTestId();
     nextMembershipId = createTestId();
+}
+
+/**
+ * Gives a team a refined capacity before the page loads.
+ */
+export function setRefinedCapacityForTest(
+    teamId: number,
+    sprintId: number,
+    points: number
+) {
+    refinedCapacities.set(`${teamId}-${sprintId}`, points);
 }
 
 export function createTeamsHandlers(sprints: ApiSprint[] = testSprints) {
@@ -134,6 +153,41 @@ export function createTeamsHandlers(sprints: ApiSprint[] = testSprints) {
                 getCapacitiesForSprint(sprintId)
             );
         }),
+
+        // Set (or clear) the refined capacity of a team.
+        http.put(
+            `${API_ENDPOINTS.TEAMS}:teamId/capacity/`,
+            async ({ params, request }) => {
+                const teamId = Number(params.teamId);
+                const payload = await request.json() as {
+                    sprint: number;
+                    refined_points: number | null;
+                    apply_to: "sprint" | "following";
+                };
+
+                // "following" also changes every later sprint.
+                const sprintIds = payload.apply_to === "following"
+                    ? sprints
+                        .filter((sprint) => sprint.id >= payload.sprint)
+                        .map((sprint) => sprint.id)
+                    : [payload.sprint];
+
+                sprintIds.forEach((sprintId) => {
+                    const key = `${teamId}-${sprintId}`;
+                    if (payload.refined_points === null) {
+                        refinedCapacities.delete(key);
+                    } else {
+                        refinedCapacities.set(key, payload.refined_points);
+                    }
+                });
+
+                return HttpResponse.json({
+                    sprint: payload.sprint,
+                    refined_points: payload.refined_points,
+                    apply_to: payload.apply_to,
+                });
+            }
+        ),
 
         // Create a team.
         http.post(API_ENDPOINTS.TEAMS, async ({ request }) => {

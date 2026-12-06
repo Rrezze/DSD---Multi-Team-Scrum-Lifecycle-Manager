@@ -32,6 +32,7 @@ import {
     developerTwo,
     initialCapacityPoints,
     inactiveDeveloper,
+    TEST_SPRINT_ID,
     teamOne,
     teamTwo,
     testSprints
@@ -39,6 +40,7 @@ import {
 import {
     createTeamsHandlers,
     resetTeamsApiState,
+    setRefinedCapacityForTest,
 } from "./teams.handlers";
 
 /* -------------------------------------------------------------------------- */
@@ -101,6 +103,34 @@ async function chooseApplyTo(
     fireEvent.click(
         await screen.findByRole("button", { name: answer })
     );
+}
+
+/**
+ * Opens the Refine Capacity dialog of the selected team.
+ */
+async function openRefineCapacityDialog() {
+    fireEvent.click(
+        screen.getByRole("button", { name: "Refine team capacity" })
+    );
+
+    return screen.findByRole("dialog", {
+        name: `Team capacity – ${teamOne.name}`,
+    });
+}
+
+/**
+ * Records the body of every refined capacity request.
+ */
+function recordRefineRequests() {
+    const requests: unknown[] = [];
+
+    server.events.on("request:start", async ({ request }) => {
+        if (request.method === "PUT" && request.url.includes("/capacity/")) {
+            requests.push(await request.clone().json());
+        }
+    });
+
+    return requests;
 }
 
 /**
@@ -1169,5 +1199,224 @@ describe("Teams", () => {
                 `"${teamOne.name}" deleted successfully!`
             )
         ).not.toBeInTheDocument();
+    });
+
+
+    /* ---------------------------------------------------------------------- */
+    /* Refined team capacity (PB-26)                                          */
+    /* ---------------------------------------------------------------------- */
+
+    describe("refined team capacity", () => {
+        // Bigger than any calculated test capacity (max 50), so it can't clash.
+        const REFINED_POINTS = 99;
+
+        afterEach(() => {
+            server.events.removeAllListeners();
+        });
+
+        it("lets the EM refine the capacity of the selected sprint only", async () => {
+            const requests = recordRefineRequests();
+            await renderTeams();
+
+            const dialog = await openRefineCapacityDialog();
+            expect(within(dialog).getByText("Sprint 1")).toBeInTheDocument();
+            expect(
+                within(dialog).getByRole("radio", { name: /Calculated from availability/ })
+            ).toBeChecked();
+
+            fireEvent.change(
+                within(dialog).getByLabelText("Custom capacity in points"),
+                { target: { value: String(REFINED_POINTS) } }
+            );
+            expect(
+                within(dialog).getByRole("radio", { name: /Custom capacity/ })
+            ).toBeChecked();
+
+            fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+            expect(
+                await screen.findByText("Team capacity refined successfully!")
+            ).toBeInTheDocument();
+            expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+            expect(screen.getByText(`${REFINED_POINTS} PTS`)).toBeInTheDocument();
+            expect(screen.getByText("Refined")).toHaveAttribute(
+                "title",
+                `Calculated: ${initialCapacityPoints} PTS`
+            );
+            expect(requests).toEqual([{
+                sprint: TEST_SPRINT_ID,
+                refined_points: REFINED_POINTS,
+                apply_to: "sprint",
+            }]);
+        });
+
+        it("sends apply_to=following when the following sprints are ticked", async () => {
+            const requests = recordRefineRequests();
+            await renderTeams();
+
+            const dialog = await openRefineCapacityDialog();
+            fireEvent.change(
+                within(dialog).getByLabelText("Custom capacity in points"),
+                { target: { value: String(REFINED_POINTS) } }
+            );
+            fireEvent.click(
+                within(dialog).getByRole("checkbox", {
+                    name: "Also apply to the sprints after Sprint 1",
+                })
+            );
+            fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+            await screen.findByText("Team capacity refined successfully!");
+            expect(requests).toEqual([{
+                sprint: TEST_SPRINT_ID,
+                refined_points: REFINED_POINTS,
+                apply_to: "following",
+            }]);
+        });
+
+        it("switches a refined team back to the calculated capacity", async () => {
+            setRefinedCapacityForTest(teamOne.id, TEST_SPRINT_ID, REFINED_POINTS);
+            const requests = recordRefineRequests();
+            await renderTeams();
+
+            expect(screen.getByText(`${REFINED_POINTS} PTS`)).toBeInTheDocument();
+            expect(screen.getByText("Refined")).toBeInTheDocument();
+
+            const dialog = await openRefineCapacityDialog();
+            // Opens on what the team uses now.
+            expect(
+                within(dialog).getByRole("radio", { name: /Custom capacity/ })
+            ).toBeChecked();
+            expect(
+                within(dialog).getByLabelText("Custom capacity in points")
+            ).toHaveValue(REFINED_POINTS);
+
+            fireEvent.click(
+                within(dialog).getByRole("radio", { name: /Calculated from availability/ })
+            );
+            fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+            expect(
+                await screen.findByText("Team capacity is calculated again.")
+            ).toBeInTheDocument();
+            expect(screen.getByText(`${initialCapacityPoints} PTS`)).toBeInTheDocument();
+            expect(screen.queryByText("Refined")).not.toBeInTheDocument();
+            expect(requests).toEqual([{
+                sprint: TEST_SPRINT_ID,
+                refined_points: null,
+                apply_to: "sprint",
+            }]);
+        });
+
+        it("rejects an empty custom capacity without calling the backend", async () => {
+            const requests = recordRefineRequests();
+            await renderTeams();
+
+            const dialog = await openRefineCapacityDialog();
+            fireEvent.change(
+                within(dialog).getByLabelText("Custom capacity in points"),
+                { target: { value: "" } }
+            );
+            fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+            expect(
+                await within(dialog).findByRole("alert")
+            ).toHaveTextContent("Capacity must be a whole number of 0 or more.");
+            expect(requests).toEqual([]);
+        });
+
+        it.each(["-1", "2.5"])(
+            "does not save %j as a custom capacity",
+            async (value) => {
+                const requests = recordRefineRequests();
+                await renderTeams();
+
+                const dialog = await openRefineCapacityDialog();
+                fireEvent.change(
+                    within(dialog).getByLabelText("Custom capacity in points"),
+                    { target: { value } }
+                );
+                fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+                // The number input (min 0, step 1) blocks the form.
+                expect(screen.getByRole("dialog")).toBeInTheDocument();
+                expect(requests).toEqual([]);
+            }
+        );
+
+        it("shows the backend error and keeps the dialog open", async () => {
+            server.use(
+                http.put(`${API_ENDPOINTS.TEAMS}:teamId/capacity/`, () =>
+                    HttpResponse.json(
+                        { team: ["This team has no members in this sprint."] },
+                        { status: 400 }
+                    )
+                )
+            );
+            await renderTeams();
+
+            const dialog = await openRefineCapacityDialog();
+            fireEvent.change(
+                within(dialog).getByLabelText("Custom capacity in points"),
+                { target: { value: String(REFINED_POINTS) } }
+            );
+            fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+            expect(
+                await within(dialog).findByRole("alert")
+            ).toHaveTextContent("This team has no members in this sprint.");
+            expect(screen.getByRole("dialog")).toBeInTheDocument();
+            expect(screen.queryByText("Refined")).not.toBeInTheDocument();
+        });
+
+        it("does not change the capacity when the dialog is cancelled", async () => {
+            const requests = recordRefineRequests();
+            await renderTeams();
+
+            const dialog = await openRefineCapacityDialog();
+            fireEvent.change(
+                within(dialog).getByLabelText("Custom capacity in points"),
+                { target: { value: String(REFINED_POINTS) } }
+            );
+            fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+            expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+            expect(screen.getByText(`${initialCapacityPoints} PTS`)).toBeInTheDocument();
+            expect(requests).toEqual([]);
+        });
+
+        it.each([
+            ["DEVELOPER", "teams-developer"],
+            ["PRODUCT_OWNER", "teams-owner"],
+        ] as const)("hides the refine button from the %s role", async (role, username) => {
+            saveSessionUser({
+                id: 2,
+                username,
+                first_name: "Team",
+                last_name: "Viewer",
+                role,
+            });
+            await renderTeams();
+
+            expect(
+                screen.queryByRole("button", { name: "Refine team capacity" })
+            ).not.toBeInTheDocument();
+        });
+
+        it("hides the refine button in a finished sprint", async () => {
+            server.use(...createTeamsHandlers([
+                { ...testSprints[0], status: "Finished" },
+                { ...testSprints[1], status: "Active" },
+            ]));
+            await renderTeams();
+
+            fireEvent.click(screen.getByRole("combobox", { name: "Select sprint" }));
+            fireEvent.click(screen.getByRole("option", { name: /Sprint 1/ }));
+            await screen.findByText("This sprint has ended, so its teams can't be changed.");
+
+            expect(
+                screen.queryByRole("button", { name: "Refine team capacity" })
+            ).not.toBeInTheDocument();
+        });
     });
 });
