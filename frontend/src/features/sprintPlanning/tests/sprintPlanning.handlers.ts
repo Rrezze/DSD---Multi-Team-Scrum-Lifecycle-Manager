@@ -2,7 +2,10 @@ import { http, HttpResponse } from "msw";
 
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { backlogTickets } from "../../productBacklog/tests/productBacklog.fixtures";
-import type { BacklogTicket } from "../../productBacklog/productBacklogTypes";
+import type {
+    BacklogTicket,
+    PriorityLevel,
+} from "../../productBacklog/productBacklogTypes";
 import type { ApiTeam, ApiTeamCapacity } from "../../teams/teamsApi";
 import type { ApiSprint, SprintPayload } from "../sprintPlanningTypes";
 import { sprintFixtures } from "./sprintPlanning.fixtures";
@@ -74,11 +77,13 @@ export function createSprintPlanningHandlers({
             const payload = await request.json() as {
                 sprint?: number | null;
                 teams?: number[];
+                priority_level?: PriorityLevel;
             };
             const updatedTicket: BacklogTicket = {
                 ...ticket,
                 sprint: payload.sprint === undefined ? ticket.sprint : payload.sprint,
                 teams: payload.teams === undefined ? ticket.teams : payload.teams,
+                priority_level: payload.priority_level ?? ticket.priority_level,
             };
             tickets = tickets.map((item) => item.id === ticketId ? updatedTicket : item);
             return HttpResponse.json(updatedTicket);

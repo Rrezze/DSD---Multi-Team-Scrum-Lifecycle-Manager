@@ -3,6 +3,8 @@ import "@testing-library/jest-dom/vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { delay, http, HttpResponse } from "msw";
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
+import modalStyles from "../../../components/modal/Modal.module.css";
+import buttonStyles from "../../../components/button/Button.module.css";
 import { server } from "../../../tests/mocks/server";
 import { AuthProvider } from "../../authentication/authContext";
 import { saveSessionUser } from "../../authentication/authenticationSession";
@@ -91,6 +93,66 @@ describe("Team Boards", () => {
         // );
         // expect(within(unassigned).getByLabelText("Unassigned")).toHaveTextContent("-");
         // expect(screen.getByText("21 / 37 pts")).toBeInTheDocument();
+    });
+
+    it("displays High, Medium, and Low priorities on team board cards", async () => {
+        renderTeamBoards();
+
+        for (const [ticketName, priority] of [
+            ["Fix token refresh error", "High"],
+            ["Add audit trail to admin actions", "Medium"],
+            ["Implement SSO authentication flow", "Low"],
+        ]) {
+            const card = await screen.findByRole("button", {
+                name: new RegExp(ticketName),
+            });
+            expect(within(card).getByText(priority)).toBeInTheDocument();
+        }
+    });
+
+    it("keeps a board ticket visible when priority_level is missing", async () => {
+        const { priority_level: _priorityLevel, ...ticketWithoutPriority } = ticketsFixture[0];
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, () =>
+                HttpResponse.json([ticketWithoutPriority])
+            )
+        );
+        renderTeamBoards();
+
+        const card = await screen.findByRole("button", {
+            name: "#233 Fix token refresh error, 3 points",
+        });
+        expect(within(card).getByText("-", { exact: true })).toBeInTheDocument();
+    });
+
+    it("does not render the shared-team icon on any team board card", async () => {
+        const completedBug = {
+            ...ticketsFixture[0],
+            id: 3,
+            title: "Completed bug ticket",
+            status: "DONE" as const,
+            teams: [10, 20],
+        };
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, () =>
+                HttpResponse.json([completedBug, ticketsFixture[4]])
+            )
+        );
+        renderTeamBoards();
+
+        const bugCard = await screen.findByRole("button", {
+            name: "#3 Completed bug ticket, 3 points",
+        });
+        expect(
+            within(bugCard).queryByLabelText("Shared with multiple teams")
+        ).not.toBeInTheDocument();
+
+        const sharedTaskCard = screen.getByRole("button", {
+            name: "#238 Improve API rate limiting, 5 points",
+        });
+        expect(
+            within(sharedTaskCard).queryByLabelText("Shared with multiple teams")
+        ).not.toBeInTheDocument();
     });
 
     it("highlights tickets assigned to the logged-in user", async () => {
@@ -318,15 +380,30 @@ describe("Team Boards", () => {
         }));
 
         const dialog = screen.getByRole("dialog");
+        expect(dialog).toHaveClass(modalStyles.fixedLayout);
+        expect(
+            within(dialog).queryByRole("button", { name: "Close modal" })
+        ).not.toBeInTheDocument();
         expect(
             within(dialog).getByRole("heading", {
-                name: "Ticket #233 · Fix token refresh error",
+                name: "Ticket #233",
             })
         ).toBeInTheDocument();
+        expect(within(dialog).getByText("Fix token refresh error", { exact: true }))
+            .toBeInTheDocument();
         expect(within(dialog).queryByLabelText("Status")).not.toBeInTheDocument();
         expect(within(dialog).getByText("Status")).toBeInTheDocument();
-        expect(within(dialog).getByLabelText("Status is read only")).toBeInTheDocument();
+        expect(within(dialog).queryByLabelText("Status is read only")).not.toBeInTheDocument();
+        expect(within(dialog).getByText("Todo", { exact: true })).toBeInTheDocument();
+        expect(within(dialog).getByText("Priority")).toBeInTheDocument();
+        expect(within(dialog).getByText("High")).toBeInTheDocument();
+        expect(within(dialog).getByText("No parent")).toBeInTheDocument();
+        expect(within(dialog).getByText("Emma Rivera")).toBeInTheDocument();
+        expect(within(dialog).getByText("Platform")).toBeInTheDocument();
         expect(within(dialog).getByRole("button", { name: "Edit Ticket" })).toBeInTheDocument();
+        expect(
+            within(dialog).getByRole("button", { name: "Cancel" })
+        ).toHaveClass(buttonStyles.secondary);
 
         fireEvent.click(dialog.parentElement!);
         fireEvent.click(screen.getByRole("button", {
@@ -430,15 +507,126 @@ describe("Team Boards", () => {
         renderTeamBoards();
 
         const dialog = await openTicketEditor();
+        expect(dialog).toHaveClass(modalStyles.fixedLayout);
+        expect(
+            within(dialog).queryByRole("button", { name: "Close modal" })
+        ).not.toBeInTheDocument();
+        expect(
+            within(dialog).getByRole("button", { name: "Cancel" })
+        ).toHaveClass(buttonStyles.secondary);
         expect(within(dialog).queryByRole("button", { name: "Delete Ticket" }))
             .not.toBeInTheDocument();
+        expect(within(dialog).getByLabelText("Estimate (optional)"))
+            .toBeInTheDocument();
+        expect(within(dialog).getByLabelText("Parent ticket"))
+            .toHaveValue("");
+        const teamsField = within(dialog).getByText("Teams", { exact: true })
+            .parentElement;
+        const assigneesField = within(dialog).getByText("Assignees", { exact: true })
+            .parentElement;
+        expect(teamsField?.parentElement).toBe(assigneesField?.parentElement);
+        const priority = within(dialog).getByLabelText("Priority");
+        expect(priority).toHaveValue("HIGH");
+        const status = within(dialog).getByLabelText("Status");
+        expect(status.tagName).toBe("SELECT");
+        expect(status).toHaveValue("TODO");
+        expect(status).toHaveDisplayValue("To Do");
+        expect(
+            within(status)
+                .getAllByRole("option")
+                .map((option) => option.getAttribute("value"))
+        ).toEqual([
+            "TODO",
+            "IN_PROGRESS",
+            "WAITING_FOR_QA",
+            "IN_QA",
+            "DONE",
+        ]);
+        expect(
+            within(status).getByRole("option", { name: "In Progress" })
+        ).toHaveValue("IN_PROGRESS");
+        expect(
+            status.parentElement?.nextElementSibling
+        ).toBe(within(dialog).getByLabelText("Parent ticket").parentElement);
+        fireEvent.change(priority, { target: { value: "LOW" } });
+        fireEvent.change(status, { target: { value: "IN_PROGRESS" } });
         fireEvent.change(within(dialog).getByLabelText("Title *"), {
             target: { value: "Fix token refresh handling" },
         });
+        fireEvent.change(within(dialog).getByLabelText("Add team"), {
+            target: { value: "20" },
+        });
+        fireEvent.change(within(dialog).getByLabelText("Add assignee"), {
+            target: { value: "106" },
+        });
         fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
-        expect(await screen.findByText("Fix token refresh handling")).toBeInTheDocument();
-        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        const updatedCard = await screen.findByRole("button", {
+            name: "#233 Fix token refresh handling, 3 points",
+        });
+        const inProgress = screen.getByRole("region", { name: "In Progress" });
+        expect(within(inProgress).getByRole("button", {
+            name: "#233 Fix token refresh handling, 3 points",
+        })).toBeInTheDocument();
+        expect(within(updatedCard).getByText("Low")).toBeInTheDocument();
+        await waitFor(() => {
+            expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        });
+        const savedTicket = (await getTeamBoardTickets(10, 5))
+            .find((ticket) => ticket.id === 233);
+        expect(savedTicket).toMatchObject({
+            title: "Fix token refresh handling",
+            priority_level: "LOW",
+            status: "IN_PROGRESS",
+            estimate_points: 3,
+            teams: [10, 20],
+            assignees: [101, 106],
+        });
+
+        fireEvent.click(updatedCard);
+        const details = await screen.findByRole("dialog");
+        expect(within(details).getByText("Low")).toBeInTheDocument();
+        expect(within(details).getByText("In progress", { exact: true }))
+            .toBeInTheDocument();
+    });
+
+    it("allows an empty estimate and saves it as null", async () => {
+        renderTeamBoards();
+
+        const dialog = await openTicketEditor();
+        fireEvent.change(within(dialog).getByLabelText("Estimate (optional)"), {
+            target: { value: "" },
+        });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+        await waitFor(async () => {
+            expect(
+                (await getTeamBoardTickets(10, 5))
+                    .find((ticket) => ticket.id === 233)?.estimate_points
+            ).toBeNull();
+        });
+    });
+
+    it("requires a priority before saving a ticket", async () => {
+        const patchTicket = vi.fn();
+        server.use(
+            http.patch(API_ENDPOINTS.TICKET_DETAIL(233), async ({ request }) => {
+                patchTicket(await request.json());
+                return HttpResponse.json(ticketsFixture[0]);
+            })
+        );
+        renderTeamBoards();
+
+        const dialog = await openTicketEditor();
+        fireEvent.change(within(dialog).getByLabelText("Priority"), {
+            target: { value: "" },
+        });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+        expect(within(dialog).getByRole("alert")).toHaveTextContent(
+            "Priority is required."
+        );
+        expect(patchTicket).not.toHaveBeenCalled();
     });
 
     it("keeps a valid existing assignee selected", async () => {

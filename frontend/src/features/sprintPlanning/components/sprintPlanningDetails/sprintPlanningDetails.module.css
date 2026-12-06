@@ -268,6 +268,42 @@
     font-weight: 700;
 }
 
+.priorityBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 7px;
+    border-radius: 9px;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.priorityBadge::before {
+    width: 6px;
+    height: 6px;
+    flex: 0 0 6px;
+    border-radius: 50%;
+    background: currentColor;
+    content: "";
+}
+
+.high {
+    background: #FFEDD5;
+    color: #C2410C;
+}
+
+.medium {
+    background: #F5E6D3;
+    color: #79502D;
+}
+
+.low {
+    background: #CCFBF1;
+    color: #0F766E;
+}
+
 .detailedTicket > p {
     margin: 7px 0;
     color: var(--color-text-muted);

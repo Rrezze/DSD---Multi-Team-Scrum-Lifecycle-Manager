@@ -10,6 +10,8 @@
  */
 export type TicketType = "EPIC" | "STORY" | "TASK" | "BUG";
 
+export type PriorityLevel = "HIGH" | "MEDIUM" | "LOW";
+
 /**
  * Represents the data required to create a new ticket.
  *
@@ -19,15 +21,16 @@ export interface CreateTicketPayload {
     type: TicketType;
     title: string;
     description: string;
-    estimate_points: number;
+    estimate_points?: number;
     parent: number | null;
+    priority_level?: PriorityLevel;
 }
 
 /**
  * Stores validation errors associated with form fields.
  */
 export type TicketFormErrors = Partial<
-    Record<"title" | "estimatePoints", string>
+    Record<"title" | "estimatePoints" | "priorityLevel", string>
 >;
 
 /**
@@ -47,6 +50,7 @@ export interface BacklogTicket {
     estimate_points: number;
     parent: number | null;
     priority: number;
+    priority_level?: PriorityLevel | null;
     status: string;
     sprint: number | null;
     assignees: number[];
@@ -67,4 +71,5 @@ export interface UpdateTicketPayload {
     parent?: number | null;
     sprint?: number | null;
     teams?: number[];
+    priority_level?: PriorityLevel;
 }

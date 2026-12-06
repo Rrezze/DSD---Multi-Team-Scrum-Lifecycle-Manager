@@ -56,6 +56,7 @@ export default function DeleteUser({ user, onDeleted }: DeleteUserProps) {
                 isOpen={isOpen}
                 onClose={() => setIsOpen(false)}
                 labelledBy={titleId}
+                showCloseButton={false}
             >
                 <div className={styles.container}>
                     <div className={styles.manageHeader}>

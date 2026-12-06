@@ -101,6 +101,7 @@ export default function CreateUser({ onCreated }: CreateUserProps) {
                 isOpen={isOpen}
                 onClose={() => setIsOpen(false)}
                 labelledBy="create-user-title"
+                showCloseButton={false}
             >
                 <div className={styles.container}>
                     <div className={styles.createHeader}>

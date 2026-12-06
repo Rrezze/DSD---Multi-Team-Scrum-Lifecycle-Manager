@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import modalStyles from "../../../components/modal/Modal.module.css";
 import "@testing-library/jest-dom/vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
@@ -354,6 +355,9 @@ describe("Users", () => {
         fillCreateUser("ada", "Ada");
         await screen.findByText("Ada");
         await openUserDetails("Ada");
+        const userDetailsDialog = screen.getByRole("dialog");
+        expect(userDetailsDialog).not.toHaveClass(modalStyles.fixedLayout);
+        expect(within(userDetailsDialog).queryByText("VIEW USER")).not.toBeInTheDocument();
         fireEvent.click(
             screen.getByRole("button", { name: "Manage Unavailability" })
         );

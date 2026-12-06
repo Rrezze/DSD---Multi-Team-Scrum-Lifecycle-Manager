@@ -8,6 +8,7 @@
 import type { ReactNode } from "react";
 import Modal from "../../../../components/modal/Modal";
 import Button from "../../../../components/button/Button";
+import modalStyles from "../../../../components/modal/Modal.module.css";
 import type { ApplyTo } from "../../teamsApi";
 import styles from "./applyToDialog.module.css";
 
@@ -26,15 +27,31 @@ export default function ApplyToDialog({
     onCancel,
 }: ApplyToDialogProps) {
     return (
-        <Modal isOpen={true} onClose={onCancel}>
-            <div className={styles.dialog}>
-                <h2>{title}</h2>
-                <p>
-                    Should this change apply only to <strong>{sprintName}</strong>,
-                    or also to all the sprints after it?
-                </p>
+        <Modal
+            isOpen={true}
+            onClose={onCancel}
+            labelledBy="apply-to-title"
+            fixedLayout
+            showCloseButton={false}
+        >
+            <div className={`${styles.dialog} ${modalStyles.content}`}>
+                <header className={modalStyles.header}>
+                    <div className="form-title">
+                        <h2 id="apply-to-title">{title}</h2>
+                    </div>
+                </header>
 
-                <div className={styles.actions}>
+                <div className={modalStyles.scrollArea}>
+                    <p>
+                        Should this change apply only to <strong>{sprintName}</strong>,
+                        or also to all the sprints after it?
+                    </p>
+                </div>
+
+                <footer className={`${styles.actions} ${modalStyles.footer}`}>
+                    <Button type="button" variant="secondary" onClick={onCancel}>
+                        Cancel
+                    </Button>
                     <Button
                         type="button"
                         variant="secondary"
@@ -48,7 +65,7 @@ export default function ApplyToDialog({
                     >
                         This and following sprints
                     </Button>
-                </div>
+                </footer>
             </div>
         </Modal>
     );
