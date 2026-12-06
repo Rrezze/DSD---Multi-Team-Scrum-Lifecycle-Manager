@@ -145,7 +145,7 @@ describe("Sprint Planning", () => {
         expect(screen.getByText("Shared sprint ticket")).toBeInTheDocument();
         expect(screen.queryByText("Other sprint ticket")).not.toBeInTheDocument();
         expect(screen.queryByText("Unassigned sprint ticket")).not.toBeInTheDocument();
-        expect(screen.getByText("Future team sprint ticket")).toBeInTheDocument();
+        expect(await screen.findByText("Future team sprint ticket")).toBeInTheDocument();
         expect(screen.queryByText("Other future sprint ticket")).not.toBeInTheDocument();
         expect(screen.getByText("Shared future sprint ticket")).toBeInTheDocument();
         expect(screen.queryByRole("button", {
@@ -368,7 +368,7 @@ describe("Sprint Planning", () => {
         if (!platformCard) throw new Error("Platform ticket was not rendered.");
         expect(within(platformCard).getByText("Platform")).toBeInTheDocument();
         expect(within(sprintFive).getByText("Integration sprint work")).toBeInTheDocument();
-        expect(within(sprintSixColumn).getByText("Other sprint work")).toBeInTheDocument();
+        expect(await within(sprintSixColumn).findByText("Other sprint work")).toBeInTheDocument();
     });
 
     it("filters sprints by overlapping date range", async () => {
