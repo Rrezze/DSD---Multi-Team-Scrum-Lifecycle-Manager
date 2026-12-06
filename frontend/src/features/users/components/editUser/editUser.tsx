@@ -6,13 +6,15 @@ import Notification from "../../../../components/notification/notification";
 import type { User } from "../../usersTypes";
 import { USER_ROLE_OPTIONS } from "../../usersTypes";
 import { updateUser } from "../../usersApi";
-import styles from "../createUser/createUser.module.css";
+import styles from "./editUser.module.css";
 
 interface EditUserProps {
     user: User | null;
     onClose: () => void;
     onUpdate: (user: User) => void;
 }
+
+const MAX_NAME_LENGTH = 30;
 
 export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
     const [firstName, setFirstName] = useState("");
@@ -35,6 +37,14 @@ export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         if (!user || isSubmitting) return;
+
+        const trimmedFirstName = firstName.trim();
+        const trimmedLastName = lastName.trim();
+
+        if (trimmedFirstName.length > MAX_NAME_LENGTH || trimmedLastName.length > MAX_NAME_LENGTH) {
+            setActionError(`First name and last name must be at most ${MAX_NAME_LENGTH} characters.`);
+            return;
+        }
 
         setIsSubmitting(true);
         setActionError("");
@@ -73,13 +83,17 @@ export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
                 showCloseButton={false}
             >
                 {user && (
-                    <>
-                        <div className={styles.header}>
+                    <div className={styles.container}>
+                        {/* Modal Title */}
+                        <div className={styles.editHeader}>
                             <div className="form-title">
-                                <h2 id="edit-user-title">Edit User</h2>
+                                <h2 id="edit-user-title">
+                                    Edit User
+                                </h2>
                             </div>
                         </div>
 
+                        {/* Edit Form */}
                         <form noValidate onSubmit={handleSubmit}>
                             <div className={styles.formBody}>
                                 <div className={styles.formGroup}>
@@ -88,6 +102,7 @@ export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
                                         id="edit-user-first-name"
                                         type="text"
                                         autoComplete="given-name"
+                                        maxLength={MAX_NAME_LENGTH}
                                         value={firstName}
                                         onChange={(event) => setFirstName(event.target.value)}
                                     />
@@ -99,6 +114,7 @@ export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
                                         id="edit-user-last-name"
                                         type="text"
                                         autoComplete="family-name"
+                                        maxLength={MAX_NAME_LENGTH}
                                         value={lastName}
                                         onChange={(event) => setLastName(event.target.value)}
                                     />
@@ -115,7 +131,7 @@ export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
                                     />
                                 </div>
                                 <div className={styles.formGroup}>
-                                    <label htmlFor="edit-user-role">Role</label>
+                                    <label htmlFor="edit-user-role">Role <span>*</span> </label>
                                     <select
                                         id="edit-user-role"
                                         value={user.role}
@@ -135,7 +151,8 @@ export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
                                 )}
                             </div>
 
-                            <div className={styles.footer}>
+                            {/* Form Actions */}
+                            <div className={styles.editFooter}>
                                 <Button
                                     type="button"
                                     variant="secondary"
@@ -149,7 +166,7 @@ export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
                                 </Button>
                             </div>
                         </form>
-                    </>
+                    </div>
                 )}
             </Modal>
         </>

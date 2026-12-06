@@ -1,6 +1,11 @@
 .userTable {
+    min-height: 0;
     width: 100%;
-    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    overflow-x: auto;
 }
 
 .toolbar {
@@ -8,7 +13,7 @@
     align-items: flex-end;
     gap: 16px;
     width: 100%;
-    margin-bottom: 20px;
+    flex-shrink: 0;
 }
 
 .searchContainer {
@@ -27,21 +32,6 @@
 .searchContainer:focus-within {
     border-color: var(--color-primary);
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
-}
-
-.searchIcon {
-    display: inline-flex;
-    flex-shrink: 0;
-    color: #64748b;
-}
-
-.searchIcon svg {
-    width: 17px;
-    height: 17px;
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-width: 1.8;
 }
 
 .searchInput {
@@ -107,7 +97,7 @@
 
 .tableContainer {
     width: 100%;
-    max-height: 600px;
+    min-height: 0;
     overflow: auto;
     border: 1px solid var(--color-border);
     border-radius: 10px;
@@ -115,17 +105,51 @@
 }
 
 .table {
+    min-width: 900px;
     width: 100%;
     border-collapse: collapse;
-    table-layout: auto;
+    table-layout: fixed;
     text-align: left;
+}
+
+/* Names too long get cropped */
+.table tbody td:nth-child(1),
+.table tbody td:nth-child(2) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.table th:nth-child(1),
+.table td:nth-child(1) {
+    width: 30%;
+}
+
+.table th:nth-child(2),
+.table td:nth-child(2) {
+    width: 20%;
+}
+
+.table th:nth-child(3),
+.table td:nth-child(3) {
+    width: 20%;
+}
+
+.table th:nth-child(4),
+.table td:nth-child(4) {
+    width: 20%;
+}
+
+.table th:nth-child(5),
+.table td:nth-child(5) {
+    width: 10%;
+    text-align: center;
 }
 
 .table thead th {
     position: sticky;
     top: 0;
     z-index: 1;
-    padding: 12px 14px;
+    padding: 12px;
     border-bottom: 1px solid var(--color-border);
     background: var(--color-surface-subtle);
     color: var(--color-text-muted);
@@ -203,40 +227,6 @@
     stroke-width: 1.7;
 }
 
-.deleteButton {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 30px;
-    height: 30px;
-    padding: 6px;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--color-danger);
-    cursor: pointer;
-}
-
-.deleteButton:hover {
-    background: var(--color-danger-surface);
-    color: var(--color-danger-hover);
-}
-
-.deleteButton:focus-visible {
-    outline: 2px solid var(--color-danger);
-    outline-offset: 2px;
-}
-
-.deleteButton svg {
-    width: 17px;
-    height: 17px;
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.8;
-}
-
 .emptyState {
     padding: 35px 15px;
     border: 1px solid var(--color-border);
@@ -244,16 +234,4 @@
     color: var(--color-text-muted);
     font-size: 13px;
     text-align: center;
-}
-
-@media (max-width: 800px) {
-    .toolbar {
-        align-items: stretch;
-        flex-direction: column;
-    }
-
-    .searchContainer {
-        width: 100%;
-        box-sizing: border-box;
-    }
 }

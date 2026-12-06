@@ -20,11 +20,14 @@ import {
     type User,
 } from "../../usersTypes";
 import styles from "./viewUser.module.css";
+import { CalendarIcon, CloseIcon, EditIcon, TrashIcon } from "../../../../components/icons/Icons";
+import DeleteUser from "../deleteUser/deleteUser";
 
 interface ViewUserProps {
     user: User | null;
     onClose: () => void;
     onUserChange: (user: User) => void;
+    onUserDelete: (userId: number) => void;
 }
 
 type UnavailabilityErrors = Partial<
@@ -64,6 +67,7 @@ export default function ViewUser({
     user,
     onClose,
     onUserChange,
+    onUserDelete,
 }: ViewUserProps) {
     const [startDate, setStartDate] = useState("");
     const [endDate, setEndDate] = useState("");
@@ -214,7 +218,6 @@ export default function ViewUser({
             setStartDate("");
             setEndDate("");
             setEditingPeriodId(null);
-            setIsUpdateModalOpen(false);
         } catch (error) {
             const message = error instanceof Error
                 ? error.message
@@ -241,40 +244,100 @@ export default function ViewUser({
     return (
         <>
             <Notification type="error" message={absenceActionError} />
+
+            {/* User View Modal */}
             <Modal
                 isOpen={user !== null && !isEditUserOpen}
                 onClose={onClose}
                 labelledBy="user-details-title"
+                showCloseButton={true}
             >
                 {user && (
                     <div className={styles.container}>
-                        <div className={styles.header}>
-                            <div className={styles.userHeading}>
+                        {/* Modal Title */}
+                        <div className={styles.userHeader}>
+                            <div className="form-title">
+                                <h2 id="ticket-details-title">
+                                    View User
+                                </h2>
+                            </div>
+                        </div>
+
+                        {/* User details block  */}
+                        <div className={styles.userDetails}>
+                            {/* LHS */}
+                            <div className={styles.userAvatar}>
                                 <span className={styles.avatar} aria-hidden="true">
                                     {initials}
                                 </span>
-                                <div>
-                                    <div className="form-title">
-                                        <h2 id="user-details-title">
-                                    {user.name}
-                                        </h2>
-                                    </div>
-                                    <span
-                                        className={`${styles.roleBadge} ${styles[roleClassNames[user.role]]}`}
+
+                                <div className={styles.userActions}>
+                                    <Button
+                                        className={styles.editButton}
+                                        type="button"
+                                        variant="primary"
+                                        aria-label="Edit User"
+                                        disabled={isLoadingAbsences}
+                                        onClick={() => setIsEditUserOpen(true)}
                                     >
-                                        {getUserRoleLabel(user.role)}
-                                    </span>
+                                        <EditIcon size={16} />
+                                    </Button>
+
+                                    <DeleteUser
+                                        user={user}
+                                        onDeleted={(userId) => {
+                                            onUserDelete(userId);
+                                            onClose();
+                                        }}
+                                    />
                                 </div>
                             </div>
-                            <div className={styles.headerActions}>
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    disabled={isLoadingAbsences}
-                                    onClick={() => setIsEditUserOpen(true)}
-                                >
-                                    Edit User
-                                </Button>
+
+                            {/* RHS */}
+                            <div className={styles.userFields}>
+
+                                <div className={styles.formRow}>
+                                    <div className={styles.usernameField}>
+                                        <label>Username</label>
+                                        <p className={styles.fieldValue}>{user.username}</p>
+                                    </div>
+
+                                    <div className={styles.roleField}>
+                                        <label>Role</label>
+                                        <span className={`${styles.roleBadge} ${styles[roleClassNames[user.role]]}`}>
+                                            {getUserRoleLabel(user.role)}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div className={styles.field}>
+                                    <label>First name</label>
+                                    <p className={`${styles.fieldValue} ${!user.first_name ? styles.placeholder : ""}`}>
+                                        {user.first_name || "—"}
+                                    </p>
+                                </div>
+
+                                <div className={styles.field}>
+                                    <label>Last name</label>
+                                    <p className={`${styles.fieldValue} ${!user.last_name ? styles.placeholder : ""}`}>
+                                        {user.last_name || "—"}
+                                    </p>
+                                </div>
+
+                                <div className={styles.field}>
+                                    <label>Email</label>
+                                    <p className={`${styles.fieldValue} ${!user.email ? styles.placeholder : ""}`}>
+                                        {user.email || "—"}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* User availabilities block  */}
+                        <section className={styles.unavail}>
+                            <div className={styles.unavailHeader}>
+                                <h3>Unavailability ({upcomingPeriods.length})</h3>
+
                                 <Button
                                     type="button"
                                     disabled={isLoadingAbsences || Boolean(absenceFetchError)}
@@ -283,37 +346,8 @@ export default function ViewUser({
                                     Manage Unavailability
                                 </Button>
                             </div>
-                        </div>
-
-                        <div className={styles.details}>
-                            <div className={styles.field}>
-                                <label>Username</label>
-                                <p>{user.username}</p>
-                            </div>
-                            <div className={styles.field}>
-                                <label>First name</label>
-                                <p>{user.first_name || "—"}</p>
-                            </div>
-                            <div className={styles.field}>
-                                <label>Last name</label>
-                                <p>{user.last_name || "—"}</p>
-                            </div>
-                            <div className={styles.field}>
-                                <label>Email</label>
-                                <p>{user.email || "—"}</p>
-                            </div>
-                            <div className={styles.field}>
-                                <label>Role</label>
-                                <p>{getUserRoleLabel(user.role)}</p>
-                            </div>
-                        </div>
-
-                        <section className={styles.unavailability}>
-                            <div className={styles.unavailabilityHeader}>
-                                <h3>Unavailability ({upcomingPeriods.length})</h3>
-                            </div>
                             {isLoadingAbsences ? (
-                                <p>Loading absences...</p>
+                                <p>Loading unavailabilities...</p>
                             ) : absenceFetchError ? (
                                 <div role="alert">
                                     <p>{absenceFetchError}</p>
@@ -332,10 +366,7 @@ export default function ViewUser({
                                     {upcomingPeriods.map((period) => (
                                         <li key={period.id} className={styles.chip}>
                                             <span className={styles.periodIcon} aria-hidden="true">
-                                                <svg viewBox="0 0 24 24">
-                                                    <rect x="3" y="5" width="18" height="16" rx="2" />
-                                                    <path d="M16 3v4M8 3v4M3 11h18" />
-                                                </svg>
+                                                <CalendarIcon size={12} />
                                             </span>
                                             <span className={styles.periodDates}>
                                                 {formatDate(period.startDate)} – {formatDate(period.endDate)}
@@ -357,7 +388,7 @@ export default function ViewUser({
                                                     void handleRemoveUnavailability(period.id)
                                                 }
                                             >
-                                                ×
+                                                <CloseIcon size={12} />
                                             </button>
                                         </li>
                                     ))}
@@ -370,24 +401,25 @@ export default function ViewUser({
                         </section>
                     </div>
                 )}
-            </Modal>
+            </Modal >
 
-            <Modal
-                isOpen={user !== null && isUpdateModalOpen && !isLoadingAbsences && !absenceFetchError}
+            {/* Manage Availability Modal */}
+            < Modal
+                isOpen={user !== null && isUpdateModalOpen && !isLoadingAbsences && !absenceFetchError
+                }
                 onClose={() => {
                     setIsUpdateModalOpen(false);
+                    setEditingPeriodId(null);
+                    setStartDate("");
+                    setEndDate("");
+                    setErrors({});
                 }}
                 labelledBy="update-unavailability-title"
             >
                 {user && (
-                    <>
+                    <div className={styles.container}>
+                        {/* Modal Title */}
                         <div className={styles.manageHeader}>
-                            <span className={styles.manageIcon} aria-hidden="true">
-                                <svg viewBox="0 0 24 24">
-                                    <rect x="3" y="5" width="18" height="16" rx="2" />
-                                    <path d="M16 3v4M8 3v4M3 11h18" />
-                                </svg>
-                            </span>
                             <div className="form-title">
                                 <h2 id="update-unavailability-title">
                                     Manage Unavailability
@@ -400,7 +432,7 @@ export default function ViewUser({
 
                         <div className={styles.manageContent}>
                             <form
-                                className={styles.manageForm}
+                                className={styles.manageLhs}
                                 onSubmit={handleAddUnavailability}
                             >
                                 <h3>
@@ -408,62 +440,68 @@ export default function ViewUser({
                                         ? "Add Unavailability"
                                         : "Edit Unavailability"}
                                 </h3>
-                                <div className={styles.dateField}>
-                                    <label htmlFor="unavailability-start">
-                                        Start date <span>*</span>
-                                    </label>
-                                    <input
-                                        id="unavailability-start"
-                                        type="date"
-                                        min={editingPeriodId === null ? today : undefined}
-                                        value={startDate}
-                                        onChange={(event) =>
-                                            setStartDate(event.target.value)
-                                        }
-                                        aria-invalid={Boolean(errors.startDate)}
-                                        aria-describedby={
-                                            errors.startDate
-                                                ? "unavailability-start-error"
-                                                : undefined
-                                        }
-                                    />
-                                    {errors.startDate && (
-                                        <small
-                                            id="unavailability-start-error"
-                                            className={styles.error}
-                                        >
-                                            {errors.startDate}
-                                        </small>
-                                    )}
+
+                                {/* Add Unavailability Section */}
+                                <div className={styles.manageForm}>
+                                    <div className={styles.dateField}>
+                                        <label htmlFor="unavailability-start">
+                                            Start date <span>*</span>
+                                        </label>
+                                        <input
+                                            id="unavailability-start"
+                                            type="date"
+                                            min={editingPeriodId === null ? today : undefined}
+                                            value={startDate}
+                                            onChange={(event) =>
+                                                setStartDate(event.target.value)
+                                            }
+                                            aria-invalid={Boolean(errors.startDate)}
+                                            aria-describedby={
+                                                errors.startDate
+                                                    ? "unavailability-start-error"
+                                                    : undefined
+                                            }
+                                        />
+                                        {errors.startDate && (
+                                            <small
+                                                id="unavailability-start-error"
+                                                className={styles.error}
+                                            >
+                                                {errors.startDate}
+                                            </small>
+                                        )}
+                                    </div>
+                                    <div className={styles.dateField}>
+                                        <label htmlFor="unavailability-end">
+                                            End date <span>*</span>
+                                        </label>
+                                        <input
+                                            id="unavailability-end"
+                                            type="date"
+                                            min={startDate || today}
+                                            value={endDate}
+                                            onChange={(event) =>
+                                                setEndDate(event.target.value)
+                                            }
+                                            aria-invalid={Boolean(errors.endDate)}
+                                            aria-describedby={
+                                                errors.endDate
+                                                    ? "unavailability-end-error"
+                                                    : undefined
+                                            }
+                                        />
+                                        {errors.endDate && (
+                                            <small
+                                                id="unavailability-end-error"
+                                                className={styles.error}
+                                            >
+                                                {errors.endDate}
+                                            </small>
+                                        )}
+                                    </div>
                                 </div>
-                                <div className={styles.dateField}>
-                                    <label htmlFor="unavailability-end">
-                                        End date <span>*</span>
-                                    </label>
-                                    <input
-                                        id="unavailability-end"
-                                        type="date"
-                                        min={startDate || today}
-                                        value={endDate}
-                                        onChange={(event) =>
-                                            setEndDate(event.target.value)
-                                        }
-                                        aria-invalid={Boolean(errors.endDate)}
-                                        aria-describedby={
-                                            errors.endDate
-                                                ? "unavailability-end-error"
-                                                : undefined
-                                        }
-                                    />
-                                    {errors.endDate && (
-                                        <small
-                                            id="unavailability-end-error"
-                                            className={styles.error}
-                                        >
-                                            {errors.endDate}
-                                        </small>
-                                    )}
-                                </div>
+
+                                {/* Action Button */}
                                 <Button
                                     type="submit"
                                     disabled={isSubmittingAbsence}
@@ -474,7 +512,7 @@ export default function ViewUser({
                                 </Button>
                             </form>
 
-                            <section className={styles.existingPeriods}>
+                            <div className={styles.existingPeriods}>
                                 <h3>Existing Periods ({upcomingPeriods.length})</h3>
                                 {upcomingPeriods.length === 0 ? (
                                     <p className={styles.emptyPeriods}>
@@ -485,10 +523,7 @@ export default function ViewUser({
                                         {upcomingPeriods.map((period) => (
                                             <li key={period.id} className={styles.periodRow}>
                                                 <span className={styles.periodIcon} aria-hidden="true">
-                                                    <svg viewBox="0 0 24 24">
-                                                        <rect x="3" y="5" width="18" height="16" rx="2" />
-                                                        <path d="M16 3v4M8 3v4M3 11h18" />
-                                                    </svg>
+                                                    <CalendarIcon size={12} />
                                                 </span>
                                                 <span className={styles.periodDates}>
                                                     {formatDate(period.startDate)} – {formatDate(period.endDate)}
@@ -512,9 +547,7 @@ export default function ViewUser({
                                                         setErrors({});
                                                     }}
                                                 >
-                                                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                                                        <path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z" />
-                                                    </svg>
+                                                    <EditIcon size={14} />
                                                 </button>
                                                 <button
                                                     type="button"
@@ -525,25 +558,22 @@ export default function ViewUser({
                                                         void handleRemoveUnavailability(period.id)
                                                     }
                                                 >
-                                                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                                                        <path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3" />
-                                                    </svg>
+                                                    <TrashIcon size={14} />
                                                 </button>
                                             </li>
                                         ))}
                                     </ul>
                                 )}
-                            </section>
+                            </div>
                         </div>
-                    </>
+                    </div>
                 )}
-            </Modal>
+            </Modal >
 
             <EditUser
                 user={isEditUserOpen ? user : null}
                 onClose={() => {
                     setIsEditUserOpen(false);
-                    onClose();
                 }}
                 onUpdate={onUserChange}
             />
