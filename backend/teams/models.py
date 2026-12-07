@@ -81,3 +81,28 @@ class TeamSprintCapacity(models.Model):
 
     def __str__(self):
         return f"{self.team} in {self.sprint}: {self.refined_points} points"
+
+class TeamSprint(models.Model):
+    """Which sprints a team is part of (TEAM-5a).
+
+    A team shows only in the sprints where it has a row, even when it has
+    no members there, so creating or deleting a team in one sprint doesn't
+    change the other sprints.
+    """
+
+    team = models.ForeignKey(
+        Team, on_delete=models.CASCADE, related_name="team_sprints"
+    )
+    sprint = models.ForeignKey(
+        "sprints.Sprint", on_delete=models.CASCADE, related_name="team_sprints"
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["team", "sprint"], name="one_row_per_team_per_sprint"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.team} in {self.sprint}"

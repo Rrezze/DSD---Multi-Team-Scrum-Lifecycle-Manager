@@ -4,7 +4,7 @@ from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from teams.models import TeamMembership, TeamSprintCapacity
+from teams.models import TeamMembership, TeamSprint, TeamSprintCapacity
 
 from .models import Sprint
 from .serializers import SprintSerializer
@@ -14,7 +14,8 @@ class SprintListCreateView(generics.ListCreateAPIView):
     """List sprints in start-date order or create a sprint.
 
     A new sprint starts with the same teams as the sprint before it:
-    every membership of that sprint is copied (only active Developers in
+    every active team of that sprint is copied (also the ones without
+    members), and every membership of that sprint is copied (only active Developers in
     active teams), so stable teams don't have to be set up again. A team's
     refined capacity (set by the EM) is copied too; teams without one keep
     using the calculated capacity.
@@ -24,6 +25,8 @@ class SprintListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         return Sprint.objects.all().order_by("start_date")
+    
+    
 
     def perform_create(self, serializer):
         with transaction.atomic():
@@ -35,6 +38,12 @@ class SprintListCreateView(generics.ListCreateAPIView):
             )
             if previous is None:
                 return
+            TeamSprint.objects.bulk_create([
+                TeamSprint(team_id=team_sprint.team_id, sprint=sprint)
+                for team_sprint in TeamSprint.objects.filter(
+                    sprint=previous, team__is_active=True
+                )
+            ])
             memberships = TeamMembership.objects.filter(
                 sprint=previous,
                 user__is_active=True,

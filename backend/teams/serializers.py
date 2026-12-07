@@ -9,13 +9,39 @@ from .models import Team, TeamMembership
 
 
 class TeamSerializer(serializers.ModelSerializer):
+    # Only for POST, not stored on the team: the sprint the new team is
+    # created in, and whether it's also added to the sprints after it.
+    sprint = serializers.PrimaryKeyRelatedField(
+        queryset=Sprint.objects.all(), write_only=True, required=False,
+        help_text="POST: the sprint the team is created in.",
+    )
+    apply_to = serializers.ChoiceField(
+        choices=["sprint", "following"], default="sprint", write_only=True,
+        help_text="POST: sprint, only this sprint. following: this sprint "
+                  "and the sprints after it.",
+    )
+
     class Meta:
         model = Team
-        fields = ["id", "name", "description", "is_active"]
+        fields = ["id", "name", "description", "is_active", "sprint", "apply_to"]
         # is_active only changes through DELETE
         read_only_fields = ["id", "is_active"]
         # Same limit as the Create and Edit Team forms.
         extra_kwargs = {"description": {"max_length": 1000}}
+
+    def validate_sprint(self, value):
+        # Past sprints keep their teams as they were (TEAM-5a).
+        if value.end_date < date.today():
+            raise serializers.ValidationError(
+                "This sprint has already ended, so its teams can't be changed."
+            )
+        return value
+
+    def update(self, instance, validated_data):
+        # PATCH only changes the name or description, not the sprints.
+        validated_data.pop("sprint", None)
+        validated_data.pop("apply_to", None)
+        return super().update(instance, validated_data)
 
     def validate_name(self, value):
         value = value.strip()

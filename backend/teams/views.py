@@ -12,7 +12,7 @@ from rest_framework.views import APIView
 from sprints.models import Sprint
 
 from .capacity import team_capacity_points
-from .models import Team, TeamMembership, TeamSprintCapacity
+from .models import Team, TeamMembership, TeamSprint, TeamSprintCapacity
 from .serializers import (
     RefinedCapacitySerializer,
     TeamCapacitySerializer,
@@ -20,6 +20,19 @@ from .serializers import (
     TeamSerializer,
 )
 
+def sprints_from(sprint, apply_to):
+    """The sprint, plus the sprints after it when apply_to is following."""
+    if apply_to == "following":
+        return Sprint.objects.filter(start_date__gte=sprint.start_date)
+    return Sprint.objects.filter(pk=sprint.pk)
+
+
+def add_team_to_sprints(team, sprints):
+    """Make the team part of these sprints (skips the ones it's already in)."""
+    TeamSprint.objects.bulk_create(
+        [TeamSprint(team=team, sprint=sprint) for sprint in sprints],
+        ignore_conflicts=True,
+    )
 
 @extend_schema_view(
     get=extend_schema(
@@ -29,6 +42,11 @@ from .serializers import (
                 description="true: only active teams, false: only deleted teams. "
                             "Without it, all teams.",
             ),
+            OpenApiParameter(
+                "sprint", OpenApiTypes.INT,
+                description="Only the teams that are part of this sprint "
+                            "(sprint id), also deleted ones in past sprints.",
+            ),
         ]
     )
 )
@@ -36,9 +54,11 @@ class TeamListCreateView(generics.ListCreateAPIView):
     """Teams of the organization.
 
     GET returns all past and present teams, ordered by name (deleted teams
-    have is_active=false). Optional filter: ?active=true or ?active=false.
+    have is_active=false). Optional filters: ?active=true or ?active=false,
+    and ?sprint= (a sprint id) for the teams that are part of that sprint.
     POST creates a team: name is required and must be unique, description
-    is optional.
+    is optional. With sprint (and apply_to=following), the team is part of
+    that sprint (and of the sprints after it); other sprints don't change.
     """
 
     serializer_class = TeamSerializer
@@ -50,16 +70,34 @@ class TeamListCreateView(generics.ListCreateAPIView):
             if active not in ("true", "false"):
                 raise ValidationError({"active": "Use true or false."})
             queryset = queryset.filter(is_active=(active == "true"))
+        sprint = self.request.query_params.get("sprint")
+        if sprint is not None:
+            if not sprint.isdigit():
+                raise ValidationError({"sprint": "Use a sprint id, e.g. ?sprint=2."})
+            queryset = queryset.filter(team_sprints__sprint_id=int(sprint))
         return queryset.order_by("name")
+
+    def perform_create(self, serializer):
+        # sprint and apply_to aren't team fields, so they're taken out first.
+        sprint = serializer.validated_data.pop("sprint", None)
+        apply_to = serializer.validated_data.pop("apply_to", "sprint")
+        with transaction.atomic():
+            team = serializer.save()
+            if sprint is not None:
+                add_team_to_sprints(team, sprints_from(sprint, apply_to))
 
 
 class TeamDetailView(generics.RetrieveUpdateDestroyAPIView):
     """One team.
 
     GET returns the team (also when deleted, for past sprints). PATCH
-    changes its name or description. DELETE
-    deactivates the team: it stays in past sprints, and its members are
-    moved to "Not in a team" in the current and future sprints.
+    changes its name or description. DELETE ?sprint=<id> removes the team
+    from that sprint, and with &apply_to=following also from the sprints
+    after it: its members go to "Not in a team" there and its refined
+    capacity is removed. Without sprint, it's removed from every current
+    and future sprint. Sprints that have ended can't be changed. A team
+    left in no current or future sprint is deactivated: it stays in past
+    sprints, and its name can be used again.
     """
 
     queryset = Team.objects.all()
@@ -68,13 +106,35 @@ class TeamDetailView(generics.RetrieveUpdateDestroyAPIView):
     http_method_names = ["get", "patch", "delete", "head", "options"]
 
     def perform_destroy(self, instance):
-        with transaction.atomic():
-            instance.is_active = False
-            instance.save(update_fields=["is_active"])
+        # DELETE has no body, so sprint and apply_to come from the URL.
+        sprint_id = self.request.query_params.get("sprint")
+        apply_to = self.request.query_params.get("apply_to", "sprint")
+        if apply_to not in ("sprint", "following"):
+            raise ValidationError({"apply_to": "Use sprint or following."})
+        if sprint_id is None:
             # A sprint that hasn't ended yet is current or future.
-            TeamMembership.objects.filter(
+            sprints = Sprint.objects.filter(end_date__gte=date.today())
+        else:
+            if not sprint_id.isdigit():
+                raise ValidationError({"sprint": "Use a sprint id, e.g. ?sprint=2."})
+            sprint = Sprint.objects.filter(pk=int(sprint_id)).first()
+            if sprint is None:
+                raise ValidationError({"sprint": "This sprint doesn't exist."})
+            # Past sprints keep their teams as they were (TEAM-5a).
+            if sprint.end_date < date.today():
+                raise ValidationError(
+                    {"sprint": "This sprint has already ended, so its teams can't be changed."}
+                )
+            sprints = sprints_from(sprint, apply_to)
+        with transaction.atomic():
+            for model in (TeamMembership, TeamSprintCapacity, TeamSprint):
+                model.objects.filter(team=instance, sprint__in=sprints).delete()
+            still_planned = TeamSprint.objects.filter(
                 team=instance, sprint__end_date__gte=date.today()
-            ).delete()
+            ).exists()
+            if not still_planned:
+                instance.is_active = False
+                instance.save(update_fields=["is_active"])
 
 def later_memberships(membership):
     """The same user's memberships in the sprints after this one."""
@@ -134,6 +194,10 @@ class TeamMembershipListCreateView(generics.ListCreateAPIView):
         apply_to = serializer.validated_data.pop("apply_to", "sprint")
         with transaction.atomic():
             membership = serializer.save()
+            # The team is part of every sprint it has members in.
+            add_team_to_sprints(
+                membership.team, sprints_from(membership.sprint, apply_to)
+            )
             if apply_to == "following":
                 # Later sprints where the Developer is in another team:
                 # move them to this team.
@@ -193,10 +257,13 @@ class TeamMembershipDetailView(generics.RetrieveUpdateDestroyAPIView):
         old_team = serializer.instance.team
         with transaction.atomic():
             membership = serializer.save()
+            sprints = [membership.sprint]
             if apply_to == "following":
-                later_memberships(membership).filter(team=old_team).update(
-                    team=membership.team, role=membership.role
-                )
+                later = later_memberships(membership).filter(team=old_team)
+                sprints += list(Sprint.objects.filter(pk__in=later.values("sprint")))
+                later.update(team=membership.team, role=membership.role)
+            # The team is part of every sprint it has members in.
+            add_team_to_sprints(membership.team, sprints)
 
     def perform_destroy(self, instance):
         if instance.sprint.end_date < date.today():
