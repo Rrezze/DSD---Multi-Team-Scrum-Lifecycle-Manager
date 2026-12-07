@@ -11,8 +11,10 @@ from rest_framework.views import APIView
 from .models import Absence, User
 from .serializers import DEFAULT_ACCOUNTS, AbsenceSerializer, LoginSerializer, UserSerializer
 from django.db import transaction
+from django.db.models import Q
 from teams.models import TeamMembership, Team
 from teams.serializers import TeamShortGetSerializer
+from tickets.models import Ticket
 
 class LoginView(APIView):
     """Log in with a username.
@@ -72,10 +74,15 @@ class UserDetailView(generics.RetrieveUpdateDestroyAPIView):
     """One user.
 
     GET returns the user (also when deactivated, for the history). PATCH
-    edits username, name, email or role. DELETE deactivates the user: it
-    stays in the database so its tickets and teams keep their history,
+    edits username, name, email or role.
+
+    DELETE removes the user from the database if it has no history: it was
+    in no team and assigned to no ticket in a past sprint, is assigned to no
+    DONE ticket and created no ticket. Otherwise it deactivates the user:
+    it stays in the database so its tickets and teams keep their history,
     but it is no longer listed and can't log in. It is also removed from
-    its teams in current and future sprints; past sprints keep it.
+    its teams in current and future sprints; past sprints keep it. In both
+    cases its username can be given to a new user.
     """
 
     queryset = User.objects.all()
@@ -88,12 +95,29 @@ class UserDetailView(generics.RetrieveUpdateDestroyAPIView):
             label = DEFAULT_ACCOUNTS[instance.username][1]
             raise ValidationError({"detail": f"The default {label} can't be deleted."})
         with transaction.atomic():
+            if not has_history(instance):
+                instance.delete()
+                return
             instance.is_active = False
             instance.save(update_fields=["is_active"])
             # A sprint that hasn't ended yet is current or future.
             TeamMembership.objects.filter(
                 user=instance, sprint__end_date__gte=date.today()
             ).delete()
+
+
+def has_history(user):
+    """True if deleting the user would lose history: it was in a team or
+    worked on a ticket in a past sprint, worked on a DONE ticket or
+    created a ticket. Such a user is deactivated instead of deleted."""
+    today = date.today()
+    return (
+        TeamMembership.objects.filter(user=user, sprint__end_date__lt=today).exists()
+        or user.assigned_tickets.filter(
+            Q(sprint__end_date__lt=today) | Q(status=Ticket.Status.DONE)
+        ).exists()
+        or user.created_tickets.exists()
+    )
 
 
 class UserAbsenceListCreateView(generics.ListCreateAPIView):
