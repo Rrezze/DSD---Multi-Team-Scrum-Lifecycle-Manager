@@ -18,21 +18,38 @@ from .serializers import ReorderBacklogSerializer, TicketSerializer, TicketUpdat
 DEFAULT_PO_USERNAME = "po"
 
 
+def split_values(params, name):
+    """Values of a filter that can take several of them separated by commas,
+    e.g. ?status=WAITING_FOR_QA,IN_QA. None when the filter is not used."""
+    value = params.get(name)
+    if value is None:
+        return None
+    values = [part.strip() for part in value.split(",") if part.strip()]
+    if not values:
+        raise ValidationError({name: f"Give at least one value for {name}."})
+    return values
+
+
 @extend_schema_view(
     get=extend_schema(
         parameters=[
             OpenApiParameter(
-                "type", OpenApiTypes.STR, enum=Ticket.Type.values,
-                description="Only tickets of this type, e.g. EPIC for the parent dropdown.",
+                "type", OpenApiTypes.STR,
+                description="Only tickets of this type, e.g. EPIC for the parent dropdown. "
+                            "Several types can be given separated by commas, e.g. STORY,TASK. "
+                            f"Values: {', '.join(Ticket.Type.values)}.",
             ),
             OpenApiParameter(
-                "status", OpenApiTypes.STR, enum=Ticket.Status.values,
-                description="Only tickets with this status.",
+                "status", OpenApiTypes.STR,
+                description="Only tickets with this status. Several statuses can be given "
+                            "separated by commas, e.g. WAITING_FOR_QA,IN_QA. "
+                            f"Values: {', '.join(Ticket.Status.values)}.",
             ),
             OpenApiParameter(
                 "team", OpenApiTypes.STR,
                 description="Only tickets of this team (team id), or 'none' for the "
-                            "shared pool (tickets without a team).",
+                            "shared pool (tickets without a team). Several can be given "
+                            "separated by commas, e.g. 1,2 or 1,none.",
             ),
             OpenApiParameter(
                 "sprint", OpenApiTypes.STR,
@@ -45,8 +62,10 @@ DEFAULT_PO_USERNAME = "po"
                             "tickets assigned to any sprint.",
             ),
             OpenApiParameter(
-                "priority_level", OpenApiTypes.STR, enum=Ticket.PriorityLevel.values,
-                description="Only tickets with this priority level.",
+                "priority_level", OpenApiTypes.STR,
+                description="Only tickets with this priority level. Several levels can be "
+                            "given separated by commas, e.g. HIGH,MEDIUM. "
+                            f"Values: {', '.join(Ticket.PriorityLevel.values)}.",
             ),
             OpenApiParameter(
                 "points_min", OpenApiTypes.INT,
@@ -70,7 +89,9 @@ class TicketListCreateView(generics.ListCreateAPIView):
     Optional filters: ?type=, ?status=, ?priority_level=, ?team= (a team id,
     or "none" for tickets without a team), ?points_min= and ?points_max=
     (estimate in story points) and ?search= (title and description,
-    case-insensitive). They can be combined.
+    case-insensitive). They can be combined. ?type=, ?status=,
+    ?priority_level= and ?team= also take several values separated by commas,
+    e.g. ?status=WAITING_FOR_QA,IN_QA returns tickets in either status.
 
     POST creates a ticket. It goes to the bottom of the backlog
     (priority = last + 1), starts in TODO, is not in a sprint and is created
@@ -104,14 +125,15 @@ class TicketListCreateView(generics.ListCreateAPIView):
                 )
         queryset = queryset.prefetch_related("assignees", "teams")
         for name, choices in (("type", Ticket.Type), ("status", Ticket.Status), ("priority_level", Ticket.PriorityLevel)):
-            value = params.get(name)
-            if value is None:
+            values = split_values(params, name)
+            if values is None:
                 continue
-            if value not in choices.values:
-                raise ValidationError(
-                    {name: f"Unknown {name} '{value}'. Use one of: {', '.join(choices.values)}."}
-                )
-            queryset = queryset.filter(**{name: value})
+            for value in values:
+                if value not in choices.values:
+                    raise ValidationError(
+                        {name: f"Unknown {name} '{value}'. Use one of: {', '.join(choices.values)}."}
+                    )
+            queryset = queryset.filter(**{f"{name}__in": values})
         # Estimate in story points, e.g. to find small tickets that fill a
         # gap in a sprint. Tickets without an estimate are left out.
         for name, lookup in (("points_min", "gte"), ("points_max", "lte")):
@@ -121,16 +143,20 @@ class TicketListCreateView(generics.ListCreateAPIView):
             if not value.isdigit():
                 raise ValidationError({name: "Use a whole number, e.g. ?points_max=3."})
             queryset = queryset.filter(**{f"estimate_points__{lookup}": int(value)})
-        team = params.get("team")
-        if team is not None:
-            if team == "none":
-                queryset = queryset.filter(teams__isnull=True)
-            elif team.isdigit() and Team.objects.filter(pk=int(team)).exists():
-                queryset = queryset.filter(teams__id=int(team))
-            else:
-                raise ValidationError(
-                    {"team": f"Unknown team '{team}'. Use a team id or 'none'."}
-                )
+        teams = split_values(params, "team")
+        if teams is not None:
+            condition = Q()
+            for team in teams:
+                if team == "none":
+                    condition |= Q(teams__isnull=True)
+                elif team.isdigit() and Team.objects.filter(pk=int(team)).exists():
+                    condition |= Q(teams__id=int(team))
+                else:
+                    raise ValidationError(
+                        {"team": f"Unknown team '{team}'. Use a team id or 'none'."}
+                    )
+            # a ticket of two of the chosen teams must be listed only once
+            queryset = queryset.filter(condition).distinct()
         return queryset.order_by("priority", "id")
 
     def perform_create(self, serializer):

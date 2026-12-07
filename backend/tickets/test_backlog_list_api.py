@@ -97,6 +97,54 @@ class BacklogListApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("status", response.data)
 
+    def test_filter_by_several_statuses(self):
+        self.make_ticket("todo", 1)
+        self.make_ticket("waiting for qa", 2, status=Ticket.Status.WAITING_FOR_QA)
+        self.make_ticket("in qa", 3, status=Ticket.Status.IN_QA)
+        self.make_ticket("done", 4, status=Ticket.Status.DONE)
+        self.assertEqual(
+            self.titles("?status=WAITING_FOR_QA,IN_QA"), ["waiting for qa", "in qa"]
+        )
+
+    def test_filter_by_several_priority_levels(self):
+        self.make_ticket("high", 1, priority_level=Ticket.PriorityLevel.HIGH)
+        self.make_ticket("medium", 2, priority_level=Ticket.PriorityLevel.MEDIUM)
+        self.make_ticket("low", 3, priority_level=Ticket.PriorityLevel.LOW)
+        self.assertEqual(self.titles("?priority_level=HIGH"), ["high"])
+        self.assertEqual(self.titles("?priority_level=HIGH,MEDIUM"), ["high", "medium"])
+
+    def test_filter_by_several_types(self):
+        self.make_ticket("Epic", 1, type=Ticket.Type.EPIC)
+        self.make_ticket("Story", 2)
+        self.make_ticket("Task", 3, type=Ticket.Type.TASK)
+        self.assertEqual(self.titles("?type=STORY,TASK"), ["Story", "Task"])
+
+    def test_several_values_can_be_combined_with_other_filters(self):
+        self.make_ticket("high in qa", 1, status=Ticket.Status.IN_QA,
+                         priority_level=Ticket.PriorityLevel.HIGH)
+        self.make_ticket("low in qa", 2, status=Ticket.Status.IN_QA,
+                         priority_level=Ticket.PriorityLevel.LOW)
+        self.make_ticket("high todo", 3, priority_level=Ticket.PriorityLevel.HIGH)
+        self.make_ticket("medium waiting", 4, status=Ticket.Status.WAITING_FOR_QA,
+                         priority_level=Ticket.PriorityLevel.MEDIUM)
+        self.assertEqual(
+            self.titles("?status=WAITING_FOR_QA,IN_QA&priority_level=HIGH,MEDIUM"),
+            ["high in qa", "medium waiting"],
+        )
+
+    def test_unknown_value_in_a_list_is_rejected(self):
+        response = self.client.get(URL + "?status=IN_QA,FINISHED")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("FINISHED", str(response.data["status"]))
+        response = self.client.get(URL + "?priority_level=HIGH,URGENT")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("priority_level", response.data)
+
+    def test_empty_filter_value_is_rejected(self):
+        for query in ["?status=", "?status=,", "?type= "]:
+            response = self.client.get(URL + query)
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, query)
+
     def test_created_ticket_shows_up_at_the_bottom(self):
         self.make_ticket("existing", 1)
         response = self.client.post(URL, {"type": "TASK", "title": "new"}, format="json")
@@ -149,3 +197,19 @@ class BacklogTeamFilterApiTests(APITestCase):
             response = self.client.get(URL + f"?team={value}")
             self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
             self.assertIn("team", response.data)
+
+    def test_filter_by_several_teams(self):
+        self.assertEqual(
+            self.titles(f"?team={self.team_a.pk},{self.team_b.pk}"),
+            ["only A", "A and B", "only B"],
+        )
+
+    def test_several_teams_and_the_shared_pool(self):
+        self.assertEqual(
+            self.titles(f"?team={self.team_b.pk},none"), ["A and B", "only B", "no team"]
+        )
+
+    def test_unknown_team_in_a_list_is_rejected(self):
+        response = self.client.get(URL + f"?team={self.team_a.pk},9999")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("team", response.data)
