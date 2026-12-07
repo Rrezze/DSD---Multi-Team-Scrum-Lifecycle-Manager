@@ -20,6 +20,8 @@ let teams: ApiTeam[] = [];
 let memberships: ApiMembership[] = [];
 // Refined capacities set by the EM, keyed by "teamId-sprintId".
 let refinedCapacities = new Map<string, number>();
+// Sprints each team is part of, as "teamId-sprintId" (TeamSprint rows).
+let teamSprints = new Set<string>();
 
 let nextTeamId = 0;
 let nextMembershipId = 0;
@@ -78,6 +80,12 @@ export function resetTeamsApiState() {
         ...membership,
     }));
     refinedCapacities = new Map();
+    // Like the backend migration: every team starts in every test sprint.
+    teamSprints = new Set(
+        teams.flatMap((team) =>
+            testSprints.map((sprint) => `${team.id}-${sprint.id}`)
+        )
+    );
     nextTeamId = createTestId();
     nextMembershipId = createTestId();
 }
@@ -100,8 +108,14 @@ export function createTeamsHandlers(sprints: ApiSprint[] = testSprints) {
             return HttpResponse.json(sprints);
         }),
 
-        // Return active teams.
-        http.get(API_ENDPOINTS.TEAMS, () => {
+        // Return active teams, or the teams of one sprint (?sprint=).
+        http.get(API_ENDPOINTS.TEAMS, ({ request }) => {
+            const sprint = new URL(request.url).searchParams.get("sprint");
+            if (sprint) {
+                return HttpResponse.json(
+                    teams.filter((team) => teamSprints.has(`${team.id}-${sprint}`))
+                );
+            }
             return HttpResponse.json(
                 teams.filter((team) => team.is_active)
             );
@@ -194,6 +208,8 @@ export function createTeamsHandlers(sprints: ApiSprint[] = testSprints) {
             const payload = await request.json() as {
                 name: string;
                 description?: string;
+                sprint?: number;
+                apply_to?: "sprint" | "following";
             };
 
             const createdTeam: ApiTeam = {
@@ -204,6 +220,16 @@ export function createTeamsHandlers(sprints: ApiSprint[] = testSprints) {
             };
 
             teams.push(createdTeam);
+            // Only in its sprint, or also in the later ones.
+            if (payload.sprint !== undefined) {
+                sprints
+                    .filter((sprint) => payload.apply_to === "following"
+                        ? sprint.id >= payload.sprint!
+                        : sprint.id === payload.sprint)
+                    .forEach((sprint) =>
+                        teamSprints.add(`${createdTeam.id}-${sprint.id}`)
+                    );
+            }
 
             return HttpResponse.json(createdTeam, { status: 201 });
         }),
@@ -232,21 +258,34 @@ export function createTeamsHandlers(sprints: ApiSprint[] = testSprints) {
             }
         ),
 
-        // Deactivate a team and remove its memberships.
+        // Remove a team (and its memberships) from a sprint, or also
+        // from the later sprints with apply_to=following.
         http.delete(
             `${API_ENDPOINTS.TEAMS}:teamId/`,
-            ({ params }) => {
+            ({ params, request }) => {
                 const teamId = Number(params.teamId);
+                const url = new URL(request.url);
+                const sprintId = Number(url.searchParams.get("sprint"));
+                const following = url.searchParams.get("apply_to") === "following";
+                const removed = (id: number) =>
+                    following ? id >= sprintId : id === sprintId;
 
-                teams = teams.map((team) =>
-                    team.id === teamId
-                        ? { ...team, is_active: false }
-                        : team
-                );
-
+                sprints
+                    .filter((sprint) => removed(sprint.id))
+                    .forEach((sprint) =>
+                        teamSprints.delete(`${teamId}-${sprint.id}`)
+                    );
                 memberships = memberships.filter(
-                    (membership) => membership.team !== teamId
+                    (membership) =>
+                        membership.team !== teamId || !removed(membership.sprint)
                 );
+                if (![...teamSprints].some((key) => key.startsWith(`${teamId}-`))) {
+                    teams = teams.map((team) =>
+                        team.id === teamId
+                            ? { ...team, is_active: false }
+                            : team
+                    );
+                }
 
                 return new HttpResponse(null, { status: 204 });
             }

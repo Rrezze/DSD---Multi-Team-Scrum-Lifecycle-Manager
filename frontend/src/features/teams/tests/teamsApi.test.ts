@@ -108,6 +108,23 @@ describe("teamsApi", () => {
         expect(receivedUrl?.searchParams.has("active")).toBe(false);
     });
 
+    it("fetches only the teams of a sprint", async () => {
+        let receivedUrl: URL | undefined;
+
+        server.use(
+            http.get(API_ENDPOINTS.TEAMS, ({ request }) => {
+                receivedUrl = new URL(request.url);
+                return HttpResponse.json([team]);
+            })
+        );
+
+        await expect(getTeams({ sprint: 3 })).resolves.toEqual([team]);
+
+        expect(receivedUrl?.searchParams.get("sprint")).toBe("3");
+        // Deleted teams are still shown in the past sprints they were in.
+        expect(receivedUrl?.searchParams.has("active")).toBe(false);
+    });
+    
     it("creates a team using the supplied payload", async () => {
         let receivedPayload: unknown;
 
@@ -163,19 +180,37 @@ describe("teamsApi", () => {
         });
     });
 
-    it("deactivates a team using DELETE", async () => {
+    it("removes a team from a sprint using DELETE", async () => {
         let receivedMethod = "";
+        let receivedUrl: URL | undefined;
 
         server.use(
             http.delete(`${API_ENDPOINTS.TEAMS}:teamId/`, ({ request }) => {
                 receivedMethod = request.method;
+                receivedUrl = new URL(request.url);
 
                 return new HttpResponse(null, { status: 204 });
             })
         );
 
-        await expect(deleteTeam(1)).resolves.toBeUndefined();
+        await expect(deleteTeam(1, 3)).resolves.toBeUndefined();
         expect(receivedMethod).toBe("DELETE");
+        expect(receivedUrl?.searchParams.get("sprint")).toBe("3");
+        expect(receivedUrl?.searchParams.get("apply_to")).toBe("sprint");
+    });
+
+    it("removes a team from the following sprints too", async () => {
+        let receivedUrl: URL | undefined;
+
+        server.use(
+            http.delete(`${API_ENDPOINTS.TEAMS}:teamId/`, ({ request }) => {
+                receivedUrl = new URL(request.url);
+                return new HttpResponse(null, { status: 204 });
+            })
+        );
+
+        await deleteTeam(1, 3, "following");
+        expect(receivedUrl?.searchParams.get("apply_to")).toBe("following");
     });
 
     it("fetches memberships with user and sprint filters", async () => {
@@ -450,7 +485,7 @@ describe("teamsApi", () => {
             )
         );
 
-        await expect(deleteTeam(1)).rejects.toThrow(
+        await expect(deleteTeam(1, 3)).rejects.toThrow(
             "This team cannot be deactivated."
         );
     });

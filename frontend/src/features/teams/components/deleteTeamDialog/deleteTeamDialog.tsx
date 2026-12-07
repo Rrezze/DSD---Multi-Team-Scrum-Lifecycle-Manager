@@ -6,26 +6,33 @@
  * let the user turn the confirmation off.
  */
 
+import { useState } from "react";
+
 import Button from "../../../../components/button/Button";
 import Modal from "../../../../components/modal/Modal";
 import modalStyles from "../../../../components/modal/Modal.module.css";
+import type { ApplyTo } from "../../teamsApi";
 import type { Team } from "../../teamsTypes";
 import styles from "./deleteTeamDialog.module.css";
 
 interface DeleteTeamDialogProps {
     team: Team;
+    sprintName: string;
     isDeleting: boolean;
     onCancel: () => void;
-    onConfirm: () => void;
+    onConfirm: (applyTo: ApplyTo) => void;
 }
 
 export default function DeleteTeamDialog({
     team,
+    sprintName,
     isDeleting,
     onCancel,
     onConfirm,
 }: DeleteTeamDialogProps) {
     const titleId = `delete-team-title-${team.id}`;
+    // Unticked: the team is only removed from this sprint (TEAM-5a).
+    const [applyToFollowing, setApplyToFollowing] = useState(false);
 
     return (
         <Modal
@@ -46,8 +53,21 @@ export default function DeleteTeamDialog({
 
                 <div className={modalStyles.scrollArea}>
                     <p className="form-description">
-                        Its members will go back to "Not in a Team".
+                        It will be removed from {sprintName} and its members
+                        will go back to "Not in a Team". Earlier sprints
+                        keep it.
                     </p>
+                    <label className={styles.applyToOption}>
+                        <input
+                            type="checkbox"
+                            checked={applyToFollowing}
+                            onChange={(event) =>
+                                setApplyToFollowing(event.target.checked)
+                            }
+                            disabled={isDeleting}
+                        />
+                        Also delete it from the sprints after {sprintName}
+                    </label>
                 </div>
 
                 <footer className={`${styles.footer} ${modalStyles.footer}`}>
@@ -63,7 +83,9 @@ export default function DeleteTeamDialog({
                         type="button"
                         variant="danger"
                         disabled={isDeleting}
-                        onClick={onConfirm}
+                        onClick={() =>
+                            onConfirm(applyToFollowing ? "following" : "sprint")
+                        }
                     >
                         {isDeleting ? "Deleting..." : "Delete team"}
                     </Button>

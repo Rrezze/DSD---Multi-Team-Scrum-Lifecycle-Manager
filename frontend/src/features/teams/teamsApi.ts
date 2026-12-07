@@ -153,16 +153,22 @@ async function handleEmptyResponse(response: Response): Promise<void> {
 
 /**
  * Fetches active teams by default, or all teams when includeInactive is true.
+ * With sprint, only the teams that are part of that sprint (also the
+ * deleted ones, for past sprints).
  *
- * @returns A list of active teams.
+ * @returns A list of teams.
  */
 export async function getTeams(
-    options: { includeInactive?: boolean } = {}
+    options: { includeInactive?: boolean; sprint?: number } = {}
 ): Promise<ApiTeam[]> {
+    let url = `${API_ENDPOINTS.TEAMS}?active=true`;
+    if (options.sprint !== undefined) {
+        url = `${API_ENDPOINTS.TEAMS}?sprint=${options.sprint}`;
+    } else if (options.includeInactive) {
+        url = API_ENDPOINTS.TEAMS;
+    }
     const response = await apiClient.request(
-        options.includeInactive
-            ? API_ENDPOINTS.TEAMS
-            : `${API_ENDPOINTS.TEAMS}?active=true`,
+        url,
         {
             method: "GET",
         }
@@ -272,16 +278,23 @@ export async function updateTeam(
 }
 
 /**
- * Deactivates a team through the backend API.
+ * Removes a team from a sprint through the backend API.
  *
- * The backend sets is_active to false rather than
- * permanently deleting the team from the database.
+ * Only the given sprint changes, or also the sprints after it with
+ * applyTo "following". The backend deactivates the team (is_active false)
+ * once it's left in no current or future sprint; past sprints keep it.
  *
- * @param teamId - ID of the team to deactivate.
+ * @param teamId - ID of the team to remove.
+ * @param sprintId - The sprint to remove it from.
+ * @param applyTo - Only this sprint, or also the following ones.
  */
-export async function deleteTeam(teamId: number): Promise<void> {
+export async function deleteTeam(
+    teamId: number,
+    sprintId: number,
+    applyTo: ApplyTo = "sprint"
+): Promise<void> {
     const response = await apiClient.request(
-        `${API_ENDPOINTS.TEAMS}${teamId}/`,
+        `${API_ENDPOINTS.TEAMS}${teamId}/?sprint=${sprintId}&apply_to=${applyTo}`,
         {
             method: "DELETE",
         }

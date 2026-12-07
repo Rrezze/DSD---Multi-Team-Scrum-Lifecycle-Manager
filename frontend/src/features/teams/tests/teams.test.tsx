@@ -156,6 +156,28 @@ async function createTeamThroughUI(name: string) {
     await chooseApplyTo();
 }
 
+/**
+ * Switches the page to another sprint with the sprint picker.
+ */
+async function switchToSprint(name: string) {
+    fireEvent.click(screen.getByRole("combobox", { name: "Select sprint" }));
+    fireEvent.click(screen.getByRole("option", { name: new RegExp(name) }));
+    await waitFor(() =>
+        expect(
+            screen.getByRole("combobox", { name: "Select sprint" })
+        ).toHaveTextContent(name)
+    );
+}
+
+/**
+ * Opens the Delete Team dialog of the selected team.
+ */
+function openDeleteTeamDialog() {
+    fireEvent.click(screen.getByRole("button", { name: "Team actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete team" }));
+    return screen.getByRole("dialog");
+}
+
 /* -------------------------------------------------------------------------- */
 /* Test setup                                                                 */
 /* -------------------------------------------------------------------------- */
@@ -1157,6 +1179,62 @@ describe("Teams", () => {
                 name: teamTwo.name,
             })
         ).toBeInTheDocument();
+    });
+
+    it("deletes a team only from the selected sprint by default", async () => {
+        await renderTeams();
+
+        const dialog = openDeleteTeamDialog();
+        expect(
+            within(dialog).getByRole("checkbox", {
+                name: "Also delete it from the sprints after Sprint 1",
+            })
+        ).not.toBeChecked();
+        fireEvent.click(
+            within(dialog).getByRole("button", { name: "Delete team" })
+        );
+        await screen.findByText(`"${teamOne.name}" deleted successfully!`);
+
+        // The next sprint still has the team (TEAM-5a).
+        await switchToSprint("Sprint 2");
+        expect(
+            await screen.findByRole("button", { name: new RegExp(teamOne.name, "i") })
+        ).toBeInTheDocument();
+    });
+
+    it("deletes a team from the following sprints when ticked", async () => {
+        await renderTeams();
+
+        const dialog = openDeleteTeamDialog();
+        fireEvent.click(
+            within(dialog).getByRole("checkbox", {
+                name: "Also delete it from the sprints after Sprint 1",
+            })
+        );
+        fireEvent.click(
+            within(dialog).getByRole("button", { name: "Delete team" })
+        );
+        await screen.findByText(`"${teamOne.name}" deleted successfully!`);
+
+        await switchToSprint("Sprint 2");
+        await screen.findByRole("heading", { name: teamTwo.name });
+        expect(
+            screen.queryByRole("button", { name: new RegExp(teamOne.name, "i") })
+        ).not.toBeInTheDocument();
+    });
+
+    it("does not show a team created in one sprint in the other sprints", async () => {
+        await renderTeams();
+        const newTeamName = `Only-sprint-1-${crypto.randomUUID()}`;
+
+        await createTeamThroughUI(newTeamName);
+        await screen.findByRole("heading", { name: newTeamName });
+
+        await switchToSprint("Sprint 2");
+        await screen.findByRole("heading", { name: teamOne.name });
+        expect(
+            screen.queryByRole("button", { name: new RegExp(newTeamName, "i") })
+        ).not.toBeInTheDocument();
     });
 
     it("does not delete a team when deletion is cancelled", async () => {

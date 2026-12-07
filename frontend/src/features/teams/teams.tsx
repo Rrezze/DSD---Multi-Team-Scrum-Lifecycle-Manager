@@ -205,8 +205,8 @@ export default function Teams() {
 
         async function loadTeamsPage() {
             try {
-                const [apiTeams, apiUsers, loadedSprints] = await Promise.all([
-                    getTeams(),
+                // The teams are loaded per sprint, together with their members.
+                const [apiUsers, loadedSprints] = await Promise.all([
                     getUsers({ role: UserRole.DEVELOPER }),
                     getSprints(),
                 ]);
@@ -215,13 +215,10 @@ export default function Teams() {
                 const mappedUsers = apiUsers
                     .filter((user) => user.is_active)
                     .map(mapApiUserToUser);
-                const mappedTeams = apiTeams.map(mapApiTeamToTeam);
 
-                setTeams(mappedTeams);
                 setUsers(mappedUsers);
                 setSprints(loadedSprints);
                 setSelectedSprintId(defaultSprint(loadedSprints)?.id ?? null);
-                setSelectedTeamId(mappedTeams[0]?.id ?? null);
             } catch (error) {
                 if (cancelled) return;
                 setNotification({
@@ -261,14 +258,17 @@ export default function Teams() {
                 if (selectedSprintId === null) {
                     return;
                 }
-
-                const [apiMemberships, apiCapacities] = await Promise.all([
+                // Only the teams that are part of this sprint (TEAM-5a),
+                // also the deleted ones in past sprints.
+                const [apiTeams, apiMemberships, apiCapacities] = await Promise.all([
+                    getTeams({ sprint: selectedSprintId }),
                     getMemberships(undefined, selectedSprintId),
                     getTeamCapacities(selectedSprintId),
                 ]);
                 if (cancelled) return;
 
-                setTeams((currentTeams) => currentTeams.map((team) => {
+                const sprintTeams = apiTeams.map((apiTeam) => {
+                    const team = mapApiTeamToTeam(apiTeam);
                     const teamMemberships = apiMemberships.filter(
                         (membership) => membership.team === team.id
                     );
@@ -285,7 +285,14 @@ export default function Teams() {
                         memberCount: teamMembers.length,
                         ...capacityFields(teamCapacity),
                     };
-                }));
+                });
+                setTeams(sprintTeams);
+                // Keep the selected team if it's in this sprint too.
+                setSelectedTeamId((currentId) =>
+                    sprintTeams.some((team) => team.id === currentId)
+                        ? currentId
+                        : sprintTeams[0]?.id ?? null
+                );                
             } catch (error) {
                 if (cancelled) return;
                 setNotification({
@@ -531,15 +538,15 @@ const handleDeleteTeam = (team: Team) => {
  * Delete the team after the user confirms in the modal.
  * The backend is responsible for deleting the team record.
  */
-const confirmDeleteTeam = async () => {
-    if (!deletingTeam || isDeletingTeam) return;
+const confirmDeleteTeam = async (applyTo: ApplyTo) => {
+    if (!deletingTeam || isDeletingTeam || selectedSprintId === null) return;
     const team = deletingTeam;
 
     setIsDeletingTeam(true);
 
     try {
-        // Delete the team from the backend.
-        await deleteTeam(team.id);
+        // Remove the team from this sprint (and the following ones) only.
+        await deleteTeam(team.id, selectedSprintId, applyTo);
 
         // Remove the deleted team from the frontend state.
         const updatedTeams = teams.filter(
@@ -815,9 +822,12 @@ const handleCreateTeam = async (teamData: {
     // Cancelled: nothing is saved and the Create Team modal stays open.
     if (applyTo === null) return;
     // First, save the team in the backend.
+    // The team is only added to this sprint, or also to the following ones.
     const createdApiTeam = await createTeam({
         name: teamData.name,
         description: teamData.description,
+        sprint: sprintId,
+        apply_to: applyTo,
     });
 
     // Next, create a membership for each selected developer.
@@ -1171,9 +1181,10 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
             {!isReadOnly && deletingTeam && (
                 <DeleteTeamDialog
                     team={deletingTeam}
+                    sprintName={selectedSprint?.name ?? "this sprint"}
                     isDeleting={isDeletingTeam}
                     onCancel={() => setDeletingTeam(null)}
-                    onConfirm={() => void confirmDeleteTeam()}
+                    onConfirm={(applyTo) => void confirmDeleteTeam(applyTo)}
                 />
             )}
 

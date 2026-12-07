@@ -55,4 +55,8 @@ export interface ApiTeam {
 export interface CreateTeamPayload {
     name: string;
     description?: string;
+    // Only when creating: the sprint the team is added to, and whether
+    // it's also added to the sprints after it.
+    sprint?: number;
+    apply_to?: "sprint" | "following";
 }
