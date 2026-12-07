@@ -32,6 +32,10 @@
     font-weight: 600;
 }
 
+.formGroup > label span {
+    color: var(--color-danger);
+}
+
 .formGroup input[type="text"],
 .formGroup input[type="search"],
 .formGroup textarea {

@@ -98,7 +98,7 @@ export default function EditTeam({
                     {/* Team name */}
                     <div className={styles.formGroup}>
                         <label htmlFor="edit-team-name">
-                            Team Name
+                            Team Name <span>*</span>
                         </label>
 
                         <input
