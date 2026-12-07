@@ -18,6 +18,9 @@ interface SprintPlanningFiltersProps {
     onClose: () => void;
     typeFilter: string;
     onTypeFilterChange: (value: string) => void;
+    estimateFilter: string;
+    onEstimateFilterChange: (value: string) => void;
+    estimateValues: Array<number | null>;
     teamFilter?: string;
     onTeamFilterChange?: (value: string) => void;
     teams?: PlanningTeam[];
@@ -32,6 +35,9 @@ export default function SprintPlanningFilters({
     onClose,
     typeFilter,
     onTypeFilterChange,
+    estimateFilter,
+    onEstimateFilterChange,
+    estimateValues,
     teamFilter = "",
     onTeamFilterChange,
     teams = [],
@@ -92,6 +98,20 @@ export default function SprintPlanningFilters({
     if (!isOpen || !position) return null;
 
     const isOverview = variant === "overview";
+    const currentEstimate = estimateFilter === "not-estimated"
+        ? null
+        : estimateFilter
+            ? Number(estimateFilter)
+            : undefined;
+    const availableEstimates = [...new Set([
+        ...estimateValues,
+        ...(currentEstimate === undefined ? [] : [currentEstimate]),
+    ])].sort((left, right) => {
+        if (left === right) return 0;
+        if (left === null) return -1;
+        if (right === null) return 1;
+        return left - right;
+    });
     const filterTitle = variant === "overview"
         ? "Filter backlog"
         : variant === "backlog"
@@ -155,6 +175,20 @@ export default function SprintPlanningFilters({
                     </>
                 )}
                 <label>
+                    Estimate points
+                    <select
+                        value={estimateFilter}
+                        onChange={(event) => onEstimateFilterChange(event.target.value)}
+                    >
+                        <option value="">All estimates</option>
+                        {availableEstimates.map((estimate) => (
+                            estimate === null
+                                ? <option key="not-estimated" value="not-estimated">Not estimated</option>
+                                : <option key={estimate} value={String(estimate)}>{estimate} points</option>
+                        ))}
+                    </select>
+                </label>
+                <label>
                     Status
                     <select
                         value={statusFilter}
@@ -175,6 +209,7 @@ export default function SprintPlanningFilters({
                     variant="secondary"
                     onClick={() => {
                         onTypeFilterChange("");
+                        onEstimateFilterChange("");
                         if (!isOverview) onTeamFilterChange?.("");
                         onStatusFilterChange("");
                     }}

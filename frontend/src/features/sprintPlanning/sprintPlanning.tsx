@@ -48,7 +48,6 @@ export default function SprintPlanning() {
                     sprints={data.sprints}
                     teams={data.teams}
                     plannedBySprint={data.overviewPlannedBySprint}
-                    selectedTeamId={data.selectedTeamId}
                     canCreateSprint={permissions.canCreateSprint}
                     canPlanSprint={permissions.canPlanSprint}
                     canEditTeams={permissions.canEditTicketTeams}
@@ -57,11 +56,13 @@ export default function SprintPlanning() {
                     onSearchChange={view.setSearch}
                     typeFilter={view.overviewTypeFilter}
                     statusFilter={view.overviewStatusFilter}
+                    estimateFilter={view.overviewEstimateFilter}
                     onOpenFilter={() => view.setOverviewFilterOpen(true)}
                     filterOpen={view.overviewFilterOpen}
                     onCloseFilter={() => view.setOverviewFilterOpen(false)}
                     onTypeFilterChange={view.setOverviewTypeFilter}
                     onStatusFilterChange={view.setOverviewStatusFilter}
+                    onEstimateFilterChange={view.setOverviewEstimateFilter}
                     onCreateSprint={actions.openCreateForm}
                     onSelectSprint={(sprintId) => {
                         data.setSelectedSprintId(sprintId);

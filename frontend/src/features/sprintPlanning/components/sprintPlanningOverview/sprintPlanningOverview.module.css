@@ -11,6 +11,7 @@
     flex: 1 1 0;
     grid-template-columns: var(--board-column-width, 200px) minmax(0, 1fr);
     gap: 16px;
+    min-width: 0;
     min-height: 0;
 }
 
@@ -25,6 +26,7 @@
     display: flex;
     flex-direction: column;
     height: 100%;
+    min-width: 0;
     min-height: 0;
     overflow: hidden;
 }
@@ -117,6 +119,10 @@
     margin-bottom: 7px;
 }
 
+.overviewCardTop {
+    flex-wrap: wrap;
+}
+
 .statusBadge {
     display: inline-flex;
     align-items: center;
@@ -176,11 +182,39 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    min-width: 0;
+    max-width: 100%;
     padding: 4px 8px;
     border: 1px solid var(--color-border);
     border-radius: 12px;
     color: var(--color-text-secondary);
     font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.overviewTeamChip {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.overviewTeamName {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.overviewTeamChip button {
+    flex: 0 0 auto;
+}
+
+.overviewTicketTeams > span:not(.overviewTeamChip) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .overviewTicket .overviewTeamChip {
@@ -365,8 +399,9 @@
 .sprintColumnTitle {
     display: flex;
     flex: 1 1 0;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
+    gap: 6px;
     min-width: 0;
     padding: 0;
     border: 0;
@@ -376,13 +411,24 @@
     text-align: left;
 }
 
-.sprintColumnTitle div {
+.sprintColumnTitle .sprintColumnInfo {
     display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
     flex-direction: column;
     gap: 5px;
 }
 
+.sprintColumnTitle .sprintColumnActions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+
 .sprintColumnTitle strong {
+    overflow-wrap: anywhere;
     font-size: 16px;
 }
 
@@ -391,8 +437,44 @@
     font-size: 12px;
 }
 
-.sprintColumnTitle > span {
+.sprintColumnTitle .sprintStatusChips {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    gap: 4px;
+}
+
+.sprintColumnTitle .sprintStatusChip {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    padding: 2px 6px;
+    border-radius: 999px;
+    font-size: 9px;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.sprintColumnTitle .sprintLifecycleStatus {
+    background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface));
+    color: var(--color-primary);
+}
+
+.sprintColumnTitle .planningOpenStatus {
+    background: color-mix(in srgb, var(--color-success) 14%, var(--color-surface));
+    color: var(--color-success);
+}
+
+.sprintColumnTitle .planningClosedStatus {
+    background: color-mix(in srgb, var(--color-danger) 14%, var(--color-surface));
+    color: var(--color-danger);
+}
+
+.sprintColumnActions > span {
     flex: 0 0 auto;
+    color: var(--color-primary);
+    font-size: 20px;
 }
 
 .overviewSprintTicketTeams {
@@ -422,6 +504,26 @@
 }
 
 @media (max-width: 720px) {
+    .overviewHeader {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .overviewGrid {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(260px, 0.9fr) minmax(320px, 1.1fr);
+    }
+
+    .backlogPanel {
+        height: auto;
+    }
+
+    .sprintArea {
+        min-height: 0;
+        padding-left: 0;
+        border-left: 0;
+    }
+
     .sprintCarousel {
         min-height: 260px;
     }
@@ -431,4 +533,15 @@
         min-width: 0;
     }
 
+}
+
+@media (min-width: 721px) and (max-width: 1000px) {
+    .sprintSearchControls .sprintSearchContainer {
+        flex-basis: 100%;
+    }
+
+    .sprintDateFilter {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 5px;
+    }
 }

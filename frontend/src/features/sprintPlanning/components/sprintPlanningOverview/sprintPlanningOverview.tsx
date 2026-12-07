@@ -25,7 +25,6 @@ interface SprintPlanningOverviewProps {
     sprints: SprintDraft[];
     teams: PlanningTeam[];
     plannedBySprint: Record<number, PlannedTicket[]>;
-    selectedTeamId: number | null;
     canCreateSprint: boolean;
     canPlanSprint: boolean;
     canEditTeams: boolean;
@@ -34,11 +33,13 @@ interface SprintPlanningOverviewProps {
     onSearchChange: (value: string) => void;
     typeFilter: string;
     statusFilter: string;
+    estimateFilter: string;
     onOpenFilter: () => void;
     filterOpen: boolean;
     onCloseFilter: () => void;
     onTypeFilterChange: (value: string) => void;
     onStatusFilterChange: (value: string) => void;
+    onEstimateFilterChange: (value: string) => void;
     onCreateSprint: () => void;
     onSelectSprint: (sprintId: number) => void;
     onViewTicket: (ticket: BacklogTicket) => void;
@@ -47,7 +48,6 @@ interface SprintPlanningOverviewProps {
     onMoveTicket: (
         ticketId: number,
         destinationSprintId: number | null,
-        teamIds?: number[],
         sourceSprintId?: number | null
     ) => void;
 }
@@ -70,7 +70,6 @@ export default function SprintPlanningOverview({
     sprints,
     teams,
     plannedBySprint,
-    selectedTeamId,
     canCreateSprint,
     canPlanSprint,
     canEditTeams,
@@ -79,11 +78,13 @@ export default function SprintPlanningOverview({
     onSearchChange,
     typeFilter,
     statusFilter,
+    estimateFilter,
     onOpenFilter,
     filterOpen,
     onCloseFilter,
     onTypeFilterChange,
     onStatusFilterChange,
+    onEstimateFilterChange,
     onCreateSprint,
     onSelectSprint,
     onViewTicket,
@@ -96,10 +97,16 @@ export default function SprintPlanningOverview({
     const [sprintDateFrom, setSprintDateFrom] = useState("");
     const [sprintDateTo, setSprintDateTo] = useState("");
     const searchTerm = search.trim().toLowerCase();
-    const overviewFilterCount = Number(Boolean(typeFilter)) + Number(Boolean(statusFilter));
+    const overviewFilterCount = Number(Boolean(typeFilter))
+        + Number(Boolean(statusFilter))
+        + Number(Boolean(estimateFilter));
     const backlogTickets = tickets
         .filter((ticket) => !typeFilter || ticket.type === typeFilter)
         .filter((ticket) => !statusFilter || ticket.status === statusFilter)
+        .filter((ticket) => !estimateFilter
+            || (estimateFilter === "not-estimated"
+                ? ticket.estimate_points === null
+                : ticket.estimate_points === Number(estimateFilter)))
         .filter((ticket) => !searchTerm
             || ticket.title.toLowerCase().includes(searchTerm)
             || ticket.description.toLowerCase().includes(searchTerm));
@@ -132,17 +139,9 @@ export default function SprintPlanningOverview({
                 .find((planned) => planned.ticket.id === dragged.ticketId)?.ticket;
         if (!ticket) return;
 
-        const destinationTeamIds = destinationSprintId === null
-            ? undefined
-            : ticket.teams.length
-                ? ticket.teams
-                : selectedTeamId === null
-                    ? []
-                    : [selectedTeamId];
         onMoveTicket(
             dragged.ticketId,
             destinationSprintId,
-            destinationTeamIds,
             dragged.sourceSprintId
         );
     };
@@ -228,7 +227,7 @@ export default function SprintPlanningOverview({
                                 }}
                                 onClick={() => onViewTicket(ticket)}
                             >
-                                <div className={ticketCardStyles.cardTop}>
+                                <div className={`${ticketCardStyles.cardTop} ${styles.overviewCardTop}`}>
                                     <span className={`${ticketCardStyles.typeBadge} ${styles[ticket.type.toLowerCase()]}`}>
                                         {ticket.type}
                                     </span>
@@ -269,27 +268,31 @@ export default function SprintPlanningOverview({
                                                 +
                                             </button>
                                         )}
-                                        {ticket.teams.map((teamId) => {
-                                            const teamName = teams.find((team) => team.id === teamId)?.name
-                                                ?? `Team ${teamId}`;
-                                            return (
-                                                <span className={styles.overviewTeamChip} key={teamId}>
-                                                    {teamName}
-                                                    {canEditTeams && (
-                                                        <button
-                                                            type="button"
-                                                            aria-label={`Remove ${teamName} from ${ticket.title}`}
-                                                            onClick={(event) => {
-                                                                event.stopPropagation();
-                                                                onRemoveTeamAssignment(ticket.id, teamId, ticket.teams);
-                                                            }}
-                                                        >
-                                                            ×
-                                                        </button>
-                                                    )}
-                                                </span>
-                                            );
-                                        })}
+                                        {ticket.teams.length
+                                            ? ticket.teams.map((teamId) => {
+                                                const teamName = teams.find((team) => team.id === teamId)?.name
+                                                    ?? `Team ${teamId}`;
+                                                return (
+                                                    <span className={styles.overviewTeamChip} key={teamId}>
+                                                        <span className={styles.overviewTeamName} title={teamName}>
+                                                            {teamName}
+                                                        </span>
+                                                        {canEditTeams && (
+                                                            <button
+                                                                type="button"
+                                                                aria-label={`Remove ${teamName} from ${ticket.title}`}
+                                                                onClick={(event) => {
+                                                                    event.stopPropagation();
+                                                                    onRemoveTeamAssignment(ticket.id, teamId, ticket.teams);
+                                                                }}
+                                                            >
+                                                                ×
+                                                            </button>
+                                                        )}
+                                                    </span>
+                                                );
+                                            })
+                                            : <span title="Unassigned">Unassigned</span>}
                                     </div>
                                     <strong className={ticketCardStyles.points}>
                                         {ticket.estimate_points === null
@@ -315,6 +318,9 @@ export default function SprintPlanningOverview({
                     onClose={onCloseFilter}
                     typeFilter={typeFilter}
                     onTypeFilterChange={onTypeFilterChange}
+                    estimateFilter={estimateFilter}
+                    onEstimateFilterChange={onEstimateFilterChange}
+                    estimateValues={tickets.map((ticket) => ticket.estimate_points)}
                     statusFilter={statusFilter}
                     onStatusFilterChange={onStatusFilterChange}
                 />
@@ -371,8 +377,10 @@ export default function SprintPlanningOverview({
                     <div className={styles.sprintCarousel} aria-label="Sprint carousel">
                         {filteredSprints.map((sprint) => {
                         const planned = plannedBySprint[sprint.id] ?? [];
-                        const canDragSprintTickets = canPlanSprint && !planningLockedBySprint[sprint.id];
-                        const canChangeSprintTeams = canEditTeams && !planningLockedBySprint[sprint.id];
+                        const planningLocked = planningLockedBySprint[sprint.id] === true;
+                        const showSprintLifecycleStatus = sprint.status !== "Planning";
+                        const canDragSprintTickets = canPlanSprint && !planningLocked;
+                        const canChangeSprintTeams = canEditTeams && !planningLocked;
                         return (
                             <Column
                                 key={sprint.id}
@@ -386,11 +394,25 @@ export default function SprintPlanningOverview({
                                         className={styles.sprintColumnTitle}
                                         onClick={() => onSelectSprint(sprint.id)}
                                     >
-                                        <div>
+                                        <div className={styles.sprintColumnInfo}>
                                             <strong>{sprint.name}</strong>
                                             <span>{formatSprintDate(sprint.startDate)} - {formatSprintDate(sprint.endDate)}</span>
                                         </div>
-                                        <span aria-hidden="true">›</span>
+                                        <div className={styles.sprintColumnActions}>
+                                            <div className={styles.sprintStatusChips}>
+                                                {showSprintLifecycleStatus && (
+                                                    <span className={`${styles.sprintStatusChip} ${styles.sprintLifecycleStatus}`}>
+                                                        {sprint.status}
+                                                    </span>
+                                                )}
+                                                <span className={`${styles.sprintStatusChip} ${planningLocked
+                                                    ? styles.planningClosedStatus
+                                                    : styles.planningOpenStatus}`}>
+                                                    {planningLocked ? "Planning Closed" : "Planning"}
+                                                </span>
+                                            </div>
+                                            <span aria-hidden="true">›</span>
+                                        </div>
                                     </button>
                                 }
                                 onDragOver={(event) => {
@@ -415,7 +437,7 @@ export default function SprintPlanningOverview({
                                         }}
                                         onClick={() => onViewTicket(ticket)}
                                     >
-                                        <div className={ticketCardStyles.cardTop}>
+                                        <div className={`${ticketCardStyles.cardTop} ${styles.overviewCardTop}`}>
                                             <span className={`${ticketCardStyles.typeBadge} ${styles[ticket.type.toLowerCase()]}`}>
                                                 {ticket.type}
                                             </span>
@@ -448,7 +470,9 @@ export default function SprintPlanningOverview({
                                                             ?? `Team ${teamId}`;
                                                         return (
                                                             <span className={styles.overviewTeamChip} key={teamId}>
-                                                                {teamName}
+                                                                <span className={styles.overviewTeamName} title={teamName}>
+                                                                    {teamName}
+                                                                </span>
                                                                 {canChangeSprintTeams && (
                                                                     <button
                                                                         type="button"
@@ -468,7 +492,7 @@ export default function SprintPlanningOverview({
                                                             </span>
                                                         );
                                                     })
-                                                    : <span>Unassigned</span>}
+                                                    : <span title="Unassigned">Unassigned</span>}
                                             </div>
                                             <strong className={ticketCardStyles.points}>
                                                 {ticket.estimate_points === null

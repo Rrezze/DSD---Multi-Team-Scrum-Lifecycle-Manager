@@ -31,13 +31,18 @@ export default function SprintPlanningHeader({
     onDeleteSprint,
 }: SprintPlanningHeaderProps) {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
-    const assigned = plannedTickets.reduce(
+    const formatPoints = new Intl.NumberFormat("en-GB");
+    const planned = plannedTickets.reduce(
         (total, item) => total + (item.ticket.estimate_points ?? 0),
         0
     );
+    const assigned = plannedTickets
+        .filter((item) => item.teamIds.length > 0)
+        .reduce((total, item) => total + (item.ticket.estimate_points ?? 0), 0);
     const completed = plannedTickets
         .filter((item) => item.ticket.status === "DONE")
         .reduce((total, item) => total + (item.ticket.estimate_points ?? 0), 0);
+    const showSprintLifecycleStatus = sprint.status !== "Planning";
 
     return (
         <header className={styles.individualHeader}>
@@ -50,7 +55,14 @@ export default function SprintPlanningHeader({
                     <p>{formatSprintDate(sprint.startDate)} - {formatSprintDate(sprint.endDate)}</p>
                 </div>
                 <div className={styles.sprintActions}>
-                    <span className={styles.sprintStatus}>{sprint.status}</span>
+                    {showSprintLifecycleStatus && (
+                        <span className={styles.sprintStatus}>{sprint.status}</span>
+                    )}
+                    <span className={`${styles.planningState} ${planningLocked
+                        ? styles.planningStateClosed
+                        : styles.planningStateOpen}`}>
+                        {planningLocked ? "Planning Closed" : "Planning"}
+                    </span>
                     {canTogglePlanning && (
                         <button
                             type="button"
@@ -108,17 +120,21 @@ export default function SprintPlanningHeader({
             </div>
             <div className={styles.progressSummary}>
                 <div>
-                    <span>Total Assigned</span>
-                    <strong>{assigned} pts</strong>
+                    <div className={styles.progressMetric}>
+                        <span>Total Assigned</span>
+                        <strong>{formatPoints.format(assigned)} / {formatPoints.format(planned)} pts</strong>
+                    </div>
                     <div className={styles.progressTrack}>
-                        <span style={{ width: assigned ? "100%" : "0%" }} />
+                        <span style={{ width: planned ? `${Math.min(assigned / planned * 100, 100)}%` : "0%" }} />
                     </div>
                 </div>
                 <div>
-                    <span>Total Progress</span>
-                    <strong>{completed}/{assigned}</strong>
+                    <div className={styles.progressMetric}>
+                        <span>Total Progress</span>
+                        <strong>{formatPoints.format(completed)} / {formatPoints.format(planned)}</strong>
+                    </div>
                     <div className={styles.progressTrack}>
-                        <span style={{ width: assigned ? `${Math.min(completed / assigned * 100, 100)}%` : "0%" }} />
+                        <span style={{ width: planned ? `${Math.min(completed / planned * 100, 100)}%` : "0%" }} />
                     </div>
                 </div>
             </div>

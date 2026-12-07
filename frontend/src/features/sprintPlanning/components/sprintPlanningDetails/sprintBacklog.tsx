@@ -44,13 +44,18 @@ export default function SprintBacklog({
 }: SprintBacklogProps) {
     const [typeFilter, setTypeFilter] = useState("");
     const [teamFilter, setTeamFilter] = useState("");
+    const [estimateFilter, setEstimateFilter] = useState("");
     const filterButtonRef = useRef<HTMLButtonElement>(null);
     const backlogFilterCount = Number(Boolean(typeFilter))
         + Number(Boolean(statusFilter))
-        + Number(Boolean(teamFilter));
+        + Number(Boolean(teamFilter))
+        + Number(Boolean(estimateFilter));
     const filteredTickets = plannedTickets.filter(({ ticket, teamIds }) =>
         (!statusFilter || ticket.status === statusFilter)
         && (!typeFilter || ticket.type === typeFilter)
+        && (!estimateFilter || (estimateFilter === "not-estimated"
+            ? ticket.estimate_points === null
+            : ticket.estimate_points === Number(estimateFilter)))
         && (!teamFilter || (teamFilter === "unassigned"
             ? teamIds.length === 0
             : teamIds.includes(Number(teamFilter))))
@@ -90,6 +95,9 @@ export default function SprintBacklog({
                 onClose={onCloseFilter}
                 typeFilter={typeFilter}
                 onTypeFilterChange={setTypeFilter}
+                estimateFilter={estimateFilter}
+                onEstimateFilterChange={setEstimateFilter}
+                estimateValues={plannedTickets.map(({ ticket }) => ticket.estimate_points)}
                 teamFilter={teamFilter}
                 onTeamFilterChange={setTeamFilter}
                 teams={availableTeams}
@@ -119,9 +127,9 @@ export default function SprintBacklog({
                             <span className={styles.statusBadge}>{ticket.status.replace(/_/g, " ")}</span>
                         </div>
                         <TicketCardTitle title={ticket.title} />
-                        <p className={styles.description}>
-                            {ticket.description || "No description provided."}
-                        </p>
+                        {ticket.description?.trim() && (
+                            <p className={styles.description}>{ticket.description}</p>
+                        )}
                         <div className={ticketCardStyles.cardFooter}>
                             <div className={styles.teamChips}>
                                 {canEditTeams && (

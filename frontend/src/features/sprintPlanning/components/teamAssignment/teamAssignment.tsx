@@ -52,6 +52,9 @@ export default function TeamAssignment({
                         placeholder="Search teams..."
                         aria-label="Search teams"
                     />
+                    <p className={styles.teamModalHint}>
+                        Team assignment is optional. Leave all teams unchecked to keep this ticket unassigned.
+                    </p>
                     <div className={styles.teamModalOptions}>
                         {visibleTeams.map((team) => (
                             <label key={team.id}>
@@ -81,7 +84,6 @@ export default function TeamAssignment({
                     </Button>
                     <Button
                         type="button"
-                        disabled={selection.length === 0}
                         onClick={() => void onSave()}
                     >
                         Save

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useAuth } from "../authentication/authContext";
+import type { LoginUser } from "../authentication/authenticationTypes";
 import { updateTicket } from "../productBacklog/productBacklogApi";
 import type { BacklogTicket } from "../productBacklog/productBacklogTypes";
 import { getUserSprintTeams } from "../teams/teamsApi";
@@ -23,8 +24,9 @@ import {
 
 // Keep the last planning context when navigating to another page in this tab.
 const SELECTED_SPRINT_STORAGE_KEY = "scrumflow.sprintPlanning.selectedSprintId";
-const SELECTED_TEAM_STORAGE_KEY = "scrumflow.sprintPlanning.selectedTeamId";
+const SELECTED_SPRINT_ROLE_STORAGE_KEY = "scrumflow.sprintPlanning.selectedSprintRole";
 const VIEW_MODE_STORAGE_KEY = "scrumflow.sprintPlanning.viewMode";
+const VIEW_MODE_ROLE_STORAGE_KEY = "scrumflow.sprintPlanning.viewModeRole";
 
 function getStoredSelection(key: string): number | null {
     const storedValue = sessionStorage.getItem(key);
@@ -33,14 +35,27 @@ function getStoredSelection(key: string): number | null {
     return Number.isSafeInteger(selectedId) ? selectedId : null;
 }
 
-function getStoredViewMode(): "overview" | "planning" {
-    return sessionStorage.getItem(VIEW_MODE_STORAGE_KEY) === "overview"
-        ? "overview"
-        : "planning";
+function getStoredSelectionForRole(role: LoginUser["role"] | undefined): number | null {
+    if (sessionStorage.getItem(SELECTED_SPRINT_ROLE_STORAGE_KEY) !== (role ?? "anonymous")) {
+        return null;
+    }
+    return getStoredSelection(SELECTED_SPRINT_STORAGE_KEY);
+}
+
+function getStoredViewMode(role: LoginUser["role"] | undefined): "overview" | "planning" {
+    const storedMode = sessionStorage.getItem(VIEW_MODE_STORAGE_KEY);
+    if (
+        sessionStorage.getItem(VIEW_MODE_ROLE_STORAGE_KEY) === (role ?? "anonymous")
+        && (storedMode === "overview" || storedMode === "planning")
+    ) {
+        return storedMode;
+    }
+    return role === "PRODUCT_OWNER" ? "overview" : "planning";
 }
 
 export default function useSprintPlanning() {
     const { permissions, user } = useAuth();
+    const role = user?.role;
     // Keep permission checks here so UI actions and data updates use the same rules.
     const canEditTickets = user?.role === "PRODUCT_OWNER" || user?.role === "DEVELOPER";
     const canEditTicketTeams = user?.role === "PRODUCT_OWNER";
@@ -54,14 +69,11 @@ export default function useSprintPlanning() {
     const [teams, setTeams] = useState<PlanningTeam[]>([]);
     const [sprints, setSprints] = useState<SprintDraft[]>([]);
     const [selectedSprintId, setSelectedSprintId] = useState<number | null>(
-        () => getStoredSelection(SELECTED_SPRINT_STORAGE_KEY)
+        () => getStoredSelectionForRole(role)
     );
     const [plannedBySprint, setPlannedBySprint] = useState<Record<number, PlannedTicket[]>>({});
     const [developerTeamBySprint, setDeveloperTeamBySprint] = useState<Record<number, number | null>>({});
     const developerTeamsRequestId = useRef(0);
-    const [selectedTeamId, setSelectedTeamId] = useState<number | null>(
-        () => getStoredSelection(SELECTED_TEAM_STORAGE_KEY)
-    );
     const [search, setSearch] = useState("");
     const [isSprintsLoading, setIsSprintsLoading] = useState(true);
     const [error, setError] = useState("");
@@ -77,7 +89,9 @@ export default function useSprintPlanning() {
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
     const [deleteError, setDeleteError] = useState("");
-    const [viewMode, setViewMode] = useState<"overview" | "planning">(getStoredViewMode);
+    const [viewMode, setViewMode] = useState<"overview" | "planning">(
+        () => getStoredViewMode(role)
+    );
     const [planningLockedBySprint, setPlanningLockedBySprint] = useState<Record<number, boolean>>({});
     const [viewedTicket, setViewedTicket] = useState<BacklogTicket | null>(null);
     const [ticketToEdit, setTicketToEdit] = useState<BacklogTicket | null>(null);
@@ -88,6 +102,7 @@ export default function useSprintPlanning() {
     const [backlogFilterOpen, setBacklogFilterOpen] = useState(false);
     const [overviewTypeFilter, setOverviewTypeFilter] = useState("");
     const [overviewStatusFilter, setOverviewStatusFilter] = useState("");
+    const [overviewEstimateFilter, setOverviewEstimateFilter] = useState("");
     const [backlogStatusFilter, setBacklogStatusFilter] = useState("");
 
     // Load the shared backlog and team list alongside this sprint's planned tickets.
@@ -105,12 +120,6 @@ export default function useSprintPlanning() {
                     teamIds: ticket.teams,
                 })),
             }));
-            const selectableTeams = data.teams.filter((team) => team.is_active);
-            setSelectedTeamId((current) =>
-                selectableTeams.some((team) => team.id === current)
-                    ? current
-                    : selectableTeams[0]?.id ?? null
-            );
         } catch (loadError) {
             setError(
                 loadError instanceof Error
@@ -127,12 +136,15 @@ export default function useSprintPlanning() {
             const apiSprints = await getSprints();
             const loadedSprints = apiSprints.map(toSprintDraft);
             setSprints(loadedSprints);
-            // Keep a valid selection; only choose a default sprint when opening in planning mode.
+            // Keep the role's valid selection; otherwise open the active sprint by default.
             setSelectedSprintId((current) =>
                 loadedSprints.some((item) => item.id === current)
                     ? current
                     : viewMode === "planning"
-                        ? loadedSprints[0]?.id ?? null
+                        ? loadedSprints.find((item) => item.status === "Active")?.id
+                            ?? loadedSprints.find((item) => item.status === "Planning")?.id
+                            ?? loadedSprints[0]?.id
+                            ?? null
                         : null
             );
         } catch (loadError) {
@@ -206,23 +218,18 @@ export default function useSprintPlanning() {
     useEffect(() => {
         if (selectedSprintId === null) {
             sessionStorage.removeItem(SELECTED_SPRINT_STORAGE_KEY);
+            sessionStorage.removeItem(SELECTED_SPRINT_ROLE_STORAGE_KEY);
             return;
         }
         sessionStorage.setItem(SELECTED_SPRINT_STORAGE_KEY, String(selectedSprintId));
-    }, [selectedSprintId]);
+        sessionStorage.setItem(SELECTED_SPRINT_ROLE_STORAGE_KEY, role ?? "anonymous");
+    }, [role, selectedSprintId]);
 
     // Persist view mode separately: returning to the overview should not reopen the last sprint.
     useEffect(() => {
         sessionStorage.setItem(VIEW_MODE_STORAGE_KEY, viewMode);
-    }, [viewMode]);
-
-    useEffect(() => {
-        if (selectedTeamId === null) {
-            sessionStorage.removeItem(SELECTED_TEAM_STORAGE_KEY);
-            return;
-        }
-        sessionStorage.setItem(SELECTED_TEAM_STORAGE_KEY, String(selectedTeamId));
-    }, [selectedTeamId]);
+        sessionStorage.setItem(VIEW_MODE_ROLE_STORAGE_KEY, role ?? "anonymous");
+    }, [role, viewMode]);
 
     useEffect(() => {
         if (
@@ -343,13 +350,6 @@ export default function useSprintPlanning() {
             });
             return;
         }
-        if (sourceSprintId !== undefined && remainingTeamIds.length === 0) {
-            setNotification({
-                type: "error",
-                message: "A sprint ticket must have at least one assigned team.",
-            });
-            return;
-        }
         void updateTeamAssignments(ticketId, remainingTeamIds);
     };
 
@@ -362,7 +362,6 @@ export default function useSprintPlanning() {
     const moveTicket = async (
         ticketId: number,
         destinationSprintId: number | null,
-        teamIds?: number[],
         sourceSprintId?: number | null
     ) => {
         if (!canPlanSprint) return;
@@ -399,18 +398,12 @@ export default function useSprintPlanning() {
             const destinationTeamId = destinationSprintId === null
                 ? null
                 : developerTeamBySprint[destinationSprintId] ?? null;
-            const keepsTeamAssignments = teamIds === undefined
-                || (
-                    teamIds.length === ticket.teams.length
-                    && ticket.teams.every((teamId) => teamIds.includes(teamId))
-                );
             if (
                 !canAccessSource
                 || (destinationSprintId !== null && (
                     destinationTeamId === null
                     || !ticket.teams.includes(destinationTeamId)
                 ))
-                || !keepsTeamAssignments
             ) {
                 setNotification({
                     type: "error",
@@ -419,28 +412,9 @@ export default function useSprintPlanning() {
                 return;
             }
         }
-        const selectedTeam = teams.find((team) => team.id === selectedTeamId);
-        const destinationTeams = destinationSprintId === null
-            ? undefined
-            : teamIds ?? (ticket.teams.length
-                ? ticket.teams
-                : selectedTeam
-                    ? [selectedTeam.id]
-                    : []);
-        if (destinationSprintId !== null && (!destinationTeams || destinationTeams.length === 0)) {
-            setNotification({
-                type: "error",
-                message: "Select at least one team before adding a ticket to the sprint.",
-            });
-            return;
-        }
-
         setNotification(null);
         try {
-            const payload = destinationTeams === undefined
-                ? { sprint: destinationSprintId }
-                : { sprint: destinationSprintId, teams: destinationTeams };
-            const updatedTicket = await updateTicket(ticketId, payload);
+            const updatedTicket = await updateTicket(ticketId, { sprint: destinationSprintId });
             setPlannedBySprint((current) => {
                 // Remove the ticket from every cached sprint before adding it to its destination.
                 const next = Object.fromEntries(
@@ -609,7 +583,6 @@ export default function useSprintPlanning() {
             visiblePlannedTickets,
             overviewBacklogTickets,
             editingTickets,
-            selectedTeamId,
             isSprintsLoading,
             error,
             notification,
@@ -629,6 +602,8 @@ export default function useSprintPlanning() {
             setOverviewTypeFilter,
             overviewStatusFilter,
             setOverviewStatusFilter,
+            overviewEstimateFilter,
+            setOverviewEstimateFilter,
             backlogStatusFilter,
             setBacklogStatusFilter,
             overviewFilterOpen,

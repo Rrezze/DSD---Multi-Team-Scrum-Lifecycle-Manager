@@ -16,6 +16,10 @@ interface SprintPlanningHandlerOptions {
     capacities?: ApiTeamCapacity[];
     tickets?: BacklogTicket[];
     userTeamsBySprint?: Record<number, number | null>;
+    onTicketPatch?: (
+        ticketId: number,
+        payload: { sprint?: number | null; teams?: number[]; priority_level?: PriorityLevel }
+    ) => void;
 }
 
 export function createSprintPlanningHandlers({
@@ -24,6 +28,7 @@ export function createSprintPlanningHandlers({
     capacities = [],
     tickets: initialTickets = backlogTickets,
     userTeamsBySprint = {},
+    onTicketPatch,
 }: SprintPlanningHandlerOptions = {}) {
     let sprints = initialSprints.map((sprint) => ({ ...sprint }));
     let tickets = initialTickets.map((ticket) => ({ ...ticket }));
@@ -81,6 +86,7 @@ export function createSprintPlanningHandlers({
                 teams?: number[];
                 priority_level?: PriorityLevel;
             };
+            onTicketPatch?.(ticketId, payload);
             const updatedTicket: BacklogTicket = {
                 ...ticket,
                 sprint: payload.sprint === undefined ? ticket.sprint : payload.sprint,
