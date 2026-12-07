@@ -126,11 +126,6 @@ export default function CreateTeam({
             return;
         }
 
-        if (selectedMembers.length === 0) {
-            setError("Please select at least one developer.");
-            return;
-        }
-
         try {
             setIsSubmitting(true);
             setError("");
@@ -217,7 +212,7 @@ export default function CreateTeam({
                     {/* Developer selection */}
                     <div className={styles.formGroup}>
                         <label htmlFor="developer-search">
-                            Add Members <span>*</span>
+                            Add Members
                         </label>
 
                         <div className={styles.developerSelect}>

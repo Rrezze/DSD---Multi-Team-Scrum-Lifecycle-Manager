@@ -655,39 +655,39 @@ describe("Teams", () => {
         ).not.toBeInTheDocument();
     });
 
-    it("requires a team name and at least one developer", async () => {
+    it("requires a team name", async () => {
         await renderTeams();
 
         await openCreateTeamModal();
 
-        fireEvent.click(
-            screen.getByRole("button", {
-                name: "Create Team",
-            })
-        );
-
         expect(
             screen.getByLabelText(/Team Name/i)
         ).toBeRequired();
+    });
 
+    it("creates a team without members", async () => {
+        await renderTeams();
+        const newTeamName = `Empty-${crypto.randomUUID()}`;
+
+        await openCreateTeamModal();
         fireEvent.change(
             screen.getByLabelText(/Team Name/i),
-            {
-                target: { value: `New-${crypto.randomUUID()}` },
-            }
+            { target: { value: newTeamName } }
         );
-
         fireEvent.click(
-            screen.getByRole("button", {
-                name: "Create Team",
-            })
+            screen.getByRole("button", { name: "Create Team" })
         );
 
+        // No "only this sprint" question, since nobody is added.
         expect(
-            screen.getByRole("alert")
-        ).toHaveTextContent(
-            "Please select at least one developer."
-        );
+            await screen.findByText("Team created successfully!")
+        ).toBeInTheDocument();
+        expect(
+            screen.queryByRole("button", { name: "Only this sprint" })
+        ).not.toBeInTheDocument();
+        expect(
+            screen.getByRole("heading", { name: newTeamName })
+        ).toBeInTheDocument();
     });
 
     it("rejects duplicate team names regardless of letter casing", async () => {
@@ -859,7 +859,7 @@ describe("Teams", () => {
             `Updated-${crypto.randomUUID()}`;
 
         fireEvent.change(
-            screen.getByLabelText("Team Name"),
+            screen.getByLabelText(/Team Name/i),
             {
                 target: { value: updatedName },
             }
@@ -1223,17 +1223,22 @@ describe("Teams", () => {
         ).not.toBeInTheDocument();
     });
 
-    it("does not show a team created in one sprint in the other sprints", async () => {
+    it("keeps a new team in the next sprint without the members added only to this one", async () => {
         await renderTeams();
-        const newTeamName = `Only-sprint-1-${crypto.randomUUID()}`;
+        const newTeamName = `Next-sprint-${crypto.randomUUID()}`;
 
+        // createTeamThroughUI adds the developer with "Only this sprint".
         await createTeamThroughUI(newTeamName);
         await screen.findByRole("heading", { name: newTeamName });
 
         await switchToSprint("Sprint 2");
-        await screen.findByRole("heading", { name: teamOne.name });
         expect(
-            screen.queryByRole("button", { name: new RegExp(newTeamName, "i") })
+            await screen.findByRole("heading", { name: newTeamName })
+        ).toBeInTheDocument();
+        expect(
+            screen.queryByRole("button", {
+                name: `Remove ${developerName(developerTwo)} from ${newTeamName}`,
+            })
         ).not.toBeInTheDocument();
     });
 

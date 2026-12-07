@@ -809,18 +809,25 @@ const handleCreateTeam = async (teamData: {
     const sprintId = selectedSprintId;
     if (sprintId === null) throw new Error("Select a sprint before creating a team.");
 
-    const applyTo = await askApplyTo(
-        <>Add <strong>{formatNames(teamData.members)}</strong> to <strong>{teamData.name}</strong></>
-    );
-    // Cancelled: nothing is saved and the Create Team modal stays open.
-    if (applyTo === null) return;
+    // A team can be created without members. Only when developers are
+    // added, ask whether they join only this sprint or also the next ones.
+    let applyTo: ApplyTo = "sprint";
+    if (teamData.members.length > 0) {
+        const answer = await askApplyTo(
+            <>Add <strong>{formatNames(teamData.members)}</strong> to <strong>{teamData.name}</strong></>
+        );
+        // Cancelled: nothing is saved and the Create Team modal stays open.
+        if (answer === null) return;
+        applyTo = answer;
+    }
     // First, save the team in the backend.
-    // The team is only added to this sprint, or also to the following ones.
+    // The team is added to this sprint and the following ones, never to
+    // earlier ones. applyTo only decides where the developers are added.
     const createdApiTeam = await createTeam({
         name: teamData.name,
         description: teamData.description,
         sprint: sprintId,
-        apply_to: applyTo,
+        apply_to: "following",
     });
 
     // Next, create a membership for each selected developer.
@@ -874,7 +881,12 @@ const handleCreateTeam = async (teamData: {
         (result) => result.status === "rejected"
     ).length;
 
-    if (failedAssignments > 0) {
+    if (teamData.members.length === 0) {
+        setNotification({
+            type: "success",
+            message: "Team created successfully!",
+        });
+    } else if (failedAssignments > 0) {
         setNotification({
             type: "warning",
             message: `Team created, but ${failedAssignments} developer assignment(s) failed.`,
