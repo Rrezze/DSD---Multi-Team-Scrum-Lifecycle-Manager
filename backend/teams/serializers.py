@@ -3,22 +3,52 @@ from datetime import date
 from rest_framework import serializers
 
 from users.models import User
+from sprints.models import Sprint
 
 from .models import Team, TeamMembership
 
 
 class TeamSerializer(serializers.ModelSerializer):
+    # Only for POST, not stored on the team: the sprint the new team is
+    # created in, and whether it's also added to the sprints after it.
+    sprint = serializers.PrimaryKeyRelatedField(
+        queryset=Sprint.objects.all(), write_only=True, required=False,
+        help_text="POST: the sprint the team is created in.",
+    )
+    apply_to = serializers.ChoiceField(
+        choices=["sprint", "following"], default="sprint", write_only=True,
+        help_text="POST: sprint, only this sprint. following: this sprint "
+                  "and the sprints after it.",
+    )
+
     class Meta:
         model = Team
-        fields = ["id", "name", "description", "is_active"]
+        fields = ["id", "name", "description", "is_active", "sprint", "apply_to"]
         # is_active only changes through DELETE
         read_only_fields = ["id", "is_active"]
+        # Same limit as the Create and Edit Team forms.
+        extra_kwargs = {"description": {"max_length": 1000}}
+
+    def validate_sprint(self, value):
+        # Past sprints keep their teams as they were (TEAM-5a).
+        if value.end_date < date.today():
+            raise serializers.ValidationError(
+                "This sprint has already ended, so its teams can't be changed."
+            )
+        return value
+
+    def update(self, instance, validated_data):
+        # PATCH only changes the name or description, not the sprints.
+        validated_data.pop("sprint", None)
+        validated_data.pop("apply_to", None)
+        return super().update(instance, validated_data)
 
     def validate_name(self, value):
         value = value.strip()
         if not value:
             raise serializers.ValidationError("Team name cannot be empty.")
-        others = Team.objects.filter(name__iexact=value)
+        # Deleted teams don't count, so their names can be used again.
+        others = Team.objects.filter(is_active=True, name__iexact=value)
         if self.instance is not None:
             others = others.exclude(pk=self.instance.pk)
         if others.exists():
@@ -103,5 +133,21 @@ class TeamCapacitySerializer(serializers.Serializer):
     team = serializers.IntegerField()
     team_name = serializers.CharField()
     capacity_points = serializers.IntegerField()
+    calculated_capacity_points = serializers.IntegerField()
+    refined_capacity_points = serializers.IntegerField(allow_null=True)
 
 
+class RefinedCapacitySerializer(serializers.Serializer):
+    """Body of PUT /teams/<id>/capacity/ (S4-18).
+
+    refined_points: the new capacity, or null to go back to the calculated one.
+    apply_to: only this sprint, or also the sprints after it.
+    """
+
+    sprint = serializers.PrimaryKeyRelatedField(queryset=Sprint.objects.all())
+    refined_points = serializers.IntegerField(min_value=0, allow_null=True)
+    apply_to = serializers.ChoiceField(
+        choices=["sprint", "following"], default="sprint",
+        help_text="sprint: only this sprint. following: this sprint and "
+                  "the sprints after it.",
+    )

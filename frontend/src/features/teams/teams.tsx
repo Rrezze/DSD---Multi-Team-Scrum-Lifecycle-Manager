@@ -14,6 +14,7 @@ import AddMembers from "./components/addMembers/addMembers";
 import ApplyToDialog from "./components/applyToDialog/applyToDialog";
 import DeleteTeamDialog from "./components/deleteTeamDialog/deleteTeamDialog";
 import MyTeam from "./components/myTeam/myTeam";
+import RefineCapacityDialog from "./components/refineCapacityDialog/refineCapacityDialog";
 
 import MemberPool from "../../components/memberPool/memberPool";
 import Notification from "../../components/notification/notification";
@@ -28,8 +29,9 @@ import {
     deleteMembership,
     updateTeam,
     deleteTeam,
+    setRefinedCapacity,
 } from "./teamsApi";
-import type { ApiMembership, ApplyTo } from "./teamsApi";
+import type { ApiMembership, ApiTeamCapacity, ApplyTo } from "./teamsApi";
 import type { ApiTeam, Team, TeamMember } from "./teamsTypes";
 import { getSprints } from "../sprintPlanning/sprintPlanningApi";
 import type { ApiSprint } from "../sprintPlanning/sprintPlanningTypes";
@@ -42,12 +44,22 @@ import { getUsers } from "../users/usersApi";
 import { UserRole, type ApiUser } from "../users/usersTypes";
 
 import styles from "./teams.module.css";
-const MAX_TEAMS = 10;
 type NotificationType = "success" | "error" | "warning" | "info";
 
 interface TeamsNotification {
     type: NotificationType;
     message: string;
+}
+
+/**
+ * Capacity fields of a team, from the backend capacity response.
+ */
+function capacityFields(capacity: ApiTeamCapacity | undefined) {
+    return {
+        capacityPoints: capacity?.capacity_points,
+        calculatedCapacityPoints: capacity?.calculated_capacity_points,
+        refinedCapacityPoints: capacity?.refined_capacity_points ?? null,
+    };
 }
 
 /**
@@ -152,6 +164,9 @@ export default function Teams() {
     // Stores the team for which the Team Details Add Members modal is open.
     const [addingMembersTeam, setAddingMembersTeam] = useState<Team | null>(null);
 
+    // Stores the team for which the Refine Capacity dialog is open.
+    const [refiningTeam, setRefiningTeam] = useState<Team | null>(null);
+
     // Open "only this sprint or also the following ones?" question.
     // resolve gives the answer (or null if cancelled) back to the caller.
     const [applyToQuestion, setApplyToQuestion] = useState<{
@@ -189,8 +204,8 @@ export default function Teams() {
 
         async function loadTeamsPage() {
             try {
-                const [apiTeams, apiUsers, loadedSprints] = await Promise.all([
-                    getTeams(),
+                // The teams are loaded per sprint, together with their members.
+                const [apiUsers, loadedSprints] = await Promise.all([
                     getUsers({ role: UserRole.DEVELOPER }),
                     getSprints(),
                 ]);
@@ -199,13 +214,10 @@ export default function Teams() {
                 const mappedUsers = apiUsers
                     .filter((user) => user.is_active)
                     .map(mapApiUserToUser);
-                const mappedTeams = apiTeams.map(mapApiTeamToTeam);
 
-                setTeams(mappedTeams);
                 setUsers(mappedUsers);
                 setSprints(loadedSprints);
                 setSelectedSprintId(defaultSprint(loadedSprints)?.id ?? null);
-                setSelectedTeamId(mappedTeams[0]?.id ?? null);
             } catch (error) {
                 if (cancelled) return;
                 setNotification({
@@ -245,14 +257,17 @@ export default function Teams() {
                 if (selectedSprintId === null) {
                     return;
                 }
-
-                const [apiMemberships, apiCapacities] = await Promise.all([
+                // Only the teams that are part of this sprint (TEAM-5a),
+                // also the deleted ones in past sprints.
+                const [apiTeams, apiMemberships, apiCapacities] = await Promise.all([
+                    getTeams({ sprint: selectedSprintId }),
                     getMemberships(undefined, selectedSprintId),
                     getTeamCapacities(selectedSprintId),
                 ]);
                 if (cancelled) return;
 
-                setTeams((currentTeams) => currentTeams.map((team) => {
+                const sprintTeams = apiTeams.map((apiTeam) => {
+                    const team = mapApiTeamToTeam(apiTeam);
                     const teamMemberships = apiMemberships.filter(
                         (membership) => membership.team === team.id
                     );
@@ -267,9 +282,16 @@ export default function Teams() {
                         ...team,
                         members: teamMembers,
                         memberCount: teamMembers.length,
-                        capacityPoints: teamCapacity?.capacity_points,
+                        ...capacityFields(teamCapacity),
                     };
-                }));
+                });
+                setTeams(sprintTeams);
+                // Keep the selected team if it's in this sprint too.
+                setSelectedTeamId((currentId) =>
+                    sprintTeams.some((team) => team.id === currentId)
+                        ? currentId
+                        : sprintTeams[0]?.id ?? null
+                );                
             } catch (error) {
                 if (cancelled) return;
                 setNotification({
@@ -342,6 +364,48 @@ export default function Teams() {
         if (!canManageTeams) return;
         setNotification(null);
         setEditingTeam(team);
+    };
+
+    // Open the Refine Capacity dialog.
+    const handleOpenRefineCapacity = (team: Team) => {
+        if (!canManageTeams) return;
+        setNotification(null);
+        setRefiningTeam(team);
+    };
+
+    // Save the refined capacity (null: back to the calculated one)
+    // and show the new capacity from the backend.
+    const handleRefineCapacity = async (
+        refinedPoints: number | null,
+        applyTo: ApplyTo
+    ) => {
+        if (!canManageTeams) {
+            throw new Error("You do not have permission to manage teams.");
+        }
+        if (!refiningTeam || selectedSprintId === null) return;
+
+        const teamId = refiningTeam.id;
+        await setRefinedCapacity(teamId, selectedSprintId, refinedPoints, applyTo);
+
+        const apiCapacities = await getTeamCapacities(selectedSprintId);
+        const teamCapacity = apiCapacities.find(
+            (capacity) => capacity.team === teamId
+        );
+
+        setTeams((currentTeams) =>
+            currentTeams.map((team) =>
+                team.id === teamId
+                    ? { ...team, ...capacityFields(teamCapacity) }
+                    : team
+            )
+        );
+        setRefiningTeam(null);
+        setNotification({
+            type: "success",
+            message: refinedPoints === null
+                ? "Team capacity is calculated again."
+                : "Team capacity refined successfully!",
+        });
     };
 
     // Save the edited team.
@@ -437,7 +501,7 @@ const handleSaveTeam = async (
                         ...updatedTeam,
                         members: updatedMembers,
                         memberCount: updatedMembers.length,
-                        capacityPoints: teamCapacity?.capacity_points,
+                        ...capacityFields(teamCapacity),
                     }
                     : team
             )
@@ -473,15 +537,15 @@ const handleDeleteTeam = (team: Team) => {
  * Delete the team after the user confirms in the modal.
  * The backend is responsible for deleting the team record.
  */
-const confirmDeleteTeam = async () => {
-    if (!deletingTeam || isDeletingTeam) return;
+const confirmDeleteTeam = async (applyTo: ApplyTo) => {
+    if (!deletingTeam || isDeletingTeam || selectedSprintId === null) return;
     const team = deletingTeam;
 
     setIsDeletingTeam(true);
 
     try {
-        // Delete the team from the backend.
-        await deleteTeam(team.id);
+        // Remove the team from this sprint (and the following ones) only.
+        await deleteTeam(team.id, selectedSprintId, applyTo);
 
         // Remove the deleted team from the frontend state.
         const updatedTeams = teams.filter(
@@ -579,7 +643,7 @@ const handleRemoveMember = async (teamId: number, userId: number) => {
                         ...team,
                         members: teamMembers,
                         memberCount: teamMembers.length,
-                        capacityPoints: teamCapacity?.capacity_points,
+                        ...capacityFields(teamCapacity),
                     }
                     : team
             )
@@ -712,7 +776,7 @@ const handleDragEnd = async (event: DragEndEvent) => {
                         ...team,
                         members: teamMembers,
                         memberCount: teamMembers.length,
-                        capacityPoints: teamCapacity?.capacity_points,
+                        ...capacityFields(teamCapacity),
                     }
                     : team
             )
@@ -745,21 +809,25 @@ const handleCreateTeam = async (teamData: {
     const sprintId = selectedSprintId;
     if (sprintId === null) throw new Error("Select a sprint before creating a team.");
 
-    // Prevent creating more than the allowed number of active teams.
-    if (teams.length >= MAX_TEAMS) {
-        throw new Error(
-            `Maximum of ${MAX_TEAMS} teams reached. Delete an existing team to create a new one.`
+    // A team can be created without members. Only when developers are
+    // added, ask whether they join only this sprint or also the next ones.
+    let applyTo: ApplyTo = "sprint";
+    if (teamData.members.length > 0) {
+        const answer = await askApplyTo(
+            <>Add <strong>{formatNames(teamData.members)}</strong> to <strong>{teamData.name}</strong></>
         );
+        // Cancelled: nothing is saved and the Create Team modal stays open.
+        if (answer === null) return;
+        applyTo = answer;
     }
-    const applyTo = await askApplyTo(
-        <>Add <strong>{formatNames(teamData.members)}</strong> to <strong>{teamData.name}</strong></>
-    );
-    // Cancelled: nothing is saved and the Create Team modal stays open.
-    if (applyTo === null) return;
     // First, save the team in the backend.
+    // The team is added to this sprint and the following ones, never to
+    // earlier ones. applyTo only decides where the developers are added.
     const createdApiTeam = await createTeam({
         name: teamData.name,
         description: teamData.description,
+        sprint: sprintId,
+        apply_to: "following",
     });
 
     // Next, create a membership for each selected developer.
@@ -801,7 +869,7 @@ const handleCreateTeam = async (teamData: {
         ...mapApiTeamToTeam(createdApiTeam),
         members: teamMembers,
         memberCount: teamMembers.length,
-        capacityPoints: teamCapacity?.capacity_points,
+        ...capacityFields(teamCapacity),
     };
 
     setTeams((previousTeams) => [...previousTeams, newTeam]);
@@ -813,7 +881,12 @@ const handleCreateTeam = async (teamData: {
         (result) => result.status === "rejected"
     ).length;
 
-    if (failedAssignments > 0) {
+    if (teamData.members.length === 0) {
+        setNotification({
+            type: "success",
+            message: "Team created successfully!",
+        });
+    } else if (failedAssignments > 0) {
         setNotification({
             type: "warning",
             message: `Team created, but ${failedAssignments} developer assignment(s) failed.`,
@@ -882,7 +955,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                         ...team,
                         members: teamMembers,
                         memberCount: teamMembers.length,
-                        capacityPoints: teamCapacity?.capacity_points,
+                        ...capacityFields(teamCapacity),
                     }
                     : team
             )
@@ -934,17 +1007,14 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                             type="button"
                             onClick={() => setIsCreateTeamOpen(true)}
                             disabled={
-                                teams.length >= MAX_TEAMS
-                                || selectedSprintId === null
+                                selectedSprintId === null
                                 || isLoading
                                 || isSprintsLoading
                             }
                             title={
-                                teams.length >= MAX_TEAMS
-                                    ? `Maximum of ${MAX_TEAMS} teams reached`
-                                    : selectedSprintId === null
-                                        ? "Select a sprint to create a team"
-                                        : "Create a new team"
+                                selectedSprintId === null
+                                    ? "Select a sprint to create a team"
+                                    : "Create a new team"
                             }
                         >
                             + Create Team
@@ -1063,6 +1133,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                         onDeleteTeam={handleDeleteTeam}
                         onRemoveMember={handleRemoveMember}
                         onAddMembers={setAddingMembersTeam}
+                        onRefineCapacity={handleOpenRefineCapacity}
                         readOnly={isReadOnly}
                     />
 
@@ -1112,9 +1183,10 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
             {!isReadOnly && deletingTeam && (
                 <DeleteTeamDialog
                     team={deletingTeam}
+                    sprintName={selectedSprint?.name ?? "this sprint"}
                     isDeleting={isDeletingTeam}
                     onCancel={() => setDeletingTeam(null)}
-                    onConfirm={() => void confirmDeleteTeam()}
+                    onConfirm={(applyTo) => void confirmDeleteTeam(applyTo)}
                 />
             )}
 
@@ -1125,6 +1197,15 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                     availableDevelopers={availableDevelopers}
                     onClose={() => setAddingMembersTeam(null)}
                     onConfirm={handleAddMembersToTeam}
+                />
+            )}
+            {/* Refine Capacity modal opened from Team Details */}
+            {!isReadOnly && refiningTeam && (
+                <RefineCapacityDialog
+                    team={refiningTeam}
+                    sprintName={selectedSprint?.name ?? "this sprint"}
+                    onClose={() => setRefiningTeam(null)}
+                    onSave={handleRefineCapacity}
                 />
             )}
             {/* "Only this sprint or also the following ones?" question */}

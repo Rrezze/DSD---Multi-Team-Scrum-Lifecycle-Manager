@@ -1,11 +1,24 @@
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
+from django.db.models.functions import Lower
 
 
 class Team(models.Model):
-    name = models.CharField(max_length=100, unique=True)
+    name = models.CharField(max_length=100)
     description = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            # Only active teams need different names (any letter case),
+            # so a deleted team's name can be used again.
+            models.UniqueConstraint(
+                Lower("name"),
+                condition=Q(is_active=True),
+                name="unique_active_team_name",
+            )
+        ]
 
     def __str__(self):
         return self.name
@@ -43,3 +56,53 @@ class TeamMembership(models.Model):
 
     def __str__(self):
         return f"{self.user} in {self.team} ({self.sprint})"
+ 
+class TeamSprintCapacity(models.Model):
+    """Capacity the EM set by hand for a team in one sprint (refined capacity).
+
+    Optional: without a row, the team's capacity is the one calculated from
+    its members' absences. With a row, refined_points replaces it.
+    """
+
+    team = models.ForeignKey(
+        Team, on_delete=models.CASCADE, related_name="sprint_capacities"
+    )
+    sprint = models.ForeignKey(
+        "sprints.Sprint", on_delete=models.CASCADE, related_name="team_capacities"
+    )
+    refined_points = models.PositiveIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["team", "sprint"], name="one_refined_capacity_per_team_per_sprint"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.team} in {self.sprint}: {self.refined_points} points"
+
+class TeamSprint(models.Model):
+    """Which sprints a team is part of (TEAM-5a).
+
+    A team shows only in the sprints where it has a row, even when it has
+    no members there, so creating or deleting a team in one sprint doesn't
+    change the other sprints.
+    """
+
+    team = models.ForeignKey(
+        Team, on_delete=models.CASCADE, related_name="team_sprints"
+    )
+    sprint = models.ForeignKey(
+        "sprints.Sprint", on_delete=models.CASCADE, related_name="team_sprints"
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["team", "sprint"], name="one_row_per_team_per_sprint"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.team} in {self.sprint}"

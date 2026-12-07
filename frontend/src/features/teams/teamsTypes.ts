@@ -28,8 +28,15 @@ export interface Team {
     // Actual member details available for this team.
     members: TeamMember[];
 
-    // Total team capacity calculated by the backend.
+    // Team capacity shown in the UI: the refined one if the EM set it,
+    // otherwise the calculated one.
     capacityPoints?: number;
+
+    // Capacity calculated from the members' availability.
+    calculatedCapacityPoints?: number;
+
+    // Capacity set by the EM for this sprint, or null if not refined.
+    refinedCapacityPoints?: number | null;
 }
 
 /**
@@ -48,4 +55,8 @@ export interface ApiTeam {
 export interface CreateTeamPayload {
     name: string;
     description?: string;
+    // Only when creating: the sprint the team is added to, and whether
+    // it's also added to the sprints after it.
+    sprint?: number;
+    apply_to?: "sprint" | "following";
 }
