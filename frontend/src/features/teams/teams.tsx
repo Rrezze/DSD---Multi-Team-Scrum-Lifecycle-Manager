@@ -44,7 +44,6 @@ import { getUsers } from "../users/usersApi";
 import { UserRole, type ApiUser } from "../users/usersTypes";
 
 import styles from "./teams.module.css";
-const MAX_TEAMS = 10;
 type NotificationType = "success" | "error" | "warning" | "info";
 
 interface TeamsNotification {
@@ -810,12 +809,6 @@ const handleCreateTeam = async (teamData: {
     const sprintId = selectedSprintId;
     if (sprintId === null) throw new Error("Select a sprint before creating a team.");
 
-    // Prevent creating more than the allowed number of active teams.
-    if (teams.length >= MAX_TEAMS) {
-        throw new Error(
-            `Maximum of ${MAX_TEAMS} teams reached. Delete an existing team to create a new one.`
-        );
-    }
     const applyTo = await askApplyTo(
         <>Add <strong>{formatNames(teamData.members)}</strong> to <strong>{teamData.name}</strong></>
     );
@@ -1002,17 +995,14 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                             type="button"
                             onClick={() => setIsCreateTeamOpen(true)}
                             disabled={
-                                teams.length >= MAX_TEAMS
-                                || selectedSprintId === null
+                                selectedSprintId === null
                                 || isLoading
                                 || isSprintsLoading
                             }
                             title={
-                                teams.length >= MAX_TEAMS
-                                    ? `Maximum of ${MAX_TEAMS} teams reached`
-                                    : selectedSprintId === null
-                                        ? "Select a sprint to create a team"
-                                        : "Create a new team"
+                                selectedSprintId === null
+                                    ? "Select a sprint to create a team"
+                                    : "Create a new team"
                             }
                         >
                             + Create Team
