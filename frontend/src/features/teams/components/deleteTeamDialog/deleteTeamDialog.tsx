@@ -53,9 +53,8 @@ export default function DeleteTeamDialog({
 
                 <div className={modalStyles.scrollArea}>
                     <p className="form-description">
-                        It will be removed from {sprintName} and its members
-                        will go back to "Not in a Team". Earlier sprints
-                        keep it.
+                        Its members go back to "Not in a Team". Sprints
+                        before {sprintName} keep the team.
                     </p>
                     <label className={styles.applyToOption}>
                         <input
