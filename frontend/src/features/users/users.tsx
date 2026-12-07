@@ -134,29 +134,32 @@ export default function Users() {
                     </p>
                 </div>
 
-                {permissions.canCreateUsers &&
-                    <CreateUser onCreated={handleUserCreated} />}
-            </div>
+                <div className={styles.headerRhs}>
+                    {permissions.canCreateUsers &&
+                        <CreateUser onCreated={handleUserCreated} />}
 
-            <section
-                className={styles.memberSummaryCard}
-                aria-labelledby="member-summary-title"
-            >
-                <span className={styles.memberSummaryIcon} aria-hidden="true">
-                    <UsersIcon size={22} />
-                </span>
-                <div>
-                    <h2
-                        id="member-summary-title"
-                        className={styles.memberSummaryTitle}
+
+                    <div
+                        className={styles.memberSummaryCard}
+                        aria-labelledby="member-summary-title"
                     >
-                        Total members
-                    </h2>
-                    <p className={styles.memberSummaryDetails}>
-                        <strong>{users.length}</strong>
-                    </p>
+                        <span className={styles.memberSummaryIcon} aria-hidden="true">
+                            <UsersIcon size={22} />
+                        </span>
+                        <div>
+                            <h2
+                                id="member-summary-title"
+                                className={styles.memberSummaryTitle}
+                            >
+                                Total members
+                            </h2>
+                            <p className={styles.memberSummaryDetails}>
+                                <strong>{users.length}</strong>
+                            </p>
+                        </div>
+                    </div>
                 </div>
-            </section>
+            </div>
 
             {absenceFetchError && (
                 <div role="alert">
@@ -201,6 +204,7 @@ export default function Users() {
                 user={selectedUser}
                 onClose={() => setSelectedUserId(null)}
                 onUserChange={handleUserChange}
+                onUserDelete={handleUserDeleted}
             />
         </main>
     );

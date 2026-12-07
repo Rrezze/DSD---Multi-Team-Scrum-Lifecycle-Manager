@@ -1,5 +1,70 @@
+.deleteButton {
+    width: 100%;
+    max-width: 36px;
+    height: 36px;
+    padding: 4px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--color-danger);
+    cursor: pointer;
+}
+
+.deleteButton:hover {
+    background: var(--color-danger-surface);
+    color: var(--color-danger-hover);
+}
+
+.deleteButton:focus-visible {
+    outline: 2px solid var(--color-danger);
+    outline-offset: 2px;
+}
+
+.container {
+    height: 100%;
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 28px;
+    box-sizing: border-box;
+    color: #1f2937;
+    font-family: inherit;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: start;
+    gap: 20px;
+    text-align: left;
+
+    overflow: hidden;
+}
+
+.manageHeader {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 30px;
+    flex-shrink: 0;
+}
+
 .confirmationText {
     margin: 0;
     color: var(--color-text-primary);
     font-size: 13px;
+}
+
+.deleteFooter {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 5px 0 0 0;
+    padding: 28px 0 0 0;
+    background: var(--color-surface);
+    border-top: 1px solid var(--color-border-subtle);
 }

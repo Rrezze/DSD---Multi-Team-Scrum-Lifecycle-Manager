@@ -4,9 +4,8 @@ import Button from "../../../../components/button/Button";
 import Modal from "../../../../components/modal/Modal";
 import { deleteUser } from "../../usersApi";
 import type { User } from "../../usersTypes";
-import confirmationStyles from "../createUser/createUser.module.css";
 import styles from "./deleteUser.module.css";
-import tableStyles from "../userTable/userTable.module.css";
+import { TrashIcon } from "../../../../components/icons/Icons";
 
 interface DeleteUserProps {
     user: User;
@@ -41,7 +40,7 @@ export default function DeleteUser({ user, onDeleted }: DeleteUserProps) {
         <>
             <button
                 type="button"
-                className={tableStyles.deleteButton}
+                className={styles.deleteButton}
                 aria-label={`Delete ${user.username}`}
                 title={`Delete ${user.username}`}
                 onClick={(event) => {
@@ -50,9 +49,7 @@ export default function DeleteUser({ user, onDeleted }: DeleteUserProps) {
                     setIsOpen(true);
                 }}
             >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3" />
-                </svg>
+                <TrashIcon size={16} />
             </button>
 
             <Modal
@@ -61,39 +58,43 @@ export default function DeleteUser({ user, onDeleted }: DeleteUserProps) {
                 labelledBy={titleId}
                 showCloseButton={false}
             >
-                <div className={confirmationStyles.header}>
-                    <div className="form-title">
-                        <h2 id={titleId}>Delete user</h2>
+                <div className={styles.container}>
+                    <div className={styles.manageHeader}>
+                        <div className="form-title">
+                            <h2 id={titleId}>Delete user</h2>
+                        </div>
                     </div>
-                </div>
-                <div className={confirmationStyles.formBody}>
-                    <p className={styles.confirmationText}>
-                        Are you sure you want to delete{" "}
-                        <strong>{user.username}</strong>?
-                    </p>
-                    {errorMessage && (
-                        <small className={confirmationStyles.error} role="alert">
-                            {errorMessage}
-                        </small>
-                    )}
-                </div>
-                <div className={confirmationStyles.footer}>
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        disabled={isDeleting}
-                        onClick={() => setIsOpen(false)}
-                    >
-                        Cancel
-                    </Button>
-                    <Button
-                        type="button"
-                        variant="danger"
-                        disabled={isDeleting}
-                        onClick={() => void handleDelete()}
-                    >
-                        {isDeleting ? "Deleting..." : "Delete"}
-                    </Button>
+
+                    <div className={styles.formBody}>
+                        <p className={styles.confirmationText}>
+                            Are you sure you want to delete{" "}
+                            <strong>{user.username}</strong>?
+                        </p>
+                        {errorMessage && (
+                            <small className={styles.error} role="alert">
+                                {errorMessage}
+                            </small>
+                        )}
+                    </div>
+                    <div className={styles.deleteFooter}>
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            disabled={isDeleting}
+                            onClick={() => setIsOpen(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="danger"
+                            disabled={isDeleting}
+                            onClick={() => void handleDelete()}
+                        >
+                            {isDeleting ? "Deleting..." : "Delete"}
+                        </Button>
+                    </div>
+
                 </div>
             </Modal>
         </>

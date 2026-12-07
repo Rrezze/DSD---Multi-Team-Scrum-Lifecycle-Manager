@@ -542,12 +542,12 @@ describe("Teams", () => {
             })
         ).toBeInTheDocument();
 
-    const teamList = screen
-    .getByRole("heading", {
-        name: "Teams",
-        level: 2,
-    })
-    .closest("section");
+        const teamList = screen
+            .getByRole("heading", {
+                name: "Teams",
+                level: 2,
+            })
+            .closest("section");
 
         if (!teamList) {
             throw new Error("Teams section was not found.");
@@ -558,7 +558,7 @@ describe("Teams", () => {
                 name: new RegExp(teamOne.name, "i"),
             })
         ).not.toBeInTheDocument();
-        });
+    });
 
     it("clears the team search with the clear button", async () => {
         await renderTeams();
@@ -722,11 +722,11 @@ describe("Teams", () => {
         ).toBeInTheDocument();
 
         expect(
-    screen.getByRole("button", {
-        name: new RegExp(newTeamName, "i"),
-        pressed: true,
-    })
-    ).toBeInTheDocument();
+            screen.getByRole("button", {
+                name: new RegExp(newTeamName, "i"),
+                pressed: true,
+            })
+        ).toBeInTheDocument();
     });
 
     it("trims whitespace from a team name before creating it", async () => {
@@ -1025,12 +1025,9 @@ describe("Teams", () => {
 
         await screen.findByRole("button", { name: "This and following sprints" });
 
+        // The question is the last modal opened, so its close button is the last one.
         const dialogs = screen.getAllByRole("dialog");
-        fireEvent.click(
-            within(dialogs[dialogs.length - 1]).getByRole("button", {
-                name: "Cancel",
-            })
-        );
+        fireEvent.click(dialogs[dialogs.length - 1].parentElement!);
 
         await waitFor(() =>
             expect(

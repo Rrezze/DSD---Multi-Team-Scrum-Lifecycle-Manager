@@ -376,7 +376,7 @@ describe("Team Boards", () => {
         renderTeamBoards();
 
         fireEvent.click(await screen.findByRole("button", {
-                name: "#233 Fix token refresh error, 3 points",
+            name: "#233 Fix token refresh error, 3 points",
         }));
 
         const dialog = screen.getByRole("dialog");
@@ -405,7 +405,7 @@ describe("Team Boards", () => {
             within(dialog).getByRole("button", { name: "Cancel" })
         ).toHaveClass(buttonStyles.secondary);
 
-        fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+        fireEvent.click(dialog.parentElement!);
         fireEvent.click(screen.getByRole("button", {
             name: "#241 Implement SSO authentication flow, 8 points",
         }));
@@ -432,7 +432,7 @@ describe("Team Boards", () => {
             expect(within(details).queryByRole("button", { name: "Edit Ticket" }))
                 .not.toBeInTheDocument();
 
-            fireEvent.click(within(details).getByRole("button", { name: "Cancel" }));
+            fireEvent.click(details.parentElement!);
             const inProgress = screen.getByRole("region", { name: "In Progress" });
             fireEvent.dragStart(ticket);
             fireEvent.dragOver(inProgress);

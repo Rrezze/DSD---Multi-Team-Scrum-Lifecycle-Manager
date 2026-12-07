@@ -103,8 +103,8 @@ describe("ProductBacklog", () => {
                     ticket={backlogTickets[0]}
                     teams={[]}
                     showPriority
-                    onClose={() => {}}
-                    onEdit={() => {}}
+                    onClose={() => { }}
+                    onEdit={() => { }}
                 />
             );
 
@@ -129,8 +129,8 @@ describe("ProductBacklog", () => {
                 <ViewTicket
                     ticket={ticketWithoutParent}
                     teams={[]}
-                    onClose={() => {}}
-                    onEdit={() => {}}
+                    onClose={() => { }}
+                    onEdit={() => { }}
                 />
             );
 
@@ -151,8 +151,8 @@ describe("ProductBacklog", () => {
                 <ViewTicket
                     ticket={backlogTickets[0]}
                     teams={[]}
-                    onClose={() => {}}
-                    onEdit={() => {}}
+                    onClose={() => { }}
+                    onEdit={() => { }}
                 />
             );
 
@@ -172,8 +172,8 @@ describe("ProductBacklog", () => {
                 <EditTicket
                     ticket={backlogTickets[0]}
                     tickets={backlogTickets}
-                    onClose={() => {}}
-                    onSuccess={() => {}}
+                    onClose={() => { }}
+                    onSuccess={() => { }}
                 />
             );
 
@@ -194,8 +194,8 @@ describe("ProductBacklog", () => {
                     ticket={backlogTickets[0]}
                     tickets={backlogTickets}
                     showPriority
-                    onClose={() => {}}
-                    onSuccess={() => {}}
+                    onClose={() => { }}
+                    onSuccess={() => { }}
                 />
             );
 
@@ -621,10 +621,7 @@ describe("ProductBacklog", () => {
                 screen.queryByRole("button", { name: "Edit Ticket" })
             ).not.toBeInTheDocument();
 
-            fireEvent.click(
-                screen.getByRole("button", { name: "Cancel" })
-            );
-
+            fireEvent.click(dialog.parentElement!);
             expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
         });
 

@@ -34,6 +34,7 @@ export default function Modal({
                 aria-labelledby={labelledBy}
                 onClick={(event) => event.stopPropagation()}
             >
+
                 {showCloseButton && (
                     <button
                         type="button"
