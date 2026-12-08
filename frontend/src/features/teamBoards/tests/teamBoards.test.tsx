@@ -10,7 +10,7 @@ import { AuthProvider } from "../../authentication/authContext";
 import { saveSessionUser } from "../../authentication/authenticationSession";
 import TeamBoards from "../teamBoards";
 import { getTeamBoardTickets } from "../teamBoardsApi";
-import { membershipsFixture, ticketsFixture, usersFixture } from "./teamBoards.fixtures";
+import { membershipsFixture, ticketsFixture, usersFixture, teamsFixture } from "./teamBoards.fixtures";
 import {
     resetTeamBoardsApiState,
     teamBoardsHandlers,
@@ -249,6 +249,23 @@ describe("Team Boards", () => {
         });
         const displayedTitle = within(card).getByText(`${"x".repeat(69)}…`);
         expect(displayedTitle).toHaveAttribute("title", longTitle);
+    });
+
+    it("lists only the teams of the selected sprint", async () => {
+        let requestedSprint: string | null = null;
+        server.use(
+            http.get(API_ENDPOINTS.TEAMS, ({ request }) => {
+                requestedSprint = new URL(request.url).searchParams.get("sprint");
+                return HttpResponse.json([teamsFixture[0]]);
+            })
+        );
+        renderTeamBoards("ENGINEERING_MANAGER");
+
+        const teamSelector = await screen.findByLabelText("Team");
+        expect(requestedSprint).toBe("5");
+        expect(
+            within(teamSelector).getAllByRole("option").map((option) => option.textContent)
+        ).toEqual(["Platform"]);
     });
 
     it("shows only the logged-in user's team for the selected sprint", async () => {

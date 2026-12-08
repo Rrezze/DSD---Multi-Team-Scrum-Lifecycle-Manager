@@ -51,6 +51,8 @@ export default function TeamBoards() {
         () => new Set()
     );
     const [teamLookupSprintId, setTeamLookupSprintId] = useState<number | null>(null);
+    // The sprint whose teams are in apiTeams (teams are per sprint, TEAM-5a).
+    const [teamsSprintId, setTeamsSprintId] = useState<number | null>(null);
     const isDeveloper = user?.role === "DEVELOPER";
     const plannedPoints = useMemo(
         () => tickets.reduce((sum, ticket) => sum + (ticket.estimatePoints ?? 0), 0),
@@ -62,25 +64,18 @@ export default function TeamBoards() {
 
         async function loadBoardOptions() {
             try {
-                const [loadedTeams, apiSprints, loadedUsers] = await Promise.all([
-                    getTeams(),
+                const [apiSprints, loadedUsers] = await Promise.all([
                     getSprints(),
                     getUsers(),
                 ]);
                 if (cancelled) return;
 
-                setApiTeams(loadedTeams.filter((team) => team.is_active));
                 setSprints(apiSprints.map((sprint) => mapApiSprintToBoardSprint(sprint)));
                 setUsers(loadedUsers);
-                setSelectedTeamId(loadedTeams.find((team) => team.is_active)?.id ?? null);
                 const initialSprint =
                     apiSprints.find((sprint) => sprint.status === "Active") ??
                         apiSprints
-                            .filter(
-                                (sprint) =>
-                                    sprint.status === "Planning" &&
-                                    new Date(sprint.start_date) >= new Date()
-                            )
+                            .filter((sprint) => sprint.status === "Planning")
                             .sort(
                                 (a, b) =>
                                     new Date(a.start_date).getTime() -
@@ -95,7 +90,7 @@ export default function TeamBoards() {
                             )[0] ??
                         apiSprints[0];
 
-                setSelectedSprintId(initialSprint.id ?? null);
+                setSelectedSprintId(initialSprint?.id ?? null);
                 setIsBaseDataLoaded(true);
                 if (apiSprints.length === 0) setIsLoading(false);
             } catch (loadError) {
@@ -115,6 +110,41 @@ export default function TeamBoards() {
             cancelled = true;
         };
     }, []);
+
+    // Load only the teams that are part of the selected sprint (S4-F2).
+    useEffect(() => {
+        if (!isBaseDataLoaded || selectedSprintId === null) return;
+        const sprintId = selectedSprintId;
+        let cancelled = false;
+
+        async function loadSprintTeams() {
+            try {
+                const sprintTeams = await getTeams({ sprint: sprintId });
+                if (cancelled) return;
+                setApiTeams(sprintTeams);
+                // Keep the chosen team if it's in this sprint too.
+                setSelectedTeamId((currentId) =>
+                    sprintTeams.some((team) => team.id === currentId)
+                        ? currentId
+                        : sprintTeams[0]?.id ?? null
+                );
+                setTeamsSprintId(sprintId);
+            } catch (loadError) {
+                if (cancelled) return;
+                setLoadError(
+                    loadError instanceof Error
+                        ? loadError.message
+                        : "Failed to load the teams of this sprint."
+                );
+                setIsLoading(false);
+            }
+        }
+
+        void loadSprintTeams();
+        return () => {
+            cancelled = true;
+        };
+    }, [isBaseDataLoaded, selectedSprintId]);
 
     useEffect(() => {
         if (!isBaseDataLoaded || selectedSprintId === null || !isDeveloper) return;
@@ -189,6 +219,7 @@ export default function TeamBoards() {
         if (
             !isBaseDataLoaded ||
             selectedSprintId === null ||
+            teamsSprintId !== selectedSprintId ||
             (isDeveloper && teamLookupSprintId !== selectedSprintId)
         ) {
             return;
@@ -254,6 +285,7 @@ export default function TeamBoards() {
         isDeveloper,
         selectedSprintId,
         teamLookupSprintId,
+        teamsSprintId,
         selectedTeam?.id,
         refreshKey,
         users,

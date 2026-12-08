@@ -626,7 +626,7 @@ describe("Sprint Planning", () => {
 
         await openSprintDetails();
 
-        expect(screen.getByText("5 / 32,775 pts")).toBeInTheDocument();
+        expect(await screen.findByText("5 / 32,775 pts")).toBeInTheDocument();
         expect(screen.getByText("3 / 32,775")).toBeInTheDocument();
     });
 
