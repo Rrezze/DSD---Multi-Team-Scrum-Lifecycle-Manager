@@ -3,7 +3,7 @@
  * Teams Overview Page
 
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { DndContext, DragOverlay, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 
 import TeamList from "./components/teamList/teamList";
@@ -79,6 +79,11 @@ function mapApiTeamToTeam(apiTeam: ApiTeam): Team {
         members: [],
     };
 }
+
+// How often the Teams page reloads its data from the backend, so changes
+// made by other people (or on other pages) show up without a refresh.
+const RELOAD_INTERVAL_MS = 30_000;
+
 /**
  * Converts the backend ApiUser into the shared User
  * structure expected by the Teams components.
@@ -257,19 +262,47 @@ export default function Teams() {
         };
     }, []);
 
+
+    // Reloads the developers and sprints. New data makes the effect below
+    // reload the selected sprint's teams, members, capacity and availability,
+    // so the page always shows what the backend has.
+    const reloadFromBackend = useCallback(async () => {
+        try {
+            const [apiUsers, loadedSprints] = await Promise.all([
+                getUsers({ role: UserRole.DEVELOPER }),
+                getSprints(),
+            ]);
+            setUsers(
+                apiUsers.filter((user) => user.is_active).map(mapApiUserToUser)
+            );
+            setSprints(loadedSprints);
+        } catch {
+            // Keep showing the current data; the next reload tries again.
+        }
+    }, []);
+
+    // The sprint whose teams are on the page: reloading the same sprint
+    // happens in the background, without "Loading teams...".
+    const loadedSprintIdRef = useRef<number | null>(null);
+
     useEffect(() => {
         if (!isSprintListLoaded) return;
 
         let cancelled = false;
 
         async function loadSprintMemberships() {
-            setIsLoading(true);
-            setTeams((currentTeams) => currentTeams.map((team) => ({
-                ...team,
-                members: [],
-                memberCount: 0,
-                capacityPoints: undefined,
-            })));
+            const isReload =
+                selectedSprintId !== null
+                && loadedSprintIdRef.current === selectedSprintId;
+            if (!isReload) {
+                setIsLoading(true);
+                setTeams((currentTeams) => currentTeams.map((team) => ({
+                    ...team,
+                    members: [],
+                    memberCount: 0,
+                    capacityPoints: undefined,
+                })));
+            }
             try {
                 if (selectedSprintId === null) {
                     return;
@@ -309,6 +342,7 @@ export default function Teams() {
                     };
                 });
                 setTeams(sprintTeams);
+                loadedSprintIdRef.current = selectedSprintId;
                 // Keep the selected team if it's in this sprint too.
                 setSelectedTeamId((currentId) =>
                     sprintTeams.some((team) => team.id === currentId)
@@ -316,7 +350,8 @@ export default function Teams() {
                         : sprintTeams[0]?.id ?? null
                 );                
             } catch (error) {
-                if (cancelled) return;
+                // A failed background reload keeps the current data.
+                if (cancelled || isReload) return;
                 setNotification({
                     type: "error",
                     message: error instanceof Error
@@ -333,6 +368,33 @@ export default function Teams() {
             cancelled = true;
         };
     }, [isSprintListLoaded, selectedSprintId, users]);
+
+
+    // While the EM is dragging or has a dialog open, nothing is reloaded,
+    // so the data doesn't change under their hands.
+    const isEditing =
+        activeUser !== null
+        || isCreateTeamOpen
+        || editingTeam !== null
+        || deletingTeam !== null
+        || addingMembersTeam !== null
+        || refiningTeam !== null
+        || applyToQuestion !== null;
+
+    // Reload every 30 seconds and when the user comes back to the tab.
+    useEffect(() => {
+        if (isEditing) return;
+
+        const reloadIfVisible = () => {
+            if (document.visibilityState === "visible") void reloadFromBackend();
+        };
+        const intervalId = window.setInterval(reloadIfVisible, RELOAD_INTERVAL_MS);
+        window.addEventListener("focus", reloadIfVisible);
+        return () => {
+            window.clearInterval(intervalId);
+            window.removeEventListener("focus", reloadIfVisible);
+        };
+    }, [isEditing, reloadFromBackend]);
 
     const filteredSprints = sprints.filter((sprint) =>
         sprint.name.toLowerCase().includes(sprintSearch.trim().toLowerCase())
@@ -429,6 +491,7 @@ export default function Teams() {
                 ? "Team capacity is calculated again."
                 : "Team capacity refined successfully!",
         });
+        void reloadFromBackend();
     };
 
     // Save the edited team.
@@ -537,6 +600,7 @@ const handleSaveTeam = async (
             type: "success",
             message: "Team updated successfully!",
         });
+        void reloadFromBackend();
 
         setActiveUser(null);
     } catch (error) {
@@ -586,6 +650,7 @@ const confirmDeleteTeam = async (applyTo: ApplyTo) => {
             type: "success",
             message: `"${team.name}" deleted successfully!`,
         });
+        void reloadFromBackend();
 
         setActiveUser(null);
     } catch (error) {
@@ -676,6 +741,7 @@ const handleRemoveMember = async (teamId: number, userId: number) => {
             type: "success",
             message: "Team member removed successfully!",
         });
+        void reloadFromBackend();
 
         setActiveUser(null);
     } catch (error) {
@@ -809,6 +875,7 @@ const handleDragEnd = async (event: DragEndEvent) => {
             type: "success",
             message: `${draggedUser.name} was added to ${selectedTeam.name}.`,
         });
+        void reloadFromBackend();
     } catch (error) {
         undoDrop();
         setNotification({
@@ -818,6 +885,8 @@ const handleDragEnd = async (event: DragEndEvent) => {
                     ? error.message
                     : "Failed to add developer to the team.",
         });
+        // Someone else may have changed the teams meanwhile.
+        void reloadFromBackend();
     }
 };
 
@@ -920,6 +989,7 @@ const handleCreateTeam = async (teamData: {
             message: "Team created and developers assigned successfully!",
         });
     }
+    void reloadFromBackend();
 };
 
 // Add selected existing developers from the Team Details modal.
@@ -998,6 +1068,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                     ? `${addedMembers.length - failedAssignments} developer(s) added. ${failedAssignments} assignment(s) failed.`
                     : "Team members added successfully!",
         });
+        void reloadFromBackend();
     } catch (error) {
         setNotification({
             type: "error",

@@ -370,6 +370,26 @@ describe("Teams", () => {
         expect(screen.getByText("45%")).toBeInTheDocument();
     });
 
+    it("reloads the data from the backend when the user comes back to the tab", async () => {
+        await renderTeams();
+        expect(await screen.findAllByText("100%")).not.toHaveLength(0);
+
+        // Someone adds an absence on the Users page meanwhile.
+        server.use(
+            http.get(`${API_ENDPOINTS.TEAMS}availability/`, () =>
+                HttpResponse.json([
+                    { user: developerOne.id, availability_percent: 60 },
+                    { user: developerTwo.id, availability_percent: 100 },
+                ])
+            )
+        );
+        fireEvent.focus(window);
+
+        expect(await screen.findByText("60%")).toBeInTheDocument();
+        // Reloading happens in the background.
+        expect(screen.queryByText("Loading teams...")).not.toBeInTheDocument();
+    });
+
     it("displays developers who are not assigned to a team", async () => {
         await renderTeams();
 
