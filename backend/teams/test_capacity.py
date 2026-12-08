@@ -135,7 +135,10 @@ class TeamCapacityApiTests(CapacityApiTestBase):
 
     def test_capacity_is_only_per_team(self):
         team_a = self.team(self.capacity(), self.team_a)
-        self.assertEqual(set(team_a.keys()), {"team", "team_name", "capacity_points"})
+        self.assertEqual(set(team_a.keys()), {
+            "team", "team_name", "capacity_points",
+            "calculated_capacity_points", "refined_capacity_points",
+        })
 
     def test_teams_are_ordered_by_name(self):
         response = self.capacity()

@@ -1,3 +1,4 @@
+from django.db import IntegrityError, transaction
 from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -81,6 +82,36 @@ class TeamCreateApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("name", response.data)
 
+    def test_deleted_teams_name_can_be_used_again(self):
+        Team.objects.create(name="Team A", is_active=False)
+        response = self.client.post("/api/teams/", {"name": "Team A"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Team.objects.filter(name="Team A").count(), 2)
+
+    def test_description_is_at_most_1000_characters(self):
+        response = self.client.post(
+            "/api/teams/", {"name": "Team A", "description": "x" * 1001}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("description", response.data)
+
+        response = self.client.post(
+            "/api/teams/", {"name": "Team A", "description": "x" * 500}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    def test_edited_description_is_at_most_1000_characters(self):
+        team = Team.objects.create(name="Team A")
+        response = self.client.patch(
+            f"/api/teams/{team.pk}/", {"description": "x" * 1001}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("description", response.data)
+
+    def test_two_active_teams_cant_share_a_name_in_the_database(self):
+        Team.objects.create(name="Team A")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Team.objects.create(name="TEAM A")
 
     def test_is_active_cannot_be_set(self):
         response = self.client.post(

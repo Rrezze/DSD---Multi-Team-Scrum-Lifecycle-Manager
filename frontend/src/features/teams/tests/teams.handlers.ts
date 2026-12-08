@@ -18,6 +18,10 @@ import {
 
 let teams: ApiTeam[] = [];
 let memberships: ApiMembership[] = [];
+// Refined capacities set by the EM, keyed by "teamId-sprintId".
+let refinedCapacities = new Map<string, number>();
+// Sprints each team is part of, as "teamId-sprintId" (TeamSprint rows).
+let teamSprints = new Set<string>();
 
 let nextTeamId = 0;
 let nextMembershipId = 0;
@@ -50,11 +54,17 @@ function getCapacitiesForSprint(sprintId: number): ApiTeamCapacity[] {
                 (membership) => membership.team === team.id
             ).length;
 
+            const calculated =
+                teamMembershipCount * MOCK_CAPACITY_POINTS_PER_MEMBER;
+            const refined =
+                refinedCapacities.get(`${team.id}-${sprintId}`) ?? null;
+
             return {
                 team: team.id,
                 team_name: team.name,
-                capacity_points:
-                    teamMembershipCount * MOCK_CAPACITY_POINTS_PER_MEMBER,
+                capacity_points: refined ?? calculated,
+                calculated_capacity_points: calculated,
+                refined_capacity_points: refined,
             };
         });
 }
@@ -69,9 +79,26 @@ export function resetTeamsApiState() {
     memberships = initialMemberships.map((membership) => ({
         ...membership,
     }));
-
+    refinedCapacities = new Map();
+    // Like the backend migration: every team starts in every test sprint.
+    teamSprints = new Set(
+        teams.flatMap((team) =>
+            testSprints.map((sprint) => `${team.id}-${sprint.id}`)
+        )
+    );
     nextTeamId = createTestId();
     nextMembershipId = createTestId();
+}
+
+/**
+ * Gives a team a refined capacity before the page loads.
+ */
+export function setRefinedCapacityForTest(
+    teamId: number,
+    sprintId: number,
+    points: number
+) {
+    refinedCapacities.set(`${teamId}-${sprintId}`, points);
 }
 
 export function createTeamsHandlers(sprints: ApiSprint[] = testSprints) {
@@ -81,8 +108,14 @@ export function createTeamsHandlers(sprints: ApiSprint[] = testSprints) {
             return HttpResponse.json(sprints);
         }),
 
-        // Return active teams.
-        http.get(API_ENDPOINTS.TEAMS, () => {
+        // Return active teams, or the teams of one sprint (?sprint=).
+        http.get(API_ENDPOINTS.TEAMS, ({ request }) => {
+            const sprint = new URL(request.url).searchParams.get("sprint");
+            if (sprint) {
+                return HttpResponse.json(
+                    teams.filter((team) => teamSprints.has(`${team.id}-${sprint}`))
+                );
+            }
             return HttpResponse.json(
                 teams.filter((team) => team.is_active)
             );
@@ -135,11 +168,48 @@ export function createTeamsHandlers(sprints: ApiSprint[] = testSprints) {
             );
         }),
 
+        // Set (or clear) the refined capacity of a team.
+        http.put(
+            `${API_ENDPOINTS.TEAMS}:teamId/capacity/`,
+            async ({ params, request }) => {
+                const teamId = Number(params.teamId);
+                const payload = await request.json() as {
+                    sprint: number;
+                    refined_points: number | null;
+                    apply_to: "sprint" | "following";
+                };
+
+                // "following" also changes every later sprint.
+                const sprintIds = payload.apply_to === "following"
+                    ? sprints
+                        .filter((sprint) => sprint.id >= payload.sprint)
+                        .map((sprint) => sprint.id)
+                    : [payload.sprint];
+
+                sprintIds.forEach((sprintId) => {
+                    const key = `${teamId}-${sprintId}`;
+                    if (payload.refined_points === null) {
+                        refinedCapacities.delete(key);
+                    } else {
+                        refinedCapacities.set(key, payload.refined_points);
+                    }
+                });
+
+                return HttpResponse.json({
+                    sprint: payload.sprint,
+                    refined_points: payload.refined_points,
+                    apply_to: payload.apply_to,
+                });
+            }
+        ),
+
         // Create a team.
         http.post(API_ENDPOINTS.TEAMS, async ({ request }) => {
             const payload = await request.json() as {
                 name: string;
                 description?: string;
+                sprint?: number;
+                apply_to?: "sprint" | "following";
             };
 
             const createdTeam: ApiTeam = {
@@ -150,6 +220,16 @@ export function createTeamsHandlers(sprints: ApiSprint[] = testSprints) {
             };
 
             teams.push(createdTeam);
+            // Only in its sprint, or also in the later ones.
+            if (payload.sprint !== undefined) {
+                sprints
+                    .filter((sprint) => payload.apply_to === "following"
+                        ? sprint.id >= payload.sprint!
+                        : sprint.id === payload.sprint)
+                    .forEach((sprint) =>
+                        teamSprints.add(`${createdTeam.id}-${sprint.id}`)
+                    );
+            }
 
             return HttpResponse.json(createdTeam, { status: 201 });
         }),
@@ -178,21 +258,34 @@ export function createTeamsHandlers(sprints: ApiSprint[] = testSprints) {
             }
         ),
 
-        // Deactivate a team and remove its memberships.
+        // Remove a team (and its memberships) from a sprint, or also
+        // from the later sprints with apply_to=following.
         http.delete(
             `${API_ENDPOINTS.TEAMS}:teamId/`,
-            ({ params }) => {
+            ({ params, request }) => {
                 const teamId = Number(params.teamId);
+                const url = new URL(request.url);
+                const sprintId = Number(url.searchParams.get("sprint"));
+                const following = url.searchParams.get("apply_to") === "following";
+                const removed = (id: number) =>
+                    following ? id >= sprintId : id === sprintId;
 
-                teams = teams.map((team) =>
-                    team.id === teamId
-                        ? { ...team, is_active: false }
-                        : team
-                );
-
+                sprints
+                    .filter((sprint) => removed(sprint.id))
+                    .forEach((sprint) =>
+                        teamSprints.delete(`${teamId}-${sprint.id}`)
+                    );
                 memberships = memberships.filter(
-                    (membership) => membership.team !== teamId
+                    (membership) =>
+                        membership.team !== teamId || !removed(membership.sprint)
                 );
+                if (![...teamSprints].some((key) => key.startsWith(`${teamId}-`))) {
+                    teams = teams.map((team) =>
+                        team.id === teamId
+                            ? { ...team, is_active: false }
+                            : team
+                    );
+                }
 
                 return new HttpResponse(null, { status: 204 });
             }

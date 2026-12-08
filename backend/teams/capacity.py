@@ -1,12 +1,17 @@
 """Capacity of teams in a sprint (TEAM-7).
 
-Capacity is never stored or typed in, and it is only given for a whole team,
-never per member. For each week of the sprint, a member counts:
+Capacity is only given for a whole team, never per member. It is calculated
+from the members' absences (TEAM-6): for each week of the sprint, a member
+counts:
 - 1 if available for most of the week (at least 75%),
 - 0.5 if available for about half of it (at least 25%),
-- 0 otherwise,
-based on their absences (TEAM-6). Each full person-week is worth
-POINTS_PER_PERSON_WEEK story points, as agreed with the client.
+- 0 otherwise.
+Each full person-week is worth POINTS_PER_PERSON_WEEK story points, as agreed
+with the client.
+
+The EM can replace the calculated capacity of a team in one sprint with a
+refined value (TeamSprintCapacity, S4-18). This module only calculates the
+base capacity; the refined value is applied in TeamCapacityView.
 """
 
 from datetime import timedelta

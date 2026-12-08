@@ -19,3 +19,20 @@
 .footer {
     justify-content: flex-end;
 }
+
+/* "Also delete it from the sprints after ..." checkbox,
+   same style as in the Refine Capacity dialog. */
+.applyToOption {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.applyToOption input {
+    margin: 0;
+    accent-color: var(--color-primary);
+}
