@@ -29,8 +29,16 @@ class SprintSerializer(serializers.ModelSerializer):
                 {"end_date": "The end date must be on or after the start date."}
             )
 
+        today = timezone.localdate()
+        # A sprint can't start in the past (SPR-1): checked for a new sprint
+        # and when the start date of a sprint is changed.
+        start_changed = self.instance is None or start_date != self.instance.start_date
+        if start_date is not None and start_changed and start_date < today:
+            raise serializers.ValidationError(
+                {"start_date": "The start date can't be in the past."}
+            )
+
         if self.instance is not None:
-            today = timezone.localdate()
             if self.instance.end_date < today:
                 raise serializers.ValidationError(
                     {"detail": "Past sprints cannot be edited."}
