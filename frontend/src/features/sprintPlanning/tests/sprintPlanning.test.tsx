@@ -39,6 +39,12 @@ const openSprintDetails = async (sprintName = "Sprint 5") => {
     return screen.findByRole("region", { name: "Sprint Backlog" });
 };
 
+const openFilterDropdown = (dialog: HTMLElement, label: string) => {
+    fireEvent.click(within(dialog).getByRole("button", {
+        name: new RegExp(`^${label}`),
+    }));
+};
+
 function createDataTransfer() {
     const storedData = new Map<string, string>();
     return {
@@ -112,6 +118,11 @@ describe("Sprint Planning", () => {
             expect(await screen.findByRole("region", { name: "Sprint Backlog" })).toBeInTheDocument();
             expect(screen.queryByRole("heading", { name: "Sprint Planning Overview" }))
                 .not.toBeInTheDocument();
+            if (roleUser.role === "DEVELOPER") {
+                expect(screen.queryByRole("region", { name: "Teams" })).not.toBeInTheDocument();
+            } else {
+                expect(screen.getByRole("region", { name: "Teams" })).toBeInTheDocument();
+            }
 
             rendered.unmount();
         }
@@ -238,6 +249,7 @@ describe("Sprint Planning", () => {
 
         expect(screen.queryByRole("button", { name: "Open Planning" })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Close Planning" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Sprint options" })).not.toBeInTheDocument();
     });
 
     it("keeps sprint planning view-only for engineering managers", async () => {
@@ -443,6 +455,54 @@ describe("Sprint Planning", () => {
         });
         expect(within(sprintArea).getByRole("region", { name: "Sprint 5" })).toBeInTheDocument();
         expect(within(sprintArea).queryByRole("region", { name: "Sprint 6" })).not.toBeInTheDocument();
+    });
+
+    it("shows only current and future sprints in the overview", async () => {
+        const today = getTodayDateInputValue();
+        const yesterday = addCalendarDays(today, -1);
+        const tomorrow = addCalendarDays(today, 1);
+        server.use(
+            ...createSprintPlanningHandlers({
+                sprints: [
+                    {
+                        id: 8,
+                        name: "Ended Sprint",
+                        start_date: addCalendarDays(today, -14),
+                        end_date: yesterday,
+                        goal: "",
+                        status: "Planning",
+                    },
+                    {
+                        id: 9,
+                        name: "Current Sprint",
+                        start_date: addCalendarDays(today, -6),
+                        end_date: today,
+                        goal: "",
+                        status: "Active",
+                    },
+                    {
+                        id: 10,
+                        name: "Future Sprint",
+                        start_date: tomorrow,
+                        end_date: addCalendarDays(tomorrow, 13),
+                        goal: "",
+                        status: "Planning",
+                    },
+                ],
+                tickets: [],
+            })
+        );
+        renderSprintPlanning(<SprintPlanning />);
+
+        expect(await screen.findByRole("heading", { name: "Sprint Planning Overview" }))
+            .toBeInTheDocument();
+        const sprintArea = screen.getByRole("region", { name: "Sprints" });
+        expect(within(sprintArea).queryByRole("region", { name: "Ended Sprint" }))
+            .not.toBeInTheDocument();
+        expect(within(sprintArea).getByRole("region", { name: "Current Sprint" }))
+            .toBeInTheDocument();
+        expect(within(sprintArea).getByRole("region", { name: "Future Sprint" }))
+            .toBeInTheDocument();
     });
 
     it("uses the shared empty state instead of a drop zone in empty sprint columns", async () => {
@@ -1170,21 +1230,19 @@ describe("Sprint Planning", () => {
         await within(backlog).findByText("Implement login");
         fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
         const filters = screen.getByRole("dialog", { name: "Filter sprint backlog" });
-        fireEvent.change(within(filters).getByLabelText("Team"), {
-            target: { value: "2" },
-        });
-        fireEvent.change(within(filters).getByLabelText("Ticket type"), {
-            target: { value: "TASK" },
-        });
-        fireEvent.change(within(filters).getByLabelText("Estimate points"), {
-            target: { value: "3" },
-        });
-        fireEvent.change(within(filters).getByLabelText("Status"), {
-            target: { value: "IN_PROGRESS" },
-        });
+        openFilterDropdown(filters, "Team");
+        fireEvent.click(within(filters).getByRole("checkbox", { name: "Integration" }));
+        openFilterDropdown(filters, "Ticket type");
+        fireEvent.click(within(filters).getByRole("checkbox", { name: "Task" }));
+        openFilterDropdown(filters, "Estimate points");
+        fireEvent.click(within(filters).getByRole("checkbox", { name: "3 points" }));
+        openFilterDropdown(filters, "Status");
+        fireEvent.click(within(filters).getByRole("checkbox", { name: "In progress" }));
+        openFilterDropdown(filters, "Priority");
+        fireEvent.click(within(filters).getByRole("checkbox", { name: "Medium" }));
         fireEvent.click(within(filters).getByRole("button", { name: "Apply" }));
         expect(within(backlog).getByRole("button", { name: "Filters" }))
-            .toHaveAttribute("title", "4 filters applied");
+            .toHaveAttribute("title", "5 filters applied");
 
         expect(within(backlog).getByText("Set up CI pipeline")).toBeInTheDocument();
         expect(within(backlog).queryByText("Implement login")).not.toBeInTheDocument();
@@ -1197,6 +1255,52 @@ describe("Sprint Planning", () => {
         });
         expect(within(teamsPanel).getByText("Integration")).toBeInTheDocument();
         expect(within(teamsPanel).queryByText("Platform")).not.toBeInTheDocument();
+    });
+
+    it("matches sprint backlog tickets against multiple selected statuses", async () => {
+        const tickets = [
+            {
+                ...backlogTickets[0],
+                id: 21,
+                title: "Waiting for QA ticket",
+                status: "WAITING_FOR_QA",
+                sprint: sprintFiveFixture.id,
+            },
+            {
+                ...backlogTickets[1],
+                id: 22,
+                title: "In QA ticket",
+                status: "IN_QA",
+                sprint: sprintFiveFixture.id,
+            },
+            {
+                ...backlogTickets[0],
+                id: 23,
+                title: "To do ticket",
+                status: "TODO",
+                sprint: sprintFiveFixture.id,
+            },
+        ];
+        server.use(
+            ...createSprintPlanningHandlers({
+                sprints: [sprintFiveFixture],
+                tickets,
+            })
+        );
+        renderSprintPlanning(<SprintPlanning />);
+
+        const backlog = await openSprintDetails();
+        await within(backlog).findByText("Waiting for QA ticket");
+        fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
+        const filters = screen.getByRole("dialog", { name: "Filter sprint backlog" });
+        openFilterDropdown(filters, "Status");
+        fireEvent.click(within(filters).getByRole("checkbox", { name: "Waiting for QA" }));
+        fireEvent.click(within(filters).getByRole("checkbox", { name: "In QA" }));
+        fireEvent.click(within(filters).getByRole("button", { name: "Apply" }));
+
+        expect(within(backlog).getByText("Waiting for QA ticket")).toBeInTheDocument();
+        expect(within(backlog).getByText("In QA ticket")).toBeInTheDocument();
+        expect(within(backlog).queryByText("To do ticket")).not.toBeInTheDocument();
     });
 
     it("allows changing sprint filters after the current filter returns no tickets", async () => {
@@ -1217,18 +1321,17 @@ describe("Sprint Planning", () => {
         await within(backlog).findByText("Implement login");
         fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
         let filters = screen.getByRole("dialog", { name: "Filter sprint backlog" });
-        fireEvent.change(within(filters).getByLabelText("Ticket type"), {
-            target: { value: "EPIC" },
-        });
+        openFilterDropdown(filters, "Ticket type");
+        fireEvent.click(within(filters).getByRole("checkbox", { name: "Epic" }));
         fireEvent.click(within(filters).getByRole("button", { name: "Apply" }));
         expect(within(backlog).getByText("No sprint tickets match the selected filters."))
             .toBeInTheDocument();
 
         fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
         filters = screen.getByRole("dialog", { name: "Filter sprint backlog" });
-        fireEvent.change(within(filters).getByLabelText("Ticket type"), {
-            target: { value: "TASK" },
-        });
+        openFilterDropdown(filters, "Ticket type");
+        fireEvent.click(within(filters).getByRole("checkbox", { name: "Epic" }));
+        fireEvent.click(within(filters).getByRole("checkbox", { name: "Task" }));
         fireEvent.click(within(filters).getByRole("button", { name: "Apply" }));
 
         expect(within(backlog).getByText("Set up CI pipeline")).toBeInTheDocument();
@@ -1278,12 +1381,11 @@ describe("Sprint Planning", () => {
         const backlog = await screen.findByRole("region", { name: "Product Backlog" });
         fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
         const filterDialog = screen.getByRole("dialog");
-        fireEvent.change(within(filterDialog).getByLabelText("Ticket type"), {
-            target: { value: "STORY" },
-        });
-        fireEvent.change(within(filterDialog).getByLabelText("Estimate points"), {
-            target: { value: "5" },
-        });
+        openFilterDropdown(filterDialog, "Ticket type");
+        fireEvent.click(within(filterDialog).getByRole("checkbox", { name: "Story" }));
+
+        openFilterDropdown(filterDialog, "Estimate points");
+        fireEvent.click(within(filterDialog).getByRole("checkbox", { name: "5 points" }));
         fireEvent.click(within(filterDialog).getByRole("button", { name: "Apply" }));
 
         expect(within(backlog).getByRole("button", { name: "Filters" }))
@@ -1293,9 +1395,9 @@ describe("Sprint Planning", () => {
 
         fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
         const revisedFilters = screen.getByRole("dialog", { name: "Filter backlog" });
-        fireEvent.change(within(revisedFilters).getByLabelText("Estimate points"), {
-            target: { value: "not-estimated" },
-        });
+        openFilterDropdown(revisedFilters, "Estimate points");
+        fireEvent.click(within(revisedFilters).getByRole("checkbox", { name: "5 points" }));
+        fireEvent.click(within(revisedFilters).getByRole("checkbox", { name: "Not estimated" }));
         fireEvent.click(within(revisedFilters).getByRole("button", { name: "Apply" }));
         expect(within(backlog).getByText("Unestimated story")).toBeInTheDocument();
         expect(within(backlog).queryByText("Implement login")).not.toBeInTheDocument();
@@ -1307,6 +1409,86 @@ describe("Sprint Planning", () => {
             .toBeInTheDocument();
     });
 
+    it("filters overview backlog tickets by priority", async () => {
+        const lowPriorityTicket = {
+            ...backlogTickets[0],
+            id: 3,
+            title: "Low priority ticket",
+            priority_level: "LOW" as const,
+        };
+        server.use(
+            ...createSprintPlanningHandlers({
+                sprints: [sprintFiveFixture],
+                tickets: [...backlogTickets, lowPriorityTicket],
+            })
+        );
+        renderSprintPlanning(<SprintPlanning />);
+        await openOverview();
+
+        const backlog = await screen.findByRole("region", { name: "Product Backlog" });
+        fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
+        const filters = screen.getByRole("dialog", { name: "Filter backlog" });
+        openFilterDropdown(filters, "Priority");
+        fireEvent.click(within(filters).getByRole("checkbox", { name: "Low" }));
+        fireEvent.click(within(filters).getByRole("button", { name: "Apply" }));
+
+        expect(within(backlog).getByRole("button", { name: "Filters" }))
+            .toHaveAttribute("title", "1 filters applied");
+        expect(within(backlog).getByText("Low priority ticket")).toBeInTheDocument();
+        expect(within(backlog).queryByText("Implement login")).not.toBeInTheDocument();
+        expect(within(backlog).queryByText("Set up CI pipeline")).not.toBeInTheDocument();
+
+        fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
+        const clearFilters = screen.getByRole("dialog", { name: "Filter backlog" });
+        fireEvent.click(within(clearFilters).getByRole("button", { name: "Clear" }));
+        fireEvent.click(within(clearFilters).getByRole("button", { name: "Apply" }));
+        expect(within(backlog).getByText("Implement login")).toBeInTheDocument();
+        expect(within(backlog).getByText("Set up CI pipeline")).toBeInTheDocument();
+    });
+
+    it("matches overview backlog tickets against multiple selected statuses", async () => {
+        const tickets = [
+            {
+                ...backlogTickets[0],
+                id: 21,
+                title: "Waiting for QA ticket",
+                status: "WAITING_FOR_QA",
+            },
+            {
+                ...backlogTickets[1],
+                id: 22,
+                title: "In QA ticket",
+                status: "IN_QA",
+            },
+            {
+                ...backlogTickets[0],
+                id: 23,
+                title: "To do ticket",
+                status: "TODO",
+            },
+        ];
+        server.use(
+            ...createSprintPlanningHandlers({
+                sprints: [sprintFiveFixture],
+                tickets,
+            })
+        );
+        renderSprintPlanning(<SprintPlanning />);
+        await openOverview();
+
+        const backlog = await screen.findByRole("region", { name: "Product Backlog" });
+        fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
+        const filters = screen.getByRole("dialog", { name: "Filter backlog" });
+        openFilterDropdown(filters, "Status");
+        fireEvent.click(within(filters).getByRole("checkbox", { name: "Waiting for QA" }));
+        fireEvent.click(within(filters).getByRole("checkbox", { name: "In QA" }));
+        fireEvent.click(within(filters).getByRole("button", { name: "Apply" }));
+
+        expect(within(backlog).getByText("Waiting for QA ticket")).toBeInTheDocument();
+        expect(within(backlog).getByText("In QA ticket")).toBeInTheDocument();
+        expect(within(backlog).queryByText("To do ticket")).not.toBeInTheDocument();
+    });
+
     it("closes the backlog filters when clicking outside the popover", async () => {
         renderSprintPlanning(<SprintPlanning />);
         await openOverview();
@@ -1316,9 +1498,12 @@ describe("Sprint Planning", () => {
         const filterDialog = screen.getByRole("dialog", { name: "Filter backlog" });
         expect(backlog).not.toContainElement(filterDialog);
         expect(filterDialog.parentElement).toBe(document.body);
-        expect(within(filterDialog).getAllByRole("button")).toHaveLength(2);
+        expect(within(filterDialog).getByRole("button", {
+            name: /^Ticket type/,
+        })).toBeInTheDocument();
 
-        fireEvent.pointerDown(within(filterDialog).getByLabelText("Ticket type"));
+        openFilterDropdown(filterDialog, "Ticket type");
+        fireEvent.pointerDown(within(filterDialog).getByRole("checkbox", { name: "Epic" }));
         expect(filterDialog).toBeInTheDocument();
 
         fireEvent.pointerDown(screen.getByRole("heading", { name: "Sprint Planning Overview" }));
@@ -1391,7 +1576,7 @@ describe("Sprint Planning", () => {
 
     it("creates, edits, and deletes a sprint", async () => {
         const existingStartDate = addCalendarDays(getTodayDateInputValue(), -14);
-        const existingEndDate = addCalendarDays(getTodayDateInputValue(), -1);
+        const existingEndDate = getTodayDateInputValue();
         const startDate = addCalendarDays(getTodayDateInputValue(), 5);
         const endDate = addCalendarDays(startDate, 13);
 

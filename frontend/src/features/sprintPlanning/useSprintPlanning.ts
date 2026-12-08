@@ -15,6 +15,7 @@ import {
 import type { PlannedTicket, PlanningTeam, SprintDraft, SprintPayload } from "./sprintPlanningTypes";
 import {
     getTodayDateInputValue,
+    isCurrentOrFutureSprint,
     toSprintDraft,
 } from "./sprintPlanningUtils";
 
@@ -60,7 +61,8 @@ export default function useSprintPlanning() {
     const canEditTickets = user?.role === "PRODUCT_OWNER" || user?.role === "DEVELOPER";
     const canEditTicketTeams = user?.role === "PRODUCT_OWNER";
     const canTogglePlanning = user?.role === "PRODUCT_OWNER";
-    const canCreateSprint = permissions.canCreateSprints;
+    const canManageSprints = permissions.canCreateSprints;
+    const canCreateSprint = canManageSprints;
     const canPlanSprint = permissions.canPlanSprints;
     const isDeveloper = user?.role === "DEVELOPER";
 
@@ -100,10 +102,11 @@ export default function useSprintPlanning() {
     const [teamModalSearch, setTeamModalSearch] = useState("");
     const [overviewFilterOpen, setOverviewFilterOpen] = useState(false);
     const [backlogFilterOpen, setBacklogFilterOpen] = useState(false);
-    const [overviewTypeFilter, setOverviewTypeFilter] = useState("");
-    const [overviewStatusFilter, setOverviewStatusFilter] = useState("");
-    const [overviewEstimateFilter, setOverviewEstimateFilter] = useState("");
-    const [backlogStatusFilter, setBacklogStatusFilter] = useState("");
+    const [overviewTypeFilter, setOverviewTypeFilter] = useState<string[]>([]);
+    const [overviewStatusFilter, setOverviewStatusFilter] = useState<string[]>([]);
+    const [overviewEstimateFilter, setOverviewEstimateFilter] = useState<string[]>([]);
+    const [overviewPriorityFilter, setOverviewPriorityFilter] = useState<string[]>([]);
+    const [backlogStatusFilter, setBacklogStatusFilter] = useState<string[]>([]);
 
     // Load the shared backlog and team list alongside this sprint's planned tickets.
     const loadPlanningData = useCallback(async (sprintId: number) => {
@@ -135,15 +138,16 @@ export default function useSprintPlanning() {
         try {
             const apiSprints = await getSprints();
             const loadedSprints = apiSprints.map(toSprintDraft);
+            const currentAndFutureSprints = loadedSprints.filter(isCurrentOrFutureSprint);
             setSprints(loadedSprints);
             // Keep the role's valid selection; otherwise open the active sprint by default.
             setSelectedSprintId((current) =>
-                loadedSprints.some((item) => item.id === current)
+                currentAndFutureSprints.some((item) => item.id === current)
                     ? current
                     : viewMode === "planning"
-                        ? loadedSprints.find((item) => item.status === "Active")?.id
-                            ?? loadedSprints.find((item) => item.status === "Planning")?.id
-                            ?? loadedSprints[0]?.id
+                        ? currentAndFutureSprints.find((item) => item.status === "Active")?.id
+                            ?? currentAndFutureSprints.find((item) => item.status === "Planning")?.id
+                            ?? currentAndFutureSprints[0]?.id
                             ?? null
                         : null
             );
@@ -293,7 +297,7 @@ export default function useSprintPlanning() {
             ...Object.values(plannedBySprint).flat().map(({ ticket }) => ticket),
         ].map((ticket) => [ticket.id, ticket])
     ).values());
-    const canDeleteSprint = canPlanSprint
+    const canDeleteSprint = canManageSprints
         && sprint !== null
         && sprint.startDate > getTodayDateInputValue();
     const planningLocked = sprint !== null
@@ -455,27 +459,30 @@ export default function useSprintPlanning() {
     };
 
     const openCreateForm = () => {
-        if (!canCreateSprint || !canPlanSprint) return;
+        if (!canManageSprints) return;
         setNotification(null);
         setEditingSprint(null);
         setIsFormOpen(true);
     };
 
     const openEditForm = () => {
-        if (!canPlanSprint) return;
+        if (!canManageSprints) return;
         setNotification(null);
         setEditingSprint(sprint);
         setIsFormOpen(true);
     };
 
     const openDeleteDialog = () => {
+        if (!canManageSprints) return;
         setDeleteError("");
         setNotification(null);
         setIsDeleteOpen(true);
     };
 
     const handleSubmitSprint = async (payload: SprintPayload) => {
-        if (!canPlanSprint) throw new Error("You do not have permission to plan sprints.");
+        if (!canManageSprints) {
+            throw new Error("You do not have permission to manage sprints.");
+        }
         try {
             if (editingSprint) {
                 const updated = await updateSprint(editingSprint.id, payload);
@@ -511,7 +518,7 @@ export default function useSprintPlanning() {
     };
 
     const handleDeleteSprint = async () => {
-        if (!canPlanSprint || isDeleting || selectedSprintId === null) return;
+        if (!canManageSprints || isDeleting || selectedSprintId === null) return;
         setIsDeleting(true);
         setDeleteError("");
         setNotification(null);
@@ -530,7 +537,7 @@ export default function useSprintPlanning() {
                 delete next[selectedSprintId];
                 return next;
             });
-            setSelectedSprintId(remaining[0]?.id ?? null);
+            setSelectedSprintId(remaining.filter(isCurrentOrFutureSprint)[0]?.id ?? null);
             setIsDeleteOpen(false);
             setNotification({ type: "success", message: "Sprint deleted successfully." });
         } catch (deleteFailure) {
@@ -565,10 +572,12 @@ export default function useSprintPlanning() {
     return {
         permissions: {
             canCreateSprint,
+            canManageSprints,
             canPlanSprint,
             canEditTickets,
             canEditTicketTeams,
             canTogglePlanning,
+            canViewTeamDetails: !isDeveloper,
         },
         data: {
             teams,
@@ -604,6 +613,8 @@ export default function useSprintPlanning() {
             setOverviewStatusFilter,
             overviewEstimateFilter,
             setOverviewEstimateFilter,
+            overviewPriorityFilter,
+            setOverviewPriorityFilter,
             backlogStatusFilter,
             setBacklogStatusFilter,
             overviewFilterOpen,

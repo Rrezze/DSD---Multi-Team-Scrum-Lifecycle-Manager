@@ -8,7 +8,7 @@ import styles from "./sprintPlanningDetails.module.css";
 interface SprintPlanningHeaderProps {
     sprint: SprintDraft;
     plannedTickets: PlannedTicket[];
-    canPlanSprint: boolean;
+    canManageSprints: boolean;
     canTogglePlanning: boolean;
     canDeleteSprint: boolean;
     planningLocked: boolean;
@@ -21,7 +21,7 @@ interface SprintPlanningHeaderProps {
 export default function SprintPlanningHeader({
     sprint,
     plannedTickets,
-    canPlanSprint,
+    canManageSprints,
     canTogglePlanning,
     canDeleteSprint,
     planningLocked,
@@ -72,7 +72,7 @@ export default function SprintPlanningHeader({
                             {planningLocked ? "Open Planning" : "Close Planning"}
                         </button>
                     )}
-                    {canPlanSprint && (
+                    {canManageSprints && (
                         <div className={styles.menuWrap}>
                             <button
                                 type="button"

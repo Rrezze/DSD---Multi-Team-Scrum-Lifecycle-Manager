@@ -397,11 +397,15 @@
 }
 
 .sprintColumnTitle {
-    display: flex;
+    display: grid;
     flex: 1 1 0;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 6px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+        "title actions"
+        "date date";
+    align-items: center;
+    column-gap: 6px;
+    row-gap: 4px;
     min-width: 0;
     padding: 0;
     border: 0;
@@ -412,15 +416,12 @@
 }
 
 .sprintColumnTitle .sprintColumnInfo {
-    display: flex;
-    flex: 1 1 auto;
-    min-width: 0;
-    flex-direction: column;
-    gap: 5px;
+    display: contents;
 }
 
 .sprintColumnTitle .sprintColumnActions {
     display: flex;
+    grid-area: actions;
     flex: 0 0 auto;
     align-items: center;
     gap: 4px;
@@ -428,6 +429,8 @@
 }
 
 .sprintColumnTitle strong {
+    grid-area: title;
+    min-width: 0;
     overflow-wrap: anywhere;
     font-size: 16px;
 }
@@ -435,6 +438,11 @@
 .sprintColumnTitle span {
     color: var(--color-text-muted);
     font-size: 12px;
+}
+
+.sprintColumnTitle .sprintColumnInfo > span {
+    grid-area: date;
+    white-space: nowrap;
 }
 
 .sprintColumnTitle .sprintStatusChips {

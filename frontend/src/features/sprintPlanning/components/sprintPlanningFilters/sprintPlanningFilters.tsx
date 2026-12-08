@@ -3,6 +3,7 @@ import {
     useLayoutEffect,
     useRef,
     useState,
+    useId,
     type CSSProperties,
 } from "react";
 import { createPortal } from "react-dom";
@@ -16,16 +17,83 @@ interface SprintPlanningFiltersProps {
     isOpen: boolean;
     anchorElement: HTMLButtonElement | null;
     onClose: () => void;
-    typeFilter: string;
-    onTypeFilterChange: (value: string) => void;
-    estimateFilter: string;
-    onEstimateFilterChange: (value: string) => void;
+    typeFilter: string[];
+    onTypeFilterChange: (value: string[]) => void;
+    estimateFilter: string[];
+    onEstimateFilterChange: (value: string[]) => void;
     estimateValues: Array<number | null>;
-    teamFilter?: string;
-    onTeamFilterChange?: (value: string) => void;
+    priorityFilter: string[];
+    onPriorityFilterChange: (value: string[]) => void;
+    teamFilter?: string[];
+    onTeamFilterChange?: (value: string[]) => void;
     teams?: PlanningTeam[];
-    statusFilter: string;
-    onStatusFilterChange: (value: string) => void;
+    statusFilter: string[];
+    onStatusFilterChange: (value: string[]) => void;
+}
+
+interface CheckboxFilterOption {
+    value: string;
+    label: string;
+}
+
+function CheckboxFilter({
+    label,
+    options,
+    placeholder,
+    value,
+    onChange,
+}: {
+    label: string;
+    options: CheckboxFilterOption[];
+    placeholder: string;
+    value: string[];
+    onChange: (value: string[]) => void;
+}) {
+    const [isExpanded, setIsExpanded] = useState(false);
+    const optionsId = useId();
+    const selectedLabel = value.length === 1
+        ? options.find((option) => option.value === value[0])?.label ?? value[0]
+        : value.length > 1
+            ? `${value.length} selected`
+            : placeholder;
+
+    return (
+        <div className={styles.filterDropdown}>
+            <button
+                type="button"
+                className={styles.dropdownTrigger}
+                aria-expanded={isExpanded}
+                aria-controls={optionsId}
+                onClick={() => setIsExpanded((expanded) => !expanded)}
+            >
+                <span className={styles.dropdownLabel}>{label}</span>
+                <span className={styles.dropdownValue}>{selectedLabel}</span>
+                <span className={styles.dropdownChevron} aria-hidden="true" />
+            </button>
+            {isExpanded && (
+                <fieldset
+                    id={optionsId}
+                    className={styles.dropdownOptions}
+                    aria-label={label}
+                >
+                    {options.map((option) => (
+                        <label className={styles.checkboxOption} key={option.value}>
+                            <input
+                                type="checkbox"
+                                checked={value.includes(option.value)}
+                                onChange={() => onChange(
+                                    value.includes(option.value)
+                                        ? value.filter((selected) => selected !== option.value)
+                                        : [...value, option.value]
+                                )}
+                            />
+                            {option.label}
+                        </label>
+                    ))}
+                </fieldset>
+            )}
+        </div>
+    );
 }
 
 export default function SprintPlanningFilters({
@@ -38,7 +106,9 @@ export default function SprintPlanningFilters({
     estimateFilter,
     onEstimateFilterChange,
     estimateValues,
-    teamFilter = "",
+    priorityFilter,
+    onPriorityFilterChange,
+    teamFilter = [],
     onTeamFilterChange,
     teams = [],
     statusFilter,
@@ -98,14 +168,12 @@ export default function SprintPlanningFilters({
     if (!isOpen || !position) return null;
 
     const isOverview = variant === "overview";
-    const currentEstimate = estimateFilter === "not-estimated"
-        ? null
-        : estimateFilter
-            ? Number(estimateFilter)
-            : undefined;
+    const currentEstimates = estimateFilter.map((estimate) =>
+        estimate === "not-estimated" ? null : Number(estimate)
+    );
     const availableEstimates = [...new Set([
         ...estimateValues,
-        ...(currentEstimate === undefined ? [] : [currentEstimate]),
+        ...currentEstimates,
     ])].sort((left, right) => {
         if (left === right) return 0;
         if (left === null) return -1;
@@ -128,90 +196,79 @@ export default function SprintPlanningFilters({
         >
             <h2>{filterTitle}</h2>
             <div className={styles.filterFields}>
-                {isOverview ? (
-                    <label>
-                        Ticket type
-                        <select
-                            value={typeFilter}
-                            onChange={(event) => onTypeFilterChange(event.target.value)}
-                        >
-                            <option value="">All types</option>
-                            <option value="EPIC">Epic</option>
-                            <option value="STORY">Story</option>
-                            <option value="TASK">Task</option>
-                            <option value="BUG">Bug</option>
-                        </select>
-                    </label>
-                ) : (
-                    <>
-                        <label>
-                            Team
-                            <select
-                                value={teamFilter}
-                                onChange={(event) => onTeamFilterChange?.(event.target.value)}
-                            >
-                                <option value="">All teams</option>
-                                <option value="unassigned">Unassigned</option>
-                                {teams.map((team) => (
-                                    <option key={team.id} value={String(team.id)}>
-                                        {team.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-                        <label>
-                            Ticket type
-                            <select
-                                value={typeFilter}
-                                onChange={(event) => onTypeFilterChange(event.target.value)}
-                            >
-                                <option value="">All types</option>
-                                <option value="EPIC">Epic</option>
-                                <option value="STORY">Story</option>
-                                <option value="TASK">Task</option>
-                                <option value="BUG">Bug</option>
-                            </select>
-                        </label>
-                    </>
+                {!isOverview && (
+                    <CheckboxFilter
+                        label="Team"
+                        placeholder="All teams"
+                        options={[
+                            { value: "unassigned", label: "Unassigned" },
+                            ...teams.map((team) => ({
+                                value: String(team.id),
+                                label: team.name,
+                            })),
+                        ]}
+                        value={teamFilter}
+                        onChange={(value) => onTeamFilterChange?.(value)}
+                    />
                 )}
-                <label>
-                    Estimate points
-                    <select
-                        value={estimateFilter}
-                        onChange={(event) => onEstimateFilterChange(event.target.value)}
-                    >
-                        <option value="">All estimates</option>
-                        {availableEstimates.map((estimate) => (
-                            estimate === null
-                                ? <option key="not-estimated" value="not-estimated">Not estimated</option>
-                                : <option key={estimate} value={String(estimate)}>{estimate} points</option>
-                        ))}
-                    </select>
-                </label>
-                <label>
-                    Status
-                    <select
-                        value={statusFilter}
-                        onChange={(event) => onStatusFilterChange(event.target.value)}
-                    >
-                        <option value="">All statuses</option>
-                        <option value="TODO">To do</option>
-                        <option value="IN_PROGRESS">In progress</option>
-                        <option value="WAITING_FOR_QA">Waiting for QA</option>
-                        <option value="IN_QA">In QA</option>
-                        <option value="DONE">Done</option>
-                    </select>
-                </label>
+                <CheckboxFilter
+                    label="Ticket type"
+                    placeholder="All types"
+                    options={[
+                        { value: "EPIC", label: "Epic" },
+                        { value: "STORY", label: "Story" },
+                        { value: "TASK", label: "Task" },
+                        { value: "BUG", label: "Bug" },
+                    ]}
+                    value={typeFilter}
+                    onChange={onTypeFilterChange}
+                />
+                <CheckboxFilter
+                    label="Estimate points"
+                    placeholder="All estimates"
+                    options={availableEstimates.map((estimate) => (
+                        estimate === null
+                            ? { value: "not-estimated", label: "Not estimated" }
+                            : { value: String(estimate), label: `${estimate} points` }
+                    ))}
+                    value={estimateFilter}
+                    onChange={onEstimateFilterChange}
+                />
+                <CheckboxFilter
+                    label="Priority"
+                    placeholder="All priorities"
+                    options={[
+                        { value: "HIGH", label: "High" },
+                        { value: "MEDIUM", label: "Medium" },
+                        { value: "LOW", label: "Low" },
+                    ]}
+                    value={priorityFilter}
+                    onChange={onPriorityFilterChange}
+                />
+                <CheckboxFilter
+                    label="Status"
+                    placeholder="All statuses"
+                    options={[
+                        { value: "TODO", label: "To do" },
+                        { value: "IN_PROGRESS", label: "In progress" },
+                        { value: "WAITING_FOR_QA", label: "Waiting for QA" },
+                        { value: "IN_QA", label: "In QA" },
+                        { value: "DONE", label: "Done" },
+                    ]}
+                    value={statusFilter}
+                    onChange={onStatusFilterChange}
+                />
             </div>
             <div className={styles.filterActions}>
                 <Button
                     type="button"
                     variant="secondary"
                     onClick={() => {
-                        onTypeFilterChange("");
-                        onEstimateFilterChange("");
-                        if (!isOverview) onTeamFilterChange?.("");
-                        onStatusFilterChange("");
+                        onTypeFilterChange([]);
+                        onEstimateFilterChange([]);
+                        onPriorityFilterChange([]);
+                        if (!isOverview) onTeamFilterChange?.([]);
+                        onStatusFilterChange([]);
                     }}
                 >
                     Clear

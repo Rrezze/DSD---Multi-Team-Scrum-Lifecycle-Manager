@@ -15,7 +15,7 @@ import {
 } from "../../../../components/icons/Icons";
 import type { BacklogTicket } from "../../../productBacklog/productBacklogTypes";
 import type { PlannedTicket, PlanningTeam, SprintDraft } from "../../sprintPlanningTypes";
-import { formatSprintDate } from "../../sprintPlanningUtils";
+import { formatSprintDate, isCurrentOrFutureSprint } from "../../sprintPlanningUtils";
 import { formatLabel } from "../../../../utils/stringUtils";
 import SprintPlanningFilters from "../sprintPlanningFilters/sprintPlanningFilters";
 import styles from "./sprintPlanningOverview.module.css";
@@ -31,15 +31,17 @@ interface SprintPlanningOverviewProps {
     planningLockedBySprint: Record<number, boolean>;
     search: string;
     onSearchChange: (value: string) => void;
-    typeFilter: string;
-    statusFilter: string;
-    estimateFilter: string;
+    typeFilter: string[];
+    statusFilter: string[];
+    estimateFilter: string[];
+    priorityFilter: string[];
     onOpenFilter: () => void;
     filterOpen: boolean;
     onCloseFilter: () => void;
-    onTypeFilterChange: (value: string) => void;
-    onStatusFilterChange: (value: string) => void;
-    onEstimateFilterChange: (value: string) => void;
+    onTypeFilterChange: (value: string[]) => void;
+    onStatusFilterChange: (value: string[]) => void;
+    onEstimateFilterChange: (value: string[]) => void;
+    onPriorityFilterChange: (value: string[]) => void;
     onCreateSprint: () => void;
     onSelectSprint: (sprintId: number) => void;
     onViewTicket: (ticket: BacklogTicket) => void;
@@ -79,12 +81,14 @@ export default function SprintPlanningOverview({
     typeFilter,
     statusFilter,
     estimateFilter,
+    priorityFilter,
     onOpenFilter,
     filterOpen,
     onCloseFilter,
     onTypeFilterChange,
     onStatusFilterChange,
     onEstimateFilterChange,
+    onPriorityFilterChange,
     onCreateSprint,
     onSelectSprint,
     onViewTicket,
@@ -97,16 +101,23 @@ export default function SprintPlanningOverview({
     const [sprintDateFrom, setSprintDateFrom] = useState("");
     const [sprintDateTo, setSprintDateTo] = useState("");
     const searchTerm = search.trim().toLowerCase();
-    const overviewFilterCount = Number(Boolean(typeFilter))
-        + Number(Boolean(statusFilter))
-        + Number(Boolean(estimateFilter));
+    const overviewFilterCount = typeFilter.length
+        + statusFilter.length
+        + estimateFilter.length
+        + priorityFilter.length;
     const backlogTickets = tickets
-        .filter((ticket) => !typeFilter || ticket.type === typeFilter)
-        .filter((ticket) => !statusFilter || ticket.status === statusFilter)
-        .filter((ticket) => !estimateFilter
-            || (estimateFilter === "not-estimated"
-                ? ticket.estimate_points === null
-                : ticket.estimate_points === Number(estimateFilter)))
+        .filter((ticket) => !typeFilter.length || typeFilter.includes(ticket.type))
+        .filter((ticket) => !statusFilter.length || statusFilter.includes(ticket.status))
+        .filter((ticket) => !priorityFilter.length || (
+            ticket.priority_level !== null
+            && ticket.priority_level !== undefined
+            && priorityFilter.includes(ticket.priority_level)
+        ))
+        .filter((ticket) => !estimateFilter.length || estimateFilter.includes(
+            ticket.estimate_points === null
+                ? "not-estimated"
+                : String(ticket.estimate_points)
+        ))
         .filter((ticket) => !searchTerm
             || ticket.title.toLowerCase().includes(searchTerm)
             || ticket.description.toLowerCase().includes(searchTerm));
@@ -114,9 +125,10 @@ export default function SprintPlanningOverview({
         sprintDateFrom && sprintDateTo && sprintDateFrom > sprintDateTo
     );
     const sprintSearchTerm = sprintNameSearch.trim().toLowerCase();
+    const currentAndFutureSprints = sprints.filter(isCurrentOrFutureSprint);
     const filteredSprints = sprintDateRangeIsInvalid
         ? []
-        : sprints.filter((sprint) =>
+        : currentAndFutureSprints.filter((sprint) =>
             sprint.name.toLowerCase().includes(sprintSearchTerm)
             && (!sprintDateFrom || sprint.endDate >= sprintDateFrom)
             && (!sprintDateTo || sprint.startDate <= sprintDateTo)
@@ -321,6 +333,8 @@ export default function SprintPlanningOverview({
                     estimateFilter={estimateFilter}
                     onEstimateFilterChange={onEstimateFilterChange}
                     estimateValues={tickets.map((ticket) => ticket.estimate_points)}
+                    priorityFilter={priorityFilter}
+                    onPriorityFilterChange={onPriorityFilterChange}
                     statusFilter={statusFilter}
                     onStatusFilterChange={onStatusFilterChange}
                 />
@@ -505,10 +519,12 @@ export default function SprintPlanningOverview({
                             </Column>
                         );
                         })}
-                        {!sprints.length && (
-                            <p className={styles.emptyState}>No sprints available.</p>
+                        {!currentAndFutureSprints.length && (
+                            <p className={styles.emptyState}>No current or future sprints.</p>
                         )}
-                        {sprints.length > 0 && !sprintDateRangeIsInvalid && !filteredSprints.length && (
+                        {currentAndFutureSprints.length > 0
+                            && !sprintDateRangeIsInvalid
+                            && !filteredSprints.length && (
                             <p className={styles.emptyState}>No sprints match these filters.</p>
                         )}
                     </div>

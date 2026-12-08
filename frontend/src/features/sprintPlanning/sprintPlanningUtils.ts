@@ -31,6 +31,10 @@ export function getTodayDateInputValue(): string {
     return toDateInputValue(new Date());
 }
 
+export function isCurrentOrFutureSprint(sprint: Pick<SprintDraft, "endDate">): boolean {
+    return sprint.endDate >= getTodayDateInputValue();
+}
+
 export function addCalendarDays(date: string, days: number): string {
     const result = new Date(`${date}T00:00:00`);
     result.setDate(result.getDate() + days);

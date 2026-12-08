@@ -18,10 +18,10 @@ interface SprintBacklogProps {
     availableTeams: PlanningTeam[];
     canEditTeams: boolean;
     planningLocked: boolean;
-    statusFilter: string;
+    statusFilter: string[];
     filterOpen: boolean;
     onCloseFilter: () => void;
-    onStatusFilterChange: (value: string) => void;
+    onStatusFilterChange: (value: string[]) => void;
     onOpenFilter: () => void;
     onViewTicket: (ticket: BacklogTicket) => void;
     onOpenTeamAssignment: (ticketId: number, teamIds: number[]) => void;
@@ -42,23 +42,34 @@ export default function SprintBacklog({
     onOpenTeamAssignment,
     onRemoveTeamAssignment,
 }: SprintBacklogProps) {
-    const [typeFilter, setTypeFilter] = useState("");
-    const [teamFilter, setTeamFilter] = useState("");
-    const [estimateFilter, setEstimateFilter] = useState("");
+    const [typeFilter, setTypeFilter] = useState<string[]>([]);
+    const [teamFilter, setTeamFilter] = useState<string[]>([]);
+    const [estimateFilter, setEstimateFilter] = useState<string[]>([]);
+    const [priorityFilter, setPriorityFilter] = useState<string[]>([]);
     const filterButtonRef = useRef<HTMLButtonElement>(null);
-    const backlogFilterCount = Number(Boolean(typeFilter))
-        + Number(Boolean(statusFilter))
-        + Number(Boolean(teamFilter))
-        + Number(Boolean(estimateFilter));
+    const backlogFilterCount = typeFilter.length
+        + statusFilter.length
+        + teamFilter.length
+        + estimateFilter.length
+        + priorityFilter.length;
     const filteredTickets = plannedTickets.filter(({ ticket, teamIds }) =>
-        (!statusFilter || ticket.status === statusFilter)
-        && (!typeFilter || ticket.type === typeFilter)
-        && (!estimateFilter || (estimateFilter === "not-estimated"
-            ? ticket.estimate_points === null
-            : ticket.estimate_points === Number(estimateFilter)))
-        && (!teamFilter || (teamFilter === "unassigned"
-            ? teamIds.length === 0
-            : teamIds.includes(Number(teamFilter))))
+        (!statusFilter.length || statusFilter.includes(ticket.status))
+        && (!typeFilter.length || typeFilter.includes(ticket.type))
+        && (!priorityFilter.length || (
+            ticket.priority_level !== null
+            && ticket.priority_level !== undefined
+            && priorityFilter.includes(ticket.priority_level)
+        ))
+        && (!estimateFilter.length || estimateFilter.includes(
+            ticket.estimate_points === null
+                ? "not-estimated"
+                : String(ticket.estimate_points)
+        ))
+        && (!teamFilter.length || teamFilter.some((team) => (
+            team === "unassigned"
+                ? teamIds.length === 0
+                : teamIds.includes(Number(team))
+        )))
     );
 
     return (
@@ -98,6 +109,8 @@ export default function SprintBacklog({
                 estimateFilter={estimateFilter}
                 onEstimateFilterChange={setEstimateFilter}
                 estimateValues={plannedTickets.map(({ ticket }) => ticket.estimate_points)}
+                priorityFilter={priorityFilter}
+                onPriorityFilterChange={setPriorityFilter}
                 teamFilter={teamFilter}
                 onTeamFilterChange={setTeamFilter}
                 teams={availableTeams}

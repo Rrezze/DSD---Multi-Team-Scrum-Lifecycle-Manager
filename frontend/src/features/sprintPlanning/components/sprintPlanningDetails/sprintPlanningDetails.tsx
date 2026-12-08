@@ -10,15 +10,16 @@ interface SprintPlanningDetailsProps {
     plannedTickets: PlannedTicket[];
     activeTeams: PlanningTeam[];
     availableTeams: PlanningTeam[];
-    canPlanSprint: boolean;
+    canViewTeamDetails: boolean;
+    canManageSprints: boolean;
     canEditTeams: boolean;
     canTogglePlanning: boolean;
     canDeleteSprint: boolean;
     planningLocked: boolean;
-    backlogStatusFilter: string;
+    backlogStatusFilter: string[];
     backlogFilterOpen: boolean;
     onCloseBacklogFilter: () => void;
-    onBacklogStatusFilterChange: (value: string) => void;
+    onBacklogStatusFilterChange: (value: string[]) => void;
     onBack: () => void;
     onTogglePlanning: () => void;
     onOpenFilter: () => void;
@@ -34,7 +35,8 @@ export default function SprintPlanningDetails({
     plannedTickets,
     activeTeams,
     availableTeams,
-    canPlanSprint,
+    canViewTeamDetails,
+    canManageSprints,
     canEditTeams,
     canTogglePlanning,
     canDeleteSprint,
@@ -57,7 +59,7 @@ export default function SprintPlanningDetails({
             <IndividualSprintHeader
                 sprint={sprint}
                 plannedTickets={plannedTickets}
-                canPlanSprint={canPlanSprint}
+                canManageSprints={canManageSprints}
                 canTogglePlanning={canTogglePlanning}
                 canDeleteSprint={canDeleteSprint}
                 planningLocked={planningLocked}
@@ -66,7 +68,9 @@ export default function SprintPlanningDetails({
                 onEditSprint={onEditSprint}
                 onDeleteSprint={onDeleteSprint}
             />
-            <div className={styles.individualGrid}>
+            <div className={canViewTeamDetails
+                ? styles.individualGrid
+                : `${styles.individualGrid} ${styles.individualGridSingleColumn}`}>
                 <SprintBacklog
                     plannedTickets={plannedTickets}
                     availableTeams={availableTeams}
@@ -81,7 +85,9 @@ export default function SprintPlanningDetails({
                     onOpenTeamAssignment={onOpenTeamAssignment}
                     onRemoveTeamAssignment={onRemoveTeamAssignment}
                 />
-                <TeamDetails teams={activeTeams} plannedTickets={plannedTickets} />
+                {canViewTeamDetails && (
+                    <TeamDetails teams={activeTeams} plannedTickets={plannedTickets} />
+                )}
             </div>
         </>
     );

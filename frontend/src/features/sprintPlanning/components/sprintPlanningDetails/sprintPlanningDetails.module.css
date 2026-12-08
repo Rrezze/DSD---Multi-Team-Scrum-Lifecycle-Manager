@@ -209,6 +209,10 @@
     min-height: 0;
 }
 
+.individualGridSingleColumn {
+    grid-template-columns: minmax(0, 1fr);
+}
+
 .sprintBacklogPanel {
     position: relative;
 }
@@ -498,6 +502,10 @@
     .individualGrid {
         grid-template-columns: 1fr;
         grid-template-rows: minmax(220px, 0.8fr) minmax(260px, 1.2fr);
+    }
+
+    .individualGridSingleColumn {
+        grid-template-rows: minmax(220px, 1fr);
     }
 
     .individualTitleRow {

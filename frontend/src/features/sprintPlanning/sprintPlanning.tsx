@@ -57,12 +57,14 @@ export default function SprintPlanning() {
                     typeFilter={view.overviewTypeFilter}
                     statusFilter={view.overviewStatusFilter}
                     estimateFilter={view.overviewEstimateFilter}
+                    priorityFilter={view.overviewPriorityFilter}
                     onOpenFilter={() => view.setOverviewFilterOpen(true)}
                     filterOpen={view.overviewFilterOpen}
                     onCloseFilter={() => view.setOverviewFilterOpen(false)}
                     onTypeFilterChange={view.setOverviewTypeFilter}
                     onStatusFilterChange={view.setOverviewStatusFilter}
                     onEstimateFilterChange={view.setOverviewEstimateFilter}
+                    onPriorityFilterChange={view.setOverviewPriorityFilter}
                     onCreateSprint={actions.openCreateForm}
                     onSelectSprint={(sprintId) => {
                         data.setSelectedSprintId(sprintId);
@@ -79,7 +81,8 @@ export default function SprintPlanning() {
                     plannedTickets={data.visiblePlannedTickets}
                     activeTeams={data.activeTeams}
                     availableTeams={data.availableTeams}
-                    canPlanSprint={permissions.canPlanSprint}
+                    canViewTeamDetails={permissions.canViewTeamDetails}
+                    canManageSprints={permissions.canManageSprints}
                     canEditTeams={permissions.canEditTicketTeams}
                     canTogglePlanning={permissions.canTogglePlanning}
                     canDeleteSprint={data.canDeleteSprint}
@@ -149,7 +152,7 @@ export default function SprintPlanning() {
                 onSave={actions.saveTeamAssignments}
             />
             <DeleteSprint
-                isOpen={view.isDeleteOpen && permissions.canPlanSprint}
+                isOpen={view.isDeleteOpen && permissions.canManageSprints}
                 sprint={data.sprint}
                 plannedTicketCount={data.plannedTickets.length}
                 isDeleting={data.isDeleting}
@@ -158,7 +161,7 @@ export default function SprintPlanning() {
                 onDelete={() => void actions.handleDeleteSprint()}
             />
 
-            {permissions.canPlanSprint && (
+            {permissions.canManageSprints && (
                 <SprintForm
                     key={view.editingSprint?.id ?? "create-sprint"}
                     isOpen={view.isFormOpen}
