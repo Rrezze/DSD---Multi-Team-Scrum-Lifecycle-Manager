@@ -724,6 +724,24 @@ describe("Teams", () => {
         ).not.toBeInTheDocument();
     });
 
+    it("closes the developer list when clicking outside it", async () => {
+        await renderTeams();
+        await openCreateTeamModal();
+
+        fireEvent.click(
+            screen.getByRole("button", { name: "Toggle developer list" })
+        );
+        expect(
+            screen.getByRole("group", { name: "Available developers" })
+        ).toBeInTheDocument();
+
+        fireEvent.mouseDown(screen.getByLabelText(/Team Name/i));
+
+        expect(
+            screen.queryByRole("group", { name: "Available developers" })
+        ).not.toBeInTheDocument();
+    });
+    
     it("requires a team name", async () => {
         await renderTeams();
 
