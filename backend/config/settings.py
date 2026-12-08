@@ -28,6 +28,11 @@ INSTALLED_APPS = [
 # This must be set before the first migration.
 AUTH_USER_MODEL = "users.User"
 
+# Django wants the username to be unique. Ours is unique only among active
+# users (a constraint on users.User), so a deleted user's username can be
+# used again. Login looks up active users only.
+SILENCED_SYSTEM_CHECKS = ["auth.E003"]
+
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",

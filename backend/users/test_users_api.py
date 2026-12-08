@@ -187,9 +187,20 @@ class UserDetailApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
 
 
+def make_ticket(title="T", **kwargs):
+    from tickets.models import Ticket
+    data = {"type": "TASK", "title": title, "priority": 1,
+            "created_by": User.objects.get(username="po")}
+    data.update(kwargs)
+    return Ticket.objects.create(**data)
+
+
 class DeleteUserApiTests(APITestCase):
+    """A user with history (here: assigned to a DONE ticket) is deactivated."""
+
     def setUp(self):
         self.ana = User.objects.create_user(username="ana")
+        make_ticket("Done work", status="DONE").assignees.add(self.ana)
 
     def test_delete_deactivates_the_user(self):
         response = self.client.delete(detail(self.ana))
@@ -235,11 +246,130 @@ class DeleteUserApiTests(APITestCase):
         self.assertEqual(capacity.data, [])
 
     def test_tickets_keep_their_creator_after_delete(self):
-        from tickets.models import Ticket
-        ticket = Ticket.objects.create(type="TASK", title="T", priority=1, created_by=self.ana)
+        ticket = make_ticket(created_by=self.ana)
         self.client.delete(detail(self.ana))
         ticket.refresh_from_db()
         self.assertEqual(ticket.created_by, self.ana)
+
+    def test_done_ticket_keeps_its_assignee(self):
+        self.client.delete(detail(self.ana))
+        self.assertEqual(
+            list(self.ana.assigned_tickets.values_list("title", flat=True)), ["Done work"]
+        )
+
+
+class DeleteUserWithoutHistoryApiTests(APITestCase):
+    """A user without history is removed from the database, otherwise it is
+    deactivated."""
+
+    def setUp(self):
+        from teams.models import Team
+        from teams.test_sprint_fixtures import create_lifecycle_sprints
+
+        self.ana = User.objects.create_user(username="ana")
+        self.team = Team.objects.create(name="Team A")
+        self.past, self.current, self.future = create_lifecycle_sprints()
+
+    def delete_ana(self):
+        response = self.client.delete(detail(self.ana))
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        return User.objects.filter(pk=self.ana.pk).first()
+
+    def test_new_user_is_removed_from_the_database(self):
+        self.assertIsNone(self.delete_ana())
+        self.assertEqual(self.client.get(detail(self.ana)).status_code,
+                         status.HTTP_404_NOT_FOUND)
+
+    def test_user_only_in_current_and_future_sprints_is_removed(self):
+        from teams.models import TeamMembership
+        for sprint in (self.current, self.future):
+            TeamMembership.objects.create(user=self.ana, team=self.team, sprint=sprint)
+        make_ticket("In progress", sprint=self.current,
+                    status="IN_PROGRESS").assignees.add(self.ana)
+        make_ticket("In backlog").assignees.add(self.ana)
+
+        self.assertIsNone(self.delete_ana())
+        self.assertFalse(TeamMembership.objects.filter(user_id=self.ana.pk).exists())
+
+    def test_tickets_stay_when_their_assignee_is_removed(self):
+        ticket = make_ticket("In backlog")
+        ticket.assignees.add(self.ana)
+        self.delete_ana()
+        ticket.refresh_from_db()
+        self.assertEqual(list(ticket.assignees.all()), [])
+
+    def test_user_in_a_team_in_a_past_sprint_is_deactivated(self):
+        from teams.models import TeamMembership
+        TeamMembership.objects.create(user=self.ana, team=self.team, sprint=self.past)
+        user = self.delete_ana()
+        self.assertIsNotNone(user)
+        self.assertFalse(user.is_active)
+
+    def test_user_assigned_to_a_ticket_in_a_past_sprint_is_deactivated(self):
+        make_ticket("Old", sprint=self.past, status="IN_QA").assignees.add(self.ana)
+        user = self.delete_ana()
+        self.assertIsNotNone(user)
+        self.assertFalse(user.is_active)
+
+    def test_user_assigned_to_a_done_ticket_is_deactivated(self):
+        make_ticket("Done", sprint=self.current, status="DONE").assignees.add(self.ana)
+        user = self.delete_ana()
+        self.assertIsNotNone(user)
+        self.assertFalse(user.is_active)
+
+    def test_user_who_created_a_ticket_is_deactivated(self):
+        make_ticket("Created by Ana", created_by=self.ana)
+        user = self.delete_ana()
+        self.assertIsNotNone(user)
+        self.assertFalse(user.is_active)
+
+
+class UsernameOfDeletedUserApiTests(APITestCase):
+    """A username is unique among active users only."""
+
+    def setUp(self):
+        self.ana = User.objects.create_user(username="ana")
+        # history, so Ana is deactivated and stays in the database
+        make_ticket("Done work", status="DONE").assignees.add(self.ana)
+        self.client.delete(detail(self.ana))
+
+    def create(self, **data):
+        return self.client.post(LIST, data, format="json")
+
+    def test_username_of_deactivated_user_can_be_used_again(self):
+        response = self.create(username="ana", first_name="New Ana")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertNotEqual(response.data["id"], self.ana.pk)
+        self.assertEqual(User.objects.filter(username="ana").count(), 2)
+
+    def test_username_check_still_ignores_case(self):
+        self.assertEqual(self.create(username="ana").status_code, status.HTTP_201_CREATED)
+        response = self.create(username="ANA")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("username", response.data)
+
+    def test_active_user_can_be_renamed_to_a_deactivated_users_username(self):
+        marko = User.objects.create_user(username="marko")
+        response = self.client.patch(detail(marko), {"username": "ana"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+
+    def test_login_finds_the_new_active_user(self):
+        new_ana = self.create(username="ana").data
+        response = self.client.post("/api/auth/login/", {"username": "ana"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["id"], new_ana["id"])
+
+    def test_old_user_keeps_its_history(self):
+        self.create(username="ana")
+        self.ana.refresh_from_db()
+        self.assertFalse(self.ana.is_active)
+        self.assertEqual(self.ana.assigned_tickets.get().title, "Done work")
+
+    def test_database_rejects_two_active_users_with_the_same_username(self):
+        from django.db import IntegrityError, transaction
+        User.objects.create_user(username="ana")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            User.objects.create_user(username="Ana")
 
 
 class UniqueEmailApiTests(APITestCase):

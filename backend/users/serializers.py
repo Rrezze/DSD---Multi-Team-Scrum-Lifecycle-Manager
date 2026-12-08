@@ -30,8 +30,9 @@ class UserSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "Username can only contain letters, numbers, dots and underscores."
             )
-        # Login ignores upper/lower case, so "Ana" and "ana" can't both exist.
-        others = User.objects.filter(username__iexact=value)
+        # Login ignores upper/lower case, so "Ana" and "ana" can't both be
+        # active. A deleted (deactivated) user doesn't block its old username.
+        others = User.objects.filter(is_active=True, username__iexact=value)
         if self.instance is not None:
             others = others.exclude(pk=self.instance.pk)
         if others.exists():

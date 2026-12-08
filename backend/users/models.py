@@ -1,5 +1,6 @@
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, UserManager
 from django.db import models
+from django.db.models.functions import Lower
 
 # Created by the users.0002_create_default_po migration and used as the
 # ticket creator when nobody is logged in, so it must keep its username,
@@ -11,7 +12,24 @@ DEFAULT_PO_USERNAME = "po"
 DEFAULT_EM_USERNAME = "em"
 
 
+class ActiveUserManager(UserManager):
+    def get_by_natural_key(self, username):
+        # A username is only unique among active users, so a deleted
+        # (deactivated) user with the same username is skipped.
+        return self.get(username__iexact=username, is_active=True)
+
+
 class User(AbstractUser):
+
+    # Unique only among active users (see Meta), so the username of a
+    # deleted (deactivated) user can be given to a new user.
+    username = models.CharField(
+        "username",
+        max_length=150,
+        validators=[AbstractUser.username_validator],
+    )
+
+    objects = ActiveUserManager()
 
     class Role(models.TextChoices):
         PRODUCT_OWNER = "PRODUCT_OWNER", "Product Owner"
@@ -25,6 +43,17 @@ class User(AbstractUser):
     )
 
     # The team of a user is stored per sprint in teams.TeamMembership.
+
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            # Login ignores upper/lower case, so "Ana" and "ana" can't both
+            # be active.
+            models.UniqueConstraint(
+                Lower("username"),
+                condition=models.Q(is_active=True),
+                name="unique_active_username",
+            )
+        ]
 
     def __str__(self):
         return self.get_full_name() or self.username
