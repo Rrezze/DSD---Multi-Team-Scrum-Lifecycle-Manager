@@ -1,3 +1,7 @@
+import { useState } from "react";
+
+import Column from "../../../../components/column/column";
+import { CloseIcon, SearchIcon } from "../../../../components/icons/Icons";
 import { plannedPoints } from "../../sprintPlanningUtils";
 import type { PlannedTicket, PlanningTeam } from "../../sprintPlanningTypes";
 import styles from "./sprintPlanningDetails.module.css";
@@ -8,18 +12,50 @@ interface TeamDetailsProps {
 }
 
 export default function TeamDetails({ teams, plannedTickets }: TeamDetailsProps) {
+    const [search, setSearch] = useState("");
+    const searchTerm = search.trim().toLowerCase();
+    const filteredTeams = teams.filter((team) =>
+        team.name.toLowerCase().includes(searchTerm)
+    );
+
     return (
-        <section className={styles.teamDetailsPanel} aria-labelledby="team-details-heading">
-            <div className={styles.panelHeading}>
-                <h2 id="team-details-heading">Team Details</h2>
+        <Column
+            title="Teams"
+            headingId="teams-heading"
+            contentClassName={styles.teamDetailsContent}
+        >
+            <div className={styles.teamSearch}>
+                <div className={styles.searchContainer}>
+                    <span className={styles.searchIcon} aria-hidden="true">
+                        <SearchIcon size={16} />
+                    </span>
+                    <input
+                        className={styles.searchInput}
+                        type="text"
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                        placeholder="Search teams..."
+                        aria-label="Search teams"
+                    />
+                    {search && (
+                        <button
+                            type="button"
+                            className={styles.clearSearchButton}
+                            onClick={() => setSearch("")}
+                            aria-label="Clear team search"
+                        >
+                            <CloseIcon size={16} />
+                        </button>
+                    )}
+                </div>
             </div>
             <div className={styles.teamDetailsList}>
-                {teams.map((team) => {
+                {filteredTeams.map((team) => {
                     const assigned = plannedPoints(plannedTickets, team.id);
                     const capacity = team.capacity_points;
                     const completed = plannedTickets
                         .filter((item) => item.teamIds.includes(team.id) && item.ticket.status === "DONE")
-                        .reduce((total, item) => total + item.ticket.estimate_points, 0);
+                        .reduce((total, item) => total + (item.ticket.estimate_points ?? 0), 0);
                     const overCapacity = capacity !== null && assigned > capacity;
 
                     return (
@@ -53,7 +89,13 @@ export default function TeamDetails({ teams, plannedTickets }: TeamDetailsProps)
                         </article>
                     );
                 })}
+                {!teams.length && (
+                    <p className={styles.emptyState}>No teams assigned to this sprint.</p>
+                )}
+                {teams.length > 0 && !filteredTeams.length && (
+                    <p className={styles.emptyState}>No teams match your search.</p>
+                )}
             </div>
-        </section>
+        </Column>
     );
 }

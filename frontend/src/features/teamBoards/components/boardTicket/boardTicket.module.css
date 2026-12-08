@@ -1,111 +1,14 @@
-.card {
-    --assignment-border-color: var(--color-border);
-    --assignment-color-surface: var(--color-surface);
-    display: flex;
-    width: 100%;
-    flex-direction: column;
-    gap: 12px;
-    padding: 12px;
-    border: 2px solid var(--assignment-border-color);
-    border-radius: 10px;
-    background: var(--assignment-color-surface);
-    color: inherit;
-    text-align: left;
-    cursor: grab;
-    box-shadow: 0 1px 2px rgb(15 23 42 / 5%);
-    transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
-}
-
-/* .card[data-assignment-state="assigned"] {
-    --assignment-border-color: var(--color-primary);
-    --assignment-color-surface: #e1e6f6;
-} */
-
-/*
-.card[data-assignment-state="unassigned"] {
-    --assignment-border-color: #f59e0b;
-    --assignment-color-surface: #f8f3e1;
-} */
-
-.card[data-assignment-state="current-user"] {
-    --assignment-border-color: var(--color-success);
-    --assignment-color-surface: var(--color-success-surface);
-}
-
 .cannotMove{
     cursor: default;
 }
 
-.card:hover {
-    border-color: var(--assignment-border-color);
-    box-shadow: 0 5px 14px rgb(15 23 42 / 8%);
-    transform: translateY(-1px);
-}
-
-.card:focus-visible {
-    outline: 3px solid rgb(37 99 235 / 25%);
-    outline-offset: 2px;
-}
-
-.card:active {
-    cursor: grabbing;
-}
-.cannotMove:active{
+.cannotMove.cannotMove:active {
     cursor: default;
 }
 
-.cardTop,
-.cardFooter,
 .assignee {
     display: flex;
     align-items: center;
-}
-
-.cardTop {
-    gap: 7px;
-}
-
-.typeBadge {
-    padding: 3px 6px;
-    border-radius: 5px;
-    font-size: 9px;
-    font-weight: 700;
-}
-
-.priorityBadge {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 3px 7px;
-    border-radius: 9px;
-    font-size: 10px;
-    font-weight: 600;
-    line-height: 1.2;
-    white-space: nowrap;
-}
-
-.priorityBadge::before {
-    width: 6px;
-    height: 6px;
-    flex: 0 0 6px;
-    border-radius: 50%;
-    background: currentColor;
-    content: "";
-}
-
-.high {
-    background: #FFEDD5;
-    color: #C2410C;
-}
-
-.medium {
-    background: #F5E6D3;
-    color: #79502D;
-}
-
-.low {
-    background: #CCFBF1;
-    color: #0F766E;
 }
 
 .bug {
@@ -128,30 +31,11 @@
     color: var(--color-ticket-task-text);
 }
 
-.ticketId {
-    color: var(--color-text-muted);
-    font-size: 10px;
-}
-
 .dragIcon {
     display: inline-flex;
     align-items: center;
     margin-left: auto;
     color: var(--color-text-muted);
-}
-
-.title {
-    min-height: 36px;
-    color: var(--color-text-primary);
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 1.4;
-}
-
-.cardFooter {
-    justify-content: space-between;
-    gap: 8px;
-    margin-top: 2px;
 }
 
 .assignee {
@@ -196,10 +80,4 @@
     background: var(--color-success-surface);
     color: var(--color-success);
     box-shadow: 0 0 0 2px var(--color-success-surface);
-}
-
-.points {
-    flex-shrink: 0;
-    color: var(--color-text-secondary);
-    font-size: 11px;
 }

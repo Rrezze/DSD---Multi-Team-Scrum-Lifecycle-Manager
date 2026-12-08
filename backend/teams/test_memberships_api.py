@@ -108,8 +108,22 @@ class MembershipListApiTests(MembershipApiTestBase):
         )
         self.assertEqual(
             set(response.data[0].keys()),
-            {"id", "user", "team", "sprint", "role"},      
+            {"id", "user", "team", "sprint", "role",
+             "user_name", "user_email", "user_is_active"},  
         )
+        
+    def test_deleted_developer_stays_in_past_sprints(self):
+        self.dev.first_name, self.dev.last_name = "Ana", "Horvat"
+        self.dev.save()
+        TeamMembership.objects.create(sprint=self.past_sprint, team=self.team_a, user=self.dev)
+        self.client.delete(f"/api/users/{self.dev.pk}/")
+
+        response = self.client.get(f"/api/memberships/?sprint={self.past_sprint.pk}")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]["user_name"], "Ana Horvat")
+        self.assertFalse(response.data[0]["user_is_active"])
 
     def test_filter_by_user(self):
         bob = User.objects.create_user(username="bob")

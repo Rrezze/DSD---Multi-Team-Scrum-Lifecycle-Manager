@@ -73,16 +73,25 @@ class TeamMembershipSerializer(serializers.ModelSerializer):
                   "the sprints after it.",
     )
 
+    # Read-only, so the Teams page can show a Developer who was deleted
+    # after the sprint: they aren't in /api/users/ anymore (TEAM-5a).
+    user_name = serializers.SerializerMethodField()
+    user_email = serializers.EmailField(source="user.email", read_only=True)
+    user_is_active = serializers.BooleanField(source="user.is_active", read_only=True)
+
     class Meta:
         model = TeamMembership
         fields = [
-            "id", "user", "team", "sprint", "role", "apply_to"
+            "id", "user", "team", "sprint", "role", "apply_to",
+            "user_name", "user_email", "user_is_active",
         ]
         # The "one team per user per sprint" rule is checked in validate(),
         # with a clearer message than Django's default one.
         validators = []
 
-
+    def get_user_name(self, membership):
+        return membership.user.get_full_name() or membership.user.username
+    
     def validate(self, attrs):
         # On PATCH only the changed fields are sent, so the others are taken
         # from the membership that is already saved.
@@ -151,3 +160,8 @@ class RefinedCapacitySerializer(serializers.Serializer):
         help_text="sprint: only this sprint. following: this sprint and "
                   "the sprints after it.",
     )
+
+class MemberAvailabilitySerializer(serializers.Serializer):
+    """Read-only: how much of a sprint a Developer is available (TEAM-8)."""
+    user = serializers.IntegerField()
+    availability_percent = serializers.IntegerField()

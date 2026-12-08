@@ -11,6 +11,7 @@
 }
 
 .app-layout {
+    --board-column-width: max(200px, calc((100vw - 332px) / 5));
     width: 100vw;
     height: 100vh;
     display: grid;
@@ -44,6 +45,7 @@
 
 @media (max-width: 900px) {
     .app-layout {
+        --board-column-width: max(200px, calc((100vw - 133px) / 5));
         grid-template-columns: 65px minmax(0, 1fr);
     }
 

@@ -64,15 +64,32 @@ class SprintListApiTests(APITestCase):
         self.assertEqual(sprint.name, "Sprint 2")
         self.assertEqual(sprint.goal, "Ship the next increment")
 
-    def test_create_allows_start_date_in_the_past(self):
+    def test_create_rejects_start_date_in_the_past(self):
         today = date(2026, 1, 15)
         with patch("django.utils.timezone.localdate", return_value=today):
             response = self.client.post(
                 "/api/sprints/",
                 {
                     "name": "Past start",
-                    "start_date": "2026-01-01",
-                    "end_date": "2026-01-20",
+                    "start_date": "2026-01-14",
+                    "end_date": "2026-01-27",
+                },
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("start_date", response.data)
+        self.assertFalse(Sprint.objects.filter(name="Past start").exists())
+
+    def test_create_allows_start_date_today(self):
+        today = date(2027, 1, 15)
+        with patch("django.utils.timezone.localdate", return_value=today):
+            response = self.client.post(
+                "/api/sprints/",
+                {
+                    "name": "Starts today",
+                    "start_date": "2027-01-15",
+                    "end_date": "2027-01-28",
                 },
                 format="json",
             )
@@ -262,6 +279,18 @@ class SprintDetailApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(Sprint.objects.filter(pk=self.sprint.pk).exists())
+
+    def test_patch_rejects_moving_start_date_into_the_past(self):
+        response = self.client.patch(
+            f"/api/sprints/{self.sprint.pk}/",
+            {"start_date": (timezone.localdate() - timedelta(days=1)).isoformat()},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("start_date", response.data)
+        self.sprint.refresh_from_db()
+        self.assertEqual(self.sprint.start_date, self.start_date)
 
     def test_patch_rejects_invalid_date_range(self):
         response = self.client.patch(

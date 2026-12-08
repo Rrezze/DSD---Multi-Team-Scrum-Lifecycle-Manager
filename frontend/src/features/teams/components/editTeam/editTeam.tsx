@@ -126,7 +126,7 @@ export default function EditTeam({
                             onChange={(event) =>
                                 setDescription(event.target.value)
                             }
-                            rows={3}
+                            rows={6}
                             maxLength={1000}
                             disabled={isSaving}
                         />

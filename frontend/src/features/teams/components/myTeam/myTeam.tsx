@@ -7,12 +7,15 @@
  */
 
 import type { Team } from "../../teamsTypes";
+import { formatAvailability } from "../../teamsAvailability";
 import detailStyles from "../teamDetails/teamDetails.module.css";
 import styles from "./myTeam.module.css";
 
 interface MyTeamProps {
     team: Team | null;
     currentUserId: number;
+    // Each member's availability in the sprint, in % (TEAM-8).
+    availability?: Map<number, number>;
 }
 
 /**
@@ -28,7 +31,7 @@ function getMemberInitials(name: string): string {
         .toUpperCase();
 }
 
-export default function MyTeam({ team, currentUserId }: MyTeamProps) {
+export default function MyTeam({ team, currentUserId, availability }: MyTeamProps) {
     return (
         <section className={styles.myTeam} aria-label="My Team">
             <div className={styles.header}>
@@ -56,6 +59,7 @@ export default function MyTeam({ team, currentUserId }: MyTeamProps) {
                         <div className={detailStyles.tableHeader}>
                             <span>MEMBER</span>
                             <span>ROLE</span>
+                            <span>AVAILABILITY</span>
                             <span />
                         </div>
 
@@ -89,6 +93,9 @@ export default function MyTeam({ team, currentUserId }: MyTeamProps) {
 
                                 <span className={detailStyles.memberRole}>
                                     {member.user.role}
+                                </span>
+                                <span className={detailStyles.memberAvailability}>
+                                    {formatAvailability(availability, member.user.id)}
                                 </span>
 
                                 <span />

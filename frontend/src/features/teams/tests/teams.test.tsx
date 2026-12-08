@@ -353,6 +353,43 @@ describe("Teams", () => {
         ).not.toBeInTheDocument();
     });
 
+    it("shows each developer's availability in the sprint", async () => {
+        server.use(
+            http.get(`${API_ENDPOINTS.TEAMS}availability/`, () =>
+                HttpResponse.json([
+                    { user: developerOne.id, availability_percent: 80 },
+                    { user: developerTwo.id, availability_percent: 45 },
+                ])
+            )
+        );
+
+        await renderTeams();
+
+        // developerOne is in the selected team, developerTwo is not in a team.
+        expect(await screen.findByText("80%")).toBeInTheDocument();
+        expect(screen.getByText("45%")).toBeInTheDocument();
+    });
+
+    it("reloads the data from the backend when the user comes back to the tab", async () => {
+        await renderTeams();
+        expect(await screen.findAllByText("100%")).not.toHaveLength(0);
+
+        // Someone adds an absence on the Users page meanwhile.
+        server.use(
+            http.get(`${API_ENDPOINTS.TEAMS}availability/`, () =>
+                HttpResponse.json([
+                    { user: developerOne.id, availability_percent: 60 },
+                    { user: developerTwo.id, availability_percent: 100 },
+                ])
+            )
+        );
+        fireEvent.focus(window);
+
+        expect(await screen.findByText("60%")).toBeInTheDocument();
+        // Reloading happens in the background.
+        expect(screen.queryByText("Loading teams...")).not.toBeInTheDocument();
+    });
+
     it("displays developers who are not assigned to a team", async () => {
         await renderTeams();
 
@@ -400,6 +437,38 @@ describe("Teams", () => {
                 name: `Remove ${developerName(developerOne)} from ${teamOne.name}`,
             })
         ).not.toBeInTheDocument();
+    });
+
+    it("shows deleted developers in the teams of past sprints", async () => {
+        server.use(...createTeamsHandlers([
+            { ...testSprints[0], status: "Finished" },
+            { ...testSprints[1], status: "Active" },
+        ]));
+        server.use(
+            http.get("/api/memberships/", ({ request }) => {
+                const sprint = new URL(request.url).searchParams.get("sprint");
+                if (sprint !== String(testSprints[0].id)) return HttpResponse.json([]);
+                return HttpResponse.json([{
+                    id: 1,
+                    user: inactiveDeveloper.id,
+                    team: teamOne.id,
+                    sprint: testSprints[0].id,
+                    role: "DEVELOPER",
+                    user_name: developerName(inactiveDeveloper),
+                    user_email: inactiveDeveloper.email,
+                    user_is_active: false,
+                }]);
+            })
+        );
+
+        await renderTeams();
+
+        fireEvent.click(screen.getByRole("combobox", { name: "Select sprint" }));
+        fireEvent.click(screen.getByRole("option", { name: /Sprint 1/ }));
+
+        expect(
+            await screen.findByText(`${developerName(inactiveDeveloper)} (deleted)`)
+        ).toBeInTheDocument();
     });
 
     it("searches sprints and displays memberships for the selected sprint", async () => {
@@ -655,6 +724,24 @@ describe("Teams", () => {
         ).not.toBeInTheDocument();
     });
 
+    it("closes the developer list when clicking outside it", async () => {
+        await renderTeams();
+        await openCreateTeamModal();
+
+        fireEvent.click(
+            screen.getByRole("button", { name: "Toggle developer list" })
+        );
+        expect(
+            screen.getByRole("group", { name: "Available developers" })
+        ).toBeInTheDocument();
+
+        fireEvent.mouseDown(screen.getByLabelText(/Team Name/i));
+
+        expect(
+            screen.queryByRole("group", { name: "Available developers" })
+        ).not.toBeInTheDocument();
+    });
+    
     it("requires a team name", async () => {
         await renderTeams();
 

@@ -9,8 +9,8 @@
  * The shared Modal component handles the dialog overlay and closing.
  */
 
-import { useState } from "react";
-import type { FormEvent } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import type { CSSProperties, FormEvent } from "react";
 
 import Modal from "../../../../components/modal/Modal";
 import modalStyles from "../../../../components/modal/Modal.module.css";
@@ -47,6 +47,53 @@ export default function CreateTeam({
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedMembers, setSelectedMembers] = useState<User[]>([]);
     const [dropdownOpen, setDropdownOpen] = useState(false);
+
+    // The developer list floats over the form (position: fixed), so the
+    // form doesn't grow and scroll when it opens. It's placed under the
+    // search field, or above it when there isn't enough room below.
+    const selectRef = useRef<HTMLDivElement>(null);
+    const searchRef = useRef<HTMLDivElement>(null);
+    const [dropdownStyle, setDropdownStyle] = useState<CSSProperties>();
+
+    useLayoutEffect(() => {
+        if (!dropdownOpen) return;
+
+        const placeDropdown = () => {
+            const field = searchRef.current?.getBoundingClientRect();
+            if (!field) return;
+            const gap = 5;
+            const maxHeight = 220;
+            const roomBelow = window.innerHeight - field.bottom - gap;
+            setDropdownStyle(
+                roomBelow >= maxHeight || roomBelow >= field.top
+                    ? { top: field.bottom + gap, left: field.left, width: field.width }
+                    : {
+                        bottom: window.innerHeight - field.top + gap,
+                        left: field.left,
+                        width: field.width,
+                    }
+            );
+        };
+
+        // It covers the fields and buttons below it, so a click anywhere
+        // else closes it.
+        const closeOnOutsideClick = (event: MouseEvent) => {
+            if (!selectRef.current?.contains(event.target as Node)) {
+                setDropdownOpen(false);
+            }
+        };
+
+        placeDropdown();
+        // Follow the field when the form scrolls or the window is resized.
+        window.addEventListener("scroll", placeDropdown, true);
+        window.addEventListener("resize", placeDropdown);
+        document.addEventListener("mousedown", closeOnOutsideClick);
+        return () => {
+            window.removeEventListener("scroll", placeDropdown, true);
+            window.removeEventListener("resize", placeDropdown);
+            document.removeEventListener("mousedown", closeOnOutsideClick);
+        };
+    }, [dropdownOpen]);
     const [error, setError] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -178,7 +225,7 @@ export default function CreateTeam({
                             type="text"
                             name="teamName"
                             autoComplete="off"
-                            placeholder="e.g., Operations Team"
+                            placeholder="Enter team name"
                             value={teamName}
                             onChange={(event) => {
                                 setTeamName(event.target.value);
@@ -198,7 +245,7 @@ export default function CreateTeam({
 
                         <textarea
                             id="team-description"
-                            placeholder="e.g., Responsible for platform services and identity"
+                            placeholder="Describe what this team works on..."
                             value={description}
                             onChange={(event) =>
                                 setDescription(event.target.value)
@@ -215,8 +262,8 @@ export default function CreateTeam({
                             Add Members
                         </label>
 
-                        <div className={styles.developerSelect}>
-                            <div className={styles.searchWrapper}>
+                        <div className={styles.developerSelect} ref={selectRef}>
+                            <div className={styles.searchWrapper} ref={searchRef}>
                                 <SearchIcon className={styles.searchIcon} />
 
                                 <input
@@ -250,6 +297,7 @@ export default function CreateTeam({
                             {dropdownOpen && (
                                 <div
                                     className={styles.dropdownList}
+                                    style={dropdownStyle}
                                     role="group"
                                     aria-label="Available developers"
                                 >

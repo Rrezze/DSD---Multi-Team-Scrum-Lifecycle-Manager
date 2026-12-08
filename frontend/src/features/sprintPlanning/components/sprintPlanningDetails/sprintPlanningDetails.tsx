@@ -1,4 +1,5 @@
 import type { PlannedTicket, PlanningTeam, SprintDraft } from "../../sprintPlanningTypes";
+import type { BacklogTicket } from "../../../productBacklog/productBacklogTypes";
 import IndividualSprintHeader from "./sprintPlanningHeader";
 import SprintBacklog from "./sprintBacklog";
 import TeamDetails from "./teamDetails";
@@ -9,13 +10,20 @@ interface SprintPlanningDetailsProps {
     plannedTickets: PlannedTicket[];
     activeTeams: PlanningTeam[];
     availableTeams: PlanningTeam[];
-    canPlanSprint: boolean;
+    canViewTeamDetails: boolean;
+    canManageSprints: boolean;
+    canEditTeams: boolean;
+    canTogglePlanning: boolean;
     canDeleteSprint: boolean;
     planningLocked: boolean;
-    backlogStatusFilter: string;
+    backlogStatusFilter: string[];
+    backlogFilterOpen: boolean;
+    onCloseBacklogFilter: () => void;
+    onBacklogStatusFilterChange: (value: string[]) => void;
     onBack: () => void;
     onTogglePlanning: () => void;
     onOpenFilter: () => void;
+    onViewTicket: (ticket: BacklogTicket) => void;
     onOpenTeamAssignment: (ticketId: number, teamIds: number[]) => void;
     onRemoveTeamAssignment: (ticketId: number, teamId: number, teamIds: number[]) => void;
     onEditSprint: () => void;
@@ -27,13 +35,20 @@ export default function SprintPlanningDetails({
     plannedTickets,
     activeTeams,
     availableTeams,
-    canPlanSprint,
+    canViewTeamDetails,
+    canManageSprints,
+    canEditTeams,
+    canTogglePlanning,
     canDeleteSprint,
     planningLocked,
     backlogStatusFilter,
+    backlogFilterOpen,
+    onCloseBacklogFilter,
+    onBacklogStatusFilterChange,
     onBack,
     onTogglePlanning,
     onOpenFilter,
+    onViewTicket,
     onOpenTeamAssignment,
     onRemoveTeamAssignment,
     onEditSprint,
@@ -44,7 +59,8 @@ export default function SprintPlanningDetails({
             <IndividualSprintHeader
                 sprint={sprint}
                 plannedTickets={plannedTickets}
-                canPlanSprint={canPlanSprint}
+                canManageSprints={canManageSprints}
+                canTogglePlanning={canTogglePlanning}
                 canDeleteSprint={canDeleteSprint}
                 planningLocked={planningLocked}
                 onBack={onBack}
@@ -52,18 +68,26 @@ export default function SprintPlanningDetails({
                 onEditSprint={onEditSprint}
                 onDeleteSprint={onDeleteSprint}
             />
-            <div className={styles.individualGrid}>
+            <div className={canViewTeamDetails
+                ? styles.individualGrid
+                : `${styles.individualGrid} ${styles.individualGridSingleColumn}`}>
                 <SprintBacklog
                     plannedTickets={plannedTickets}
                     availableTeams={availableTeams}
-                    canPlanSprint={canPlanSprint}
+                    canEditTeams={canEditTeams}
                     planningLocked={planningLocked}
                     statusFilter={backlogStatusFilter}
+                    filterOpen={backlogFilterOpen}
+                    onCloseFilter={onCloseBacklogFilter}
+                    onStatusFilterChange={onBacklogStatusFilterChange}
                     onOpenFilter={onOpenFilter}
+                    onViewTicket={onViewTicket}
                     onOpenTeamAssignment={onOpenTeamAssignment}
                     onRemoveTeamAssignment={onRemoveTeamAssignment}
                 />
-                <TeamDetails teams={activeTeams} plannedTickets={plannedTickets} />
+                {canViewTeamDetails && (
+                    <TeamDetails teams={activeTeams} plannedTickets={plannedTickets} />
+                )}
             </div>
         </>
     );

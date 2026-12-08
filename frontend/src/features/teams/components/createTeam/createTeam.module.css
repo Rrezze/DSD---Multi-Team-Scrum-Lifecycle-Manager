@@ -25,13 +25,14 @@
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
+    gap: 16px;
     min-height: 0;
 }
 
 .formBody {
     display: flex;
     flex-direction: column;
-    gap: 22px;
+    gap: 16px;
     min-height: 0;
     box-sizing: border-box;
 }
@@ -144,11 +145,9 @@
     height: 19px;
 }
 
+/* Floats over the form: top, left and width are set in createTeam.tsx. */
 .dropdownList {
-    position: absolute;
-    top: calc(100% + 5px);
-    left: 0;
-    right: 0;
+    position: fixed;
     z-index: 30;
     max-height: 220px;
     overflow-y: auto;

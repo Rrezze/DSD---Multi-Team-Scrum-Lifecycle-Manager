@@ -5,6 +5,7 @@ import type { ApiMembership, ApiTeamCapacity, ApiTeamShort } from "../teams/team
 import { getSprints } from "../sprintPlanning/sprintPlanningApi";
 import { getUsers } from "../users/usersApi";
 import type { ApiUser } from "../users/usersTypes";
+import ColumnGrid from "../../components/column/columnGrid";
 import BoardColumn, { boardColumns } from "./components/boardColumn/boardColumn";
 import TicketDetails from "./components/ticketDetails/ticketDetails";
 import EditTicket from "./components/editTicket/editTicket";
@@ -525,27 +526,28 @@ export default function TeamBoards() {
                 )}
 
                 {selectedSprint && (hasLoadedBoard || (!isLoading && !loadError)) && (
-                    <div className={styles.boardContent} aria-busy={isLoading}>
-                        <div className={styles.board} aria-label={`${selectedTeam ? selectedTeam.name : 'No'} sprint board`}>
-                            {boardColumns.map((column) => (
-                                <BoardColumn
-                                    key={column.status}
-                                    status={column.status}
-                                    label={column.label}
-                                    tickets={tickets.filter(
-                                        (ticket) => ticket.status === column.status
-                                    )}
-                                    currentUserId={user?.id ?? null}
-                                    onTicketSelect={(ticket) =>
-                                        setSelectedTicketId(ticket.id)
-                                    }
-                                    onTicketDragStart={setDraggedTicketId}
-                                    onTicketDrop={handleTicketDrop}
-                                    canMoveTickets={canMoveTickets}
-                                />
-                            ))}
-                        </div>
-                    </div>
+                    <ColumnGrid
+                        ariaLabel={`${selectedTeam ? selectedTeam.name : 'No'} sprint board`}
+                        ariaBusy={isLoading}
+                    >
+                        {boardColumns.map((column) => (
+                            <BoardColumn
+                                key={column.status}
+                                status={column.status}
+                                label={column.label}
+                                tickets={tickets.filter(
+                                    (ticket) => ticket.status === column.status
+                                )}
+                                currentUserId={user?.id ?? null}
+                                onTicketSelect={(ticket) =>
+                                    setSelectedTicketId(ticket.id)
+                                }
+                                onTicketDragStart={setDraggedTicketId}
+                                onTicketDrop={handleTicketDrop}
+                                canMoveTickets={canMoveTickets}
+                            />
+                        ))}
+                    </ColumnGrid>
                 )}
 
                 <TicketDetails
