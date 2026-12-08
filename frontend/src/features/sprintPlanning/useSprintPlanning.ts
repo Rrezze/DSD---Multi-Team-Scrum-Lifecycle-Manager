@@ -211,7 +211,12 @@ export default function useSprintPlanning() {
                         })),
                     }));
                 });
-                setTeams(results.find((data) => data.teams.length > 0)?.teams ?? results[0]?.teams ?? []);
+                // Teams are per sprint: show the teams of the active sprint.
+                const shownIndex = Math.max(
+                    sprints.findIndex((sprint) => sprint.status === "Active"),
+                    0
+                );
+                setTeams(results[shownIndex]?.teams ?? []);
                 setTickets(results[0]?.tickets ?? []);
             })
             .catch((loadError) => {

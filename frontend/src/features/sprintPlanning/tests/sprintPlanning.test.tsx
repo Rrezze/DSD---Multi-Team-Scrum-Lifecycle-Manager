@@ -1377,6 +1377,8 @@ describe("Sprint Planning", () => {
         await openOverview();
 
         const backlog = await screen.findByRole("region", { name: "Product Backlog" });
+        // Wait for the tickets to load before filtering them.
+        await within(backlog).findByText("Unestimated story");
         fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
         const filterDialog = screen.getByRole("dialog");
         openFilterDropdown(filterDialog, "Ticket type");
@@ -1424,6 +1426,8 @@ describe("Sprint Planning", () => {
         await openOverview();
 
         const backlog = await screen.findByRole("region", { name: "Product Backlog" });
+        // Wait for the tickets to load before filtering them.
+        await within(backlog).findByText("Low priority ticket");
         fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
         const filters = screen.getByRole("dialog", { name: "Filter backlog" });
         openFilterDropdown(filters, "Priority");
@@ -1475,6 +1479,8 @@ describe("Sprint Planning", () => {
         await openOverview();
 
         const backlog = await screen.findByRole("region", { name: "Product Backlog" });
+        // Wait for the tickets to load before filtering them.
+        await within(backlog).findByText("To do ticket");
         fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
         const filters = screen.getByRole("dialog", { name: "Filter backlog" });
         openFilterDropdown(filters, "Status");
@@ -1609,7 +1615,7 @@ describe("Sprint Planning", () => {
         expect(await screen.findByRole("status")).toHaveTextContent("Sprint created successfully.");
 
         const backlog = await screen.findByRole("region", { name: "Product Backlog" });
-        const ticketCard = within(backlog).getByText("Implement login").closest("article");
+        const ticketCard = (await within(backlog).findByText("Implement login")).closest("article");
         if (!ticketCard) throw new Error("Backlog ticket card was not rendered.");
         const dataTransfer = createDataTransfer();
         fireEvent.dragStart(ticketCard, { dataTransfer });
