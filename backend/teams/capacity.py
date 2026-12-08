@@ -74,3 +74,12 @@ def member_weeks(membership):
 def team_capacity_points(memberships):
     """Capacity of a team in story points, from its memberships in one sprint."""
     return int(sum(member_weeks(m) for m in memberships) * POINTS_PER_PERSON_WEEK)
+
+def availability_percent(user, sprint):
+    """How much of the sprint the user is available, in % of its working
+    hours (TEAM-8). Shown per member; capacity in points is only per team."""
+    hours = working_days(sprint.start_date, sprint.end_date) * HOURS_PER_DAY
+    if hours == 0:
+        return 100
+    free = hours - absent_hours(user, sprint.start_date, sprint.end_date)
+    return round(100 * max(free, 0) / hours)
