@@ -288,7 +288,8 @@
     display: grid;
     grid-template-columns:
         minmax(0, 1.6fr)
-        minmax(0, 1.2fr)
+        minmax(0, 1fr)
+        minmax(0, 0.8fr)
         36px;
     align-items: center;
     column-gap: 12px;
@@ -309,6 +310,11 @@
 .memberRow {
     min-height: 64px;
     border-top: 1px solid var(--color-border-subtle);
+}
+
+.memberAvailability {
+    color: var(--color-text-secondary);
+    font-size: 13px;
 }
 
 .memberIdentity {

@@ -13,12 +13,15 @@ import type { CSSProperties } from "react";
 import type { User } from "../../types/userTypes";
 import styles from "./memberPool.module.css";
 import { CloseIcon, GripVerticalIcon, SearchIcon } from "../icons/Icons";
+import { formatAvailability } from "../../features/teams/teamsAvailability";
 
 interface MemberPoolProps {
     users: User[];
     title?: string;
     onSelectMember?: (user: User) => void;
     readOnly?: boolean;
+    // Each developer's availability in the sprint, in % (TEAM-8).
+    availability?: Map<number, number>;
 }
 
 /**
@@ -30,10 +33,12 @@ interface MemberPoolProps {
 function DraggableDeveloper({
     user,
     onSelectMember,
+    availability,
     readOnly,
 }: {
     user: User;
     onSelectMember?: (user: User) => void;
+    availability?: Map<number, number>;
     readOnly: boolean;
 }) {
     const {
@@ -98,6 +103,15 @@ function DraggableDeveloper({
                     {user.role}
                 </span>
             </div>
+
+            {availability && (
+                <span
+                    className={styles.availability}
+                    title="Availability in this sprint"
+                >
+                    {formatAvailability(availability, user.id)}
+                </span>
+            )}
         </div>
     );
 }
@@ -106,6 +120,7 @@ export default function MemberPool({
     users,
     title = "Available Developers",
     onSelectMember,
+    availability,
     readOnly = false,
 }: MemberPoolProps) {
     // Stores the search text entered by the user.
@@ -162,6 +177,7 @@ export default function MemberPool({
                             key={user.id}
                             user={user}
                             onSelectMember={onSelectMember}
+                            availability={availability}
                             readOnly={readOnly}
                         />
                     ))

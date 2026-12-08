@@ -46,6 +46,14 @@ export interface ApiMembership {
 }
 
 /**
+ * Availability of a Developer in a sprint, in % (TEAM-8).
+ */
+export interface ApiMemberAvailability {
+    user: number;
+    availability_percent: number;
+}
+
+/**
  * Total capacity of a team in a particular sprint.
  *
  * capacity_points is the refined value if the EM set one,
@@ -376,6 +384,32 @@ export async function getTeamCapacities(
 
     return data as ApiTeamCapacity[];
 }
+
+/**
+ * Fetches how much of a sprint each Developer is available, in %.
+ *
+ * @param sprintId - ID of the sprint.
+ * @returns The availability of every Developer in the sprint.
+ */
+export async function getAvailability(
+    sprintId: number
+): Promise<ApiMemberAvailability[]> {
+    const response = await apiClient.request(
+        `${API_ENDPOINTS.TEAMS}availability/?sprint=${sprintId}`,
+        {
+            method: "GET",
+        }
+    );
+
+    const data = await parseResponse<unknown>(response);
+
+    if (!Array.isArray(data)) {
+        throw new Error("Invalid availability response.");
+    }
+
+    return data as ApiMemberAvailability[];
+}
+
 /**
  * Sets the refined capacity of a team in a sprint (EM only).
  *

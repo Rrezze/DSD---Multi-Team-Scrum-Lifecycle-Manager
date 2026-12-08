@@ -353,6 +353,23 @@ describe("Teams", () => {
         ).not.toBeInTheDocument();
     });
 
+    it("shows each developer's availability in the sprint", async () => {
+        server.use(
+            http.get(`${API_ENDPOINTS.TEAMS}availability/`, () =>
+                HttpResponse.json([
+                    { user: developerOne.id, availability_percent: 80 },
+                    { user: developerTwo.id, availability_percent: 45 },
+                ])
+            )
+        );
+
+        await renderTeams();
+
+        // developerOne is in the selected team, developerTwo is not in a team.
+        expect(await screen.findByText("80%")).toBeInTheDocument();
+        expect(screen.getByText("45%")).toBeInTheDocument();
+    });
+
     it("displays developers who are not assigned to a team", async () => {
         await renderTeams();
 

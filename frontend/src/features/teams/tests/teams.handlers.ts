@@ -168,6 +168,13 @@ export function createTeamsHandlers(sprints: ApiSprint[] = testSprints) {
             );
         }),
 
+        // Every developer is available the whole sprint, unless a test says otherwise.
+        http.get(`${API_ENDPOINTS.TEAMS}availability/`, () => {
+            return HttpResponse.json(
+                users.map((user) => ({ user: user.id, availability_percent: 100 }))
+            );
+        }),
+
         // Set (or clear) the refined capacity of a team.
         http.put(
             `${API_ENDPOINTS.TEAMS}:teamId/capacity/`,

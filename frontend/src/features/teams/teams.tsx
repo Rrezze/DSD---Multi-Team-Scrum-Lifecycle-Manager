@@ -24,6 +24,7 @@ import {
     getTeams,
     getMemberships,
     getTeamCapacities,
+    getAvailability,
     createTeam,
     createMembership,
     deleteMembership,
@@ -162,6 +163,9 @@ export default function Teams() {
     const [users, setUsers] = useState<User[]>([]);
     const [activeUser, setActiveUser] = useState<User | null>(null);
 
+    // Each Developer's availability in the selected sprint, in % (TEAM-8).
+    const [availability, setAvailability] = useState<Map<number, number>>(new Map());
+
     const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null);
 
     // Controls whether the Create Team modal is visible.
@@ -272,12 +276,18 @@ export default function Teams() {
                 }
                 // Only the teams that are part of this sprint (TEAM-5a),
                 // also the deleted ones in past sprints.
-                const [apiTeams, apiMemberships, apiCapacities] = await Promise.all([
-                    getTeams({ sprint: selectedSprintId }),
-                    getMemberships(undefined, selectedSprintId),
-                    getTeamCapacities(selectedSprintId),
-                ]);
+                const [apiTeams, apiMemberships, apiCapacities, apiAvailability] =
+                    await Promise.all([
+                        getTeams({ sprint: selectedSprintId }),
+                        getMemberships(undefined, selectedSprintId),
+                        getTeamCapacities(selectedSprintId),
+                        getAvailability(selectedSprintId),
+                    ]);
                 if (cancelled) return;
+
+                setAvailability(new Map(
+                    apiAvailability.map((row) => [row.user, row.availability_percent])
+                ));
 
                 const sprintTeams = apiTeams.map((apiTeam) => {
                     const team = mapApiTeamToTeam(apiTeam);
@@ -1147,14 +1157,20 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                         onRemoveMember={handleRemoveMember}
                         onAddMembers={setAddingMembersTeam}
                         onRefineCapacity={handleOpenRefineCapacity}
+                        availability={availability}
                         readOnly={isReadOnly}
                     />
 
                     {isDeveloper && sessionUser ? (
-                        <MyTeam team={myTeam} currentUserId={sessionUser.id} />
+                        <MyTeam
+                            team={myTeam}
+                            currentUserId={sessionUser.id}
+                            availability={availability}
+                        />
                     ) : !isProductOwner && (
                         <MemberPool
                             users={availableDevelopers}
+                            availability={availability}
                             title="Not in a Team"
                             readOnly={isReadOnly}
                         />
