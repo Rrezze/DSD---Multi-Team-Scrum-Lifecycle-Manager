@@ -495,10 +495,10 @@ describe("Sprint Planning", () => {
         expect(await screen.findByRole("heading", { name: "Sprint Planning Overview" }))
             .toBeInTheDocument();
         const sprintArea = screen.getByRole("region", { name: "Sprints" });
+        expect(await within(sprintArea).findByRole("region", { name: "Current Sprint" }))
+            .toBeInTheDocument();
         expect(within(sprintArea).queryByRole("region", { name: "Ended Sprint" }))
             .not.toBeInTheDocument();
-        expect(within(sprintArea).getByRole("region", { name: "Current Sprint" }))
-            .toBeInTheDocument();
         expect(within(sprintArea).getByRole("region", { name: "Future Sprint" }))
             .toBeInTheDocument();
     });
