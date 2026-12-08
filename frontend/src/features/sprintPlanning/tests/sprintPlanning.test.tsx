@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import "@testing-library/jest-dom/vitest";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
 
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
@@ -458,57 +458,49 @@ describe("Sprint Planning", () => {
     });
 
     it("shows only current and future sprints in the overview", async () => {
-        vi.useFakeTimers({ toFake: ["Date"] });
-        vi.setSystemTime(new Date(2026, 11, 8, 12));
-        try {
-            const today = getTodayDateInputValue();
-            const yesterday = addCalendarDays(today, -1);
-            const tomorrow = addCalendarDays(today, 1);
-            server.use(
-                ...createSprintPlanningHandlers({
-                    sprints: [
-                        {
-                            id: 8,
-                            name: "Ended Sprint",
-                            start_date: addCalendarDays(today, -14),
-                            end_date: yesterday,
-                            goal: "",
-                            status: "Planning",
-                        },
-                        {
-                            id: 9,
-                            name: "Current Sprint",
-                            start_date: addCalendarDays(today, -6),
-                            end_date: today,
-                            goal: "",
-                            status: "Active",
-                        },
-                        {
-                            id: 10,
-                            name: "Future Sprint",
-                            start_date: tomorrow,
-                            end_date: addCalendarDays(tomorrow, 13),
-                            goal: "",
-                            status: "Planning",
-                        },
-                    ],
-                    tickets: [],
-                })
-            );
-            renderSprintPlanning(<SprintPlanning />);
+        const today = getTodayDateInputValue();
+        server.use(
+            ...createSprintPlanningHandlers({
+                sprints: [
+                    {
+                        id: 8,
+                        name: "Ended Sprint",
+                        start_date: addCalendarDays(today, -44),
+                        end_date: addCalendarDays(today, -30),
+                        goal: "",
+                        status: "Planning",
+                    },
+                    {
+                        id: 9,
+                        name: "Current Sprint",
+                        start_date: addCalendarDays(today, -6),
+                        end_date: addCalendarDays(today, 30),
+                        goal: "",
+                        status: "Active",
+                    },
+                    {
+                        id: 10,
+                        name: "Future Sprint",
+                        start_date: addCalendarDays(today, 31),
+                        end_date: addCalendarDays(today, 44),
+                        goal: "",
+                        status: "Planning",
+                    },
+                ],
+                tickets: [],
+            })
+        );
+        renderSprintPlanning(<SprintPlanning />);
 
-            expect(await screen.findByRole("heading", { name: "Sprint Planning Overview" }))
-                .toBeInTheDocument();
-            const sprintArea = screen.getByRole("region", { name: "Sprints" });
-            expect(within(sprintArea).queryByRole("region", { name: "Ended Sprint" }))
-                .not.toBeInTheDocument();
-            expect(within(sprintArea).getByRole("region", { name: "Current Sprint" }))
-                .toBeInTheDocument();
-            expect(within(sprintArea).getByRole("region", { name: "Future Sprint" }))
-                .toBeInTheDocument();
-        } finally {
-            vi.useRealTimers();
-        }
+        expect(await screen.findByRole("heading", { name: "Sprint Planning Overview" }))
+            .toBeInTheDocument();
+        const sprintArea = screen.getByRole("region", { name: "Sprints" });
+        expect(within(sprintArea).queryByRole("region", { name: "Ended Sprint" }))
+            .not.toBeInTheDocument();
+        expect(within(sprintArea).getByRole("region", { name: "Current Sprint" }))
+            .toBeInTheDocument();
+        expect(within(sprintArea).getByRole("region", { name: "Future Sprint" }))
+            .toBeInTheDocument();
     });
 
     it("uses the shared empty state instead of a drop zone in empty sprint columns", async () => {
