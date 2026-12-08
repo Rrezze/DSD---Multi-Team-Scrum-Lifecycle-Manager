@@ -31,6 +31,10 @@ export function getTodayDateInputValue(): string {
     return toDateInputValue(new Date());
 }
 
+export function isCurrentOrFutureSprint(sprint: Pick<SprintDraft, "endDate">): boolean {
+    return sprint.endDate >= getTodayDateInputValue();
+}
+
 export function addCalendarDays(date: string, days: number): string {
     const result = new Date(`${date}T00:00:00`);
     result.setDate(result.getDate() + days);
@@ -46,5 +50,5 @@ export function getSprintDurationDays(sprint: SprintDraft): number {
 export function plannedPoints(tickets: PlannedTicket[], teamId: number) {
     return tickets
         .filter((planned) => planned.teamIds.includes(teamId))
-        .reduce((total, planned) => total + planned.ticket.estimate_points, 0);
+        .reduce((total, planned) => total + (planned.ticket.estimate_points ?? 0), 0);
 }

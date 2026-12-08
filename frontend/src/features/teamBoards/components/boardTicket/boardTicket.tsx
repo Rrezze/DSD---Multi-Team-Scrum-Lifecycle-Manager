@@ -1,3 +1,8 @@
+import TicketCard, {
+    getTicketCardPriorityClass,
+    TicketCardTitle,
+    ticketCardStyles,
+} from "../../../../components/ticketCard/ticketCard";
 import { GripVerticalIcon } from "../../../../components/icons/Icons";
 import type { BoardTicket } from "../../teamBoardsTypes";
 import { truncateBacklogTitle } from "../../../productBacklog/productBacklogUtils";
@@ -66,31 +71,31 @@ export default function BoardTicketCard({
             : `Assigned to ${ticket.assigneeNames[0]}`;
 
     return (
-        <button
-            type="button"
-            className={`${styles.card} ${!canMove ? styles.cannotMove : ""}`}
-            data-assignment-state={assignmentState}
+        <TicketCard
+            as="button"
+            className={!canMove ? styles.cannotMove : undefined}
+            assignmentState={assignmentState}
             draggable={canMove}
             onClick={() => onSelect(ticket)}
             onDragStart={canMove ? () => onDragStart(ticket.id) : undefined}
-            aria-label={`#${ticket.id} ${ticket.title}, ${
+            ariaLabel={`#${ticket.id} ${ticket.title}, ${
                 ticket.estimatePoints === null
                     ? "not estimated"
                     : `${ticket.estimatePoints} points`
             }`}
         >
-            <span className={styles.cardTop}>
-                <span className={`${styles.typeBadge} ${styles[ticket.type.toLowerCase()]}`}>
+            <span className={ticketCardStyles.cardTop}>
+                <span className={`${ticketCardStyles.typeBadge} ${styles[ticket.type.toLowerCase()]}`}>
                     {ticket.type}
                 </span>
                 {ticket.priority_level ? (
                     <span
-                        className={`${styles.priorityBadge} ${styles[ticket.priority_level.toLowerCase()]}`}
+                        className={`${ticketCardStyles.priorityBadge} ${getTicketCardPriorityClass(ticket.priority_level)}`}
                     >
                         {formatLabel(ticket.priority_level)}
                     </span>
                 ) : "-"}
-                <span className={styles.ticketId}>#{ticket.id}</span>
+                <span className={ticketCardStyles.ticketId}>#{ticket.id}</span>
                 {canMove && (
                     <span className={styles.dragIcon} aria-hidden="true">
                         <GripVerticalIcon size={15} />
@@ -98,11 +103,9 @@ export default function BoardTicketCard({
                 )}
             </span>
 
-            <span className={styles.title} title={ticket.title}>
-                {truncateBacklogTitle(ticket.title)}
-            </span>
+            <TicketCardTitle title={ticket.title} />
 
-            <span className={styles.cardFooter}>
+            <span className={ticketCardStyles.cardFooter}>
                 <span className={styles.assignee}>
                     <span
                         className={`${styles.avatar} ${avatarClass}`}
@@ -121,12 +124,12 @@ export default function BoardTicketCard({
                     {/* <span>{isUnassigned ? "Unassigned" : (hasMultipleAssignments ? "Multiple" : ticket.assignee)}</span> */}
                     <span>{!hasMultipleAssignments && !isUnassigned ? truncateBacklogTitle(ticket.assignee, 20) : ""}</span>
                 </span>
-                <strong className={styles.points}>
+                <strong className={ticketCardStyles.points}>
                     {ticket.estimatePoints === null
                         ? "Not estimated"
                         : `${ticket.estimatePoints} pts`}
                 </strong>
             </span>
-        </button>
+        </TicketCard>
     );
 }

@@ -1,0 +1,12 @@
+/* Keeps board lanes at consistent widths and spacing. */
+.grid {
+    display: grid;
+    flex: 1 1 0;
+    width: 100%;
+    min-height: 0;
+    min-width: calc(5 * var(--board-column-width, 200px) + 4 * 8px);
+    grid-template-columns: repeat(5, var(--board-column-width, 200px));
+    align-items: stretch;
+    gap: 8px;
+    contain: inline-size;
+}
