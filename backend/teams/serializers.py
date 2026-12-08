@@ -160,3 +160,8 @@ class RefinedCapacitySerializer(serializers.Serializer):
         help_text="sprint: only this sprint. following: this sprint and "
                   "the sprints after it.",
     )
+
+class MemberAvailabilitySerializer(serializers.Serializer):
+    """Read-only: how much of a sprint a Developer is available (TEAM-8)."""
+    user = serializers.IntegerField()
+    availability_percent = serializers.IntegerField()

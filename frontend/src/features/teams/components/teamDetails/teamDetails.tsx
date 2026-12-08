@@ -11,6 +11,7 @@ import { useDroppable } from "@dnd-kit/core";
 import { EditIcon, TrashIcon, ArrowDownIcon } from "../../../../components/icons/Icons";
 
 import type { Team } from "../../teamsTypes";
+import { formatAvailability } from "../../teamsAvailability";
 import styles from "./teamDetails.module.css";
 
 interface TeamDetailsProps {
@@ -21,6 +22,8 @@ interface TeamDetailsProps {
     onAddMembers: (team: Team) => void;
     // Opens the Refine Capacity dialog (EM only, so not in read-only mode).
     onRefineCapacity?: (team: Team) => void;
+    // Each member's availability in the sprint, in % (TEAM-8).
+    availability?: Map<number, number>;
     readOnly?: boolean;
 }
 
@@ -45,6 +48,7 @@ export default function TeamDetails({
     onRemoveMember,
     onAddMembers,
     onRefineCapacity,
+    availability,
     readOnly = false,
 }: TeamDetailsProps) {
     // Controls the visibility of the three-dot actions menu.
@@ -216,6 +220,7 @@ export default function TeamDetails({
                         <div className={styles.tableHeader}>
                             <span>MEMBER</span>
                             <span>ROLE</span>
+                            <span>AVAILABILITY</span>
                             <span />
                         </div>
 
@@ -239,6 +244,11 @@ export default function TeamDetails({
                             {/* Member role */}
                             <span className={styles.memberRole}>
                                 {member.user.role}
+                            </span>
+
+                            {/* Member availability in this sprint */}
+                            <span className={styles.memberAvailability}>
+                                {formatAvailability(availability, member.user.id)}
                             </span>
 
                             {/* Remove member action */}

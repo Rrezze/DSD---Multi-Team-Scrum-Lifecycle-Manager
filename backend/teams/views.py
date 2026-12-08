@@ -1,6 +1,7 @@
 from datetime import date
 
 from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
@@ -10,14 +11,16 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from sprints.models import Sprint
+from users.models import User
 
-from .capacity import team_capacity_points
+from .capacity import availability_percent, team_capacity_points
 from .models import Team, TeamMembership, TeamSprint, TeamSprintCapacity
 from .serializers import (
     RefinedCapacitySerializer,
     TeamCapacitySerializer,
     TeamMembershipSerializer,
     TeamSerializer,
+    MemberAvailabilitySerializer
 )
 
 def sprints_from(sprint, apply_to):
@@ -339,6 +342,46 @@ class TeamCapacityView(APIView):
                 }
             )
         return Response(TeamCapacitySerializer(result, many=True).data)
+    
+class TeamAvailabilityView(APIView):
+    """Availability of the Developers in a sprint, in % (TEAM-8).
+
+    GET ?sprint= (required, a sprint id) returns every active Developer and
+    every member of a team in that sprint (also deleted ones, for past
+    sprints), with the % of the sprint's working hours they are available,
+    calculated from their absences. Only a percentage is given per member:
+    capacity in points is only given per team (GET /teams/capacity/).
+    """
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "sprint", OpenApiTypes.INT, required=True,
+                description="The sprint to calculate the availability for (sprint id).",
+            ),
+        ],
+        responses=MemberAvailabilitySerializer(many=True),
+    )
+    def get(self, request):
+        sprint_id = request.query_params.get("sprint")
+        if sprint_id is None or not sprint_id.isdigit():
+            raise ValidationError({"sprint": "Use a sprint id, e.g. ?sprint=2."})
+        sprint = get_object_or_404(Sprint, pk=int(sprint_id))
+
+        users = (
+            User.objects.filter(
+                Q(is_active=True, role=User.Role.DEVELOPER)
+                | Q(team_memberships__sprint=sprint)
+            )
+            .distinct()
+            .prefetch_related("absences")
+            .order_by("id")
+        )
+        result = [
+            {"user": user.pk, "availability_percent": availability_percent(user, sprint)}
+            for user in users
+        ]
+        return Response(MemberAvailabilitySerializer(result, many=True).data)
     
 class TeamRefinedCapacityView(APIView):
     """Refined capacity of one team in one sprint.

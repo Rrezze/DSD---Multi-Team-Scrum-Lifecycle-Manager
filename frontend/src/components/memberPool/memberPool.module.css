@@ -177,6 +177,13 @@
     white-space: nowrap;
 }
 
+.availability {
+    flex-shrink: 0;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+}
+
 .emptyMessage {
     padding: 16px 8px;
     color: var(--color-text-muted);
