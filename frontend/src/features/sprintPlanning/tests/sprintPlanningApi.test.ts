@@ -1,4 +1,7 @@
+import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
+
+import API_ENDPOINTS from "../../../constants/apiEndPoints";
 
 import { server } from "../../../tests/mocks/server";
 import { updateTicket } from "../../productBacklog/productBacklogApi";
@@ -85,6 +88,21 @@ describe("sprintPlanningApi", () => {
                 capacity_points: 25,
             },
         ]);
+    });
+
+    it("loads only the teams of the chosen sprint", async () => {
+        let requestedSprint: string | null = null;
+        server.use(
+            http.get(API_ENDPOINTS.TEAMS, ({ request }) => {
+                requestedSprint = new URL(request.url).searchParams.get("sprint");
+                return HttpResponse.json([teamFixtures[0]]);
+            })
+        );
+
+        const planningData = await getSprintPlanningData(5);
+
+        expect(requestedSprint).toBe("5");
+        expect(planningData.teams.map(({ id }) => id)).toEqual([1]);
     });
 
     it("moves a ticket into a sprint and reloads it from that sprint", async () => {

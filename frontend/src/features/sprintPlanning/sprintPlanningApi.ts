@@ -97,7 +97,7 @@ export async function getSprintPlanningData(sprintId: number): Promise<SprintPla
     const [tickets, plannedTickets, apiTeams, capacities] = await Promise.all([
         getBacklogTickets(),
         getBacklogTickets({ sprint: sprintId }),
-        getTeams(),
+        getTeams({ sprint: sprintId }),
         getTeamCapacities(sprintId),
     ]);
     const capacityByTeamId = new Map(
