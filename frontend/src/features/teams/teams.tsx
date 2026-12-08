@@ -102,7 +102,20 @@ function mapMembershipsToTeamMembers(
 
     return memberships.flatMap((membership) => {
         const user = usersById.get(membership.user);
-        return user ? [{ user }] : [];
+        if (user) return [{ user }];
+        // A Developer deleted after the sprint isn't in the users list
+        // anymore, but stays in the teams of past sprints (TEAM-5a).
+        if (membership.user_is_active === false && membership.user_name) {
+            return [{
+                user: {
+                    id: membership.user,
+                    name: `${membership.user_name} (deleted)`,
+                    email: membership.user_email ?? "",
+                    role: UserRole.DEVELOPER,
+                },
+            }];
+        }
+        return [];
     });
 }
 

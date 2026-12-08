@@ -39,6 +39,10 @@ export interface ApiMembership {
     team: number;
     sprint: number;
     role: "DEVELOPER" | "SCRUM_MASTER";
+    // Read-only, so a Developer deleted after the sprint can still be shown.
+    user_name?: string;
+    user_email?: string;
+    user_is_active?: boolean;
 }
 
 /**

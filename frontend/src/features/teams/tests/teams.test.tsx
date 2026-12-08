@@ -402,6 +402,38 @@ describe("Teams", () => {
         ).not.toBeInTheDocument();
     });
 
+    it("shows deleted developers in the teams of past sprints", async () => {
+        server.use(...createTeamsHandlers([
+            { ...testSprints[0], status: "Finished" },
+            { ...testSprints[1], status: "Active" },
+        ]));
+        server.use(
+            http.get("/api/memberships/", ({ request }) => {
+                const sprint = new URL(request.url).searchParams.get("sprint");
+                if (sprint !== String(testSprints[0].id)) return HttpResponse.json([]);
+                return HttpResponse.json([{
+                    id: 1,
+                    user: inactiveDeveloper.id,
+                    team: teamOne.id,
+                    sprint: testSprints[0].id,
+                    role: "DEVELOPER",
+                    user_name: developerName(inactiveDeveloper),
+                    user_email: inactiveDeveloper.email,
+                    user_is_active: false,
+                }]);
+            })
+        );
+
+        await renderTeams();
+
+        fireEvent.click(screen.getByRole("combobox", { name: "Select sprint" }));
+        fireEvent.click(screen.getByRole("option", { name: /Sprint 1/ }));
+
+        expect(
+            await screen.findByText(`${developerName(inactiveDeveloper)} (deleted)`)
+        ).toBeInTheDocument();
+    });
+
     it("searches sprints and displays memberships for the selected sprint", async () => {
         await renderTeams();
 
