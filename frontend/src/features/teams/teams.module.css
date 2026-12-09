@@ -262,3 +262,14 @@
     text-align: center;
     color: var(--color-text-secondary);
 }
+
+/* While another sprint loads, the previous one can't be changed. */
+.switchingSprint {
+    pointer-events: none;
+}
+
+/* Only dimmed when loading the new sprint is slow (after 400 ms). */
+.switchingSprintSlow {
+    opacity: 0.6;
+    transition: opacity 0.15s ease;
+}

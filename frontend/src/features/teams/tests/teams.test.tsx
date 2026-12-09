@@ -548,14 +548,8 @@ describe("Teams", () => {
 
         render(<Teams />, { wrapper: AuthProvider });
 
-        await waitFor(() => {
-            expect(
-                screen.queryByText("Loading teams...")
-            ).not.toBeInTheDocument();
-        });
-
         expect(
-            screen.getByText("Unable to load teams.")
+            await screen.findByText("Unable to load teams.")
         ).toBeInTheDocument();
     });
 

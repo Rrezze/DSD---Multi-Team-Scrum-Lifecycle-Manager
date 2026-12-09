@@ -26,6 +26,7 @@ import CreateTicket from "./components/createTicket/createTicket";
 import EditTicket from "../../components/ticketEdit/editTicket";
 import ViewTicket from "../../components/ticketDetails/viewTicket";
 import ProductBacklogTable from "./components/productBacklogTable/productBacklogTable";
+import useDelayedFlag from "../../hooks/useDelayedFlag";
 
 import { getBacklogTickets } from "./productBacklogApi";
 import { getTeams } from "../teams/teamsApi";
@@ -60,6 +61,7 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
     const [isLoadingTeams, setIsLoadingTeams] = useState(true);
     const [teamFetchError, setTeamFetchError] = useState("");
     const [isLoadingTickets, setIsLoadingTickets] = useState(true);
+    const showTicketsLoading = useDelayedFlag(isLoadingTickets);
     const [ticketFetchError, setTicketFetchError] = useState("");
     const [allTickets, setAllTickets] = useState<BacklogTicket[]>([]);
     const [selectedTicket, setSelectedTicket] =
@@ -358,7 +360,7 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
 
             {/* Product Backlog Table */}
             {isLoadingTickets ? (
-                <p>Loading backlog tickets...</p>
+                showTicketsLoading ? <p>Loading backlog tickets...</p> : null
             ) : !ticketFetchError ? (
                 <ProductBacklogTable
                     canReorder={permissions.canReorderTickets}

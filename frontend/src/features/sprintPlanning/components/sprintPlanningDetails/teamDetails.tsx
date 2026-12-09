@@ -9,9 +9,10 @@ import styles from "./sprintPlanningDetails.module.css";
 interface TeamDetailsProps {
     teams: PlanningTeam[];
     plannedTickets: PlannedTicket[];
+    isLoaded: boolean;
 }
 
-export default function TeamDetails({ teams, plannedTickets }: TeamDetailsProps) {
+export default function TeamDetails({ teams, plannedTickets, isLoaded }: TeamDetailsProps) {
     const [search, setSearch] = useState("");
     const searchTerm = search.trim().toLowerCase();
     const filteredTeams = teams.filter((team) =>
@@ -89,7 +90,7 @@ export default function TeamDetails({ teams, plannedTickets }: TeamDetailsProps)
                         </article>
                     );
                 })}
-                {!teams.length && (
+                {isLoaded && !teams.length && (
                     <p className={styles.emptyState}>No teams assigned to this sprint.</p>
                 )}
                 {teams.length > 0 && !filteredTeams.length && (
