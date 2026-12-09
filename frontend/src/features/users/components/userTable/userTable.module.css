@@ -237,3 +237,8 @@
     font-size: 13px;
     text-align: center;
 }
+.filteringNote {
+    margin: 0 0 8px;
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+}

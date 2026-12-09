@@ -59,6 +59,23 @@ export function toUnavailabilityPeriod(
     };
 }
 
+export function getUserName(apiUser: ApiUser) {
+    const name = [apiUser.first_name, apiUser.last_name]
+        .filter(Boolean)
+        .join(" ");
+    return name || apiUser.username;
+}
+
+export function toUser(apiUser: ApiUser): User {
+    return {
+        ...apiUser,
+        name: getUserName(apiUser),
+        unavailabilities: [],
+        unavailabilitiesLoaded: false,
+        upcomingLoaded: false,
+    };
+}
+
 export function getUserRoleLabel(role: UserRole) {
     const option = USER_ROLE_OPTIONS.find(
         (roleOption) => roleOption.value === role
@@ -81,7 +98,10 @@ export interface User {
     name: string;
     role: UserRole;
     unavailabilities: UnavailabilityPeriod[];
+    // true when all periods are loaded, upcomingLoaded when only the
+    // current and upcoming ones are (that is all the table needs)
     unavailabilitiesLoaded: boolean;
+    upcomingLoaded: boolean;
 }
 
 export interface UnavailabilityPeriod {

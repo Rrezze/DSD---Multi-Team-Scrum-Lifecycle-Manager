@@ -7,6 +7,7 @@ import {
     ApiFieldsError,
     createUserAbsence,
     deleteUserAbsence,
+    getUser,
     getUserAbsences,
     updateUserAbsence,
 } from "../../usersApi";
@@ -20,6 +21,7 @@ import {
     toUnavailabilityPeriod,
     UserRole,
     type ApiAbsence,
+    type ApiUser,
     type UnavailabilityPeriod,
     type UpdateAbsencePayload,
     type User,
@@ -34,6 +36,7 @@ interface ViewUserProps {
     currentUserId: number | null;
     onClose: () => void;
     onUserChange: (user: User) => void;
+    onUserDetailsLoaded: (apiUser: ApiUser) => void;
     onUserDelete: (userId: number) => void;
 }
 
@@ -77,6 +80,7 @@ export default function ViewUser({
     currentUserId,
     onClose,
     onUserChange,
+    onUserDetailsLoaded,
     onUserDelete,
 }: ViewUserProps) {
     const [startDate, setStartDate] = useState("");
@@ -93,6 +97,9 @@ export default function ViewUser({
     const [absenceRetryCount, setAbsenceRetryCount] = useState(0);
     const [isSubmittingAbsence, setIsSubmittingAbsence] = useState(false);
     const [deletingAbsenceId, setDeletingAbsenceId] = useState<number | null>(null);
+    const [isLoadingDetails, setIsLoadingDetails] = useState(false);
+    const [detailsError, setDetailsError] = useState("");
+    const [detailsRetryCount, setDetailsRetryCount] = useState(0);
     const today = getLocalDateValue();
 
     useEffect(() => {
@@ -107,6 +114,35 @@ export default function ViewUser({
         setAbsenceFetchError("");
         setAbsenceActionError("");
     }, [user?.id]);
+
+    // The details always come from GET /api/users/:id/ when a user is opened.
+    useEffect(() => {
+        if (!user) return;
+
+        let isActive = true;
+        setIsLoadingDetails(true);
+        setDetailsError("");
+
+        void getUser(user.id)
+            .then((apiUser) => {
+                if (isActive) onUserDetailsLoaded(apiUser);
+            })
+            .catch((error: unknown) => {
+                if (!isActive) return;
+                setDetailsError(
+                    error instanceof Error
+                        ? error.message
+                        : "Failed to load the user."
+                );
+            })
+            .finally(() => {
+                if (isActive) setIsLoadingDetails(false);
+            });
+
+        return () => {
+            isActive = false;
+        };
+    }, [user?.id, detailsRetryCount]);
 
     useEffect(() => {
         if (!user || user.unavailabilitiesLoaded) return;
@@ -369,7 +405,11 @@ export default function ViewUser({
                                             type="button"
                                             variant="primary"
                                             aria-label="Edit User"
-                                            disabled={isLoadingAbsences}
+                                            disabled={
+                                                isLoadingAbsences ||
+                                                isLoadingDetails ||
+                                                Boolean(detailsError)
+                                            }
                                             onClick={() => setIsEditUserOpen(true)}
                                         >
                                             <EditIcon size={16} />
@@ -389,43 +429,60 @@ export default function ViewUser({
                             </div>
 
                             {/* RHS */}
-                            <div className={styles.userFields}>
+                            {isLoadingDetails ? (
+                                <p className={styles.userFields}>Loading user...</p>
+                            ) : detailsError ? (
+                                <div className={styles.userFields} role="alert">
+                                    <p>{detailsError}</p>
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        onClick={() =>
+                                            setDetailsRetryCount((count) => count + 1)
+                                        }
+                                    >
+                                        Retry
+                                    </Button>
+                                </div>
+                            ) : (
+                                <div className={styles.userFields}>
 
-                                <div className={styles.formRow}>
-                                    <div className={styles.usernameField}>
-                                        <label>Username</label>
-                                        <p className={styles.fieldValue}>{user.username}</p>
+                                    <div className={styles.formRow}>
+                                        <div className={styles.usernameField}>
+                                            <label>Username</label>
+                                            <p className={styles.fieldValue}>{user.username}</p>
+                                        </div>
+
+                                        <div className={styles.roleField}>
+                                            <label>Role</label>
+                                            <span className={`${styles.roleBadge} ${styles[roleClassNames[user.role]]}`}>
+                                                {getUserRoleLabel(user.role)}
+                                            </span>
+                                        </div>
                                     </div>
 
-                                    <div className={styles.roleField}>
-                                        <label>Role</label>
-                                        <span className={`${styles.roleBadge} ${styles[roleClassNames[user.role]]}`}>
-                                            {getUserRoleLabel(user.role)}
-                                        </span>
+                                    <div className={styles.field}>
+                                        <label>First name</label>
+                                        <p className={`${styles.fieldValue} ${!user.first_name ? styles.placeholder : ""}`}>
+                                            {user.first_name || "—"}
+                                        </p>
+                                    </div>
+
+                                    <div className={styles.field}>
+                                        <label>Last name</label>
+                                        <p className={`${styles.fieldValue} ${!user.last_name ? styles.placeholder : ""}`}>
+                                            {user.last_name || "—"}
+                                        </p>
+                                    </div>
+
+                                    <div className={styles.field}>
+                                        <label>Email</label>
+                                        <p className={`${styles.fieldValue} ${!user.email ? styles.placeholder : ""}`}>
+                                            {user.email || "—"}
+                                        </p>
                                     </div>
                                 </div>
-
-                                <div className={styles.field}>
-                                    <label>First name</label>
-                                    <p className={`${styles.fieldValue} ${!user.first_name ? styles.placeholder : ""}`}>
-                                        {user.first_name || "—"}
-                                    </p>
-                                </div>
-
-                                <div className={styles.field}>
-                                    <label>Last name</label>
-                                    <p className={`${styles.fieldValue} ${!user.last_name ? styles.placeholder : ""}`}>
-                                        {user.last_name || "—"}
-                                    </p>
-                                </div>
-
-                                <div className={styles.field}>
-                                    <label>Email</label>
-                                    <p className={`${styles.fieldValue} ${!user.email ? styles.placeholder : ""}`}>
-                                        {user.email || "—"}
-                                    </p>
-                                </div>
-                            </div>
+                            )}
                         </div>
 
                         {/* User availabilities block  */}
@@ -436,7 +493,11 @@ export default function ViewUser({
                                 {canManageUsers && (
                                     <Button
                                         type="button"
-                                        disabled={isLoadingAbsences || Boolean(absenceFetchError)}
+                                        disabled={
+                                            isLoadingAbsences ||
+                                            isLoadingDetails ||
+                                            Boolean(absenceFetchError)
+                                        }
                                         onClick={() => setIsUpdateModalOpen(true)}
                                     >
                                         Manage Unavailability

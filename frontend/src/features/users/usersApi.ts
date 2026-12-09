@@ -13,7 +13,7 @@ import {
     type UserRole,
 } from "./usersTypes";
 
-interface UserFilters {
+export interface UserFilters {
     role?: UserRole;
     search?: string;
 }
@@ -124,6 +124,26 @@ export async function getUsers(
     return data;
 }
 
+export async function getUser(userId: number): Promise<ApiUser> {
+    const response = await apiClient.request(
+        API_ENDPOINTS.USER_DETAIL(userId),
+        { method: "GET" }
+    );
+    const data = await readResponseData(response);
+
+    if (!response.ok) {
+        throw new Error(
+            getApiErrorMessage(data as ApiErrorResponse ?? {}, response.status)
+        );
+    }
+
+    if (!isApiUser(data)) {
+        throw new Error("Invalid user response.");
+    }
+
+    return data;
+}
+
 export async function createUser(
     userData: CreateUserPayload
 ): Promise<ApiUser> {
@@ -182,12 +202,18 @@ export async function deleteUser(userId: number): Promise<void> {
     }
 }
 
-// Absences of several users in one request.
-export async function getAbsences(userIds: number[]): Promise<ApiAbsence[]> {
+// Absences of several users in one request. With `from`, only the ones
+// that end on or after that date.
+export async function getAbsences(
+    userIds: number[],
+    from?: string
+): Promise<ApiAbsence[]> {
     if (userIds.length === 0) return [];
 
+    const params = new URLSearchParams({ users: userIds.join(",") });
+    if (from) params.set("from", from);
     const response = await apiClient.request(
-        `${API_ENDPOINTS.ABSENCES}?users=${userIds.join(",")}`,
+        `${API_ENDPOINTS.ABSENCES}?${params.toString().replace(/%2C/g, ",")}`,
         { method: "GET" }
     );
     const data = await readResponseData(response);
