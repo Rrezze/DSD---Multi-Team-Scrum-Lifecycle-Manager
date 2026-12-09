@@ -1141,7 +1141,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                                     : "Create a new team"
                             }
                         >
-                            + Create Team
+                            + New Team
                         </Button>
                     )}
                     <div className={styles.sprintPicker} ref={sprintPickerRef}>
