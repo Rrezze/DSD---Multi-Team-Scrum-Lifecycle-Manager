@@ -1,7 +1,9 @@
 import type { LoginUser } from "./authenticationTypes";
 
 export interface RolePermissions {
+    canViewUsers: boolean;
     canCreateUsers: boolean;
+    canManageUsers: boolean;
     canCreateTickets: boolean;
     canReorderTickets: boolean;
     canManageTeams: boolean;
@@ -12,7 +14,9 @@ export interface RolePermissions {
 
 export function getRolePermissions(role: LoginUser["role"]): RolePermissions {
     return {
+        canViewUsers: role !== "DEVELOPER",
         canCreateUsers: role === "ENGINEERING_MANAGER",
+        canManageUsers: role === "ENGINEERING_MANAGER",
         canCreateTickets: true,
         canReorderTickets: role === "PRODUCT_OWNER",
         canManageTeams: role === "ENGINEERING_MANAGER",

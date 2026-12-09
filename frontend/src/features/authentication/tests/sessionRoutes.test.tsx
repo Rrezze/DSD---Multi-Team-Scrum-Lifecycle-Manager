@@ -78,7 +78,9 @@ describe("Login session routing", () => {
         expect(await screen.findByRole("dialog")).toBeVisible();
         const session = JSON.parse(sessionStorage.getItem("scrumflow.user")!);
         expect(session.permissions).toEqual({
+            canViewUsers: role !== "DEVELOPER",
             canCreateUsers: role === "ENGINEERING_MANAGER",
+            canManageUsers: role === "ENGINEERING_MANAGER",
             canCreateTickets: true,
             canReorderTickets: reorder,
             canManageTeams: role === "ENGINEERING_MANAGER",
@@ -91,6 +93,13 @@ describe("Login session routing", () => {
         await screen.findByText("Implement login");
         expect(screen.getByRole("button", { name: "+ Create Ticket" })).toBeVisible();
         expect(Boolean(screen.queryAllByRole("button", { name: /Drag ticket/ }).length)).toBe(reorder);
+    });
+
+    it("sends a developer who opens /users directly back to the Product Backlog", async () => {
+        saveSessionUser(loginUser);
+        openRoute("/users");
+        expect(await screen.findByRole("heading", { name: "Product Backlog" })).toBeVisible();
+        expect(screen.queryByRole("heading", { name: "Users" })).toBeNull();
     });
 
     it("restores the user, logs out, and blocks a later backlog visit", async () => {

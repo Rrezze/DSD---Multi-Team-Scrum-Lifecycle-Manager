@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { useAuth } from "../authentication/authContext";
 import Button from "../../components/button/Button";
-import { getUserAbsences, getUsers } from "./usersApi";
+import { getAbsences, getUsers } from "./usersApi";
 import CreateUser from "./components/createUser/createUser";
 import UserTable from "./components/userTable/userTable";
 import ViewUser from "./components/viewUser/viewUser";
@@ -28,7 +28,7 @@ function toUser(apiUser: ApiUser): User {
 }
 
 export default function Users() {
-    const { permissions } = useAuth();
+    const { user: sessionUser, permissions } = useAuth();
     const [users, setUsers] = useState<User[]>([]);
     const [isLoadingUsers, setIsLoadingUsers] = useState(true);
     const [userFetchError, setUserFetchError] = useState("");
@@ -40,36 +40,29 @@ export default function Users() {
         setIsLoadingAbsences(true);
         setAbsenceFetchError("");
 
-        const results = await Promise.allSettled(
-            usersToLoad.map((user) => getUserAbsences(user.id))
-        );
-        const resultsByUserId = new Map(
-            usersToLoad.map((user, index) => [user.id, results[index]] as const)
-        );
-        const failedCount = results.filter(
-            (result) => result.status === "rejected"
-        ).length;
+        // One request for all users instead of one per user.
+        try {
+            const absences = await getAbsences(usersToLoad.map((user) => user.id));
+            const loadedIds = new Set(usersToLoad.map((user) => user.id));
 
-        setUsers((currentUsers) =>
-            currentUsers.map((currentUser) => {
-                const result = resultsByUserId.get(currentUser.id);
-                if (!result || result.status === "rejected") {
-                    return currentUser;
-                }
-
-                return {
-                    ...currentUser,
-                    unavailabilities: result.value.map(toUnavailabilityPeriod),
-                    unavailabilitiesLoaded: true,
-                };
-            })
-        );
-        if (failedCount > 0) {
-            setAbsenceFetchError(
-                `Failed to load absences for ${failedCount} user${failedCount === 1 ? "" : "s"}.`
+            setUsers((currentUsers) =>
+                currentUsers.map((currentUser) =>
+                    loadedIds.has(currentUser.id)
+                        ? {
+                            ...currentUser,
+                            unavailabilities: absences
+                                .filter((absence) => absence.user === currentUser.id)
+                                .map(toUnavailabilityPeriod),
+                            unavailabilitiesLoaded: true,
+                        }
+                        : currentUser
+                )
             );
+        } catch {
+            setAbsenceFetchError("Failed to load absences.");
+        } finally {
+            setIsLoadingAbsences(false);
         }
-        setIsLoadingAbsences(false);
     }, []);
 
     const fetchUsers = useCallback(async () => {
@@ -195,6 +188,8 @@ export default function Users() {
             ) : (
                 <UserTable
                     users={users}
+                    canManageUsers={permissions.canManageUsers}
+                    currentUserId={sessionUser?.id ?? null}
                     onUserClick={(user) => setSelectedUserId(user.id)}
                     onUserDelete={handleUserDeleted}
                 />
@@ -202,6 +197,8 @@ export default function Users() {
 
             <ViewUser
                 user={selectedUser}
+                canManageUsers={permissions.canManageUsers}
+                currentUserId={sessionUser?.id ?? null}
                 onClose={() => setSelectedUserId(null)}
                 onUserChange={handleUserChange}
                 onUserDelete={handleUserDeleted}

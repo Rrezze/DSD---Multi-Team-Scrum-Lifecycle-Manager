@@ -50,6 +50,16 @@ export function createUsersHandlers() {
             return new HttpResponse(null, { status: 204 });
         }),
 
+        http.get(API_ENDPOINTS.ABSENCES, ({ request }) => {
+            const ids = (new URL(request.url).searchParams.get("users") ?? "")
+                .split(",")
+                .filter(Boolean)
+                .map(Number);
+            return HttpResponse.json(
+                ids.flatMap((userId) => absencesByUser.get(userId) ?? [])
+            );
+        }),
+
         http.get("/api/users/:userId/absences/", ({ params }) =>
             HttpResponse.json(absencesByUser.get(Number(params.userId)) ?? [])
         ),

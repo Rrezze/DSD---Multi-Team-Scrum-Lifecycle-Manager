@@ -49,7 +49,7 @@ const navigationItems = [
 ];
 
 export function Sidebar() {
-    const { user, signOut } = useAuth();
+    const { user, permissions, signOut } = useAuth();
     const navigate = useNavigate();
 
     function handleLogout() {
@@ -74,7 +74,7 @@ export function Sidebar() {
                     <div className={styles["sidebar-navigation"]}>
                         <nav>
                             {navigationItems
-                                .filter((item) => item.path !== "/users" || user.role !== "DEVELOPER")
+                                .filter((item) => item.path !== "/users" || permissions.canViewUsers)
                                 .map((item) => (
                                     <NavLink
                                         key={item.path}

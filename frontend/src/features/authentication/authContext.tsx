@@ -14,7 +14,9 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null);
 const guestPermissions: RolePermissions = {
+    canViewUsers: false,
     canCreateUsers: false,
+    canManageUsers: false,
     canCreateTickets: false,
     canReorderTickets: false,
     canManageTeams: false,

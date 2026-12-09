@@ -17,7 +17,9 @@ export function readSessionUser(): SessionUser | null {
         }
         const permissions = getRolePermissions(user.role);
         const session = { username: user.username, name: user.name, role: user.role, permissions, id: user.id };
-        if (user.permissions?.canCreateUsers !== permissions.canCreateUsers
+        if (user.permissions?.canViewUsers !== permissions.canViewUsers
+            || user.permissions?.canCreateUsers !== permissions.canCreateUsers
+            || user.permissions?.canManageUsers !== permissions.canManageUsers
             || user.permissions?.canCreateTickets !== permissions.canCreateTickets
             || user.permissions?.canReorderTickets !== permissions.canReorderTickets
             || user.permissions?.canManageTeams !== permissions.canManageTeams

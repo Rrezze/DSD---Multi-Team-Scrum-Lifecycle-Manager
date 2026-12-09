@@ -478,3 +478,29 @@
         overflow-y: auto;
     }
 }
+/* Past unavailability periods: still listed (so they can be deleted), but muted */
+.pastHeading {
+    margin: 4px 0 0;
+    color: var(--color-text-muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.pastPeriod {
+    opacity: 0.6;
+    border-style: dashed;
+}
+
+.editingPeriod {
+    border-color: var(--color-primary-border);
+    background: var(--color-primary-surface);
+}
+
+.periodFormActions {
+    display: flex;
+    gap: 8px;
+}
+
+.periodFormActions > * {
+    flex: 1;
+}
