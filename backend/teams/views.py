@@ -37,6 +37,14 @@ def add_team_to_sprints(team, sprints):
         ignore_conflicts=True,
     )
 
+def drop_capacity_of_empty_teams(team, sprints):
+    """A team without members in a sprint can't have a refined capacity
+    there (like PUT /teams/<id>/capacity/), so it's removed when the
+    team's last member leaves. A new member starts from the calculated one."""
+    TeamSprintCapacity.objects.filter(team=team, sprint__in=sprints).exclude(
+        sprint__in=TeamMembership.objects.filter(team=team).values("sprint")
+    ).delete()
+
 @extend_schema_view(
     get=extend_schema(
         parameters=[
@@ -267,6 +275,8 @@ class TeamMembershipDetailView(generics.RetrieveUpdateDestroyAPIView):
                 later.update(team=membership.team, role=membership.role)
             # The team is part of every sprint it has members in.
             add_team_to_sprints(membership.team, sprints)
+            if old_team != membership.team:
+                drop_capacity_of_empty_teams(old_team, sprints)
 
     def perform_destroy(self, instance):
         if instance.sprint.end_date < date.today():
@@ -278,9 +288,14 @@ class TeamMembershipDetailView(generics.RetrieveUpdateDestroyAPIView):
         if apply_to not in ("sprint", "following"):
             raise ValidationError({"apply_to": "Use sprint or following."})
         with transaction.atomic():
+            team = instance.team
+            sprint_ids = [instance.sprint_id]
             if apply_to == "following":
-                later_memberships(instance).filter(team=instance.team).delete()
+                later = later_memberships(instance).filter(team=team)
+                sprint_ids += list(later.values_list("sprint_id", flat=True))
+                later.delete()
             instance.delete()
+            drop_capacity_of_empty_teams(team, sprint_ids)
 
 
 class TeamCapacityView(APIView):
