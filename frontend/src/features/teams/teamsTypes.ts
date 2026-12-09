@@ -12,6 +12,10 @@ import type { User } from "../../types/userTypes";
  */
 export interface TeamMember {
     user: User;
+    // From the membership in the selected sprint (not set for a member
+    // shown before saving, e.g. while dragging).
+    membershipId?: number;
+    role?: "DEVELOPER" | "SCRUM_MASTER";
 }
 
 /**

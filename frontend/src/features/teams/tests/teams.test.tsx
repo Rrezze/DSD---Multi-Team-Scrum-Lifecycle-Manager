@@ -311,6 +311,36 @@ describe("Teams", () => {
         ).toBeNull();
     });
 
+    it("lets a developer become Scrum Master of their own team and step down", async () => {
+        saveSessionUser({
+            id: developerOne.id,
+            username: "team-one-developer",
+            first_name: "Team",
+            last_name: "Developer",
+            role: "DEVELOPER",
+        });
+
+        render(<Teams />, { wrapper: AuthProvider });
+
+        const myTeam = await screen.findByRole("region", { name: "My Team" });
+        fireEvent.click(
+            await within(myTeam).findByRole("button", { name: "Become Scrum Master" })
+        );
+
+        expect(
+            await screen.findByText("You are now the Scrum Master of your team.")
+        ).toBeInTheDocument();
+        expect(await within(myTeam).findByText("SCRUM MASTER")).toBeInTheDocument();
+
+        fireEvent.click(
+            await within(myTeam).findByRole("button", { name: "Step down as Scrum Master" })
+        );
+
+        expect(
+            await screen.findByText("You are no longer the Scrum Master.")
+        ).toBeInTheDocument();
+    });
+
     it("allows product owners to view teams without creating teams or changing membership", async () => {
         sessionStorage.setItem("scrumflow.user", JSON.stringify({
             username: "teams-owner",

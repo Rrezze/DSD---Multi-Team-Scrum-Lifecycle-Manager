@@ -31,6 +31,7 @@ import {
     updateTeam,
     deleteTeam,
     setRefinedCapacity,
+    updateMembership,
 } from "./teamsApi";
 import type { ApiMembership, ApiTeamCapacity, ApplyTo } from "./teamsApi";
 import type { ApiTeam, Team, TeamMember } from "./teamsTypes";
@@ -108,7 +109,9 @@ function mapMembershipsToTeamMembers(
 
     return memberships.flatMap((membership) => {
         const user = usersById.get(membership.user);
-        if (user) return [{ user }];
+        if (user) {
+            return [{ user, membershipId: membership.id, role: membership.role }];
+        }
         // A Developer deleted after the sprint isn't in the users list
         // anymore, but stays in the teams of past sprints (TEAM-5a).
         if (membership.user_is_active === false && membership.user_name) {
@@ -119,6 +122,8 @@ function mapMembershipsToTeamMembers(
                     email: membership.user_email ?? "",
                     role: UserRole.DEVELOPER,
                 },
+                membershipId: membership.id,
+                role: membership.role,
             }];
         }
         return [];
@@ -667,6 +672,31 @@ const confirmDeleteTeam = async (applyTo: ApplyTo) => {
     }
 };
 
+// A developer makes themselves Scrum Master of their own team in the
+// selected sprint, or steps down (ROL-3). Only this sprint.
+const handleSetScrumMaster = async (membershipId: number, isScrumMaster: boolean) => {
+    if (!isDeveloper || isSprintFinished) return;
+    try {
+        await updateMembership(membershipId, {
+            role: isScrumMaster ? "SCRUM_MASTER" : "DEVELOPER",
+        });
+        setNotification({
+            type: "success",
+            message: isScrumMaster
+                ? "You are now the Scrum Master of your team."
+                : "You are no longer the Scrum Master.",
+        });
+    } catch (error) {
+        setNotification({
+            type: "error",
+            message: error instanceof Error
+                ? error.message
+                : "Failed to change the Scrum Master.",
+        });
+    }
+    // Shows the new role (and someone else's, if they were faster).
+    void reloadFromBackend();
+};
 
 /**
  * Remove a developer from a team and delete the corresponding
@@ -1237,6 +1267,10 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                             team={myTeam}
                             currentUserId={sessionUser.id}
                             availability={availability}
+                            canChangeScrumMaster={!isSprintFinished}
+                            onSetScrumMaster={(membershipId, isScrumMaster) =>
+                                void handleSetScrumMaster(membershipId, isScrumMaster)
+                            }
                         />
                     ) : !isProductOwner && (
                         <MemberPool

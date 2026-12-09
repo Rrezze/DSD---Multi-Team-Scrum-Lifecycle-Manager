@@ -243,7 +243,7 @@ export default function TeamDetails({
 
                             {/* Member role */}
                             <span className={styles.memberRole}>
-                                {member.user.role}
+                                {member.role === "SCRUM_MASTER" ? "SCRUM MASTER" : member.user.role}
                             </span>
 
                             {/* Member availability in this sprint */}

@@ -10,12 +10,17 @@ import type { Team } from "../../teamsTypes";
 import { formatAvailability } from "../../teamsAvailability";
 import detailStyles from "../teamDetails/teamDetails.module.css";
 import styles from "./myTeam.module.css";
+import Button from "../../../../components/button/Button";
 
 interface MyTeamProps {
     team: Team | null;
     currentUserId: number;
     // Each member's availability in the sprint, in % (TEAM-8).
     availability?: Map<number, number>;
+    // False in finished sprints: the Scrum Master can't change there.
+    canChangeScrumMaster?: boolean;
+    // Make yourself Scrum Master (true) or step down (false), ROL-3.
+    onSetScrumMaster?: (membershipId: number, isScrumMaster: boolean) => void;
 }
 
 /**
@@ -31,7 +36,24 @@ function getMemberInitials(name: string): string {
         .toUpperCase();
 }
 
-export default function MyTeam({ team, currentUserId, availability }: MyTeamProps) {
+export default function MyTeam({
+    team,
+    currentUserId,
+    availability,
+    canChangeScrumMaster = false,
+    onSetScrumMaster,
+}: MyTeamProps) {
+    // The developer's own membership, and whether the team has a Scrum Master.
+    const me = team?.members.find((member) => member.user.id === currentUserId);
+    const iAmScrumMaster = me?.role === "SCRUM_MASTER";
+    const teamHasScrumMaster = team?.members.some(
+        (member) => member.role === "SCRUM_MASTER"
+    ) ?? false;
+    const showScrumMasterButton =
+        canChangeScrumMaster
+        && onSetScrumMaster !== undefined
+        && me?.membershipId !== undefined
+        && (iAmScrumMaster || !teamHasScrumMaster);
     return (
         <section className={styles.myTeam} aria-label="My Team">
             <div className={styles.header}>
@@ -49,6 +71,18 @@ export default function MyTeam({ team, currentUserId, availability }: MyTeamProp
                                 {`${team.capacityPoints ?? 0} PTS`}
                             </strong>
                         </span>
+                        {showScrumMasterButton && (
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                className={styles.scrumMasterButton}
+                                onClick={() =>
+                                    onSetScrumMaster(me.membershipId!, !iAmScrumMaster)
+                                }
+                            >
+                                {iAmScrumMaster ? "Step down as Scrum Master" : "Become Scrum Master"}
+                            </Button>
+                        )}
                     </>
                 )}
             </div>
@@ -92,7 +126,7 @@ export default function MyTeam({ team, currentUserId, availability }: MyTeamProp
                                 </div>
 
                                 <span className={detailStyles.memberRole}>
-                                    {member.user.role}
+                                    {member.role === "SCRUM_MASTER" ? "SCRUM MASTER" : member.user.role}
                                 </span>
                                 <span className={detailStyles.memberAvailability}>
                                     {formatAvailability(availability, member.user.id)}

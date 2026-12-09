@@ -81,3 +81,7 @@
     font-size: 13px;
     text-align: center;
 }
+
+.scrumMasterButton {
+    flex-shrink: 0;
+}

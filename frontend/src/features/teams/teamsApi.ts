@@ -472,7 +472,7 @@ export async function createMembership(
 /**
  * Updates an existing team membership.
  *
- * Can change the team, role or available working hours.
+ * Can change the team or role.
  * The backend does not allow changing the user or sprint.
  *
  * @param membershipId - ID of the membership to update.
