@@ -729,9 +729,18 @@ const handleRemoveMember = async (teamId: number, userId: number) => {
         const team = teams.find((item) => item.id === teamId);
         const teamName = team?.name;
         const refinedPoints = team?.refinedCapacityPoints ?? null;
+        // The last member leaving also removes a refined capacity (backend).
+        const isLastMember = (team?.memberCount ?? 0) <= 1;
         const applyTo = await askApplyTo(
             <>Remove <strong>{userName}</strong> from <strong>{teamName}</strong></>,
-            refinedCapacityWarning(refinedPoints, <>removing {userName}</>)
+            refinedPoints !== null && isLastMember ? (
+                <>
+                    {userName} is the last member, so the refined capacity of{" "}
+                    <strong>{refinedPoints} PTS</strong> will be removed too.
+                </>
+            ) : (
+                refinedCapacityWarning(refinedPoints, <>removing {userName}</>)
+            )
         );
         if (applyTo === null) return;
 
@@ -773,21 +782,28 @@ const handleRemoveMember = async (teamId: number, userId: number) => {
         );
 
         setNotification(
-            refinedPoints !== null
+            refinedPoints !== null && teamMembers.length === 0
                 ? {
                     type: "warning",
                     durationMs: CAPACITY_NOTICE_DURATION_MS,
-                    message: refinedCapacityNotice(
-                        "Team member removed.",
-                        refinedPoints,
-                        teamCapacity?.calculated_capacity_points,
-                        teamMembers.length > 0
-                    ),
+                    message: "Team member removed. The team has no members left, "
+                        + "so its refined capacity was removed.",
                 }
-                : {
-                    type: "success",
-                    message: "Team member removed successfully!",
-                }
+                : refinedPoints !== null
+                    ? {
+                        type: "warning",
+                        durationMs: CAPACITY_NOTICE_DURATION_MS,
+                        message: refinedCapacityNotice(
+                            "Team member removed.",
+                            refinedPoints,
+                            teamCapacity?.calculated_capacity_points,
+                            true
+                        ),
+                    }
+                    : {
+                        type: "success",
+                        message: "Team member removed successfully!",
+                    }
         );
         void reloadFromBackend();
 

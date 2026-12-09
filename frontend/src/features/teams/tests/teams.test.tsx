@@ -1040,7 +1040,7 @@ describe("Teams", () => {
         ).toBeInTheDocument();
     });
 
-    it("warns that a refined capacity stays the same when a developer is removed", async () => {
+    it("warns that removing the last developer also removes the refined capacity", async () => {
         setRefinedCapacityForTest(teamOne.id, TEST_SPRINT_ID, 99);
         await renderTeams();
 
@@ -1051,16 +1051,13 @@ describe("Teams", () => {
         );
 
         expect(
-            await screen.findByText(/This team has a refined capacity of/)
+            await screen.findByText(/is the last member, so the refined capacity of/)
         ).toBeInTheDocument();
 
         await chooseApplyTo();
 
         expect(
-            await screen.findByText(/Capacity stays at the refined 99 PTS/)
-        ).toBeInTheDocument();
-        expect(
-            screen.getByText(/calculated: 0 PTS/)
+            await screen.findByText(/so its refined capacity was removed/)
         ).toBeInTheDocument();
     });
 
