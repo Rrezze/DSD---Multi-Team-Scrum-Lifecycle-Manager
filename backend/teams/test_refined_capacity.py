@@ -247,3 +247,22 @@ class RefinedCapacityApiTests(APITestCase):
         # Team B still has its member, so nothing changes there.
         self.refine(self.team_b, self.current, 5)
         self.assertEqual(self.capacity(self.team_b)["refined_capacity_points"], 5)
+
+    def test_moving_the_last_member_in_later_sprints_removes_their_refined_capacity(self):
+        # luka is Team B's only member. Adding him to Team A from the current
+        # sprint on moves him out of Team B in the future sprint.
+        self.refine(self.team_b, self.future, 9)
+        luka = User.objects.get(username="luka")
+        TeamMembership.objects.filter(user=luka, sprint=self.current).delete()
+
+        response = self.client.post("/api/memberships/", {
+            "user": luka.pk,
+            "team": self.team_a.pk,
+            "sprint": self.current.pk,
+            "apply_to": "following",
+        }, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        self.assertFalse(
+            TeamSprintCapacity.objects.filter(team=self.team_b, sprint=self.future).exists()
+        )

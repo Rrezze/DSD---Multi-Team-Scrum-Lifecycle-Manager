@@ -212,9 +212,14 @@ class TeamMembershipListCreateView(generics.ListCreateAPIView):
             if apply_to == "following":
                 # Later sprints where the Developer is in another team:
                 # move them to this team.
-                later_memberships(membership).update(
-                    team=membership.team, role=membership.role
+                later = later_memberships(membership)
+                # Teams they leave there may be left without members.
+                left_teams = list(
+                    later.exclude(team=membership.team).values_list("team_id", "sprint_id")
                 )
+                later.update(team=membership.team, role=membership.role)
+                for team_id, sprint_id in left_teams:
+                    drop_capacity_of_empty_teams(team_id, [sprint_id])
                 # Later sprints where they aren't in a team yet: add them.
                 taken = TeamMembership.objects.filter(
                     user=membership.user
