@@ -53,6 +53,31 @@ function isApiAbsence(value: unknown): value is ApiAbsence {
     );
 }
 
+// An error from the backend, with the messages of each field kept apart so a
+// form can show them next to the right input.
+export class ApiFieldsError extends Error {
+    fieldErrors: Record<string, string>;
+
+    constructor(message: string, fieldErrors: Record<string, string>) {
+        super(message);
+        this.fieldErrors = fieldErrors;
+    }
+}
+
+function toApiError(data: unknown, status: number) {
+    const body = (data ?? {}) as ApiErrorResponse;
+    const fieldErrors: Record<string, string> = {};
+    if (data && typeof data === "object" && !Array.isArray(data)) {
+        for (const [field, value] of Object.entries(data as Record<string, unknown>)) {
+            if (field === "detail" || field === "non_field_errors") continue;
+            const messages = Array.isArray(value) ? value : [value];
+            const text = messages.filter((item) => typeof item === "string").join(" ");
+            if (text) fieldErrors[field] = text;
+        }
+    }
+    return new ApiFieldsError(getApiErrorMessage(body, status), fieldErrors);
+}
+
 async function readResponseData(response: Response): Promise<unknown> {
     const responseText = await response.text();
 
@@ -109,9 +134,7 @@ export async function createUser(
     const data = await readResponseData(response);
 
     if (!response.ok) {
-        throw new Error(
-            getApiErrorMessage(data as ApiErrorResponse ?? {}, response.status)
-        );
+        throw toApiError(data, response.status);
     }
 
     if (!isApiUser(data)) {
@@ -135,9 +158,7 @@ export async function updateUser(
     const data = await readResponseData(response);
 
     if (!response.ok) {
-        throw new Error(
-            getApiErrorMessage(data as ApiErrorResponse ?? {}, response.status)
-        );
+        throw toApiError(data, response.status);
     }
 
     if (!isApiUser(data)) {
@@ -218,9 +239,7 @@ export async function createUserAbsence(
     const data = await readResponseData(response);
 
     if (!response.ok) {
-        throw new Error(
-            getApiErrorMessage(data as ApiErrorResponse ?? {}, response.status)
-        );
+        throw toApiError(data, response.status);
     }
 
     if (!isApiAbsence(data)) {
@@ -258,9 +277,7 @@ export async function updateUserAbsence(
     const data = await readResponseData(response);
 
     if (!response.ok) {
-        throw new Error(
-            getApiErrorMessage(data as ApiErrorResponse ?? {}, response.status)
-        );
+        throw toApiError(data, response.status);
     }
 
     if (!isApiAbsence(data)) {

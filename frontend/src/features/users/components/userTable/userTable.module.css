@@ -105,7 +105,8 @@
 }
 
 .table {
-    min-width: 900px;
+    /* small enough that Actions stays visible next to the sidebar on a laptop */
+    min-width: 600px;
     width: 100%;
     border-collapse: collapse;
     table-layout: fixed;
@@ -117,6 +118,7 @@
 .table tbody td:nth-child(2) {
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .table th:nth-child(1),

@@ -114,3 +114,9 @@ export function canDeleteUser(
 ) {
     return !DEFAULT_ACCOUNT_USERNAMES.includes(user.username) && user.id !== currentUserId;
 }
+
+// Same rules as the backend, checked before the form is sent.
+export const USERNAME_PATTERN = /^[A-Za-z0-9._]+$/;
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const MAX_ABSENCE_REASON_LENGTH = 200;
+export const MAX_ABSENCE_HOURS = 8;

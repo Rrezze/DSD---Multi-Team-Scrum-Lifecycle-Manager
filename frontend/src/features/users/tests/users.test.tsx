@@ -397,7 +397,8 @@ describe("Users", () => {
 
         fireEvent.click(await screen.findByRole("row", { name: "View Ana Dev" }));
 
-        expect(await screen.findByText("Unavailability (1)")).toBeInTheDocument();
+        expect(await screen.findByText("Future (1)")).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Unavailabilities" })).toBeInTheDocument();
         expect(screen.getByText("Holiday")).toBeInTheDocument();
         // past periods are still listed so they can be deleted
         expect(screen.getByText("Past (1)")).toBeInTheDocument();
@@ -631,5 +632,88 @@ describe("Users", () => {
         expect(screen.getByRole("heading", { name: "Add Unavailability" })).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "+ Add Period" })).toBeInTheDocument();
         expect(screen.getByLabelText(/^Start date/)).toHaveValue("");
+    });
+
+    it("checks username and email in the form before sending them", async () => {
+        await renderUsers();
+        fireEvent.click(screen.getByRole("button", { name: "+ Create User" }));
+        fireEvent.change(screen.getByLabelText(/^Username \*$/), { target: { value: "ana-dev" } });
+        fireEvent.change(screen.getByLabelText("Email"), { target: { value: "not-an-email" } });
+        fireEvent.click(screen.getByRole("button", { name: "Create User" }));
+
+        expect(
+            screen.getByText("Username can only contain letters, numbers, dots and underscores.")
+        ).toBeInTheDocument();
+        expect(screen.getByText("Enter a valid email address.")).toBeInTheDocument();
+        expect(screen.getByRole("dialog")).toBeInTheDocument();
+    });
+
+    it("shows backend errors under the right field instead of a toast", async () => {
+        await renderUsers();
+        server.use(
+            http.post(API_ENDPOINTS.USERS, () =>
+                HttpResponse.json(
+                    {
+                        username: ["A user with that username already exists."],
+                        email: ["A user with that email already exists."],
+                    },
+                    { status: 400 }
+                )
+            )
+        );
+        fireEvent.click(screen.getByRole("button", { name: "+ Create User" }));
+        fireEvent.change(screen.getByLabelText(/^Username \*$/), { target: { value: "ana" } });
+        fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ana@example.com" } });
+        fireEvent.click(screen.getByRole("button", { name: "Create User" }));
+
+        const dialog = screen.getByRole("dialog");
+        expect(
+            await within(dialog).findByText("A user with that username already exists.")
+        ).toBeInTheDocument();
+        expect(within(dialog).getByText("A user with that email already exists.")).toBeInTheDocument();
+        expect(screen.getByLabelText(/^Username \*$/)).toHaveAttribute("aria-invalid", "true");
+    });
+
+    it("saves reason and hours for a one-day absence and shows overlap errors in the form", async () => {
+        await renderUsers();
+
+        fillCreateUser("ada", "Ada Lovelace");
+        await screen.findByText("Ada Lovelace");
+        await openUserDetails("Ada Lovelace");
+        fireEvent.click(screen.getByRole("button", { name: "Manage Unavailability" }));
+
+        const day = dateOffset(3);
+        expect(screen.queryByLabelText("Hours")).toBeNull();
+        fireEvent.change(screen.getByLabelText(/^Start date/), { target: { value: day } });
+        fireEvent.change(screen.getByLabelText(/^End date/), { target: { value: day } });
+        fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Doctor appointment" } });
+
+        // hours only for a one-day absence, and between 1 and 8
+        fireEvent.change(screen.getByLabelText("Hours"), { target: { value: "9" } });
+        fireEvent.click(screen.getByRole("button", { name: "+ Add Period" }));
+        expect(
+            screen.getByText("Hours must be a whole number between 1 and 8.")
+        ).toBeInTheDocument();
+
+        fireEvent.change(screen.getByLabelText("Hours"), { target: { value: "4" } });
+        fireEvent.click(screen.getByRole("button", { name: "+ Add Period" }));
+        await screen.findByText("Existing Periods (1)");
+        expect(screen.getAllByText("Doctor appointment").length).toBeGreaterThan(0);
+        expect(screen.getAllByText("4 hours").length).toBeGreaterThan(0);
+
+        server.use(
+            http.post("/api/users/:userId/absences/", () =>
+                HttpResponse.json(
+                    { non_field_errors: ["This user already has an absence in this period."] },
+                    { status: 400 }
+                )
+            )
+        );
+        fireEvent.change(screen.getByLabelText(/^Start date/), { target: { value: day } });
+        fireEvent.change(screen.getByLabelText(/^End date/), { target: { value: day } });
+        fireEvent.click(screen.getByRole("button", { name: "+ Add Period" }));
+        const alert = await screen.findByRole("alert");
+        expect(alert).toHaveTextContent("This user already has an absence in this period.");
+        expect(screen.getByRole("heading", { name: "Add Unavailability" })).toBeInTheDocument();
     });
 });
