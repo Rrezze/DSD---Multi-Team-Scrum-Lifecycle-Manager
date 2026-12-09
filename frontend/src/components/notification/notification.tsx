@@ -8,11 +8,14 @@ const NOTIFICATION_DURATION_MS = 5_000;
 interface NotificationProps {
     type: "success" | "error" | "warning" | "info";
     message: string;
+    // How long it stays before closing by itself. Default: 5 seconds.
+    durationMs?: number;
 }
 
 export default function Notification({
     type,
     message,
+    durationMs = NOTIFICATION_DURATION_MS
 }: NotificationProps) {
     const notificationKey = JSON.stringify([type, message]);
     const [visibility, setVisibility] = useState(() => ({
@@ -48,7 +51,7 @@ export default function Notification({
                     ? { key: notificationKey, isVisible: false }
                     : current
             );
-        }, NOTIFICATION_DURATION_MS);
+        }, durationMs);
         dismissalTimer.current = timeoutId;
 
         return () => {
@@ -57,7 +60,7 @@ export default function Notification({
                 dismissalTimer.current = null;
             }
         };
-    }, [message, notificationKey]);
+    }, [message, notificationKey, durationMs]);
 
     if (!message || !isVisible) return null;
 
