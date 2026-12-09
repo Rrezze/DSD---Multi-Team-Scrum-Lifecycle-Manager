@@ -46,6 +46,7 @@ export default function MyTeam({
     // The developer's own membership, and whether the team has a Scrum Master.
     const me = team?.members.find((member) => member.user.id === currentUserId);
     const iAmScrumMaster = me?.role === "SCRUM_MASTER";
+    const scrumMaster = team?.members.find((member) => member.role === "SCRUM_MASTER");
     const teamHasScrumMaster = team?.members.some(
         (member) => member.role === "SCRUM_MASTER"
     ) ?? false;
@@ -71,21 +72,35 @@ export default function MyTeam({
                                 {`${team.capacityPoints ?? 0} PTS`}
                             </strong>
                         </span>
-                        {showScrumMasterButton && (
-                            <Button
-                                type="button"
-                                variant="secondary"
-                                className={styles.scrumMasterButton}
-                                onClick={() =>
-                                    onSetScrumMaster(me.membershipId!, !iAmScrumMaster)
-                                }
-                            >
-                                {iAmScrumMaster ? "Step down as Scrum Master" : "Become Scrum Master"}
-                            </Button>
-                        )}
                     </>
                 )}
             </div>
+            {/* Who is Scrum Master in this sprint (ROL-3); a developer
+                takes or leaves the role for their own team. */}
+            {team && (
+                <div className={styles.scrumMasterRow}>
+                    <span className={styles.scrumMasterLabel}>
+                        Scrum Master:{" "}
+                        <strong>
+                            {scrumMaster
+                                ? `${scrumMaster.user.name}${scrumMaster === me ? " (you)" : ""}`
+                                : "none yet"}
+                        </strong>
+                    </span>
+
+                    {showScrumMasterButton && (
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() =>
+                                onSetScrumMaster?.(me!.membershipId!, !iAmScrumMaster)
+                            }
+                        >
+                            {iAmScrumMaster ? "Step down as Scrum Master" : "Become Scrum Master"}
+                        </Button>
+                    )}
+                </div>
+            )}
 
             {team ? (
                 <div className={styles.body}>

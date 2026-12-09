@@ -82,6 +82,21 @@
     text-align: center;
 }
 
-.scrumMasterButton {
-    flex-shrink: 0;
+/* "Scrum Master: …" line under the header, with the take/leave button. */
+.scrumMasterRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-top: 10px;
+}
+
+.scrumMasterLabel {
+    color: var(--color-text-muted);
+    font-size: 14px;
+}
+
+.scrumMasterLabel strong {
+    color: var(--color-text);
 }
