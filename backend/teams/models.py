@@ -51,7 +51,14 @@ class TeamMembership(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["sprint", "user"], name="one_team_per_user_per_sprint"
-            )
+            ),
+            # One Scrum Master per team in a sprint (ROL-3), also when two
+            # Developers take the role at the same time.
+            models.UniqueConstraint(
+                fields=["sprint", "team"],
+                condition=Q(role="SCRUM_MASTER"),
+                name="one_scrum_master_per_team_per_sprint",
+            ),
         ]
 
     def __str__(self):

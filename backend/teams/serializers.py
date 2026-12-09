@@ -133,6 +133,22 @@ class TeamMembershipSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"user": f'This user is already in team "{other.team.name}" in this sprint.'}
             )
+        # One Scrum Master per team in a sprint (ROL-3). The role is
+        # self-assigned by a Developer on the Teams page.
+        if current("role") == TeamMembership.Role.SCRUM_MASTER:
+            other_sm = (
+                TeamMembership.objects.filter(
+                    sprint=sprint, team=team, role=TeamMembership.Role.SCRUM_MASTER
+                )
+                .exclude(user=user)
+                .select_related("user")
+                .first()
+            )
+            if other_sm is not None:
+                name = other_sm.user.get_full_name() or other_sm.user.username
+                raise serializers.ValidationError(
+                    {"role": f"{name} is already the Scrum Master of {team.name} in this sprint."}
+                )
         return attrs
 
 

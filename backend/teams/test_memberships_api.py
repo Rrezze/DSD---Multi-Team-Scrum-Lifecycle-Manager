@@ -188,6 +188,39 @@ class MembershipDetailApiTests(MembershipApiTestBase):
         self.membership.refresh_from_db()
         self.assertEqual(self.membership.role, TeamMembership.Role.SCRUM_MASTER)
 
+    def test_second_scrum_master_in_a_team_is_rejected(self):
+        self.client.patch(self.url, {"role": "SCRUM_MASTER"}, format="json")
+        ben = User.objects.create_user(username="ben")
+        other = TeamMembership.objects.create(
+            sprint=self.current_sprint, team=self.team_a, user=ben
+        )
+
+        response = self.client.patch(
+            f"/api/memberships/{other.pk}/", {"role": "SCRUM_MASTER"}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("role", response.data)
+
+    def test_scrum_masters_of_different_teams_are_allowed(self):
+        self.client.patch(self.url, {"role": "SCRUM_MASTER"}, format="json")
+        ben = User.objects.create_user(username="ben")
+        other = TeamMembership.objects.create(
+            sprint=self.current_sprint, team=self.team_b, user=ben
+        )
+
+        response = self.client.patch(
+            f"/api/memberships/{other.pk}/", {"role": "SCRUM_MASTER"}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_step_down_as_scrum_master(self):
+        self.client.patch(self.url, {"role": "SCRUM_MASTER"}, format="json")
+
+        response = self.client.patch(self.url, {"role": "DEVELOPER"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.membership.refresh_from_db()
+        self.assertEqual(self.membership.role, TeamMembership.Role.DEVELOPER)
+
     def test_move_to_deleted_team_is_rejected(self):
         self.team_b.is_active = False
         self.team_b.save()
@@ -226,6 +259,18 @@ class MembershipDetailApiTests(MembershipApiTestBase):
         self.assertEqual(delete.status_code, status.HTTP_400_BAD_REQUEST)
         past.refresh_from_db()
         self.assertEqual(past.team, self.team_a)
+
+    def test_database_allows_only_one_scrum_master_per_team(self):
+        from django.db import IntegrityError, transaction
+
+        self.membership.role = TeamMembership.Role.SCRUM_MASTER
+        self.membership.save()
+        ben = User.objects.create_user(username="ben")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            TeamMembership.objects.create(
+                sprint=self.current_sprint, team=self.team_a, user=ben,
+                role=TeamMembership.Role.SCRUM_MASTER,
+            )
 
 class MembershipApplyToApiTests(MembershipApiTestBase):
     """apply_to: change only the selected sprint, or also the later ones."""
