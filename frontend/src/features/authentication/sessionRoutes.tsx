@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "./authContext";
+import type { RolePermissions } from "./rolePermissions";
 import Login from "./components/login/authentication";
 
 export function LoginRoute() {
@@ -10,4 +12,17 @@ export function LoginRoute() {
 export function ProtectedRoute() {
     const { user } = useAuth();
     return user ? <Outlet /> : <Navigate to="/login" replace />;
+}
+
+// Sends users without the given permission back to the Product Backlog,
+// e.g. a developer typing /users in the address bar.
+export function RequirePermission({
+    permission,
+    children,
+}: {
+    permission: keyof RolePermissions;
+    children: ReactNode;
+}) {
+    const { permissions } = useAuth();
+    return permissions[permission] ? <>{children}</> : <Navigate to="/productbacklog" replace />;
 }

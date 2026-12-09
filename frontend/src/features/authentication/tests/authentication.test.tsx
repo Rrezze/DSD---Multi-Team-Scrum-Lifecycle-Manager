@@ -48,7 +48,9 @@ describe("Login", () => {
             id: 1,
             username: "ana", name: "Ana Dev", role: "DEVELOPER",
             permissions: {
+                canViewUsers: false,
                 canCreateUsers: false,
+                canManageUsers: false,
                 canCreateTickets: true,
                 canReorderTickets: false,
                 canManageTeams: false,

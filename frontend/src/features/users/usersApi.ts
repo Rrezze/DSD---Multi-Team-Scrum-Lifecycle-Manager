@@ -161,6 +161,29 @@ export async function deleteUser(userId: number): Promise<void> {
     }
 }
 
+// Absences of several users in one request.
+export async function getAbsences(userIds: number[]): Promise<ApiAbsence[]> {
+    if (userIds.length === 0) return [];
+
+    const response = await apiClient.request(
+        `${API_ENDPOINTS.ABSENCES}?users=${userIds.join(",")}`,
+        { method: "GET" }
+    );
+    const data = await readResponseData(response);
+
+    if (!response.ok) {
+        throw new Error(
+            getApiErrorMessage(data as ApiErrorResponse ?? {}, response.status)
+        );
+    }
+
+    if (!Array.isArray(data) || !data.every(isApiAbsence)) {
+        throw new Error("Invalid absences response.");
+    }
+
+    return data;
+}
+
 export async function getUserAbsences(userId: number): Promise<ApiAbsence[]> {
     const response = await apiClient.request(
         API_ENDPOINTS.USER_ABSENCES(userId),

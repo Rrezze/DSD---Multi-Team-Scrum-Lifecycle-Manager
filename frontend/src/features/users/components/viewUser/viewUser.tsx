@@ -11,7 +11,10 @@ import {
     updateUserAbsence,
 } from "../../usersApi";
 import {
+    canDeleteUser,
+    getLocalDateValue,
     getUserRoleLabel,
+    isUpcomingPeriod,
     toUnavailabilityPeriod,
     UserRole,
     type ApiAbsence,
@@ -25,6 +28,8 @@ import DeleteUser from "../deleteUser/deleteUser";
 
 interface ViewUserProps {
     user: User | null;
+    canManageUsers: boolean;
+    currentUserId: number | null;
     onClose: () => void;
     onUserChange: (user: User) => void;
     onUserDelete: (userId: number) => void;
@@ -33,13 +38,6 @@ interface ViewUserProps {
 type UnavailabilityErrors = Partial<
     Record<"startDate" | "endDate", string>
 >;
-
-function getLocalDateValue(date: Date) {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-}
 
 function formatDate(date: string) {
     return new Date(`${date}T00:00:00`).toLocaleDateString();
@@ -65,6 +63,8 @@ const roleClassNames: Record<UserRole, string> = {
 
 export default function ViewUser({
     user,
+    canManageUsers,
+    currentUserId,
     onClose,
     onUserChange,
     onUserDelete,
@@ -81,7 +81,7 @@ export default function ViewUser({
     const [absenceRetryCount, setAbsenceRetryCount] = useState(0);
     const [isSubmittingAbsence, setIsSubmittingAbsence] = useState(false);
     const [deletingAbsenceId, setDeletingAbsenceId] = useState<number | null>(null);
-    const today = getLocalDateValue(new Date());
+    const today = getLocalDateValue();
 
     useEffect(() => {
         setStartDate("");
@@ -127,6 +127,13 @@ export default function ViewUser({
         };
     }, [user?.id, user?.unavailabilitiesLoaded, absenceRetryCount]);
 
+    const resetPeriodForm = () => {
+        setEditingPeriodId(null);
+        setStartDate("");
+        setEndDate("");
+        setErrors({});
+    };
+
     const handleRemoveUnavailability = async (periodId: number) => {
         if (!user || deletingAbsenceId !== null) return;
 
@@ -138,7 +145,10 @@ export default function ViewUser({
                 (period) => period.id !== periodId
             );
             onUserChange({ ...user, unavailabilities: updatedPeriods });
-            console.log("User unavailability periods:", updatedPeriods);
+            // The period being edited is gone, so go back to adding a new one.
+            if (periodId === editingPeriodId) {
+                resetPeriodForm();
+            }
         } catch (error) {
             setAbsenceActionError(
                 error instanceof Error
@@ -214,10 +224,7 @@ export default function ViewUser({
                 unavailabilities: updatedPeriods,
                 unavailabilitiesLoaded: true,
             });
-            console.log("User unavailability periods:", updatedPeriods);
-            setStartDate("");
-            setEndDate("");
-            setEditingPeriodId(null);
+            resetPeriodForm();
         } catch (error) {
             const message = error instanceof Error
                 ? error.message
@@ -228,11 +235,49 @@ export default function ViewUser({
         }
     };
 
-    const upcomingPeriods = (user?.unavailabilities ?? [])
-        .filter((period) => period.endDate >= today)
-        .sort((first, second) =>
-            first.startDate.localeCompare(second.startDate)
-        );
+    const sortedPeriods = [...(user?.unavailabilities ?? [])].sort((first, second) =>
+        first.startDate.localeCompare(second.startDate)
+    );
+    const upcomingPeriods = sortedPeriods.filter((period) => isUpcomingPeriod(period, today));
+    // Past periods are still shown, so they can be checked and deleted.
+    const pastPeriods = sortedPeriods
+        .filter((period) => !isUpcomingPeriod(period, today))
+        .reverse();
+    const renderChip = (period: UnavailabilityPeriod, isPast: boolean) => (
+        <li
+            key={period.id}
+            className={`${styles.chip} ${isPast ? styles.pastPeriod : ""}`}
+        >
+            <span className={styles.periodIcon} aria-hidden="true">
+                <CalendarIcon size={12} />
+            </span>
+            <span className={styles.periodDates}>
+                {formatDate(period.startDate)} – {formatDate(period.endDate)}
+            </span>
+            {period.reason && (
+                <span className={styles.periodReason}>
+                    {period.reason}
+                </span>
+            )}
+            <span className={styles.periodDuration}>
+                {getPeriodDuration(period)}
+            </span>
+            {canManageUsers && (
+                <button
+                    type="button"
+                    className={styles.removeChip}
+                    aria-label={`Remove unavailability ${period.startDate} to ${period.endDate}`}
+                    disabled={deletingAbsenceId !== null}
+                    onClick={() =>
+                        void handleRemoveUnavailability(period.id)
+                    }
+                >
+                    <CloseIcon size={12} />
+                </button>
+            )}
+        </li>
+    );
+
     const initials = user?.name
         .split(/\s+/)
         .filter(Boolean)
@@ -257,7 +302,7 @@ export default function ViewUser({
                         {/* Modal Title */}
                         <div className={styles.userHeader}>
                             <div className="form-title">
-                                <h2 id="ticket-details-title">
+                                <h2 id="user-details-title">
                                     View User
                                 </h2>
                             </div>
@@ -271,26 +316,30 @@ export default function ViewUser({
                                     {initials}
                                 </span>
 
-                                <div className={styles.userActions}>
-                                    <Button
-                                        className={styles.editButton}
-                                        type="button"
-                                        variant="primary"
-                                        aria-label="Edit User"
-                                        disabled={isLoadingAbsences}
-                                        onClick={() => setIsEditUserOpen(true)}
-                                    >
-                                        <EditIcon size={16} />
-                                    </Button>
+                                {canManageUsers && (
+                                    <div className={styles.userActions}>
+                                        <Button
+                                            className={styles.editButton}
+                                            type="button"
+                                            variant="primary"
+                                            aria-label="Edit User"
+                                            disabled={isLoadingAbsences}
+                                            onClick={() => setIsEditUserOpen(true)}
+                                        >
+                                            <EditIcon size={16} />
+                                        </Button>
 
-                                    <DeleteUser
-                                        user={user}
-                                        onDeleted={(userId) => {
-                                            onUserDelete(userId);
-                                            onClose();
-                                        }}
-                                    />
-                                </div>
+                                        {canDeleteUser(user, currentUserId) && (
+                                            <DeleteUser
+                                                user={user}
+                                                onDeleted={(userId) => {
+                                                    onUserDelete(userId);
+                                                    onClose();
+                                                }}
+                                            />
+                                        )}
+                                    </div>
+                                )}
                             </div>
 
                             {/* RHS */}
@@ -338,13 +387,15 @@ export default function ViewUser({
                             <div className={styles.unavailHeader}>
                                 <h3>Unavailability ({upcomingPeriods.length})</h3>
 
-                                <Button
-                                    type="button"
-                                    disabled={isLoadingAbsences || Boolean(absenceFetchError)}
-                                    onClick={() => setIsUpdateModalOpen(true)}
-                                >
-                                    Manage Unavailability
-                                </Button>
+                                {canManageUsers && (
+                                    <Button
+                                        type="button"
+                                        disabled={isLoadingAbsences || Boolean(absenceFetchError)}
+                                        onClick={() => setIsUpdateModalOpen(true)}
+                                    >
+                                        Manage Unavailability
+                                    </Button>
+                                )}
                             </div>
                             {isLoadingAbsences ? (
                                 <p>Loading unavailabilities...</p>
@@ -361,42 +412,28 @@ export default function ViewUser({
                                         Retry
                                     </Button>
                                 </div>
-                            ) : upcomingPeriods.length > 0 ? (
-                                <ul className={styles.chipList}>
-                                    {upcomingPeriods.map((period) => (
-                                        <li key={period.id} className={styles.chip}>
-                                            <span className={styles.periodIcon} aria-hidden="true">
-                                                <CalendarIcon size={12} />
-                                            </span>
-                                            <span className={styles.periodDates}>
-                                                {formatDate(period.startDate)} – {formatDate(period.endDate)}
-                                            </span>
-                                            {period.reason && (
-                                                <span className={styles.periodReason}>
-                                                    {period.reason}
-                                                </span>
-                                            )}
-                                            <span className={styles.periodDuration}>
-                                                {getPeriodDuration(period)}
-                                            </span>
-                                            <button
-                                                type="button"
-                                                className={styles.removeChip}
-                                                aria-label={`Remove unavailability ${period.startDate} to ${period.endDate}`}
-                                                disabled={deletingAbsenceId !== null}
-                                                onClick={() =>
-                                                    void handleRemoveUnavailability(period.id)
-                                                }
-                                            >
-                                                <CloseIcon size={12} />
-                                            </button>
-                                        </li>
-                                    ))}
-                                </ul>
                             ) : (
-                                <p className={styles.emptyPeriods}>
-                                    No upcoming unavailability periods.
-                                </p>
+                                <>
+                                    {upcomingPeriods.length > 0 ? (
+                                        <ul className={styles.chipList}>
+                                            {upcomingPeriods.map((period) => renderChip(period, false))}
+                                        </ul>
+                                    ) : (
+                                        <p className={styles.emptyPeriods}>
+                                            No upcoming unavailability periods.
+                                        </p>
+                                    )}
+                                    {pastPeriods.length > 0 && (
+                                        <>
+                                            <h4 className={styles.pastHeading}>
+                                                Past ({pastPeriods.length})
+                                            </h4>
+                                            <ul className={styles.chipList}>
+                                                {pastPeriods.map((period) => renderChip(period, true))}
+                                            </ul>
+                                        </>
+                                    )}
+                                </>
                             )}
                         </section>
                     </div>
@@ -409,10 +446,7 @@ export default function ViewUser({
                 }
                 onClose={() => {
                     setIsUpdateModalOpen(false);
-                    setEditingPeriodId(null);
-                    setStartDate("");
-                    setEndDate("");
-                    setErrors({});
+                    resetPeriodForm();
                 }}
                 labelledBy="update-unavailability-title"
             >
@@ -502,26 +536,42 @@ export default function ViewUser({
                                 </div>
 
                                 {/* Action Button */}
-                                <Button
-                                    type="submit"
-                                    disabled={isSubmittingAbsence}
-                                >
-                                    {editingPeriodId === null
-                                        ? "+ Add Period"
-                                        : "Save Changes"}
-                                </Button>
+                                <div className={styles.periodFormActions}>
+                                    {editingPeriodId !== null && (
+                                        <Button
+                                            type="button"
+                                            variant="secondary"
+                                            disabled={isSubmittingAbsence}
+                                            onClick={resetPeriodForm}
+                                        >
+                                            Cancel
+                                        </Button>
+                                    )}
+                                    <Button
+                                        type="submit"
+                                        disabled={isSubmittingAbsence}
+                                    >
+                                        {editingPeriodId === null
+                                            ? "+ Add Period"
+                                            : "Save Changes"}
+                                    </Button>
+                                </div>
                             </form>
 
                             <div className={styles.existingPeriods}>
-                                <h3>Existing Periods ({upcomingPeriods.length})</h3>
-                                {upcomingPeriods.length === 0 ? (
+                                <h3>Existing Periods ({sortedPeriods.length})</h3>
+                                {sortedPeriods.length === 0 ? (
                                     <p className={styles.emptyPeriods}>
-                                        No upcoming periods.
+                                        No periods yet.
                                     </p>
                                 ) : (
                                     <ul className={styles.periodList}>
-                                        {upcomingPeriods.map((period) => (
-                                            <li key={period.id} className={styles.periodRow}>
+                                        {/* Upcoming first, then past (greyed out) */}
+                                        {[...upcomingPeriods, ...pastPeriods].map((period) => (
+                                            <li
+                                                key={period.id}
+                                                className={`${styles.periodRow} ${isUpcomingPeriod(period, today) ? "" : styles.pastPeriod} ${period.id === editingPeriodId ? styles.editingPeriod : ""}`}
+                                            >
                                                 <span className={styles.periodIcon} aria-hidden="true">
                                                     <CalendarIcon size={12} />
                                                 </span>

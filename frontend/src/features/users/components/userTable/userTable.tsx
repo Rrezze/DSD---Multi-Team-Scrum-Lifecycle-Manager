@@ -1,9 +1,13 @@
 import { useState, type KeyboardEvent } from "react";
 
 import {
+    canDeleteUser,
+    getLocalDateValue,
     getUserRoleLabel,
+    isUpcomingPeriod,
     USER_ROLE_OPTIONS,
     UserRole,
+    type UnavailabilityPeriod,
     type User,
 } from "../../usersTypes";
 import DeleteUser from "../deleteUser/deleteUser";
@@ -12,6 +16,8 @@ import { CalendarIcon, CloseIcon, SearchIcon } from "../../../../components/icon
 
 interface UserTableProps {
     users: User[];
+    canManageUsers: boolean;
+    currentUserId: number | null;
     onUserClick: (user: User) => void;
     onUserDelete: (userId: number) => void;
 }
@@ -22,21 +28,36 @@ const roleClassNames: Record<UserRole, string> = {
     [UserRole.ENGINEERING_MANAGER]: "engineeringManager",
 };
 
-function getUnavailabilityDays(user: User) {
-    const millisecondsPerDay = 24 * 60 * 60 * 1000;
+const millisecondsPerDay = 24 * 60 * 60 * 1000;
 
-    return user.unavailabilities.reduce((totalDays, period) => {
+// Full days of the full-day periods and hours of the partial-day ones.
+function getUnavailabilitySummary(periods: UnavailabilityPeriod[]) {
+    let days = 0;
+    let hours = 0;
+    for (const period of periods) {
+        if (period.hours !== null) {
+            hours += period.hours;
+            continue;
+        }
         const start = Date.parse(`${period.startDate}T00:00:00Z`);
         const end = Date.parse(`${period.endDate}T00:00:00Z`);
-        return totalDays + Math.floor((end - start) / millisecondsPerDay) + 1;
-    }, 0);
+        days += Math.floor((end - start) / millisecondsPerDay) + 1;
+    }
+
+    const parts = [];
+    if (days > 0) parts.push(`${days} ${days === 1 ? "day" : "days"}`);
+    if (hours > 0) parts.push(`${hours} ${hours === 1 ? "hour" : "hours"}`);
+    return parts.join(", ");
 }
 
 export default function UserTable({
     users,
+    canManageUsers,
+    currentUserId,
     onUserClick,
     onUserDelete,
 }: UserTableProps) {
+    const today = getLocalDateValue();
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedRole, setSelectedRole] = useState<UserRole | "">("");
     const searchValue = searchTerm.trim().toLowerCase();
@@ -72,7 +93,7 @@ export default function UserTable({
                     <input
                         type="text"
                         className={styles.searchInput}
-                        placeholder="Search users by name..."
+                        placeholder="Search users..."
                         value={searchTerm}
                         onChange={(event) => setSearchTerm(event.target.value)}
                         aria-label="Search users"
@@ -126,12 +147,15 @@ export default function UserTable({
                                 <th scope="col">USERNAME</th>
                                 <th scope="col">ROLE</th>
                                 <th scope="col">UNAVAILABILITY</th>
-                                <th scope="col">ACTIONS</th>
+                                {canManageUsers && <th scope="col">ACTIONS</th>}
                             </tr>
                         </thead>
                         <tbody>
                             {filteredUsers.map((user) => {
-                                const unavailableDays = getUnavailabilityDays(user);
+                                // Only periods that haven't ended yet are counted here.
+                                const upcomingPeriods = user.unavailabilities.filter(
+                                    (period) => isUpcomingPeriod(period, today)
+                                );
 
                                 return (
                                     <tr
@@ -156,24 +180,27 @@ export default function UserTable({
                                             </span>
                                         </td>
                                         <td>
-                                            {user.unavailabilities.length > 0 ? (
+                                            {upcomingPeriods.length > 0 ? (
                                                 <span className={styles.periodCount}>
                                                     <CalendarIcon size={12} />
-                                                    {user.unavailabilities.length}{" "}
-                                                    {user.unavailabilities.length === 1 ? "period" : "periods"}{" "}
-                                                    ({unavailableDays}{" "}
-                                                    {unavailableDays === 1 ? "day" : "days"})
+                                                    {upcomingPeriods.length}{" "}
+                                                    {upcomingPeriods.length === 1 ? "period" : "periods"}{" "}
+                                                    ({getUnavailabilitySummary(upcomingPeriods)})
                                                 </span>
                                             ) : (
                                                 "—"
                                             )}
                                         </td>
-                                        <td>
-                                            <DeleteUser
-                                                user={user}
-                                                onDeleted={onUserDelete}
-                                            />
-                                        </td>
+                                        {canManageUsers && (
+                                            <td>
+                                                {canDeleteUser(user, currentUserId) && (
+                                                    <DeleteUser
+                                                        user={user}
+                                                        onDeleted={onUserDelete}
+                                                    />
+                                                )}
+                                            </td>
+                                        )}
                                     </tr>
                                 );
                             })}

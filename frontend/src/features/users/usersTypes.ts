@@ -91,3 +91,26 @@ export interface UnavailabilityPeriod {
     reason: string;
     hours: number | null;
 }
+
+// Default accounts created by the backend; they can't be deleted.
+export const DEFAULT_ACCOUNT_USERNAMES = ["po", "em"];
+
+export function getLocalDateValue(date: Date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+}
+
+// A period is upcoming until its last day has passed.
+export function isUpcomingPeriod(period: UnavailabilityPeriod, today: string) {
+    return period.endDate >= today;
+}
+
+// The default accounts and the logged-in user can't be deleted.
+export function canDeleteUser(
+    user: { id: number; username: string },
+    currentUserId: number | null
+) {
+    return !DEFAULT_ACCOUNT_USERNAMES.includes(user.username) && user.id !== currentUserId;
+}

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import modalStyles from "../../../components/modal/Modal.module.css";
 import "@testing-library/jest-dom/vitest";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
 
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
@@ -16,7 +16,6 @@ import {
     existingUser,
     existingUserAbsence,
     sampleAna,
-    sampleAnaAbsences,
 } from "./users.fixtures";
 
 beforeEach(() => {
@@ -61,25 +60,65 @@ function dateOffset(offset: number) {
 }
 
 describe("Users", () => {
-    it.each(["PRODUCT_OWNER", "DEVELOPER"] as const)(
-        "allows %s to view the directory without the Create User action",
-        async (role) => {
-            saveSessionUser({ ...loginUser, role });
-            await renderUsers();
-            expect(screen.getByRole("heading", { name: "Users" })).toBeVisible();
-            expect(screen.queryByRole("button", { name: "+ Create User" })).toBeNull();
-        }
-    );
+    it("lets the PO view users and their absences but not change them", async () => {
+        saveSessionUser({ ...loginUser, role: "PRODUCT_OWNER" });
+        server.use(
+            http.get(API_ENDPOINTS.USERS, () => HttpResponse.json([sampleAna])),
+            http.get(API_ENDPOINTS.ABSENCES, () =>
+                HttpResponse.json([{
+                    id: 31, user: 21, start_date: dateOffset(3), end_date: dateOffset(4),
+                    reason: "Holiday", hours: null,
+                }])
+            )
+        );
+        render(<Users />, { wrapper: AuthProvider });
+
+        const row = await screen.findByRole("row", { name: "View Ana Dev" });
+        expect(screen.getByRole("heading", { name: "Users" })).toBeVisible();
+        expect(screen.queryByRole("button", { name: "+ Create User" })).toBeNull();
+        expect(screen.queryByRole("columnheader", { name: "ACTIONS" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Delete ana" })).toBeNull();
+
+        fireEvent.click(row);
+        expect(await screen.findByText("Holiday")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Edit User" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Manage Unavailability" })).toBeNull();
+        expect(screen.queryByRole("button", { name: /^Remove unavailability/ })).toBeNull();
+    });
+
+    it("hides Delete for the default accounts and the logged-in user", async () => {
+        saveSessionUser({ ...loginUser, id: 7, username: "boss", role: "ENGINEERING_MANAGER" });
+        server.use(
+            http.get(API_ENDPOINTS.USERS, () =>
+                HttpResponse.json([
+                    { ...sampleAna, id: 1, username: "po", first_name: "Default", last_name: "PO" },
+                    { ...sampleAna, id: 2, username: "em", first_name: "Default", last_name: "EM" },
+                    { ...sampleAna, id: 7, username: "boss", first_name: "The", last_name: "Boss" },
+                    { ...sampleAna, id: 8, username: "ana" },
+                ])
+            )
+        );
+        render(<Users />, { wrapper: AuthProvider });
+
+        await screen.findByRole("row", { name: "View Ana Dev" });
+        expect(screen.getByRole("columnheader", { name: "ACTIONS" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Delete ana" })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Delete po" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Delete em" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Delete boss" })).toBeNull();
+    });
 
     it("loads users from the API, creates a user, shows its details, and allows editing", async () => {
         server.use(
             http.get(API_ENDPOINTS.USERS, () =>
                 HttpResponse.json([existingUser])
             ),
-            http.get("/api/users/:userId/absences/", ({ params }) =>
-                Number(params.userId) === 12
-                    ? HttpResponse.json([existingUserAbsence])
-                    : HttpResponse.json([])
+            http.get(API_ENDPOINTS.ABSENCES, () =>
+                HttpResponse.json([{
+                    ...existingUserAbsence,
+                    start_date: dateOffset(3),
+                    end_date: dateOffset(4),
+                }])
             ),
             http.patch("/api/users/:userId/", async ({ params, request }) => {
                 const payload = await request.json() as Record<string, unknown>;
@@ -196,20 +235,31 @@ describe("Users", () => {
         expect(usernameCell.textContent).toHaveLength(30);
     });
 
-    it("shows total unavailable days across all periods in the table", async () => {
+    it("counts only upcoming periods in the table and shows partial days in hours", async () => {
+        const requests: string[] = [];
         server.use(
             http.get(API_ENDPOINTS.USERS, () =>
-                HttpResponse.json([sampleAna])
+                HttpResponse.json([sampleAna, existingUser])
             ),
-            http.get("/api/users/:userId/absences/", () =>
-                HttpResponse.json(sampleAnaAbsences)
-            )
+            http.get(API_ENDPOINTS.ABSENCES, ({ request }) => {
+                requests.push(new URL(request.url).search);
+                return HttpResponse.json([
+                    { id: 1, user: 21, start_date: dateOffset(-10), end_date: dateOffset(-5), reason: "", hours: null },
+                    { id: 2, user: 21, start_date: dateOffset(2), end_date: dateOffset(8), reason: "", hours: null },
+                    { id: 3, user: 21, start_date: dateOffset(10), end_date: dateOffset(10), reason: "", hours: 4 },
+                ]);
+            })
         );
         render(<Users />, { wrapper: AuthProvider });
 
         expect(
             await screen.findByRole("row", { name: "View Ana Dev" })
-        ).toHaveTextContent("2 periods (14 days)");
+        ).toHaveTextContent("2 periods (7 days, 4 hours)");
+        expect(
+            screen.getByRole("row", { name: "View Existing User" })
+        ).toHaveTextContent("—");
+        // all absences come from one request
+        expect(requests).toEqual(["?users=21,12"]);
     });
 
     it("sorts users by ascending ID without showing the ID column", async () => {
@@ -322,7 +372,7 @@ describe("Users", () => {
             http.get(API_ENDPOINTS.USERS, () =>
                 HttpResponse.json([sampleAna])
             ),
-            http.get("/api/users/:userId/absences/", () =>
+            http.get(API_ENDPOINTS.ABSENCES, () =>
                 HttpResponse.json([
                     {
                         id: 31,
@@ -330,6 +380,14 @@ describe("Users", () => {
                         start_date: dateOffset(3),
                         end_date: dateOffset(4),
                         reason: "Holiday",
+                        hours: null,
+                    },
+                    {
+                        id: 30,
+                        user: 21,
+                        start_date: dateOffset(-6),
+                        end_date: dateOffset(-5),
+                        reason: "Sick",
                         hours: null,
                     },
                 ])
@@ -341,6 +399,14 @@ describe("Users", () => {
 
         expect(await screen.findByText("Unavailability (1)")).toBeInTheDocument();
         expect(screen.getByText("Holiday")).toBeInTheDocument();
+        // past periods are still listed so they can be deleted
+        expect(screen.getByText("Past (1)")).toBeInTheDocument();
+        expect(screen.getByText("Sick")).toBeInTheDocument();
+        expect(
+            screen.getByRole("button", {
+                name: `Remove unavailability ${dateOffset(-6)} to ${dateOffset(-5)}`,
+            })
+        ).toBeInTheDocument();
         const dialog = screen.getByRole("dialog");
         expect(within(dialog).queryByText("User ID")).not.toBeInTheDocument();
         expect(within(dialog).getByText("ana")).toBeInTheDocument();
@@ -469,7 +535,6 @@ describe("Users", () => {
     });
 
     it("adds multiple upcoming unavailability periods and removes a selected period", async () => {
-        const consoleLog = vi.spyOn(console, "log").mockImplementation(() => { });
         await renderUsers();
 
         fillCreateUser("ada", "Ada Lovelace");
@@ -533,16 +598,38 @@ describe("Users", () => {
                 name: `Remove unavailability ${secondStart} to ${secondEnd}`,
             })
         ).toBeInTheDocument();
-        expect(consoleLog).toHaveBeenLastCalledWith(
-            "User unavailability periods:",
-            [{
-                id: 2,
-                startDate: secondStart,
-                endDate: secondEnd,
-                reason: "",
-                hours: null,
-            }]
+    });
+
+    it("goes back to adding a period when the edited one is deleted or editing is cancelled", async () => {
+        await renderUsers();
+
+        fillCreateUser("ada", "Ada Lovelace");
+        await screen.findByText("Ada Lovelace");
+        await openUserDetails("Ada Lovelace");
+        fireEvent.click(
+            screen.getByRole("button", { name: "Manage Unavailability" })
         );
-        consoleLog.mockRestore();
+
+        const start = dateOffset(2);
+        const end = dateOffset(4);
+        fireEvent.change(screen.getByLabelText(/^Start date/), { target: { value: start } });
+        fireEvent.change(screen.getByLabelText(/^End date/), { target: { value: end } });
+        fireEvent.click(screen.getByRole("button", { name: "+ Add Period" }));
+        await screen.findByText("Existing Periods (1)");
+
+        // Cancel editing
+        fireEvent.click(screen.getByRole("button", { name: `Edit unavailability ${start} to ${end}` }));
+        expect(screen.getByRole("heading", { name: "Edit Unavailability" })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        expect(screen.getByRole("heading", { name: "Add Unavailability" })).toBeInTheDocument();
+        expect(screen.getByLabelText(/^Start date/)).toHaveValue("");
+
+        // Delete the period that is being edited
+        fireEvent.click(screen.getByRole("button", { name: `Edit unavailability ${start} to ${end}` }));
+        fireEvent.click(screen.getByRole("button", { name: `Delete unavailability ${start} to ${end}` }));
+        await screen.findByText("Existing Periods (0)");
+        expect(screen.getByRole("heading", { name: "Add Unavailability" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "+ Add Period" })).toBeInTheDocument();
+        expect(screen.getByLabelText(/^Start date/)).toHaveValue("");
     });
 });

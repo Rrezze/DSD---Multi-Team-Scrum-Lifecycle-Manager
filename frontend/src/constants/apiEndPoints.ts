@@ -9,6 +9,7 @@ const API_ENDPOINTS = {
     USERS: "/api/users/",
     USER_DETAIL: (userId: number) => `/api/users/${userId}/`,
     USER_ABSENCES: (userId: number) => `/api/users/${userId}/absences/`,
+    ABSENCES: "/api/absences/",
     ABSENCE_DETAIL: (absenceId: number) => `/api/absences/${absenceId}/`,
 };
 

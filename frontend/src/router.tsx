@@ -3,7 +3,7 @@ import { createBrowserRouter, Navigate, useLocation } from "react-router-dom";
 
 import PageNotFound from "./components/pageNotFound/pagenotFound";
 import { AuthProvider } from "./features/authentication/authContext";
-import { LoginRoute, ProtectedRoute } from "./features/authentication/sessionRoutes";
+import { LoginRoute, ProtectedRoute, RequirePermission } from "./features/authentication/sessionRoutes";
 
 import ProductBacklog from "./features/productBacklog/productBacklog";
 import SprintPlanning from "./features/sprintPlanning/sprintPlanning";
@@ -52,7 +52,11 @@ export const routes = [
                     },
                     {
                         path: "users",
-                        element: <Users />,
+                        element: (
+                            <RequirePermission permission="canViewUsers">
+                                <Users />
+                            </RequirePermission>
+                        ),
                     },
                     {
                         path: "sprints",
