@@ -20,10 +20,11 @@ describe("Login session routing", () => {
         server.use(http.get(API_ENDPOINTS.TEAMS, () => HttpResponse.json([])));
     });
 
-    it("keeps the shared sidebar across login and navigation without a workspace header", async () => {
+    it("shows the shared sidebar after login and across navigation without a workspace header", async () => {
         openRoute("/teams");
         const username = await screen.findByRole("textbox", { name: "Username" });
-        const sidebar = screen.getByRole("complementary");
+        // the login screen has no sidebar
+        expect(screen.queryByRole("complementary")).toBeNull();
         expect(screen.queryByRole("banner", { name: "Workspace" })).toBeNull();
         expect(screen.queryByRole("navigation")).toBeNull();
         expect(screen.queryByText("WORKSPACE")).toBeNull();
@@ -31,6 +32,7 @@ describe("Login session routing", () => {
         fireEvent.change(username, { target: { value: loginUser.username } });
         fireEvent.click(screen.getByRole("button", { name: "Log in" }));
         await screen.findByRole("heading", { name: "Product Backlog" });
+        const sidebar = screen.getByRole("complementary");
         fireEvent.click(screen.getByRole("link", { name: "Teams" }));
         expect(screen.queryByRole("banner", { name: "Workspace" })).toBeNull();
         expect(screen.queryByText("WORKSPACE")).toBeNull();
@@ -50,7 +52,7 @@ describe("Login session routing", () => {
         "redirects a direct backlog visit with an absent or invalid session (%s)", async (raw) => {
             if (raw) sessionStorage.setItem("scrumflow.user", raw);
             openRoute("/productbacklog");
-            expect(await screen.findByRole("heading", { name: "Log in" })).toBeVisible();
+            expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeVisible();
             expect(screen.queryByRole("heading", { name: "Product Backlog" })).toBeNull();
         }
     );
@@ -99,11 +101,11 @@ describe("Login session routing", () => {
         expect(screen.queryByRole("banner", { name: "Workspace" })).toBeNull();
         expect(screen.getByRole("heading", { name: "Product Backlog" })).toBeVisible();
         fireEvent.click(screen.getByRole("button", { name: "Log out" }));
-        expect(await screen.findByRole("heading", { name: "Log in" })).toBeVisible();
+        expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeVisible();
         expect(sessionStorage.getItem("scrumflow.user")).toBeNull();
         expect(screen.queryByRole("navigation")).toBeNull();
         page.unmount();
         openRoute("/productbacklog");
-        expect(await screen.findByRole("heading", { name: "Log in" })).toBeVisible();
+        expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeVisible();
     });
 });
