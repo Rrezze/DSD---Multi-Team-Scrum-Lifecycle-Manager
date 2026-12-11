@@ -19,6 +19,7 @@ import RefineCapacityDialog from "./components/refineCapacityDialog/refineCapaci
 import MemberPool from "../../components/memberPool/memberPool";
 import Notification from "../../components/notification/notification";
 import Button from "../../components/button/Button";
+import useDelayedFlag from "../../hooks/useDelayedFlag";
 
 import {
     getTeams,
@@ -197,6 +198,11 @@ export default function Teams() {
     // Tracks whether the initial team request is still running.
     const [isLoading, setIsLoading] = useState(true);
 
+    // True while another sprint is loading: the previous sprint stays on
+    // the page (locked) until the new data arrives, so nothing flashes.
+    const [isSwitchingSprint, setIsSwitchingSprint] = useState(false);
+    const showSwitchingDim = useDelayedFlag(isSwitchingSprint);
+
     // Stores all application users.
     const [users, setUsers] = useState<User[]>([]);
     const [activeUser, setActiveUser] = useState<User | null>(null);
@@ -314,7 +320,7 @@ export default function Teams() {
     }, []);
 
     // The sprint whose teams are on the page: reloading the same sprint
-    // happens in the background, without "Loading teams...".
+    // happens in the background, keeping the teams on the page.
     const loadedSprintIdRef = useRef<number | null>(null);
 
     useEffect(() => {
@@ -326,14 +332,13 @@ export default function Teams() {
             const isReload =
                 selectedSprintId !== null
                 && loadedSprintIdRef.current === selectedSprintId;
-            if (!isReload) {
+            // Only the very first load hides the page. Changing sprint keeps
+            // the previous sprint on the page until the new one is loaded.
+            const isFirstLoad = loadedSprintIdRef.current === null;
+            if (isFirstLoad) {
                 setIsLoading(true);
-                setTeams((currentTeams) => currentTeams.map((team) => ({
-                    ...team,
-                    members: [],
-                    memberCount: 0,
-                    capacityPoints: undefined,
-                })));
+            } else if (!isReload) {
+                setIsSwitchingSprint(true);
             }
             try {
                 if (selectedSprintId === null) {
@@ -391,7 +396,10 @@ export default function Teams() {
                         : "Failed to load team members for this sprint.",
                 });
             } finally {
-                if (!cancelled) setIsLoading(false);
+                if (!cancelled) {
+                    setIsLoading(false);
+                    setIsSwitchingSprint(false);
+                }
             }
         }
 
@@ -1199,6 +1207,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                             disabled={
                                 selectedSprintId === null
                                 || isLoading
+                                || isSwitchingSprint
                                 || isSprintsLoading
                             }
                             title={
@@ -1226,7 +1235,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                             }}
                         >
                             {selectedSprint?.name
-                                ?? (isSprintsLoading ? "Loading..." : "No sprints available")}
+                                ?? (isSprintsLoading ? "" : "No sprints available")}
                             <span className={styles.sprintPickerChevron} aria-hidden="true" />
                         </button>
                         {isSprintPickerOpen && (
@@ -1286,11 +1295,6 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                     durationMs={notification.durationMs}
                 />
             )}
-            {isLoading && (
-            <p className={styles.loadingMessage}>
-                Loading teams...
-            </p>
-            )}
             {!isLoading && selectedSprintId === null && (
                 <p className={styles.loadingMessage} role="status">
                     No sprints available. Create a sprint to view team members.
@@ -1310,7 +1314,10 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                 <div
                     className={`${styles.teamsLayout} ${
                         isDeveloper ? styles.developerLayout : ""
-                    } ${isProductOwner ? styles.productOwnerLayout : ""}`}
+                    } ${isProductOwner ? styles.productOwnerLayout : ""} ${
+                        isSwitchingSprint ? styles.switchingSprint : ""
+                    } ${showSwitchingDim ? styles.switchingSprintSlow : ""}`}
+                    aria-busy={isSwitchingSprint}
                 >
                     <TeamList
                         teams={listedTeams}

@@ -13,6 +13,7 @@ import type {
 import { toUnavailabilityPeriod } from "./usersTypes";
 import styles from "./users.module.css";
 import { UsersIcon } from "../../components/icons/Icons";
+import useDelayedFlag from "../../hooks/useDelayedFlag";
 
 function toUser(apiUser: ApiUser): User {
     const name = [apiUser.first_name, apiUser.last_name]
@@ -31,6 +32,7 @@ export default function Users() {
     const { user: sessionUser, permissions } = useAuth();
     const [users, setUsers] = useState<User[]>([]);
     const [isLoadingUsers, setIsLoadingUsers] = useState(true);
+    const showUsersLoading = useDelayedFlag(isLoadingUsers);
     const [userFetchError, setUserFetchError] = useState("");
     const [isLoadingAbsences, setIsLoadingAbsences] = useState(false);
     const [absenceFetchError, setAbsenceFetchError] = useState("");
@@ -173,7 +175,7 @@ export default function Users() {
             )}
 
             {isLoadingUsers ? (
-                <p>Loading users...</p>
+                showUsersLoading ? <p>Loading users...</p> : null
             ) : userFetchError ? (
                 <div role="alert">
                     <p>{userFetchError}</p>

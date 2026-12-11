@@ -257,6 +257,10 @@ export default function useSprintPlanning() {
     const plannedTickets = (selectedSprintId === null ? [] : plannedBySprint[selectedSprintId] ?? [])
         .slice()
         .sort((a, b) => a.ticket.priority - b.ticket.priority || a.ticket.id - b.ticket.id);
+    // The selected sprint's tickets and teams have arrived from the backend,
+    // so empty states and points can be shown (before that they'd be wrong).
+    const isSprintPlanLoaded =
+        selectedSprintId !== null && plannedBySprint[selectedSprintId] !== undefined;
     const selectedDeveloperTeamId = selectedSprintId === null
         ? null
         : developerTeamBySprint[selectedSprintId] ?? null;
@@ -598,6 +602,7 @@ export default function useSprintPlanning() {
             overviewBacklogTickets,
             editingTickets,
             isSprintsLoading,
+            isSprintPlanLoaded,
             error,
             notification,
             setNotification,

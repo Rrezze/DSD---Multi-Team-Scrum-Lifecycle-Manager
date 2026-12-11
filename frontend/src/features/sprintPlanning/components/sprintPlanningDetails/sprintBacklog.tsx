@@ -20,6 +20,7 @@ interface SprintBacklogProps {
     planningLocked: boolean;
     statusFilter: string[];
     filterOpen: boolean;
+    isLoaded: boolean;
     onCloseFilter: () => void;
     onStatusFilterChange: (value: string[]) => void;
     onOpenFilter: () => void;
@@ -35,6 +36,7 @@ export default function SprintBacklog({
     planningLocked,
     statusFilter,
     filterOpen,
+    isLoaded,
     onCloseFilter,
     onStatusFilterChange,
     onOpenFilter,
@@ -190,7 +192,7 @@ export default function SprintBacklog({
                         </div>
                     </TicketCard>
                 ))}
-                {!plannedTickets.length && (
+                {isLoaded && !plannedTickets.length && (
                     <p className={styles.emptyState}>No tickets planned for this sprint.</p>
                 )}
                 {plannedTickets.length > 0 && !filteredTickets.length && (

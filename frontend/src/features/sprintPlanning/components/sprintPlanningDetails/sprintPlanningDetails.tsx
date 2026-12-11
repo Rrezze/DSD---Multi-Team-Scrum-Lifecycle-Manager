@@ -7,6 +7,7 @@ import styles from "./sprintPlanningDetails.module.css";
 
 interface SprintPlanningDetailsProps {
     sprint: SprintDraft;
+    isLoaded: boolean;
     plannedTickets: PlannedTicket[];
     activeTeams: PlanningTeam[];
     availableTeams: PlanningTeam[];
@@ -32,6 +33,7 @@ interface SprintPlanningDetailsProps {
 
 export default function SprintPlanningDetails({
     sprint,
+    isLoaded,
     plannedTickets,
     activeTeams,
     availableTeams,
@@ -58,6 +60,7 @@ export default function SprintPlanningDetails({
         <>
             <IndividualSprintHeader
                 sprint={sprint}
+                isLoaded={isLoaded}
                 plannedTickets={plannedTickets}
                 canManageSprints={canManageSprints}
                 canTogglePlanning={canTogglePlanning}
@@ -73,6 +76,7 @@ export default function SprintPlanningDetails({
                 : `${styles.individualGrid} ${styles.individualGridSingleColumn}`}>
                 <SprintBacklog
                     plannedTickets={plannedTickets}
+                    isLoaded={isLoaded}
                     availableTeams={availableTeams}
                     canEditTeams={canEditTeams}
                     planningLocked={planningLocked}
@@ -86,7 +90,7 @@ export default function SprintPlanningDetails({
                     onRemoveTeamAssignment={onRemoveTeamAssignment}
                 />
                 {canViewTeamDetails && (
-                    <TeamDetails teams={activeTeams} plannedTickets={plannedTickets} />
+                    <TeamDetails teams={activeTeams} plannedTickets={plannedTickets} isLoaded={isLoaded} />
                 )}
             </div>
         </>
