@@ -440,7 +440,7 @@ export default function TeamBoards() {
                                 <div className={`${styles.selectorDisplay} ${styles.teamSelector}`}>
                                     {selectedTeam ?
                                         (selectedTeam.name) :
-                                        (<span className={styles.noTeam}>Not assigned</span>)
+                                        (<span className={styles.noElementFound}>Not assigned</span>)
                                     }
                                 </div>
                             ) : (apiTeams.length > 0 ? (
@@ -461,7 +461,7 @@ export default function TeamBoards() {
                                 </select>
                             ):(
                                 <div className={`${styles.selectorDisplay} ${styles.teamSelector}`}>
-                                    <span className={styles.noTeam}>No teams found</span>
+                                    <span className={styles.noElementFound}>No teams found</span>
                                 </div>
                             ))
                             }
@@ -485,8 +485,11 @@ export default function TeamBoards() {
                                             </option>
                                         ))}
                                     </select>
-                                ) : <select aria-label="Sprint" disabled={true}>
-                                    </select>}
+                                ) : (
+                                    <div className={`${styles.selectorDisplay} ${styles.teamSelector}`}>
+                                        <span className={styles.noElementFound}>No sprints found</span>
+                                    </div>
+                            )}
                             </div>
                             <div className={styles.sprintInfo}>
                                 <span className={styles.sprintDates}>
