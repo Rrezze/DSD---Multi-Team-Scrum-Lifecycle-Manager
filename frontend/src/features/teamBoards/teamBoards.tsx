@@ -426,6 +426,9 @@ export default function TeamBoards() {
         0
     );
 
+    const truncate = (text: string, max = 22) =>
+        text.length > max ? `${text.slice(0, max - 1)}…` : text;
+
     return (
         <main className={styles.page}>
             <div className={styles.pageInner}>
@@ -440,7 +443,7 @@ export default function TeamBoards() {
                                         (<span className={styles.noTeam}>Not assigned</span>)
                                     }
                                 </div>
-                            ) : apiTeams.length > 0 && (
+                            ) : (apiTeams.length > 0 ? (
                                 <select
                                     value={selectedTeamId ?? ""}
                                     onChange={(event) =>
@@ -456,7 +459,12 @@ export default function TeamBoards() {
                                         </option>
                                     ))}
                                 </select>
-                            )}
+                            ):(
+                                <div className={`${styles.selectorDisplay} ${styles.teamSelector}`}>
+                                    <span className={styles.noTeam}>No teams found</span>
+                                </div>
+                            ))
+                            }
                         </div>
                     </div>
                     <div className={styles.sprintHeader}>
@@ -472,8 +480,8 @@ export default function TeamBoards() {
                                         disabled={isLoading && !hasLoadedBoard}
                                     >
                                         {sprints.map((sprint) => (
-                                            <option key={sprint.id} value={sprint.id}>
-                                                {sprint.name}
+                                            <option key={sprint.id} value={sprint.id} title={sprint.name}>
+                                                {truncate(sprint.name)}
                                             </option>
                                         ))}
                                     </select>
@@ -499,17 +507,17 @@ export default function TeamBoards() {
                                 </span> */}
                                 {selectedSprint && (
                                     <span className={`${styles.sprintStatus} ${
-                                        selectedSprint.state === "ACTIVE"
+                                        selectedSprint.state === "Active"
                                             ? styles.active
-                                            : selectedSprint.state === "COMPLETED"
+                                            : selectedSprint.state === "Finished"
                                                 ? styles.completed
                                                 : styles.planning
                                     }`}>
-                                        {selectedSprint.state === "ACTIVE"
+                                        {selectedSprint.state === "Active"
                                             ? "Active"
-                                            : selectedSprint.state === "COMPLETED"
-                                                ? "Completed"
-                                                : selectedSprint.state === "PLANNING"
+                                            : selectedSprint.state === "Finished"
+                                                ? "Finished"
+                                                : selectedSprint.state === "Planning"
                                                     ? "Planning"
                                                     : "Unknown"}
                                     </span>
@@ -556,12 +564,12 @@ export default function TeamBoards() {
                         You are not assigned to a team in this sprint.
                     </p>
                 )} */}
-                {!isLoading && !loadError && !isDeveloper && apiTeams.length === 0 && (
+                {/* {!isLoading && !loadError && !isDeveloper && apiTeams.length === 0 && (
                     <p className={styles.message} role="status">No active teams are available.</p>
-                )}
-                {!isLoading && !loadError && sprints.length === 0 && (
+                )} */}
+                {/* {!isLoading && !loadError && sprints.length === 0 && (
                     <p className={styles.message} role="status">No sprints are available.</p>
-                )}
+                )} */}
 
                 {selectedSprint && (hasLoadedBoard || (!isLoading && !loadError)) && (
                     <ColumnGrid

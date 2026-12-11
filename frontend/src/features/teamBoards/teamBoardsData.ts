@@ -37,9 +37,9 @@ function formatSprintDate(value: string, includeYear: boolean): string {
 }
 
 const BOARD_SPRINT_STATES: Record<SprintStatus, BoardSprint["state"]> = {
-    Planning: "PLANNING",
-    Active: "ACTIVE",
-    Finished: "COMPLETED",
+    Planning: "Planning",
+    Active: "Active",
+    Finished: "Finished",
 };
 
 export function mapApiSprintToBoardSprint(

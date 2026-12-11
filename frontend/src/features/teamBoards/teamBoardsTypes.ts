@@ -58,5 +58,5 @@ export interface BoardSprint {
     startDate: string;
     endDate: string;
     durationDays: number;
-    state: "PLANNING" | "ACTIVE" | "COMPLETED";
+    state: "Planning" | "Active" | "Finished";
 }
