@@ -5,6 +5,7 @@ import {
     getLocalDateValue,
     getUserRoleLabel,
     isUpcomingPeriod,
+    MAX_ABSENCE_HOURS,
     USER_ROLE_OPTIONS,
     UserRole,
     type UnavailabilityPeriod,
@@ -36,6 +37,9 @@ const roleClassNames: Record<UserRole, string> = {
 
 const millisecondsPerDay = 24 * 60 * 60 * 1000;
 
+// A working day has 8 hours, so partial days add up to full days.
+const HOURS_PER_DAY = MAX_ABSENCE_HOURS;
+
 // Full days of the full-day periods and hours of the partial-day ones.
 function getUnavailabilitySummary(periods: UnavailabilityPeriod[]) {
     let days = 0;
@@ -50,10 +54,18 @@ function getUnavailabilitySummary(periods: UnavailabilityPeriod[]) {
         days += Math.floor((end - start) / millisecondsPerDay) + 1;
     }
 
+    days += Math.floor(hours / HOURS_PER_DAY);
+    hours %= HOURS_PER_DAY;
+
     const parts = [];
     if (days > 0) parts.push(`${days} ${days === 1 ? "day" : "days"}`);
     if (hours > 0) parts.push(`${hours} ${hours === 1 ? "hour" : "hours"}`);
     return parts.join(", ");
+}
+
+function getPeriodCountText(periods: UnavailabilityPeriod[]) {
+    const label = periods.length === 1 ? "period" : "periods";
+    return `${periods.length} ${label} (${getUnavailabilitySummary(periods)})`;
 }
 
 export default function UserTable({
@@ -188,18 +200,21 @@ export default function UserTable({
                                         </td>
                                         <td>
                                             {upcomingPeriods.length > 0 ? (
-                                                <span className={styles.periodCount}>
+                                                <span
+                                                    className={styles.periodCount}
+                                                    title={getPeriodCountText(upcomingPeriods)}
+                                                >
                                                     <CalendarIcon size={12} />
-                                                    {upcomingPeriods.length}{" "}
-                                                    {upcomingPeriods.length === 1 ? "period" : "periods"}{" "}
-                                                    ({getUnavailabilitySummary(upcomingPeriods)})
+                                                    <span className={styles.periodCountText}>
+                                                        {getPeriodCountText(upcomingPeriods)}
+                                                    </span>
                                                 </span>
                                             ) : (
                                                 "—"
                                             )}
                                         </td>
                                         {canManageUsers && (
-                                            <td>
+                                            <td className={styles.actionsCell}>
                                                 {canDeleteUser(user, currentUserId) && (
                                                     <DeleteUser
                                                         user={user}

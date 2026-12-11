@@ -284,7 +284,7 @@
 .periodReason {
     flex: 0 1 auto;
     min-width: 0;
-    max-width: 120px;
+    max-width: 80px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -302,7 +302,6 @@
     font-weight: 600;
 }
 
-.removeChip,
 .periodAction {
     display: inline-flex;
     flex-shrink: 0;
@@ -318,16 +317,11 @@
     cursor: pointer;
 }
 
-.removeChip:hover,
 .periodAction:hover {
     background: var(--color-surface-hover);
     color: var(--color-primary-hover);
 }
 
-.removeChip {
-    font-size: 18px;
-    line-height: 1;
-}
 
 /* MANAGE AVAILABILITY MODAL */
 .manageHeader {

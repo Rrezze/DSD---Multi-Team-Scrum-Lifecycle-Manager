@@ -6,7 +6,7 @@ import { http, HttpResponse } from "msw";
 
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
-import { UserRole } from "../usersTypes";
+import { UserRole, type ApiAbsence } from "../usersTypes";
 import { AuthProvider } from "../../authentication/authContext";
 import { saveSessionUser } from "../../authentication/authenticationSession";
 import { loginUser } from "../../authentication/tests/authentication.fixtures";
@@ -49,6 +49,14 @@ async function openUserDetails(name: string) {
             screen.getByRole("button", { name: "Manage Unavailability" })
         ).toBeEnabled();
     });
+}
+
+// Opening Manage Unavailability loads the periods again, so wait for it.
+async function openManageUnavailability() {
+    fireEvent.click(
+        screen.getByRole("button", { name: "Manage Unavailability" })
+    );
+    await screen.findByRole("heading", { name: "Manage Unavailability" });
 }
 
 function dateOffset(offset: number) {
@@ -392,11 +400,10 @@ describe("Users", () => {
         // past periods are still listed so they can be deleted
         expect(screen.getByText("Past (1)")).toBeInTheDocument();
         expect(screen.getByText("Sick")).toBeInTheDocument();
+        // deleting is done in Manage Unavailability, not in this list
         expect(
-            screen.getByRole("button", {
-                name: `Remove unavailability ${dateOffset(-6)} to ${dateOffset(-5)}`,
-            })
-        ).toBeInTheDocument();
+            screen.queryByRole("button", { name: /^Remove unavailability/ })
+        ).toBeNull();
         const dialog = screen.getByRole("dialog");
         expect(within(dialog).queryByText("User ID")).not.toBeInTheDocument();
         expect(within(dialog).getByText("ana")).toBeInTheDocument();
@@ -414,9 +421,7 @@ describe("Users", () => {
         const userDetailsDialog = screen.getByRole("dialog");
         expect(userDetailsDialog).not.toHaveClass(modalStyles.fixedLayout);
         expect(within(userDetailsDialog).queryByText("VIEW USER")).not.toBeInTheDocument();
-        fireEvent.click(
-            screen.getByRole("button", { name: "Manage Unavailability" })
-        );
+        await openManageUnavailability();
 
         expect(
             screen.getByRole("heading", { name: "Manage Unavailability" })
@@ -559,15 +564,63 @@ describe("Users", () => {
         expect(detailRequests).toBe(2);
     });
 
+    it("loads the periods again every time Manage Unavailability is opened", async () => {
+        let absences: ApiAbsence[] = [];
+        let requests = 0;
+        server.use(
+            ...listUsers([sampleAna]),
+            http.get("/api/users/:userId/absences/", () => {
+                requests += 1;
+                return HttpResponse.json(absences);
+            })
+        );
+        render(<Users />, { wrapper: AuthProvider });
+        await openUserDetails("Ana Dev");
+        expect(requests).toBe(1);
+
+        // someone else adds a period while the user is open
+        absences = [{
+            id: 50, user: 21, start_date: dateOffset(5), end_date: dateOffset(6),
+            reason: "Conference", hours: null,
+        }];
+        await openManageUnavailability();
+        expect(await screen.findByText("Existing Periods (1)")).toBeInTheDocument();
+        expect(requests).toBe(2);
+
+        const dialogs = screen.getAllByRole("dialog");
+        fireEvent.click(dialogs[dialogs.length - 1].parentElement!);
+        await openManageUnavailability();
+        expect(requests).toBe(3);
+    });
+
+    it("counts 8 hours of partial days as one full day in the table", async () => {
+        server.use(
+            ...listUsers([sampleAna]),
+            http.get(API_ENDPOINTS.ABSENCES, () =>
+                HttpResponse.json([
+                    { id: 1, user: 21, start_date: dateOffset(2), end_date: dateOffset(7), reason: "", hours: null },
+                    { id: 2, user: 21, start_date: dateOffset(9), end_date: dateOffset(9), reason: "", hours: 8 },
+                    { id: 3, user: 21, start_date: dateOffset(10), end_date: dateOffset(10), reason: "", hours: 8 },
+                    { id: 4, user: 21, start_date: dateOffset(11), end_date: dateOffset(11), reason: "", hours: 8 },
+                    { id: 5, user: 21, start_date: dateOffset(12), end_date: dateOffset(12), reason: "", hours: 4 },
+                ])
+            )
+        );
+        render(<Users />, { wrapper: AuthProvider });
+
+        // 6 days + 3 x 8 hours + 4 hours
+        expect(
+            await screen.findByRole("row", { name: "View Ana Dev" })
+        ).toHaveTextContent("5 periods (9 days, 4 hours)");
+    });
+
     it("adds multiple upcoming unavailability periods and removes a selected period", async () => {
         await renderUsers();
 
         fillCreateUser("ada", "Ada Lovelace");
         await screen.findByText("Ada Lovelace");
         await openUserDetails("Ada Lovelace");
-        fireEvent.click(
-            screen.getByRole("button", { name: "Manage Unavailability" })
-        );
+        await openManageUnavailability();
 
         const firstStart = dateOffset(2);
         const firstEnd = dateOffset(4);
@@ -591,38 +644,26 @@ describe("Users", () => {
         fireEvent.click(screen.getByRole("button", { name: "+ Add Period" }));
         await screen.findByText("Existing Periods (2)");
 
-        const dialogs = screen.getAllByRole("dialog");
-        fireEvent.click(dialogs[dialogs.length - 1].parentElement!);
-
-        expect(
-            screen.getByRole("button", {
-                name: `Remove unavailability ${firstStart} to ${firstEnd}`,
-            })
-        ).toBeInTheDocument();
-        expect(
-            screen.getByRole("button", {
-                name: `Remove unavailability ${secondStart} to ${secondEnd}`,
-            })
-        ).toBeInTheDocument();
-
         fireEvent.click(
             screen.getByRole("button", {
-                name: `Remove unavailability ${firstStart} to ${firstEnd}`,
+                name: `Delete unavailability ${firstStart} to ${firstEnd}`,
             })
         );
-
-        await waitFor(() => {
-            expect(
-                screen.queryByRole("button", {
-                    name: `Remove unavailability ${firstStart} to ${firstEnd}`,
-                })
-            ).not.toBeInTheDocument();
-        });
+        await screen.findByText("Existing Periods (1)");
+        expect(
+            screen.queryByRole("button", {
+                name: `Delete unavailability ${firstStart} to ${firstEnd}`,
+            })
+        ).not.toBeInTheDocument();
         expect(
             screen.getByRole("button", {
-                name: `Remove unavailability ${secondStart} to ${secondEnd}`,
+                name: `Delete unavailability ${secondStart} to ${secondEnd}`,
             })
         ).toBeInTheDocument();
+
+        const dialogs = screen.getAllByRole("dialog");
+        fireEvent.click(dialogs[dialogs.length - 1].parentElement!);
+        expect(await screen.findByText("Future (1)")).toBeInTheDocument();
     });
 
     it("goes back to adding a period when the edited one is deleted or editing is cancelled", async () => {
@@ -631,9 +672,7 @@ describe("Users", () => {
         fillCreateUser("ada", "Ada Lovelace");
         await screen.findByText("Ada Lovelace");
         await openUserDetails("Ada Lovelace");
-        fireEvent.click(
-            screen.getByRole("button", { name: "Manage Unavailability" })
-        );
+        await openManageUnavailability();
 
         const start = dateOffset(2);
         const end = dateOffset(4);
@@ -704,7 +743,7 @@ describe("Users", () => {
         fillCreateUser("ada", "Ada Lovelace");
         await screen.findByText("Ada Lovelace");
         await openUserDetails("Ada Lovelace");
-        fireEvent.click(screen.getByRole("button", { name: "Manage Unavailability" }));
+        await openManageUnavailability();
 
         const day = dateOffset(3);
         expect(screen.queryByLabelText("Hours")).toBeNull();

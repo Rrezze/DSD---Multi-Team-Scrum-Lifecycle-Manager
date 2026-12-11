@@ -27,7 +27,7 @@ import {
     type User,
 } from "../../usersTypes";
 import styles from "./viewUser.module.css";
-import { CalendarIcon, CloseIcon, EditIcon, TrashIcon } from "../../../../components/icons/Icons";
+import { CalendarIcon, EditIcon, TrashIcon } from "../../../../components/icons/Icons";
 import DeleteUser from "../deleteUser/deleteUser";
 
 interface ViewUserProps {
@@ -63,9 +63,11 @@ function getPeriodDays(startDate: string, endDate: string) {
 }
 
 function getPeriodDuration(period: UnavailabilityPeriod) {
-    return period.hours === null
-        ? `${getPeriodDays(period.startDate, period.endDate)} days`
-        : `${period.hours} hours`;
+    if (period.hours !== null) {
+        return `${period.hours} ${period.hours === 1 ? "hour" : "hours"}`;
+    }
+    const days = getPeriodDays(period.startDate, period.endDate);
+    return `${days} ${days === 1 ? "day" : "days"}`;
 }
 
 const roleClassNames: Record<UserRole, string> = {
@@ -343,19 +345,6 @@ export default function ViewUser({
             <span className={styles.periodDuration}>
                 {getPeriodDuration(period)}
             </span>
-            {canManageUsers && (
-                <button
-                    type="button"
-                    className={styles.removeChip}
-                    aria-label={`Remove unavailability ${period.startDate} to ${period.endDate}`}
-                    disabled={deletingAbsenceId !== null}
-                    onClick={() =>
-                        void handleRemoveUnavailability(period.id)
-                    }
-                >
-                    <CloseIcon size={12} />
-                </button>
-            )}
         </li>
     );
 
@@ -498,7 +487,12 @@ export default function ViewUser({
                                             isLoadingDetails ||
                                             Boolean(absenceFetchError)
                                         }
-                                        onClick={() => setIsUpdateModalOpen(true)}
+                                        onClick={() => {
+                                            // Always get the periods again, someone
+                                            // else may have changed them meanwhile.
+                                            onUserChange({ ...user, unavailabilitiesLoaded: false });
+                                            setIsUpdateModalOpen(true);
+                                        }}
                                     >
                                         Manage Unavailability
                                     </Button>
