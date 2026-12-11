@@ -149,7 +149,7 @@ export default function Users() {
                                 Total members
                             </h2>
                             <p className={styles.memberSummaryDetails}>
-                                <strong>{isLoadingUsers ? "–" : users.length}</strong>
+                                <strong>{users.length}</strong>
                             </p>
                         </div>
                     </div>
