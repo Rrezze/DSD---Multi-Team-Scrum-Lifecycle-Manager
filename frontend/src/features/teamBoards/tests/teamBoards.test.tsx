@@ -54,7 +54,7 @@ describe("Team Boards", () => {
             screen.getByRole("heading", { name: "Team Board" })
         ).toBeInTheDocument();
         expect(screen.getByText("Platform", { exact: true })).toBeInTheDocument();
-        expect(screen.queryByRole("combobox", { name: "Team" })).not.toBeInTheDocument();
+        expect(screen.getByRole("combobox", { name: "Team" })).toHaveValue("10");
         expect(screen.getByLabelText("Sprint")).toHaveValue("5");
         // expect(screen.getByText("0 / 21 pts")).toBeInTheDocument();
         // expect(screen.getByText("21 / 37 pts")).toBeInTheDocument();
@@ -268,13 +268,47 @@ describe("Team Boards", () => {
         ).toEqual(["Platform"]);
     });
 
-    it("shows only the logged-in user's team for the selected sprint", async () => {
+    it("defaults to the logged-in user's team and allows selecting another team", async () => {
         renderTeamBoards("DEVELOPER", 106);
 
         expect(await screen.findByText("Verify password reset email")).toBeInTheDocument();
         expect(screen.getByText("QA", { exact: true })).toBeInTheDocument();
         expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
-        expect(screen.queryByRole("combobox", { name: "Team" })).not.toBeInTheDocument();
+        const teamSelector = screen.getByRole("combobox", { name: "Team" });
+        expect(teamSelector).toHaveValue("20");
+        expect(within(teamSelector).getByRole("option", { name: "Platform" }))
+            .toBeInTheDocument();
+    });
+
+    it("shows other teams' boards read-only to developers", async () => {
+        renderTeamBoards("DEVELOPER", 103);
+
+        expect(await screen.findByText("Fix token refresh error")).toBeInTheDocument();
+        const teamSelector = await screen.findByRole("combobox", { name: "Team" });
+        expect(teamSelector).toHaveValue("10");
+        fireEvent.change(teamSelector, { target: { value: "20" } });
+
+        const ticket = await screen.findByRole("button", {
+            name: "#245 Verify password reset email, 3 points",
+        });
+        expect(screen.getByRole("status")).toHaveTextContent(
+            "Viewing another team's board (read-only)."
+        );
+        expect(ticket).toHaveAttribute("draggable", "false");
+
+        fireEvent.click(ticket);
+        const details = await screen.findByRole("dialog");
+        expect(within(details).queryByRole("button", { name: "Edit Ticket" }))
+            .not.toBeInTheDocument();
+        fireEvent.click(details.parentElement!);
+
+        fireEvent.dragStart(ticket);
+        const inProgress = screen.getByRole("region", { name: "In Progress" });
+        fireEvent.dragOver(inProgress);
+        fireEvent.drop(inProgress);
+
+        expect((await getTeamBoardTickets(20, 5))
+            .find((item) => item.id === 245)?.status).toBe("TODO");
     });
 
     it.each(["PRODUCT_OWNER", "ENGINEERING_MANAGER"] as const)(
@@ -367,15 +401,18 @@ describe("Team Boards", () => {
         });
     });
 
-    it("shows an empty state when the user has no team in the selected sprint", async () => {
+    it("allows a developer without a team to view another team's board read-only", async () => {
         renderTeamBoards("DEVELOPER", 101);
+        expect(await screen.findByText("Fix token refresh error")).toBeInTheDocument();
         fireEvent.change(await screen.findByLabelText("Sprint"), {
             target: { value: "4" },
         });
 
-        expect(
-            await screen.findByText("Not assigned")
-        ).toBeInTheDocument();
+        expect(await screen.findByText("Add service health dashboard"))
+            .toBeInTheDocument();
+        expect(screen.getByRole("status")).toHaveTextContent(
+            "Viewing another team's board (read-only)."
+        );
     });
 
     // it("shows an empty state when the sprints API returns no sprints", async () => {

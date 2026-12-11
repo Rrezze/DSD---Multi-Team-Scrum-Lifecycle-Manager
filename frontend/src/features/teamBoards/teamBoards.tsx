@@ -28,7 +28,7 @@ import useDelayedFlag from "../../hooks/useDelayedFlag";
 
 export default function TeamBoards() {
     const { user, permissions } = useAuth();
-    const canMoveTickets = permissions.canMoveTeamBoardTickets;
+    const canMoveTeamBoardTickets = permissions.canMoveTeamBoardTickets;
     const [apiTeams, setApiTeams] = useState<ApiTeam[]>([]);
     const [sprints, setSprints] = useState<BoardSprint[]>([]);
     const [users, setUsers] = useState<ApiUser[]>([]);
@@ -172,6 +172,7 @@ export default function TeamBoards() {
 
                 const team = teams[0] ?? null;
                 setUserSprintTeam(team);
+                if (team) setSelectedTeamId(team.id);
                 setTeamLookupSprintId(sprintId);
                 if (!team) setIsLoading(false);
             } catch (loadError) {
@@ -195,12 +196,7 @@ export default function TeamBoards() {
     }, [isBaseDataLoaded, isDeveloper, selectedSprintId, user?.id]);
 
     const selectedTeam: BoardTeam | null = useMemo(() => {
-        let team: ApiTeamShort | ApiTeam | null = null;
-        if (isDeveloper) {
-            team = userSprintTeam;
-        } else {
-            team = apiTeams.find((item) => item.id === selectedTeamId) ?? null;
-        }
+        const team = apiTeams.find((item) => item.id === selectedTeamId) ?? null;
         if (!team) return null;
         return {
             id: team.id,
@@ -212,10 +208,18 @@ export default function TeamBoards() {
     }, [
         apiTeams,
         capacities,
-        isDeveloper,
         selectedTeamId,
-        userSprintTeam,
     ]);
+    const canMoveTickets =
+        canMoveTeamBoardTickets &&
+        (!isDeveloper ||
+            (teamLookupSprintId === selectedSprintId &&
+                userSprintTeam?.id === selectedTeam?.id));
+
+    //             const canMoveTickets =
+    // canMoveTeamBoardTickets &&
+    // teamLookupSprintId === selectedSprintId &&
+    // userSprintTeam?.id === selectedTeam?.id;
 
     useEffect(() => {
         if (
@@ -436,14 +440,7 @@ export default function TeamBoards() {
                     <div className={styles.teamHeader}>
                         <h1>Team Board</h1>
                         <div className={styles.selectors} >
-                            {isDeveloper ? (
-                                <div className={`${styles.selectorDisplay} ${styles.teamSelector}`}>
-                                    {selectedTeam ?
-                                        (selectedTeam.name) :
-                                        (<span className={styles.noElementFound}>Not assigned</span>)
-                                    }
-                                </div>
-                            ) : (apiTeams.length > 0 ? (
+                            {apiTeams.length > 0 ? (
                                 <select
                                     value={selectedTeamId ?? ""}
                                     onChange={(event) =>
@@ -459,12 +456,13 @@ export default function TeamBoards() {
                                         </option>
                                     ))}
                                 </select>
-                            ):(
+                            ) : (
                                 <div className={`${styles.selectorDisplay} ${styles.teamSelector}`}>
-                                    <span className={styles.noElementFound}>No teams found</span>
+                                    <span className={styles.noElementFound}>
+                                        {isDeveloper && !userSprintTeam ? "Not assigned" : "No teams found"}
+                                    </span>
                                 </div>
-                            ))
-                            }
+                            )}
                         </div>
                     </div>
                     <div className={styles.sprintHeader}>
