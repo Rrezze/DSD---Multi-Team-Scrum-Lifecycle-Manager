@@ -1,32 +1,26 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useAuth } from "../authentication/authContext";
 import Button from "../../components/button/Button";
-import { getAbsences, getUsers } from "./usersApi";
+import { getAbsences, getUsers, type UserFilters } from "./usersApi";
 import CreateUser from "./components/createUser/createUser";
 import UserTable from "./components/userTable/userTable";
 import ViewUser from "./components/viewUser/viewUser";
-import type {
-    ApiUser,
-    User,
+import {
+    getLocalDateValue,
+    getUserName,
+    toUnavailabilityPeriod,
+    toUser,
+    type ApiUser,
+    type User,
+    type UserRole,
 } from "./usersTypes";
-import { toUnavailabilityPeriod } from "./usersTypes";
 import styles from "./users.module.css";
 import { UsersIcon } from "../../components/icons/Icons";
 import useDelayedFlag from "../../hooks/useDelayedFlag";
 
-function toUser(apiUser: ApiUser): User {
-    const name = [apiUser.first_name, apiUser.last_name]
-        .filter(Boolean)
-        .join(" ");
-
-    return {
-        ...apiUser,
-        name: name || apiUser.username,
-        unavailabilities: [],
-        unavailabilitiesLoaded: false,
-    };
-}
+// Wait a moment after the last key press before searching.
+const SEARCH_DELAY_MS = 300;
 
 export default function Users() {
     const { user: sessionUser, permissions } = useAuth();
@@ -37,6 +31,13 @@ export default function Users() {
     const [isLoadingAbsences, setIsLoadingAbsences] = useState(false);
     const [absenceFetchError, setAbsenceFetchError] = useState("");
     const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+    const [searchTerm, setSearchTerm] = useState("");
+    const [debouncedSearch, setDebouncedSearch] = useState("");
+    const [selectedRole, setSelectedRole] = useState<UserRole | "">("");
+    const [isFiltering, setIsFiltering] = useState(false);
+    const [totalMembers, setTotalMembers] = useState(0);
+    const hasLoadedUsers = useRef(false);
+    const latestRequest = useRef(0);
 
     const fetchAbsencesForUsers = useCallback(async (usersToLoad: User[]) => {
         setIsLoadingAbsences(true);
@@ -44,7 +45,11 @@ export default function Users() {
 
         // One request for all users instead of one per user.
         try {
-            const absences = await getAbsences(usersToLoad.map((user) => user.id));
+            // The table only shows periods that haven't ended yet.
+            const absences = await getAbsences(
+                usersToLoad.map((user) => user.id),
+                getLocalDateValue()
+            );
             const loadedIds = new Set(usersToLoad.map((user) => user.id));
 
             setUsers((currentUsers) =>
@@ -55,7 +60,7 @@ export default function Users() {
                             unavailabilities: absences
                                 .filter((absence) => absence.user === currentUser.id)
                                 .map(toUnavailabilityPeriod),
-                            unavailabilitiesLoaded: true,
+                            upcomingLoaded: true,
                         }
                         : currentUser
                 )
@@ -67,27 +72,59 @@ export default function Users() {
         }
     }, []);
 
-    const fetchUsers = useCallback(async () => {
-        try {
+    const fetchUsers = useCallback(async (filters: UserFilters) => {
+        const requestId = ++latestRequest.current;
+        // The first load replaces the table, later ones keep it on screen.
+        if (hasLoadedUsers.current) {
+            setIsFiltering(true);
+        } else {
             setIsLoadingUsers(true);
-            setUserFetchError("");
-            setAbsenceFetchError("");
-            const data = await getUsers();
-            const usersWithNoAbsences = data.map(toUser);
-            setUsers(usersWithNoAbsences);
-            await fetchAbsencesForUsers(usersWithNoAbsences);
+        }
+        setUserFetchError("");
+        setAbsenceFetchError("");
+        try {
+            const data = await getUsers(filters);
+            // An older search finished after a newer one started.
+            if (requestId !== latestRequest.current) return;
+            const loadedUsers = data.map(toUser);
+            setUsers(loadedUsers);
+            if (!filters.search && !filters.role) {
+                setTotalMembers(loadedUsers.length);
+            }
+            hasLoadedUsers.current = true;
+            await fetchAbsencesForUsers(loadedUsers);
         } catch (error) {
+            if (requestId !== latestRequest.current) return;
             setUserFetchError(
                 error instanceof Error ? error.message : "Failed to load users."
             );
         } finally {
-            setIsLoadingUsers(false);
+            if (requestId === latestRequest.current) {
+                setIsLoadingUsers(false);
+                setIsFiltering(false);
+            }
         }
     }, [fetchAbsencesForUsers]);
 
+    const currentFilters: UserFilters = {
+        search: debouncedSearch,
+        role: selectedRole || undefined,
+    };
+
     useEffect(() => {
-        void fetchUsers();
-    }, [fetchUsers]);
+        const timer = setTimeout(
+            () => setDebouncedSearch(searchTerm.trim()),
+            SEARCH_DELAY_MS
+        );
+        return () => clearTimeout(timer);
+    }, [searchTerm]);
+
+    useEffect(() => {
+        void fetchUsers({
+            search: debouncedSearch,
+            role: selectedRole || undefined,
+        });
+    }, [fetchUsers, debouncedSearch, selectedRole]);
 
     const selectedUser =
         users.find((user) => user.id === selectedUserId) ?? null;
@@ -95,7 +132,9 @@ export default function Users() {
         const createdUser = {
             ...toUser(apiUser),
             unavailabilitiesLoaded: true,
+            upcomingLoaded: true,
         };
+        setTotalMembers((count) => count + 1);
         setUsers((currentUsers) =>
             [...currentUsers, createdUser].sort((first, second) =>
                 first.username.localeCompare(second.username)
@@ -113,7 +152,19 @@ export default function Users() {
         );
     };
 
+    // Fresh details from GET /api/users/:id/, the periods are kept.
+    const handleUserDetailsLoaded = (apiUser: ApiUser) => {
+        setUsers((currentUsers) =>
+            currentUsers.map((user) =>
+                user.id === apiUser.id
+                    ? { ...user, ...apiUser, name: getUserName(apiUser) }
+                    : user
+            )
+        );
+    };
+
     const handleUserDeleted = (userId: number) => {
+        setTotalMembers((count) => Math.max(count - 1, 0));
         setUsers((currentUsers) =>
             currentUsers.filter((user) => user.id !== userId)
         );
@@ -149,7 +200,7 @@ export default function Users() {
                                 Total members
                             </h2>
                             <p className={styles.memberSummaryDetails}>
-                                <strong>{users.length}</strong>
+                                <strong>{totalMembers}</strong>
                             </p>
                         </div>
                     </div>
@@ -165,7 +216,7 @@ export default function Users() {
                         disabled={isLoadingAbsences}
                         onClick={() =>
                             void fetchAbsencesForUsers(
-                                users.filter((user) => !user.unavailabilitiesLoaded)
+                                users.filter((user) => !user.upcomingLoaded)
                             )
                         }
                     >
@@ -182,7 +233,7 @@ export default function Users() {
                     <Button
                         type="button"
                         variant="secondary"
-                        onClick={() => void fetchUsers()}
+                        onClick={() => void fetchUsers(currentFilters)}
                     >
                         Retry
                     </Button>
@@ -190,6 +241,11 @@ export default function Users() {
             ) : (
                 <UserTable
                     users={users}
+                    searchTerm={searchTerm}
+                    selectedRole={selectedRole}
+                    isFiltering={isFiltering}
+                    onSearchChange={setSearchTerm}
+                    onRoleChange={setSelectedRole}
                     canManageUsers={permissions.canManageUsers}
                     currentUserId={sessionUser?.id ?? null}
                     onUserClick={(user) => setSelectedUserId(user.id)}
@@ -203,6 +259,7 @@ export default function Users() {
                 currentUserId={sessionUser?.id ?? null}
                 onClose={() => setSelectedUserId(null)}
                 onUserChange={handleUserChange}
+                onUserDetailsLoaded={handleUserDetailsLoaded}
                 onUserDelete={handleUserDeleted}
             />
         </main>

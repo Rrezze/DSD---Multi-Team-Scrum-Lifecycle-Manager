@@ -282,7 +282,12 @@
 }
 
 .periodReason {
-    flex-shrink: 0;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 80px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--color-text-muted);
     font-size: 11px;
 }
@@ -297,7 +302,6 @@
     font-weight: 600;
 }
 
-.removeChip,
 .periodAction {
     display: inline-flex;
     flex-shrink: 0;
@@ -313,16 +317,11 @@
     cursor: pointer;
 }
 
-.removeChip:hover,
 .periodAction:hover {
     background: var(--color-surface-hover);
     color: var(--color-primary-hover);
 }
 
-.removeChip {
-    font-size: 18px;
-    line-height: 1;
-}
 
 /* MANAGE AVAILABILITY MODAL */
 .manageHeader {
@@ -479,10 +478,11 @@
     }
 }
 /* Past unavailability periods: still listed (so they can be deleted), but muted */
-.pastHeading {
+/* "Future (n)" and "Past (n)": same look */
+.periodGroupHeading {
     margin: 4px 0 0;
-    color: var(--color-text-muted);
-    font-size: 12px;
+    color: var(--color-text-heading);
+    font-size: 13px;
     font-weight: 600;
 }
 
@@ -503,4 +503,53 @@
 
 .periodFormActions > * {
     flex: 1;
+}
+
+/* View User: details on the left, a narrower unavailabilities column on the right */
+.viewBody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 28px;
+    min-height: 0;
+}
+
+.viewBody .userDetails {
+    align-self: start;
+}
+
+.viewBody .unavail {
+    padding-top: 0;
+    padding-left: 24px;
+    border-top: 0;
+    border-left: 1px solid var(--color-border-subtle);
+}
+
+.viewBody .chipList {
+    max-height: 220px;
+}
+
+.formError {
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--color-danger-surface);
+    color: var(--color-danger);
+    font-size: 13px;
+}
+
+@media (max-width: 900px) {
+    .viewBody {
+        grid-template-columns: 1fr;
+    }
+
+    .viewBody .unavail {
+        padding-top: 20px;
+        padding-left: 0;
+        border-top: 1px solid var(--color-border-subtle);
+        border-left: 0;
+    }
+}
+
+.viewContainer {
+    max-width: none;
 }

@@ -105,7 +105,8 @@
 }
 
 .table {
-    min-width: 900px;
+    /* small enough that Actions stays visible next to the sidebar on a laptop */
+    min-width: 600px;
     width: 100%;
     border-collapse: collapse;
     table-layout: fixed;
@@ -117,6 +118,7 @@
 .table tbody td:nth-child(2) {
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .table th:nth-child(1),
@@ -212,12 +214,22 @@
 }
 
 .periodCount {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 6px;
+    min-width: 0;
+}
+
+/* a long summary is cut with "…", the full text is in the tooltip */
+.periodCountText {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .periodCount svg {
+    flex-shrink: 0;
     width: 14px;
     height: 14px;
     fill: none;
@@ -234,4 +246,15 @@
     color: var(--color-text-muted);
     font-size: 13px;
     text-align: center;
+}
+.filteringNote {
+    margin: 0 0 8px;
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+}
+
+/* the delete button is taller than the text, so rows stay the same height */
+.table tbody td.actionsCell {
+    padding-top: 5px;
+    padding-bottom: 5px;
 }
