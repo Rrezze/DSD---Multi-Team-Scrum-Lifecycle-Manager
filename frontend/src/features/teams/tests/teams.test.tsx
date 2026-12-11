@@ -1040,6 +1040,27 @@ describe("Teams", () => {
         ).toBeInTheDocument();
     });
 
+    it("warns that removing the last developer also removes the refined capacity", async () => {
+        setRefinedCapacityForTest(teamOne.id, TEST_SPRINT_ID, 99);
+        await renderTeams();
+
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: `Remove ${developerName(developerOne)} from ${teamOne.name}`,
+            })
+        );
+
+        expect(
+            await screen.findByText(/is the last member, so the refined capacity of/)
+        ).toBeInTheDocument();
+
+        await chooseApplyTo();
+
+        expect(
+            await screen.findByText(/so its refined capacity was removed/)
+        ).toBeInTheDocument();
+    });
+
     it("adds a developer using the Add Members modal", async () => {
         await renderTeams();
 
@@ -1080,6 +1101,32 @@ describe("Teams", () => {
 
         expect(
             screen.getByText(developerName(developerTwo))
+        ).toBeInTheDocument();
+    });
+
+    it("warns that a refined capacity stays the same when developers are added", async () => {
+        setRefinedCapacityForTest(teamOne.id, TEST_SPRINT_ID, 99);
+        await renderTeams();
+
+        fireEvent.click(screen.getByRole("button", { name: "+ Add Members" }));
+        fireEvent.click(
+            screen.getByRole("checkbox", {
+                name: new RegExp(developerName(developerTwo), "i"),
+            })
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Confirm Assignment" }));
+
+        expect(
+            await screen.findByText(/This team has a refined capacity of/)
+        ).toBeInTheDocument();
+
+        await chooseApplyTo();
+
+        expect(
+            await screen.findByText(/Capacity stays at the refined 99 PTS/)
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(/Use the pencil icon to change it/)
         ).toBeInTheDocument();
     });
 

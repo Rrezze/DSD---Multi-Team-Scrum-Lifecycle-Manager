@@ -201,3 +201,68 @@ class RefinedCapacityApiTests(APITestCase):
         response = self.refine(self.team_a, self.current, 7, apply_to="all")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("apply_to", response.data)
+
+    def test_removing_the_last_member_removes_the_refined_capacity(self):
+        self.refine(self.team_a, self.current, 22)
+        membership = TeamMembership.objects.get(team=self.team_a, sprint=self.current)
+
+        response = self.client.delete(f"/api/memberships/{membership.pk}/")
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(
+            TeamSprintCapacity.objects.filter(team=self.team_a, sprint=self.current).exists()
+        )
+
+        # A new member starts from the calculated capacity.
+        TeamMembership.objects.create(
+            user=User.objects.create_user(username="maria"),
+            team=self.team_a, sprint=self.current,
+        )
+        team_a = self.capacity(self.team_a)
+        self.assertIsNone(team_a["refined_capacity_points"])
+        self.assertEqual(team_a["capacity_points"], team_a["calculated_capacity_points"])
+
+    def test_removing_a_member_keeps_the_refined_capacity_when_members_are_left(self):
+        TeamMembership.objects.create(
+            user=User.objects.create_user(username="maria"),
+            team=self.team_a, sprint=self.current,
+        )
+        self.refine(self.team_a, self.current, 22)
+        membership = TeamMembership.objects.get(
+            team=self.team_a, sprint=self.current, user__username="ana"
+        )
+
+        self.client.delete(f"/api/memberships/{membership.pk}/")
+        self.assertEqual(self.capacity(self.team_a)["refined_capacity_points"], 22)
+
+    def test_deleting_the_last_member_removes_the_refined_capacity(self):
+        self.refine(self.team_a, self.current, 22)
+        ana = User.objects.get(username="ana")
+
+        response = self.client.delete(f"/api/users/{ana.pk}/")
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+
+        self.assertFalse(
+            TeamSprintCapacity.objects.filter(team=self.team_a, sprint=self.current).exists()
+        )
+        # Team B still has its member, so nothing changes there.
+        self.refine(self.team_b, self.current, 5)
+        self.assertEqual(self.capacity(self.team_b)["refined_capacity_points"], 5)
+
+    def test_moving_the_last_member_in_later_sprints_removes_their_refined_capacity(self):
+        # luka is Team B's only member. Adding him to Team A from the current
+        # sprint on moves him out of Team B in the future sprint.
+        self.refine(self.team_b, self.future, 9)
+        luka = User.objects.get(username="luka")
+        TeamMembership.objects.filter(user=luka, sprint=self.current).delete()
+
+        response = self.client.post("/api/memberships/", {
+            "user": luka.pk,
+            "team": self.team_a.pk,
+            "sprint": self.current.pk,
+            "apply_to": "following",
+        }, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        self.assertFalse(
+            TeamSprintCapacity.objects.filter(team=self.team_b, sprint=self.future).exists()
+        )
