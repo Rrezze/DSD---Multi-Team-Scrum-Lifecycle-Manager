@@ -575,6 +575,34 @@ describe("ProductBacklog", () => {
 
     describe("Ticket details", () => {
 
+        it("fetches ticket details when opening view and edit", async () => {
+            let detailRequestCount = 0;
+            let teamsRequestCount = 0;
+            server.use(
+                http.get(
+                    API_ENDPOINTS.TICKET_DETAIL(backlogTickets[0].id),
+                    () => {
+                        detailRequestCount += 1;
+                        return HttpResponse.json(backlogTickets[0]);
+                    }
+                ),
+                http.get(API_ENDPOINTS.TEAMS, () => {
+                    teamsRequestCount += 1;
+                    return HttpResponse.json([]);
+                })
+            );
+
+            saveSessionUser({ ...loginUser, role: "PRODUCT_OWNER" });
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            fireEvent.click(await screen.findByText("Implement login"));
+            await waitFor(() => expect(detailRequestCount).toBe(1));
+            await waitFor(() => expect(teamsRequestCount).toBe(2));
+
+            fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
+            await waitFor(() => expect(detailRequestCount).toBe(2));
+        });
+
         it("should open a selected ticket's details and close the dialog", async () => {
             render(<ProductBacklog />, { wrapper: AuthProvider });
 

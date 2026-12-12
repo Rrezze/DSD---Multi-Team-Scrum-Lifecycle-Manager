@@ -12,6 +12,8 @@ export type TicketType = "EPIC" | "STORY" | "TASK" | "BUG";
 
 export type PriorityLevel = "HIGH" | "MEDIUM" | "LOW";
 
+export type TicketDetailMode = "view" | "edit" | null;
+
 /**
  * Represents the data required to create a new ticket.
  *

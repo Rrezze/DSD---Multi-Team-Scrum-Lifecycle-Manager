@@ -120,6 +120,44 @@ export async function getBacklogTickets(
     );
 }
 
+export async function getTicketDetail(
+    ticketId: number
+): Promise<BacklogTicket> {
+    const response = await apiClient.request(
+        API_ENDPOINTS.TICKET_DETAIL(ticketId),
+        {
+            method: "GET",
+        }
+    );
+
+    const responseText = await response.text();
+
+    let data: unknown = null;
+
+    try {
+        data = responseText ? JSON.parse(responseText) : null;
+    } catch {
+        if (response.ok) {
+            throw new Error("Invalid response received from the server.");
+        }
+    }
+
+    if (!response.ok) {
+        throw new Error(
+            getApiErrorMessage(
+                data as ApiErrorResponse,
+                response.status
+            )
+        );
+    }
+
+    if (!data || typeof data !== "object" || !("id" in data)) {
+        throw new Error("Invalid ticket details response.");
+    }
+
+    return data as BacklogTicket;
+}
+
 
 
 

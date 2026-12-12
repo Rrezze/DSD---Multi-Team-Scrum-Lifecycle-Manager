@@ -7,6 +7,7 @@ import type { CreateTicketPayload, UpdateTicketPayload,} from "../productBacklog
 import {
     createTicket,
     getBacklogTickets,
+    getTicketDetail,
     reorderBacklogTicket,
     updateTicket,
 } from "../productBacklogApi";
@@ -275,6 +276,47 @@ describe("createTicket", () => {
         await expect(reorderBacklogTicket(2, 1, "before")).rejects.toThrow(
             "Unable to reorder tickets."
         );
+    });
+});
+
+describe("getTicketDetail", () => {
+    beforeEach(() => {
+        server.resetHandlers();
+    });
+
+    it("fetches the ticket detail endpoint", async () => {
+        let receivedMethod = "";
+        server.use(
+            http.get(
+                API_ENDPOINTS.TICKET_DETAIL(backlogTickets[0].id),
+                ({ request }) => {
+                    receivedMethod = request.method;
+                    return HttpResponse.json(backlogTickets[0]);
+                }
+            )
+        );
+
+        await expect(
+            getTicketDetail(backlogTickets[0].id)
+        ).resolves.toEqual(backlogTickets[0]);
+        expect(receivedMethod).toBe("GET");
+    });
+
+    it("throws the backend detail message when the request fails", async () => {
+        server.use(
+            http.get(
+                API_ENDPOINTS.TICKET_DETAIL(backlogTickets[0].id),
+                () =>
+                    HttpResponse.json(
+                        { detail: "Unable to load ticket details." },
+                        { status: 500 }
+                    )
+            )
+        );
+
+        await expect(
+            getTicketDetail(backlogTickets[0].id)
+        ).rejects.toThrow("Unable to load ticket details.");
     });
 });
 
