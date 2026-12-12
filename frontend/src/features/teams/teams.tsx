@@ -334,6 +334,10 @@ export default function Teams() {
             );
             setApiUsers(apiUsers);
             setSprints(loadedSprints);
+            // If the first load failed, no sprint is selected yet.
+            setSelectedSprintId((current) =>
+                current ?? defaultSprint(loadedSprints)?.id ?? null
+            );
         } catch {
             // Keep showing the current data; the next reload tries again.
         }
@@ -415,6 +419,11 @@ export default function Teams() {
                         ? error.message
                         : "Failed to load team members for this sprint.",
                 });
+                // Switching sprint failed: go back to the sprint still on
+                // the page, so the header and the teams match.
+                if (loadedSprintIdRef.current !== null) {
+                    setSelectedSprintId(loadedSprintIdRef.current);
+                }
             } finally {
                 if (!cancelled) {
                     setIsLoading(false);
@@ -451,9 +460,12 @@ export default function Teams() {
         };
         const intervalId = window.setInterval(reloadIfVisible, RELOAD_INTERVAL_MS);
         window.addEventListener("focus", reloadIfVisible);
+        // Switching back to this browser tab doesn't always fire "focus".
+        document.addEventListener("visibilitychange", reloadIfVisible);
         return () => {
             window.clearInterval(intervalId);
             window.removeEventListener("focus", reloadIfVisible);
+            document.removeEventListener("visibilitychange", reloadIfVisible);
         };
     }, [isEditing, reloadFromBackend]);
 
@@ -1390,7 +1402,9 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                         onSelectTeam={handleSelectTeam}
                     />
 
+                    {/* The key closes the ⋯ menu when another team or sprint is shown. */}
                     <TeamDetails
+                        key={`${selectedSprintId}-${selectedTeam?.id}`}
                         team={selectedTeam}
                         onEditTeam={handleEditTeam}
                         onDeleteTeam={handleDeleteTeam}
