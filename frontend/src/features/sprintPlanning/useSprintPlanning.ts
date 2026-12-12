@@ -8,10 +8,13 @@ import { getUserSprintTeams } from "../teams/teamsApi";
 import {
     createSprint,
     deleteSprint,
+    getSprintPlanningBacklog,
     getSprintPlanningData,
+    getSprintPlanningTicket,
     getSprints,
     updateSprint,
 } from "./sprintPlanningApi";
+import type { SprintPlanningBacklogFilters } from "./sprintPlanningApi";
 import type { PlannedTicket, PlanningTeam, SprintDraft, SprintPayload } from "./sprintPlanningTypes";
 import {
     getTodayDateInputValue,
@@ -68,6 +71,11 @@ export default function useSprintPlanning() {
 
     // Keep source data and per-sprint plans separate so the overview can show several sprints at once.
     const [tickets, setTickets] = useState<BacklogTicket[]>([]);
+    // Stores only the tickets returned by the Overview filter endpoint.
+    // The original tickets state remains available for planning operations.
+    const [overviewTickets, setOverviewTickets] = useState<BacklogTicket[]>([]);
+    const overviewRequestId = useRef(0);
+    const [overviewRefreshKey, setOverviewRefreshKey] = useState(0);
     const [teams, setTeams] = useState<PlanningTeam[]>([]);
     const [sprints, setSprints] = useState<SprintDraft[]>([]);
     const [selectedSprintId, setSelectedSprintId] = useState<number | null>(
@@ -97,6 +105,8 @@ export default function useSprintPlanning() {
     const [planningLockedBySprint, setPlanningLockedBySprint] = useState<Record<number, boolean>>({});
     const [viewedTicket, setViewedTicket] = useState<BacklogTicket | null>(null);
     const [ticketToEdit, setTicketToEdit] = useState<BacklogTicket | null>(null);
+    // Prevent an older ticket-detail response from replacing a newer selection.
+    const ticketDetailRequestId = useRef(0);
     const [teamModalTicketId, setTeamModalTicketId] = useState<number | null>(null);
     const [teamModalSelection, setTeamModalSelection] = useState<number[]>([]);
     const [teamModalSearch, setTeamModalSearch] = useState("");
@@ -223,6 +233,51 @@ export default function useSprintPlanning() {
                 setError(loadError instanceof Error ? loadError.message : "Failed to load sprint overview.");
             });
     }, [sprints, viewMode]);
+    // Fetch filtered backlog tickets from the backend for the Overview.
+    // A short delay prevents a request on every individual search keystroke.
+    useEffect(() => {
+        if (viewMode !== "overview" || sprints.length === 0) return;
+
+        const requestId = ++overviewRequestId.current;
+
+        const filters: SprintPlanningBacklogFilters = {
+            search,
+            type: overviewTypeFilter,
+            status: overviewStatusFilter,
+            priorityLevel: overviewPriorityFilter,
+            estimate: overviewEstimateFilter,
+        };
+
+        const timeoutId = window.setTimeout(() => {
+            void getSprintPlanningBacklog(filters)
+                .then((result) => {
+                    // Ignore older responses if the user has changed filters.
+                    if (overviewRequestId.current !== requestId) return;
+                    setOverviewTickets(result);
+                })
+                .catch((loadError) => {
+                    if (overviewRequestId.current !== requestId) return;
+                    setError(
+                        loadError instanceof Error
+                            ? loadError.message
+                            : "Failed to load filtered backlog tickets."
+                    );
+                });
+        }, 300);
+
+        return () => {
+            window.clearTimeout(timeoutId);
+        };
+    }, [
+        viewMode,
+        sprints.length,
+        search,
+        overviewTypeFilter,
+        overviewStatusFilter,
+        overviewPriorityFilter,
+        overviewEstimateFilter,
+        overviewRefreshKey,
+    ]);
 
     useEffect(() => {
         if (selectedSprintId === null) {
@@ -294,7 +349,7 @@ export default function useSprintPlanning() {
             .map((item) => developerTeamBySprint[item.id])
             .filter((teamId): teamId is number => teamId !== null && teamId !== undefined)
     );
-    const overviewBacklogTickets = tickets
+    const overviewBacklogTickets = overviewTickets
         .filter((ticket) => !plannedTicketIds.has(ticket.id))
         .filter((ticket) =>
             !isDeveloper || ticket.teams.some((teamId) => backlogTeamIds.has(teamId))
@@ -318,6 +373,12 @@ export default function useSprintPlanning() {
         setTickets((current) => current.map((ticket) =>
             ticket.id === updatedTicket.id ? updatedTicket : ticket
         ));
+        // Keep the Overview results synchronised with ticket updates.
+        setOverviewTickets((current) =>
+            current.map((ticket) =>
+                ticket.id === updatedTicket.id ? updatedTicket : ticket
+            )
+        );
         setPlannedBySprint((current) => Object.fromEntries(
             Object.entries(current).map(([sprintId, planned]) => [
                 Number(sprintId),
@@ -327,6 +388,60 @@ export default function useSprintPlanning() {
                 ),
             ])
         ) as Record<number, PlannedTicket[]>);
+        setOverviewRefreshKey((current) => current + 1);
+    };
+    // Fetch the latest ticket details before opening the View Ticket modal.
+    const openViewTicket = async (ticket: BacklogTicket) => {
+        const requestId = ++ticketDetailRequestId.current;
+
+        setViewedTicket(null);
+        setNotification(null);
+
+        try {
+            const latestTicket = await getSprintPlanningTicket(ticket.id);
+
+            // Ignore the response if another ticket was selected while loading.
+            if (ticketDetailRequestId.current !== requestId) return;
+
+            setViewedTicket(latestTicket);
+        } catch (loadError) {
+            if (ticketDetailRequestId.current !== requestId) return;
+
+            setNotification({
+                type: "error",
+                message: loadError instanceof Error
+                    ? loadError.message
+                    : "Unable to load ticket details.",
+            });
+        }
+    };
+
+    // Fetch the latest ticket details before opening the Edit Ticket modal.
+    const openEditTicket = async (ticket: BacklogTicket) => {
+    const requestId = ++ticketDetailRequestId.current;
+
+    setTicketToEdit(null);
+    setNotification(null);
+
+    try {
+        const latestTicket = await getSprintPlanningTicket(ticket.id);
+
+        // Ignore the response if another ticket was selected while loading.
+        if (ticketDetailRequestId.current !== requestId) return;
+
+        // Close View Ticket and open Edit Ticket together after the API response.
+        setViewedTicket(null);
+        setTicketToEdit(latestTicket);
+    } catch (loadError) {
+        if (ticketDetailRequestId.current !== requestId) return;
+
+        setNotification({
+            type: "error",
+            message: loadError instanceof Error
+                ? loadError.message
+                : "Unable to load ticket details for editing.",
+        });
+    }
     };
 
     const updateTeamAssignments = async (ticketId: number, teamIds: number[]) => {
@@ -428,6 +543,8 @@ export default function useSprintPlanning() {
         setNotification(null);
         try {
             const updatedTicket = await updateTicket(ticketId, { sprint: destinationSprintId });
+            // Fetch the latest backlog using the currently selected Overview filters.
+            setOverviewRefreshKey((current) => current + 1);
             setPlannedBySprint((current) => {
                 // Remove the ticket from every cached sprint before adding it to its destination.
                 const next = Object.fromEntries(
@@ -577,7 +694,6 @@ export default function useSprintPlanning() {
         void loadDeveloperTeams();
     };
 
-    // Group the hook's contract by purpose so the page can pass only the relevant values to each child.
     return {
         permissions: {
             canCreateSprint,
@@ -601,6 +717,9 @@ export default function useSprintPlanning() {
             visiblePlannedTickets,
             overviewBacklogTickets,
             editingTickets,
+            availableEstimateValues: tickets.map(
+        (ticket: BacklogTicket) => ticket.estimate_points
+    ),
             isSprintsLoading,
             isSprintPlanLoaded,
             error,
@@ -660,6 +779,8 @@ export default function useSprintPlanning() {
             saveTeamAssignments,
             togglePlanningLock,
             retryLoad,
+            openViewTicket,
+            openEditTicket,
         },
     };
 }
