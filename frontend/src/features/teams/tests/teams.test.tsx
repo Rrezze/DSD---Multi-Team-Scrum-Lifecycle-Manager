@@ -341,6 +341,41 @@ describe("Teams", () => {
         ).toBeInTheDocument();
     });
 
+    it("lets the Scrum Master open a team member and manage their unavailability", async () => {
+        server.use(
+            http.get("/api/users/:userId/", () => HttpResponse.json(developerOne)),
+            http.get("/api/users/:userId/absences/", () => HttpResponse.json([]))
+        );
+        saveSessionUser({
+            id: developerOne.id,
+            username: "team-one-developer",
+            first_name: "Team",
+            last_name: "Developer",
+            role: "DEVELOPER",
+        });
+
+        render(<Teams />, { wrapper: AuthProvider });
+
+        const myTeam = await screen.findByRole("region", { name: "My Team" });
+        // Not Scrum Master yet: the members can't be opened.
+        expect(
+            within(myTeam).queryByRole("button", { name: `View ${developerName(developerOne)}` })
+        ).toBeNull();
+
+        fireEvent.click(
+            await within(myTeam).findByRole("button", { name: "Become Scrum Master" })
+        );
+        fireEvent.click(
+            await within(myTeam).findByRole("button", { name: `View ${developerName(developerOne)}` })
+        );
+
+        expect(await screen.findByRole("heading", { name: "View User" })).toBeInTheDocument();
+        expect(
+            await screen.findByRole("button", { name: "Manage Unavailability" })
+        ).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Edit User" })).toBeNull();
+    });
+    
     it("allows product owners to view teams without creating teams or changing membership", async () => {
         sessionStorage.setItem("scrumflow.user", JSON.stringify({
             username: "teams-owner",

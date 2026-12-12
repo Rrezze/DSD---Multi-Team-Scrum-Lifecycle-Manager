@@ -100,3 +100,14 @@
 .scrumMasterLabel strong {
     color: var(--color-text);
 }
+
+/* Member rows the Scrum Master can click (same as the Users table rows). */
+.clickableRow {
+    cursor: pointer;
+}
+
+.clickableRow:hover,
+.clickableRow:focus-visible {
+    background: var(--color-surface-subtle);
+    outline: none;
+}

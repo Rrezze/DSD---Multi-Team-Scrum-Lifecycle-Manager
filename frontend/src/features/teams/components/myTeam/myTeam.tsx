@@ -6,6 +6,7 @@
  * capacity and members. Uses the same table as Team Details.
  */
 
+import type { KeyboardEvent } from "react";
 import type { Team } from "../../teamsTypes";
 import { formatAvailability } from "../../teamsAvailability";
 import detailStyles from "../teamDetails/teamDetails.module.css";
@@ -21,6 +22,9 @@ interface MyTeamProps {
     canChangeScrumMaster?: boolean;
     // Make yourself Scrum Master (true) or step down (false), ROL-3.
     onSetScrumMaster?: (membershipId: number, isScrumMaster: boolean) => void;
+    // Set only for the Scrum Master: clicking a member opens View User,
+    // where the SM can manage their unavailability.
+    onMemberClick?: (userId: number) => void;
 }
 
 /**
@@ -42,6 +46,7 @@ export default function MyTeam({
     availability,
     canChangeScrumMaster = false,
     onSetScrumMaster,
+    onMemberClick,
 }: MyTeamProps) {
     // The developer's own membership, and whether the team has a Scrum Master.
     const me = team?.members.find((member) => member.user.id === currentUserId);
@@ -55,6 +60,15 @@ export default function MyTeam({
         && onSetScrumMaster !== undefined
         && me?.membershipId !== undefined
         && (iAmScrumMaster || !teamHasScrumMaster);
+
+    // Enter or Space opens the member, like the rows of the Users table.
+    const handleRowKeyDown = (event: KeyboardEvent<HTMLDivElement>, userId: number) => {
+        if (event.target !== event.currentTarget) return;
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            onMemberClick?.(userId);
+        }
+    };
     return (
         <section className={styles.myTeam} aria-label="My Team">
             <div className={styles.header}>
@@ -119,7 +133,12 @@ export default function MyTeam({
                                     member.user.id === currentUserId
                                         ? styles.currentUserRow
                                         : ""
-                                }`}
+                                } ${onMemberClick ? styles.clickableRow : ""}`}
+                                role={onMemberClick ? "button" : undefined}
+                                tabIndex={onMemberClick ? 0 : undefined}
+                                aria-label={onMemberClick ? `View ${member.user.name}` : undefined}
+                                onClick={onMemberClick ? () => onMemberClick(member.user.id) : undefined}
+                                onKeyDown={(event) => handleRowKeyDown(event, member.user.id)}
                             >
                                 <div className={detailStyles.memberIdentity}>
                                     <div

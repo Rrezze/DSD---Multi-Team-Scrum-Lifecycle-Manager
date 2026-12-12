@@ -44,7 +44,14 @@ import type { User } from "../../types/userTypes";
 import { useAuth } from "../authentication/authContext";
 
 import { getUsers } from "../users/usersApi";
-import { UserRole, type ApiUser } from "../users/usersTypes";
+import {
+    getUserName,
+    toUser,
+    UserRole,
+    type ApiUser,
+    type User as ViewedUser,
+} from "../users/usersTypes";
+import ViewUser from "../users/components/viewUser/viewUser";
 
 import styles from "./teams.module.css";
 type NotificationType = "success" | "error" | "warning" | "info";
@@ -212,6 +219,12 @@ export default function Teams() {
     const [users, setUsers] = useState<User[]>([]);
     const [activeUser, setActiveUser] = useState<User | null>(null);
 
+    // The same developers as the backend returns them (username, first and
+    // last name...), for the View User modal the Scrum Master opens.
+    const [apiUsers, setApiUsers] = useState<ApiUser[]>([]);
+    // Team member the Scrum Master opened in View User.
+    const [viewedUser, setViewedUser] = useState<ViewedUser | null>(null);
+
     // Each Developer's availability in the selected sprint, in % (TEAM-8).
     const [availability, setAvailability] = useState<Map<number, number>>(new Map());
 
@@ -281,6 +294,7 @@ export default function Teams() {
                     .map(mapApiUserToUser);
 
                 setUsers(mappedUsers);
+                setApiUsers(apiUsers);
                 setSprints(loadedSprints);
                 setSelectedSprintId(defaultSprint(loadedSprints)?.id ?? null);
             } catch (error) {
@@ -318,6 +332,7 @@ export default function Teams() {
             setUsers(
                 apiUsers.filter((user) => user.is_active).map(mapApiUserToUser)
             );
+            setApiUsers(apiUsers);
             setSprints(loadedSprints);
         } catch {
             // Keep showing the current data; the next reload tries again.
@@ -424,7 +439,8 @@ export default function Teams() {
         || deletingTeam !== null
         || addingMembersTeam !== null
         || refiningTeam !== null
-        || applyToQuestion !== null;
+        || applyToQuestion !== null
+        || viewedUser !== null;
 
     // Reload every 30 seconds and when the user comes back to the tab.
     useEffect(() => {
@@ -462,6 +478,20 @@ export default function Teams() {
             team.members.some((member) => member.user.id === sessionUser.id)
         ) ?? null
         : null;
+    // The Scrum Master of the team in the selected sprint (Active or
+    // Planning) can open its members and manage their unavailability
+    // (not edit or delete them).
+    const isMyTeamScrumMaster =
+        !isSprintFinished
+        && myTeam?.members.some(
+            (member) =>
+                member.user.id === sessionUser?.id && member.role === "SCRUM_MASTER"
+        ) === true;
+
+    const handleOpenMember = (userId: number) => {
+        const apiUser = apiUsers.find((user) => user.id === userId);
+        if (apiUser) setViewedUser(toUser(apiUser));
+    };
     const listedTeams = myTeam
         ? teams.filter((team) => team.id !== myTeam.id)
         : teams;
@@ -1375,6 +1405,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                             onSetScrumMaster={(membershipId, isScrumMaster) =>
                                 void handleSetScrumMaster(membershipId, isScrumMaster)
                             }
+                            onMemberClick={isMyTeamScrumMaster ? handleOpenMember : undefined}
                         />
                     ) : !isProductOwner && (
                         <MemberPool
@@ -1446,6 +1477,28 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                     onSave={handleRefineCapacity}
                 />
             )}
+            {/* View User opened by the Scrum Master from My Team: only
+                Manage Unavailability, no edit or delete. */}
+            <ViewUser
+                user={viewedUser}
+                canManageUsers={false}
+                canManageUnavailability={isMyTeamScrumMaster}
+                currentUserId={sessionUser?.id ?? null}
+                onClose={() => {
+                    setViewedUser(null);
+                    // Unavailability changes the availability % and the capacity.
+                    void reloadFromBackend();
+                }}
+                onUserChange={setViewedUser}
+                onUserDetailsLoaded={(apiUser) =>
+                    setViewedUser((current) =>
+                        current?.id === apiUser.id
+                            ? { ...current, ...apiUser, name: getUserName(apiUser) }
+                            : current
+                    )
+                }
+                onUserDelete={() => setViewedUser(null)}
+            />
             {/* "Only this sprint or also the following ones?" question */}
             {applyToQuestion && (
                 <ApplyToDialog
