@@ -93,8 +93,11 @@
 }
 
 .scrumMasterLabel {
+    min-width: 0;
     color: var(--color-text-muted);
     font-size: 14px;
+    /* A long name without spaces wraps instead of overflowing. */
+    overflow-wrap: anywhere;
 }
 
 .scrumMasterLabel strong {

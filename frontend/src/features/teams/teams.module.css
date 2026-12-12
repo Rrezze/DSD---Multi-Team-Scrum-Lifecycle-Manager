@@ -52,6 +52,14 @@
     cursor: pointer;
 }
 
+/* A long sprint name is cut with "..." (the full name is in the tooltip). */
+.sprintPickerName {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .sprintPickerButton:focus-visible {
     outline: 2px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
     outline-offset: 1px;
@@ -125,6 +133,8 @@
     font: inherit;
     font-size: 13px;
     text-align: left;
+    /* Long sprint names without spaces wrap instead of overflowing. */
+    overflow-wrap: anywhere;
     cursor: pointer;
 }
 

@@ -1294,8 +1294,13 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                                 setSprintSearch("");
                             }}
                         >
-                            {selectedSprint?.name
-                                ?? (isSprintsLoading ? "" : "No sprints available")}
+                            <span
+                                className={styles.sprintPickerName}
+                                title={selectedSprint?.name}
+                            >
+                                {selectedSprint?.name
+                                    ?? (isSprintsLoading ? "" : "No sprints available")}
+                            </span>
                             <span className={styles.sprintPickerChevron} aria-hidden="true" />
                         </button>
                         {isSprintPickerOpen && (
