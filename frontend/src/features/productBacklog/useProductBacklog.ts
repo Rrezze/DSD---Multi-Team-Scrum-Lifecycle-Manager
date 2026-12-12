@@ -10,7 +10,6 @@ import {
 } from "./productBacklogApi";
 import type {
     BacklogTicket,
-    PriorityLevel,
     TicketDetailMode,
 } from "./productBacklogTypes";
 
@@ -23,11 +22,11 @@ export default function useProductBacklog() {
     const [teams, setTeams] = useState<ApiTeam[]>([]);
 
     const [searchTerm, setSearchTerm] = useState("");
-    const [selectedType, setSelectedType] = useState("");
-    const [selectedStatus, setSelectedStatus] = useState("");
+    const [selectedType, setSelectedType] = useState<string[]>([]);
+    const [selectedStatus, setSelectedStatus] = useState<string[]>([]);
     const [selectedPriorityLevel, setSelectedPriorityLevel] =
-        useState<PriorityLevel | "">("");
-    const [selectedTeam, setSelectedTeam] = useState("");
+        useState<string[]>([]);
+    const [selectedTeam, setSelectedTeam] = useState<string[]>([]);
 
     const [isLoadingTickets, setIsLoadingTickets] = useState(true);
     const showTicketsLoading = useDelayedFlag(isLoadingTickets);
@@ -58,10 +57,10 @@ export default function useProductBacklog() {
 
             const data = await getBacklogTickets({
                 search: searchTerm,
-                type: selectedType,
-                status: selectedStatus,
-                priority_level: selectedPriorityLevel || undefined,
-                team: selectedTeam,
+                type: selectedType.join(",") || undefined,
+                status: selectedStatus.join(",") || undefined,
+                priority_level: selectedPriorityLevel.join(",") || undefined,
+                team: selectedTeam.join(",") || undefined,
                 includeSprintTickets: true,
             });
 

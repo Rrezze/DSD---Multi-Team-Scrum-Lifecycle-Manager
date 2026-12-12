@@ -180,6 +180,20 @@ describe("createTicket", () => {
         expect(receivedQuery).toBe("?include_sprint_tickets=true");
     });
 
+    it("sends multiple ticket types in a single type filter", async () => {
+        let receivedType: string | null = null;
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                receivedType = new URL(request.url).searchParams.get("type");
+                return HttpResponse.json(backlogTickets);
+            })
+        );
+
+        await getBacklogTickets({ type: "BUG,STORY" });
+
+        expect(receivedType).toBe("BUG,STORY");
+    });
+
     it.each(["HIGH", "MEDIUM", "LOW"] as const)(
         "filters backlog tickets by priority level %s",
         async (priorityLevel) => {

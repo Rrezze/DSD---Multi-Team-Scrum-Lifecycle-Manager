@@ -44,7 +44,7 @@ interface BacklogTicketFilters {
     type?: string;
     status?: string;
     team?: string;
-    priority_level?: PriorityLevel;
+    priority_level?: PriorityLevel | string;
     sprint?: number;
     includeSprintTickets?: boolean;
 }
