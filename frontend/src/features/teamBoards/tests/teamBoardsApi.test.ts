@@ -4,6 +4,7 @@ import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
 import {
     deleteTeamBoardTicket,
+    getTeamBoardTicket,
     getTeamBoardTickets,
     updateTeamBoardTicket,
     updateTeamBoardTicketStatus,
@@ -43,20 +44,53 @@ describe("teamBoardsApi", () => {
         );
     });
 
+    it("fetches a parent ticket by ID", async () => {
+        server.use(
+            http.get(API_ENDPOINTS.TICKET_DETAIL(233), () =>
+                HttpResponse.json(ticketsFixture[0])
+            )
+        );
+
+        await expect(getTeamBoardTicket(233)).resolves.toEqual(ticketsFixture[0]);
+    });
+
+    it("rejects an incomplete parent ticket response", async () => {
+        server.use(
+            http.get(API_ENDPOINTS.TICKET_DETAIL(233), () =>
+                HttpResponse.json({ id: 233, title: "Incomplete ticket" })
+            )
+        );
+
+        await expect(getTeamBoardTicket(233)).rejects.toThrow(
+            "Invalid team board ticket response."
+        );
+    });
+
     it("patches only the ticket status", async () => {
         let receivedPayload: unknown;
+        const updatedTicket = { ...ticketsFixture[0], status: "DONE" as const };
         server.use(
             http.patch(API_ENDPOINTS.TICKET_DETAIL(233), async ({ request }) => {
                 receivedPayload = await request.json();
-                return HttpResponse.json({ id: 233, status: "DONE" });
+                return HttpResponse.json(updatedTicket);
             })
         );
 
-        await expect(updateTeamBoardTicketStatus(233, "DONE")).resolves.toEqual({
-            id: 233,
-            status: "DONE",
-        });
+        await expect(updateTeamBoardTicketStatus(233, "DONE"))
+            .resolves.toEqual(updatedTicket);
         expect(receivedPayload).toEqual({ status: "DONE" });
+    });
+
+    it("rejects incomplete ticket data from a status update", async () => {
+        server.use(
+            http.patch(API_ENDPOINTS.TICKET_DETAIL(233), () =>
+                HttpResponse.json({ id: 233, status: "DONE" })
+            )
+        );
+
+        await expect(updateTeamBoardTicketStatus(233, "DONE")).rejects.toThrow(
+            "Invalid updated team board ticket response."
+        );
     });
 
     it("patches editable ticket fields including status", async () => {
