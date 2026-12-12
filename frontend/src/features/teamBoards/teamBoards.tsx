@@ -210,16 +210,16 @@ export default function TeamBoards() {
         capacities,
         selectedTeamId,
     ]);
+    // const canMoveTickets =
+    //     canMoveTeamBoardTickets &&
+    //     (!isDeveloper ||
+    //         (teamLookupSprintId === selectedSprintId &&
+    //             userSprintTeam?.id === selectedTeam?.id));
+
     const canMoveTickets =
         canMoveTeamBoardTickets &&
-        (!isDeveloper ||
-            (teamLookupSprintId === selectedSprintId &&
-                userSprintTeam?.id === selectedTeam?.id));
-
-    //             const canMoveTickets =
-    // canMoveTeamBoardTickets &&
-    // teamLookupSprintId === selectedSprintId &&
-    // userSprintTeam?.id === selectedTeam?.id;
+        teamLookupSprintId === selectedSprintId &&
+        userSprintTeam?.id === selectedTeam?.id;
 
     useEffect(() => {
         if (

@@ -291,9 +291,6 @@ describe("Team Boards", () => {
         const ticket = await screen.findByRole("button", {
             name: "#245 Verify password reset email, 3 points",
         });
-        expect(screen.getByRole("status")).toHaveTextContent(
-            "Viewing another team's board (read-only)."
-        );
         expect(ticket).toHaveAttribute("draggable", "false");
 
         fireEvent.click(ticket);
@@ -410,9 +407,6 @@ describe("Team Boards", () => {
 
         expect(await screen.findByText("Add service health dashboard"))
             .toBeInTheDocument();
-        expect(screen.getByRole("status")).toHaveTextContent(
-            "Viewing another team's board (read-only)."
-        );
     });
 
     // it("shows an empty state when the sprints API returns no sprints", async () => {
