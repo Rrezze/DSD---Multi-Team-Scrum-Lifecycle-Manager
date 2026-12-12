@@ -94,18 +94,22 @@ export default function MyTeam({
             {team && (
                 <div className={styles.scrumMasterRow}>
                     <span className={styles.scrumMasterLabel}>
-                        Scrum Master:{" "}
-                        <strong>
-                            {scrumMaster
-                                ? `${scrumMaster.user.name}${scrumMaster === me ? " (you)" : ""}`
-                                : "none yet"}
+                        Scrum Master:
+                        {/* A long name is cut with "...", the tooltip shows all of it. */}
+                        <strong
+                            className={styles.scrumMasterName}
+                            title={scrumMaster?.user.name}
+                        >
+                            {scrumMaster ? scrumMaster.user.name : "none yet"}
                         </strong>
+                        {scrumMaster && scrumMaster === me && <strong>(you)</strong>}
                     </span>
 
                     {showScrumMasterButton && (
                         <Button
                             type="button"
                             variant="secondary"
+                            className={styles.scrumMasterButton}
                             onClick={() =>
                                 onSetScrumMaster?.(me!.membershipId!, !iAmScrumMaster)
                             }
