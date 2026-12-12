@@ -272,6 +272,10 @@ class TeamMembershipDetailView(generics.RetrieveUpdateDestroyAPIView):
         # The team before the change: only later memberships in that same
         # team follow, so plans in other teams are kept (like POST and DELETE).
         old_team = serializer.instance.team
+        # Moving to another team makes them a Developer there: a Scrum
+        # Master is SM of their old team only (like removing and adding them).
+        if serializer.validated_data.get("team", old_team) != old_team:
+            serializer.validated_data["role"] = TeamMembership.Role.DEVELOPER
         try:
             with transaction.atomic():
                 membership = serializer.save()

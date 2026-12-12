@@ -333,6 +333,22 @@ class MembershipApplyToApiTests(MembershipApiTestBase):
         self.assertEqual(self.membership_in(self.future_sprint).team, self.team_b)
         self.assertEqual(self.membership_in(self.past_sprint).team, self.team_a)
 
+    def test_move_makes_the_scrum_master_a_developer(self):
+        current = TeamMembership.objects.create(
+            sprint=self.current_sprint, team=self.team_a, user=self.dev,
+            role=TeamMembership.Role.SCRUM_MASTER)
+        TeamMembership.objects.create(
+            sprint=self.future_sprint, team=self.team_a, user=self.dev,
+            role=TeamMembership.Role.SCRUM_MASTER)
+        response = self.client.patch(
+            f"/api/memberships/{current.pk}/",
+            {"team": self.team_b.pk, "apply_to": "following"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["role"], TeamMembership.Role.DEVELOPER)
+        future = self.membership_in(self.future_sprint)
+        self.assertEqual(future.team, self.team_b)
+        self.assertEqual(future.role, TeamMembership.Role.DEVELOPER)
+
     def test_move_following_keeps_other_teams(self):
         team_c = Team.objects.create(name="Team C")
         current = TeamMembership.objects.create(
