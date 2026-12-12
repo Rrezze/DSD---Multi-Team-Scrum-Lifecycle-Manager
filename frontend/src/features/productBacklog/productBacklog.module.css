@@ -158,42 +158,6 @@
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
-.filterOptions {
-    position: absolute;
-    top: 100%;
-    right: 0;
-    left: 0;
-    z-index: 1001;
-    box-sizing: border-box;
-    width: 100%;
-    margin: 4px 0 0;
-    overflow-x: hidden;
-}
-
-.optionRow {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    color: #334155;
-    font-size: 13px;
-    font-weight: 400;
-    cursor: pointer;
-}
-
-.filterGroup label.optionRow {
-    font-weight: 400;
-}
-
-.optionLabel {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
 @media (max-width: 600px) {
     .filterContainer {
         flex-direction: column;

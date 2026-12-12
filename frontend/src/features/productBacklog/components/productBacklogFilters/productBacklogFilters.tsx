@@ -1,99 +1,7 @@
-import { useId, useState } from "react";
-
+import Dropdown from "../../../../components/dropdown/dropdown";
 import { CloseIcon, SearchIcon } from "../../../../components/icons/Icons";
 import type { ApiTeam } from "../../../teams/teamsTypes";
-import filterStyles from "../../../sprintPlanning/components/sprintPlanningFilters/sprintPlanningFilters.module.css";
 import styles from "../../productBacklog.module.css";
-
-interface CheckboxFilterOption {
-    value: string;
-    label: string;
-}
-
-function CheckboxFilter({
-    label,
-    options,
-    placeholder,
-    value,
-    onChange,
-    disabled = false,
-}: {
-    label: string;
-    options: CheckboxFilterOption[];
-    placeholder: string;
-    value: string[];
-    onChange: (value: string[]) => void;
-    disabled?: boolean;
-}) {
-    const [isExpanded, setIsExpanded] = useState(false);
-    const optionsId = useId();
-    const selectedLabel = value.length === 1
-        ? options.find((option) => option.value === value[0])?.label ?? value[0]
-        : value.length > 1
-            ? `${value.length} selected`
-            : placeholder;
-
-    return (
-        <div
-            className={`${filterStyles.filterDropdown} ${styles.filterGroup}`}
-        >
-            <button
-                type="button"
-                className={filterStyles.dropdownTrigger}
-                aria-label={label}
-                aria-expanded={isExpanded}
-                aria-controls={optionsId}
-                disabled={disabled}
-                onClick={() => setIsExpanded((expanded) => !expanded)}
-            >
-                <span className={filterStyles.dropdownLabel}>{label}</span>
-                <span
-                    className={filterStyles.dropdownValue}
-                    title={selectedLabel}
-                >
-                    {selectedLabel}
-                </span>
-                <span
-                    className={filterStyles.dropdownChevron}
-                    aria-hidden="true"
-                />
-            </button>
-            {isExpanded && (
-                <fieldset
-                    id={optionsId}
-                    className={`${filterStyles.dropdownOptions} ${styles.filterOptions}`}
-                    aria-label={label}
-                >
-                    {options.map((option) => (
-                        <label
-                            className={`${filterStyles.checkboxOption} ${styles.optionRow}`}
-                            key={option.value}
-                        >
-                            <input
-                                type="checkbox"
-                                checked={value.includes(option.value)}
-                                onChange={() => onChange(
-                                    value.includes(option.value)
-                                        ? value.filter(
-                                            (selected) =>
-                                                selected !== option.value
-                                        )
-                                        : [...value, option.value]
-                                )}
-                            />
-                            <span
-                                className={styles.optionLabel}
-                                title={option.label}
-                            >
-                                {option.label}
-                            </span>
-                        </label>
-                    ))}
-                </fieldset>
-            )}
-        </div>
-    );
-}
 
 interface ProductBacklogFiltersProps {
     searchTerm: string;
@@ -153,7 +61,8 @@ export default function ProductBacklogFilters({
             </div>
 
             <div className={styles.filterContainer}>
-                <CheckboxFilter
+                <Dropdown
+                    multiple
                     label="Ticket Type"
                     placeholder="All types"
                     options={[
@@ -164,8 +73,10 @@ export default function ProductBacklogFilters({
                     ]}
                     value={selectedType}
                     onChange={onTypeChange}
+                    className={styles.filterGroup}
                 />
-                <CheckboxFilter
+                <Dropdown
+                    multiple
                     label="Status"
                     placeholder="All statuses"
                     options={[
@@ -177,8 +88,10 @@ export default function ProductBacklogFilters({
                     ]}
                     value={selectedStatus}
                     onChange={onStatusChange}
+                    className={styles.filterGroup}
                 />
-                <CheckboxFilter
+                <Dropdown
+                    multiple
                     label="Priority"
                     placeholder="All priorities"
                     options={[
@@ -188,8 +101,10 @@ export default function ProductBacklogFilters({
                     ]}
                     value={selectedPriorityLevel}
                     onChange={onPriorityLevelChange}
+                    className={styles.filterGroup}
                 />
-                <CheckboxFilter
+                <Dropdown
+                    multiple
                     label="Team"
                     placeholder="All teams"
                     options={[
@@ -204,6 +119,7 @@ export default function ProductBacklogFilters({
                     value={selectedTeam}
                     onChange={onTeamChange}
                     disabled={isLoadingTeams || Boolean(teamFetchError)}
+                    className={styles.filterGroup}
                 />
             </div>
         </div>
