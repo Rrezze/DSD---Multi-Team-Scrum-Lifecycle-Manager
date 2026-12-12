@@ -597,10 +597,11 @@ export default function TeamBoards() {
                                     aria-label="Team"
                                     disabled={isLoading && !hasLoadedBoard}
                                     className={styles.teamSelector}
+                                    title={selectedTeam?.name || ""}
                                 >
                                     {apiTeams.map((team) => (
-                                        <option key={team.id} value={team.id}>
-                                            {team.name}
+                                        <option key={team.id} value={team.id} title={team.name}>
+                                            {truncate(team.name)}
                                         </option>
                                     ))}
                                 </select>
@@ -624,6 +625,7 @@ export default function TeamBoards() {
                                         }
                                         aria-label="Sprint"
                                         disabled={isLoading && !hasLoadedBoard}
+                                        title={selectedSprint?.name || ""}
                                     >
                                         {sprints.map((sprint) => (
                                             <option key={sprint.id} value={sprint.id} title={sprint.name}>

@@ -142,19 +142,20 @@
     display: flex;
     min-width: 160px;
     flex-direction: column;
-    align-items: start;
+    align-items: center;
     justify-content: space-between;
     gap: 12px;
 }
 
 .sprintStatus {
-    padding: 4px 10px;
-    border-radius: 6px;
-    font-size: 16px;
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    padding: 2px 6px;
+    border-radius: 999px;
+    font-size: smaller;
     font-weight: 600;
-    width: 100%;
-    text-align: center;
-    border: 2px solid;
+    line-height: 1.2;
 }
 
 .sprintHeaderLeft{
@@ -164,22 +165,11 @@
 
 }
 
-.active {
-    background: #dcfce7;
-    color: #166534;
-    border-color: #166534;
-}
-
-.completed {
-    background: #e0e7ff;
-    color: #3730a3;
-    border-color: #3730a3;
-}
-
+.active,
+.completed,
 .planning {
-    background: #fef3c7;
-    color: #92400e;
-    border-color: #92400e;
+    background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface));
+    color: var(--color-primary);
 }
 
 .sprintDates {
