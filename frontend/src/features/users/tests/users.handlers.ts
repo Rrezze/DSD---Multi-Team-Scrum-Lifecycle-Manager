@@ -10,6 +10,34 @@ import {
 } from "../usersTypes";
 import { sampleAbsence, sampleUser } from "./users.fixtures";
 
+// Same filters as the backend: ?search= on username, names and email,
+// ?role= on the role.
+function filterUsers(users: ApiUser[], request: Request) {
+    const params = new URL(request.url).searchParams;
+    const search = (params.get("search") ?? "").toLowerCase();
+    const role = params.get("role");
+    return users.filter((user) =>
+        (!search ||
+            [user.username, user.first_name, user.last_name, user.email]
+                .some((value) => value.toLowerCase().includes(search))) &&
+        (!role || user.role === role)
+    );
+}
+
+// List and detail handlers for a fixed set of users. Users not in the set
+// fall through to the next handler.
+export function listUsers(users: ApiUser[]) {
+    return [
+        http.get(API_ENDPOINTS.USERS, ({ request }) =>
+            HttpResponse.json(filterUsers(users, request))
+        ),
+        http.get("/api/users/:userId/", ({ params }) => {
+            const user = users.find((item) => item.id === Number(params.userId));
+            return user ? HttpResponse.json(user) : undefined;
+        }),
+    ];
+}
+
 export function createUsersHandlers() {
     let users: ApiUser[] = [];
     let nextUserId = 1;
@@ -19,7 +47,16 @@ export function createUsersHandlers() {
     ]);
 
     return [
-        http.get(API_ENDPOINTS.USERS, () => HttpResponse.json(users)),
+        http.get(API_ENDPOINTS.USERS, ({ request }) =>
+            HttpResponse.json(filterUsers(users, request))
+        ),
+
+        http.get("/api/users/:userId/", ({ params }) => {
+            const user = users.find((item) => item.id === Number(params.userId));
+            return user
+                ? HttpResponse.json(user)
+                : HttpResponse.json({ detail: "User not found." }, { status: 404 });
+        }),
 
         http.post(API_ENDPOINTS.USERS, async ({ request }) => {
             const payload = await request.json() as CreateUserPayload;

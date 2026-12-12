@@ -4,8 +4,8 @@ import Button from "../../../../components/button/Button";
 import Modal from "../../../../components/modal/Modal";
 import Notification from "../../../../components/notification/notification";
 import type { User } from "../../usersTypes";
-import { USER_ROLE_OPTIONS } from "../../usersTypes";
-import { updateUser } from "../../usersApi";
+import { EMAIL_PATTERN, USER_ROLE_OPTIONS } from "../../usersTypes";
+import { ApiFieldsError, updateUser } from "../../usersApi";
 import styles from "./editUser.module.css";
 
 interface EditUserProps {
@@ -22,6 +22,7 @@ export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
     const [email, setEmail] = useState("");
     const [successMessage, setSuccessMessage] = useState("");
     const [actionError, setActionError] = useState("");
+    const [emailError, setEmailError] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
@@ -31,6 +32,7 @@ export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
             setEmail(user.email);
             setSuccessMessage("");
             setActionError("");
+            setEmailError("");
         }
     }, [user?.id]);
 
@@ -45,9 +47,14 @@ export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
             setActionError(`First name and last name must be at most ${MAX_NAME_LENGTH} characters.`);
             return;
         }
+        if (email.trim() && !EMAIL_PATTERN.test(email.trim())) {
+            setEmailError("Enter a valid email address.");
+            return;
+        }
 
         setIsSubmitting(true);
         setActionError("");
+        setEmailError("");
         try {
             const updatedUser = await updateUser(user.id, {
                 first_name: firstName.trim(),
@@ -65,9 +72,13 @@ export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
             setSuccessMessage("User updated successfully!");
             onClose();
         } catch (error) {
-            setActionError(
-                error instanceof Error ? error.message : "Failed to update user."
-            );
+            if (error instanceof ApiFieldsError && error.fieldErrors.email) {
+                setEmailError(error.fieldErrors.email);
+            } else {
+                setActionError(
+                    error instanceof Error ? error.message : "Failed to update user."
+                );
+            }
         } finally {
             setIsSubmitting(false);
         }
@@ -127,8 +138,18 @@ export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
                                         type="email"
                                         autoComplete="email"
                                         value={email}
-                                        onChange={(event) => setEmail(event.target.value)}
+                                        onChange={(event) => {
+                                            setEmail(event.target.value);
+                                            setEmailError("");
+                                        }}
+                                        aria-invalid={Boolean(emailError)}
+                                        aria-describedby={emailError ? "edit-user-email-error" : undefined}
                                     />
+                                    {emailError && (
+                                        <small id="edit-user-email-error" className={styles.error}>
+                                            {emailError}
+                                        </small>
+                                    )}
                                 </div>
                                 <div className={styles.formGroup}>
                                     <label htmlFor="edit-user-role">Role <span>*</span> </label>

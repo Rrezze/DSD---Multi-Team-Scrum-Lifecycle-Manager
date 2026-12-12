@@ -6,6 +6,8 @@ interface ModalProps {
     onClose: () => void;
     labelledBy?: string;
     fixedLayout?: boolean;
+    // A wider dialog for content in two columns.
+    wide?: boolean;
     showCloseButton?: boolean;
     children: React.ReactNode;
 }
@@ -15,6 +17,7 @@ export default function Modal({
     onClose,
     labelledBy,
     fixedLayout = false,
+    wide = false,
     showCloseButton = true,
     children,
 }: ModalProps) {
@@ -28,7 +31,7 @@ export default function Modal({
             onClick={onClose}
         >
             <div
-                className={`${styles.modal} ${fixedLayout ? styles.fixedLayout : ""}`}
+                className={`${styles.modal} ${fixedLayout ? styles.fixedLayout : ""} ${wide ? styles.wide : ""}`}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={labelledBy}

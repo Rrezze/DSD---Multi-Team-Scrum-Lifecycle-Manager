@@ -19,6 +19,7 @@ import RefineCapacityDialog from "./components/refineCapacityDialog/refineCapaci
 import MemberPool from "../../components/memberPool/memberPool";
 import Notification from "../../components/notification/notification";
 import Button from "../../components/button/Button";
+import useDelayedFlag from "../../hooks/useDelayedFlag";
 
 import {
     getTeams,
@@ -51,6 +52,7 @@ type NotificationType = "success" | "error" | "warning" | "info";
 interface TeamsNotification {
     type: NotificationType;
     message: string;
+    durationMs?: number;
 }
 
 /**
@@ -62,6 +64,38 @@ function capacityFields(capacity: ApiTeamCapacity | undefined) {
         calculatedCapacityPoints: capacity?.calculated_capacity_points,
         refinedCapacityPoints: capacity?.refined_capacity_points ?? null,
     };
+}
+
+/**
+ * TEAM-11: adding or removing members doesn't change a refined capacity,
+ * only the calculated one. Warning shown in the "only this sprint?" dialog.
+ */
+function refinedCapacityWarning(
+    refinedPoints: number | null | undefined,
+    change: ReactNode
+): ReactNode {
+    if (refinedPoints == null) return undefined;
+    return (
+        <>
+            This team has a refined capacity of <strong>{refinedPoints} PTS</strong>.
+            It stays the same after {change}; only the calculated capacity changes.
+        </>
+    );
+}
+
+// The capacity notices are longer than the others, so they stay twice as long.
+const CAPACITY_NOTICE_DURATION_MS = 10_000;
+
+/** Notification after the change, with both capacities (TEAM-11). */
+function refinedCapacityNotice(
+    done: string,
+    refinedPoints: number,
+    calculatedPoints: number | undefined,
+    canAdjust: boolean
+): string {
+    return `${done} Capacity stays at the refined ${refinedPoints} PTS `
+        + `(calculated: ${calculatedPoints ?? 0} PTS).`
+        + (canAdjust ? " Use the pencil icon to change it." : "");
 }
 
 /**
@@ -169,6 +203,11 @@ export default function Teams() {
     // Tracks whether the initial team request is still running.
     const [isLoading, setIsLoading] = useState(true);
 
+    // True while another sprint is loading: the previous sprint stays on
+    // the page (locked) until the new data arrives, so nothing flashes.
+    const [isSwitchingSprint, setIsSwitchingSprint] = useState(false);
+    const showSwitchingDim = useDelayedFlag(isSwitchingSprint);
+
     // Stores all application users.
     const [users, setUsers] = useState<User[]>([]);
     const [activeUser, setActiveUser] = useState<User | null>(null);
@@ -194,17 +233,16 @@ export default function Teams() {
     // Stores the team for which the Refine Capacity dialog is open.
     const [refiningTeam, setRefiningTeam] = useState<Team | null>(null);
 
-    // Open "only this sprint or also the following ones?" question.
-    // resolve gives the answer (or null if cancelled) back to the caller.
     const [applyToQuestion, setApplyToQuestion] = useState<{
         title: ReactNode;
+        warning?: ReactNode;
         resolve: (applyTo: ApplyTo | null) => void;
     } | null>(null);
 
-    // Ask the user and wait for the answer.
-    const askApplyTo = (title: ReactNode) =>
+    // Ask the user and wait for the answer. warning is shown under the question.
+    const askApplyTo = (title: ReactNode, warning?: ReactNode) =>
         new Promise<ApplyTo | null>((resolve) => {
-            setApplyToQuestion({ title, resolve });
+            setApplyToQuestion({ title, warning, resolve });
         });
 
     const answerApplyTo = (applyTo: ApplyTo | null) => {
@@ -287,7 +325,7 @@ export default function Teams() {
     }, []);
 
     // The sprint whose teams are on the page: reloading the same sprint
-    // happens in the background, without "Loading teams...".
+    // happens in the background, keeping the teams on the page.
     const loadedSprintIdRef = useRef<number | null>(null);
 
     useEffect(() => {
@@ -299,14 +337,13 @@ export default function Teams() {
             const isReload =
                 selectedSprintId !== null
                 && loadedSprintIdRef.current === selectedSprintId;
-            if (!isReload) {
+            // Only the very first load hides the page. Changing sprint keeps
+            // the previous sprint on the page until the new one is loaded.
+            const isFirstLoad = loadedSprintIdRef.current === null;
+            if (isFirstLoad) {
                 setIsLoading(true);
-                setTeams((currentTeams) => currentTeams.map((team) => ({
-                    ...team,
-                    members: [],
-                    memberCount: 0,
-                    capacityPoints: undefined,
-                })));
+            } else if (!isReload) {
+                setIsSwitchingSprint(true);
             }
             try {
                 if (selectedSprintId === null) {
@@ -364,7 +401,10 @@ export default function Teams() {
                         : "Failed to load team members for this sprint.",
                 });
             } finally {
-                if (!cancelled) setIsLoading(false);
+                if (!cancelled) {
+                    setIsLoading(false);
+                    setIsSwitchingSprint(false);
+                }
             }
         }
 
@@ -724,9 +764,21 @@ const handleRemoveMember = async (teamId: number, userId: number) => {
         }
 
         const userName = users.find((user) => user.id === userId)?.name;
-        const teamName = teams.find((team) => team.id === teamId)?.name;
+        const team = teams.find((item) => item.id === teamId);
+        const teamName = team?.name;
+        const refinedPoints = team?.refinedCapacityPoints ?? null;
+        // The last member leaving also removes a refined capacity (backend).
+        const isLastMember = (team?.memberCount ?? 0) <= 1;
         const applyTo = await askApplyTo(
-            <>Remove <strong>{userName}</strong> from <strong>{teamName}</strong></>
+            <>Remove <strong>{userName}</strong> from <strong>{teamName}</strong></>,
+            refinedPoints !== null && isLastMember ? (
+                <>
+                    {userName} is the last member, so the refined capacity of{" "}
+                    <strong>{refinedPoints} PTS</strong> will be removed too.
+                </>
+            ) : (
+                refinedCapacityWarning(refinedPoints, <>removing {userName}</>)
+            )
         );
         if (applyTo === null) return;
 
@@ -767,10 +819,30 @@ const handleRemoveMember = async (teamId: number, userId: number) => {
             )
         );
 
-        setNotification({
-            type: "success",
-            message: "Team member removed successfully!",
-        });
+        setNotification(
+            refinedPoints !== null && teamMembers.length === 0
+                ? {
+                    type: "warning",
+                    durationMs: CAPACITY_NOTICE_DURATION_MS,
+                    message: "Team member removed. The team has no members left, "
+                        + "so its refined capacity was removed.",
+                }
+                : refinedPoints !== null
+                    ? {
+                        type: "warning",
+                        durationMs: CAPACITY_NOTICE_DURATION_MS,
+                        message: refinedCapacityNotice(
+                            "Team member removed.",
+                            refinedPoints,
+                            teamCapacity?.calculated_capacity_points,
+                            true
+                        ),
+                    }
+                    : {
+                        type: "success",
+                        message: "Team member removed successfully!",
+                    }
+        );
         void reloadFromBackend();
 
         setActiveUser(null);
@@ -848,8 +920,10 @@ const handleDragEnd = async (event: DragEndEvent) => {
             )
         );
 
+    const refinedPoints = selectedTeam.refinedCapacityPoints ?? null;
     const applyTo = await askApplyTo(
-        <>Add <strong>{draggedUser.name}</strong> to <strong>{selectedTeam.name}</strong></>
+        <>Add <strong>{draggedUser.name}</strong> to <strong>{selectedTeam.name}</strong></>,
+        refinedCapacityWarning(refinedPoints, <>adding {draggedUser.name}</>)
     );
     // Closed with X: the developer goes back to "Not in a Team".
     if (applyTo === null) {
@@ -901,10 +975,23 @@ const handleDragEnd = async (event: DragEndEvent) => {
             )
         );
 
-        setNotification({
-            type: "success",
-            message: `${draggedUser.name} was added to ${selectedTeam.name}.`,
-        });
+        setNotification(
+            refinedPoints !== null
+                ? {
+                    type: "warning",
+                    durationMs: CAPACITY_NOTICE_DURATION_MS,
+                    message: refinedCapacityNotice(
+                        `${draggedUser.name} was added to ${selectedTeam.name}.`,
+                        refinedPoints,
+                        teamCapacity?.calculated_capacity_points,
+                        true
+                    ),
+                }
+                : {
+                    type: "success",
+                    message: `${draggedUser.name} was added to ${selectedTeam.name}.`,
+                }
+        );
         void reloadFromBackend();
     } catch (error) {
         undoDrop();
@@ -1030,8 +1117,10 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
     const sprintId = selectedSprintId;
     if (sprintId === null) return;
 
+    const refinedPoints = addingMembersTeam.refinedCapacityPoints ?? null;
     const applyTo = await askApplyTo(
-        <>Add <strong>{formatNames(addedMembers)}</strong> to <strong>{addingMembersTeam.name}</strong></>
+        <>Add <strong>{formatNames(addedMembers)}</strong> to <strong>{addingMembersTeam.name}</strong></>,
+        refinedCapacityWarning(refinedPoints, <>adding {formatNames(addedMembers)}</>)
     );
     if (applyTo === null) return;
 
@@ -1091,13 +1180,28 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
             (result) => result.status === "rejected"
         ).length;
 
-        setNotification({
-            type: failedAssignments > 0 ? "warning" : "success",
-            message:
-                failedAssignments > 0
-                    ? `${addedMembers.length - failedAssignments} developer(s) added. ${failedAssignments} assignment(s) failed.`
-                    : "Team members added successfully!",
-        });
+        setNotification(
+            failedAssignments > 0
+                ? {
+                    type: "warning",
+                    message: `${addedMembers.length - failedAssignments} developer(s) added. ${failedAssignments} assignment(s) failed.`,
+                }
+                : refinedPoints !== null
+                    ? {
+                        type: "warning",
+                        durationMs: CAPACITY_NOTICE_DURATION_MS,
+                        message: refinedCapacityNotice(
+                            "Team members added.",
+                            refinedPoints,
+                            teamCapacity?.calculated_capacity_points,
+                            true
+                        ),
+                    }
+                    : {
+                        type: "success",
+                        message: "Team members added successfully!",
+                    }
+        );
         void reloadFromBackend();
     } catch (error) {
         setNotification({
@@ -1133,6 +1237,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                             disabled={
                                 selectedSprintId === null
                                 || isLoading
+                                || isSwitchingSprint
                                 || isSprintsLoading
                             }
                             title={
@@ -1160,7 +1265,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                             }}
                         >
                             {selectedSprint?.name
-                                ?? (isSprintsLoading ? "Loading..." : "No sprints available")}
+                                ?? (isSprintsLoading ? "" : "No sprints available")}
                             <span className={styles.sprintPickerChevron} aria-hidden="true" />
                         </button>
                         {isSprintPickerOpen && (
@@ -1217,12 +1322,8 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                     key={`${notification.type}-${notification.message}`}
                     type={notification.type}
                     message={notification.message}
+                    durationMs={notification.durationMs}
                 />
-            )}
-            {isLoading && (
-            <p className={styles.loadingMessage}>
-                Loading teams...
-            </p>
             )}
             {!isLoading && selectedSprintId === null && (
                 <p className={styles.loadingMessage} role="status">
@@ -1243,7 +1344,10 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                 <div
                     className={`${styles.teamsLayout} ${
                         isDeveloper ? styles.developerLayout : ""
-                    } ${isProductOwner ? styles.productOwnerLayout : ""}`}
+                    } ${isProductOwner ? styles.productOwnerLayout : ""} ${
+                        isSwitchingSprint ? styles.switchingSprint : ""
+                    } ${showSwitchingDim ? styles.switchingSprintSlow : ""}`}
+                    aria-busy={isSwitchingSprint}
                 >
                     <TeamList
                         teams={listedTeams}
@@ -1346,6 +1450,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
             {applyToQuestion && (
                 <ApplyToDialog
                     title={applyToQuestion.title}
+                    warning={applyToQuestion.warning}
                     sprintName={selectedSprint?.name ?? "this sprint"}
                     onChoose={answerApplyTo}
                     onCancel={() => answerApplyTo(null)}

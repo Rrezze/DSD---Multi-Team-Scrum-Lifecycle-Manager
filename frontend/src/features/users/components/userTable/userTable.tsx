@@ -1,10 +1,11 @@
-import { useState, type KeyboardEvent } from "react";
+import type { KeyboardEvent } from "react";
 
 import {
     canDeleteUser,
     getLocalDateValue,
     getUserRoleLabel,
     isUpcomingPeriod,
+    MAX_ABSENCE_HOURS,
     USER_ROLE_OPTIONS,
     UserRole,
     type UnavailabilityPeriod,
@@ -15,7 +16,13 @@ import styles from "./userTable.module.css";
 import { CalendarIcon, CloseIcon, SearchIcon } from "../../../../components/icons/Icons";
 
 interface UserTableProps {
+    // already filtered by the backend (?search= and ?role=)
     users: User[];
+    searchTerm: string;
+    selectedRole: UserRole | "";
+    isFiltering: boolean;
+    onSearchChange: (searchTerm: string) => void;
+    onRoleChange: (role: UserRole | "") => void;
     canManageUsers: boolean;
     currentUserId: number | null;
     onUserClick: (user: User) => void;
@@ -29,6 +36,9 @@ const roleClassNames: Record<UserRole, string> = {
 };
 
 const millisecondsPerDay = 24 * 60 * 60 * 1000;
+
+// A working day has 8 hours, so partial days add up to full days.
+const HOURS_PER_DAY = MAX_ABSENCE_HOURS;
 
 // Full days of the full-day periods and hours of the partial-day ones.
 function getUnavailabilitySummary(periods: UnavailabilityPeriod[]) {
@@ -44,32 +54,35 @@ function getUnavailabilitySummary(periods: UnavailabilityPeriod[]) {
         days += Math.floor((end - start) / millisecondsPerDay) + 1;
     }
 
+    days += Math.floor(hours / HOURS_PER_DAY);
+    hours %= HOURS_PER_DAY;
+
     const parts = [];
     if (days > 0) parts.push(`${days} ${days === 1 ? "day" : "days"}`);
     if (hours > 0) parts.push(`${hours} ${hours === 1 ? "hour" : "hours"}`);
     return parts.join(", ");
 }
 
+function getPeriodCountText(periods: UnavailabilityPeriod[]) {
+    const label = periods.length === 1 ? "period" : "periods";
+    return `${periods.length} ${label} (${getUnavailabilitySummary(periods)})`;
+}
+
 export default function UserTable({
     users,
+    searchTerm,
+    selectedRole,
+    isFiltering,
+    onSearchChange,
+    onRoleChange,
     canManageUsers,
     currentUserId,
     onUserClick,
     onUserDelete,
 }: UserTableProps) {
     const today = getLocalDateValue();
-    const [searchTerm, setSearchTerm] = useState("");
-    const [selectedRole, setSelectedRole] = useState<UserRole | "">("");
-    const searchValue = searchTerm.trim().toLowerCase();
-    const filteredUsers = [...users]
-        .sort((first, second) => first.id - second.id)
-        .filter((user) =>
-            (user.name.toLowerCase().includes(searchValue) ||
-                user.username.toLowerCase().includes(searchValue) ||
-                user.email.toLowerCase().includes(searchValue) ||
-                getUserRoleLabel(user.role).toLowerCase().includes(searchValue)) &&
-            (!selectedRole || user.role === selectedRole)
-        );
+    const hasFilters = Boolean(searchTerm.trim() || selectedRole);
+    const sortedUsers = [...users].sort((first, second) => first.id - second.id);
 
     const handleRowKeyDown = (
         event: KeyboardEvent<HTMLTableRowElement>,
@@ -95,14 +108,14 @@ export default function UserTable({
                         className={styles.searchInput}
                         placeholder="Search users..."
                         value={searchTerm}
-                        onChange={(event) => setSearchTerm(event.target.value)}
+                        onChange={(event) => onSearchChange(event.target.value)}
                         aria-label="Search users"
                     />
                     {searchTerm && (
                         <button
                             type="button"
                             className={styles.clearSearchButton}
-                            onClick={() => setSearchTerm("")}
+                            onClick={() => onSearchChange("")}
                             aria-label="Clear search"
                         >
                             <CloseIcon size={16} />
@@ -119,7 +132,7 @@ export default function UserTable({
                             const nextRole = USER_ROLE_OPTIONS.find(
                                 (option) => option.value === event.target.value
                             );
-                            setSelectedRole(nextRole?.value ?? "");
+                            onRoleChange(nextRole?.value ?? "");
                         }}
                     >
                         <option value="">All Roles</option>
@@ -132,11 +145,17 @@ export default function UserTable({
                 </div>
             </div>
 
-            {filteredUsers.length === 0 ? (
+            {isFiltering && (
+                <p className={styles.filteringNote} role="status">
+                    Searching...
+                </p>
+            )}
+
+            {sortedUsers.length === 0 ? (
                 <div className={styles.emptyState}>
-                    {users.length === 0
-                        ? "No users have been added yet."
-                        : "No users match these filters."}
+                    {hasFilters
+                        ? "No users match these filters."
+                        : "No users have been added yet."}
                 </div>
             ) : (
                 <div className={styles.tableContainer}>
@@ -151,7 +170,7 @@ export default function UserTable({
                             </tr>
                         </thead>
                         <tbody>
-                            {filteredUsers.map((user) => {
+                            {sortedUsers.map((user) => {
                                 // Only periods that haven't ended yet are counted here.
                                 const upcomingPeriods = user.unavailabilities.filter(
                                     (period) => isUpcomingPeriod(period, today)
@@ -181,18 +200,21 @@ export default function UserTable({
                                         </td>
                                         <td>
                                             {upcomingPeriods.length > 0 ? (
-                                                <span className={styles.periodCount}>
+                                                <span
+                                                    className={styles.periodCount}
+                                                    title={getPeriodCountText(upcomingPeriods)}
+                                                >
                                                     <CalendarIcon size={12} />
-                                                    {upcomingPeriods.length}{" "}
-                                                    {upcomingPeriods.length === 1 ? "period" : "periods"}{" "}
-                                                    ({getUnavailabilitySummary(upcomingPeriods)})
+                                                    <span className={styles.periodCountText}>
+                                                        {getPeriodCountText(upcomingPeriods)}
+                                                    </span>
                                                 </span>
                                             ) : (
                                                 "—"
                                             )}
                                         </td>
                                         {canManageUsers && (
-                                            <td>
+                                            <td className={styles.actionsCell}>
                                                 {canDeleteUser(user, currentUserId) && (
                                                     <DeleteUser
                                                         user={user}

@@ -9,11 +9,13 @@ import SprintForm from "./components/sprintForm/sprintForm";
 import TeamAssignment from "./components/teamAssignment/teamAssignment";
 import useSprintPlanning from "./useSprintPlanning";
 import styles from "./sprintPlanning.module.css";
+import useDelayedFlag from "../../hooks/useDelayedFlag";
 
 export default function SprintPlanning() {
     const planning = useSprintPlanning();
     const { data, view, actions, permissions } = planning;
     const sprint = data.sprint;
+    const showSprintsLoading = useDelayedFlag(data.isSprintsLoading);
     const showOverview = view.viewMode === "overview"
         || (!sprint && !data.isSprintsLoading && permissions.canCreateSprint);
 
@@ -78,6 +80,7 @@ export default function SprintPlanning() {
             ) : sprint ? (
                 <SprintPlanningDetails
                     sprint={sprint}
+                    isLoaded={data.isSprintPlanLoaded}
                     plannedTickets={data.visiblePlannedTickets}
                     activeTeams={data.activeTeams}
                     availableTeams={data.availableTeams}
@@ -103,15 +106,17 @@ export default function SprintPlanning() {
                     onEditSprint={actions.openEditForm}
                     onDeleteSprint={actions.openDeleteDialog}
                 />
+            ) : data.isSprintsLoading ? (
+                showSprintsLoading
+                    ? <p className={styles.emptyState}>Loading sprints...</p>
+                    : null
             ) : (
                 <p className={styles.emptyState}>
-                    {data.isSprintsLoading
-                        ? "Loading sprints..."
-                        : permissions.canCreateSprint
-                            ? "No sprints yet. Create a sprint to start planning."
-                            : "No sprints are available to view yet."}
+                    {permissions.canCreateSprint
+                        ? "No sprints yet. Create a sprint to start planning."
+                        : "No sprints are available to view yet."}
                 </p>
-            )}
+            )}  
 
             <ViewTicket
                 ticket={view.viewedTicket}

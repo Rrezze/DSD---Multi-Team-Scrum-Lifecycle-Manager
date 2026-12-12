@@ -12,6 +12,7 @@ interface SprintPlanningHeaderProps {
     canTogglePlanning: boolean;
     canDeleteSprint: boolean;
     planningLocked: boolean;
+    isLoaded: boolean;
     onBack: () => void;
     onTogglePlanning: () => void;
     onEditSprint: () => void;
@@ -21,6 +22,7 @@ interface SprintPlanningHeaderProps {
 export default function SprintPlanningHeader({
     sprint,
     plannedTickets,
+    isLoaded,
     canManageSprints,
     canTogglePlanning,
     canDeleteSprint,
@@ -122,7 +124,11 @@ export default function SprintPlanningHeader({
                 <div>
                     <div className={styles.progressMetric}>
                         <span>Total Assigned</span>
-                        <strong>{formatPoints.format(assigned)} / {formatPoints.format(planned)} pts</strong>
+                        <strong>
+                            {isLoaded
+                                ? `${formatPoints.format(assigned)} / ${formatPoints.format(planned)} pts`
+                                : "–"}
+                        </strong>
                     </div>
                     <div className={styles.progressTrack}>
                         <span style={{ width: planned ? `${Math.min(assigned / planned * 100, 100)}%` : "0%" }} />
@@ -131,7 +137,11 @@ export default function SprintPlanningHeader({
                 <div>
                     <div className={styles.progressMetric}>
                         <span>Total Progress</span>
-                        <strong>{formatPoints.format(completed)} / {formatPoints.format(planned)}</strong>
+                        <strong>
+                            {isLoaded
+                                ? `${formatPoints.format(completed)} / ${formatPoints.format(planned)}`
+                                : "–"}
+                        </strong>
                     </div>
                     <div className={styles.progressTrack}>
                         <span style={{ width: planned ? `${Math.min(completed / planned * 100, 100)}%` : "0%" }} />

@@ -13,6 +13,7 @@ from .serializers import DEFAULT_ACCOUNTS, AbsenceSerializer, LoginSerializer, U
 from django.db import transaction
 from django.db.models import Q
 from teams.models import TeamMembership, Team
+from teams.views import drop_capacity_of_empty_teams
 from teams.serializers import TeamShortGetSerializer
 from tickets.models import Ticket
 
@@ -95,16 +96,24 @@ class UserDetailView(generics.RetrieveUpdateDestroyAPIView):
             label = DEFAULT_ACCOUNTS[instance.username][1]
             raise ValidationError({"detail": f"The default {label} can't be deleted."})
         with transaction.atomic():
+            # Teams the user leaves in current and future sprints: a team
+            # left without members there loses its refined capacity.
+            left_teams = list(
+                TeamMembership.objects.filter(
+                    user=instance, sprint__end_date__gte=date.today()
+                ).values_list("team_id", "sprint_id")
+            )
             if not has_history(instance):
                 instance.delete()
-                return
-            instance.is_active = False
-            instance.save(update_fields=["is_active"])
-            # A sprint that hasn't ended yet is current or future.
-            TeamMembership.objects.filter(
-                user=instance, sprint__end_date__gte=date.today()
-            ).delete()
-
+            else:
+                instance.is_active = False
+                instance.save(update_fields=["is_active"])
+                # A sprint that hasn't ended yet is current or future.
+                TeamMembership.objects.filter(
+                    user=instance, sprint__end_date__gte=date.today()
+                ).delete()
+            for team_id, sprint_id in left_teams:
+                drop_capacity_of_empty_teams(team_id, [sprint_id])
 
 def has_history(user):
     """True if deleting the user would lose history: it was in a team or

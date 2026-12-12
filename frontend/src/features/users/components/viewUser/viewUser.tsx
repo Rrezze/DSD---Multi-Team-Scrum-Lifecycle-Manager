@@ -2,11 +2,12 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import Button from "../../../../components/button/Button";
 import Modal from "../../../../components/modal/Modal";
-import Notification from "../../../../components/notification/notification";
 import EditUser from "../editUser/editUser";
 import {
+    ApiFieldsError,
     createUserAbsence,
     deleteUserAbsence,
+    getUser,
     getUserAbsences,
     updateUserAbsence,
 } from "../../usersApi";
@@ -15,15 +16,18 @@ import {
     getLocalDateValue,
     getUserRoleLabel,
     isUpcomingPeriod,
+    MAX_ABSENCE_HOURS,
+    MAX_ABSENCE_REASON_LENGTH,
     toUnavailabilityPeriod,
     UserRole,
     type ApiAbsence,
+    type ApiUser,
     type UnavailabilityPeriod,
     type UpdateAbsencePayload,
     type User,
 } from "../../usersTypes";
 import styles from "./viewUser.module.css";
-import { CalendarIcon, CloseIcon, EditIcon, TrashIcon } from "../../../../components/icons/Icons";
+import { CalendarIcon, EditIcon, TrashIcon } from "../../../../components/icons/Icons";
 import DeleteUser from "../deleteUser/deleteUser";
 
 interface ViewUserProps {
@@ -32,12 +36,21 @@ interface ViewUserProps {
     currentUserId: number | null;
     onClose: () => void;
     onUserChange: (user: User) => void;
+    onUserDetailsLoaded: (apiUser: ApiUser) => void;
     onUserDelete: (userId: number) => void;
 }
 
 type UnavailabilityErrors = Partial<
-    Record<"startDate" | "endDate", string>
+    Record<"startDate" | "endDate" | "reason" | "hours", string>
 >;
+
+// Backend field names to the form fields they belong to.
+const ABSENCE_API_FIELDS: Record<string, keyof UnavailabilityErrors> = {
+    start_date: "startDate",
+    end_date: "endDate",
+    reason: "reason",
+    hours: "hours",
+};
 
 function formatDate(date: string) {
     return new Date(`${date}T00:00:00`).toLocaleDateString();
@@ -50,9 +63,11 @@ function getPeriodDays(startDate: string, endDate: string) {
 }
 
 function getPeriodDuration(period: UnavailabilityPeriod) {
-    return period.hours === null
-        ? `${getPeriodDays(period.startDate, period.endDate)} days`
-        : `${period.hours} hours`;
+    if (period.hours !== null) {
+        return `${period.hours} ${period.hours === 1 ? "hour" : "hours"}`;
+    }
+    const days = getPeriodDays(period.startDate, period.endDate);
+    return `${days} ${days === 1 ? "day" : "days"}`;
 }
 
 const roleClassNames: Record<UserRole, string> = {
@@ -67,10 +82,13 @@ export default function ViewUser({
     currentUserId,
     onClose,
     onUserChange,
+    onUserDetailsLoaded,
     onUserDelete,
 }: ViewUserProps) {
     const [startDate, setStartDate] = useState("");
     const [endDate, setEndDate] = useState("");
+    const [reason, setReason] = useState("");
+    const [hours, setHours] = useState("");
     const [errors, setErrors] = useState<UnavailabilityErrors>({});
     const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
     const [isEditUserOpen, setIsEditUserOpen] = useState(false);
@@ -81,11 +99,16 @@ export default function ViewUser({
     const [absenceRetryCount, setAbsenceRetryCount] = useState(0);
     const [isSubmittingAbsence, setIsSubmittingAbsence] = useState(false);
     const [deletingAbsenceId, setDeletingAbsenceId] = useState<number | null>(null);
+    const [isLoadingDetails, setIsLoadingDetails] = useState(false);
+    const [detailsError, setDetailsError] = useState("");
+    const [detailsRetryCount, setDetailsRetryCount] = useState(0);
     const today = getLocalDateValue();
 
     useEffect(() => {
         setStartDate("");
         setEndDate("");
+        setReason("");
+        setHours("");
         setErrors({});
         setIsUpdateModalOpen(false);
         setIsEditUserOpen(false);
@@ -93,6 +116,35 @@ export default function ViewUser({
         setAbsenceFetchError("");
         setAbsenceActionError("");
     }, [user?.id]);
+
+    // The details always come from GET /api/users/:id/ when a user is opened.
+    useEffect(() => {
+        if (!user) return;
+
+        let isActive = true;
+        setIsLoadingDetails(true);
+        setDetailsError("");
+
+        void getUser(user.id)
+            .then((apiUser) => {
+                if (isActive) onUserDetailsLoaded(apiUser);
+            })
+            .catch((error: unknown) => {
+                if (!isActive) return;
+                setDetailsError(
+                    error instanceof Error
+                        ? error.message
+                        : "Failed to load the user."
+                );
+            })
+            .finally(() => {
+                if (isActive) setIsLoadingDetails(false);
+            });
+
+        return () => {
+            isActive = false;
+        };
+    }, [user?.id, detailsRetryCount]);
 
     useEffect(() => {
         if (!user || user.unavailabilitiesLoaded) return;
@@ -131,7 +183,10 @@ export default function ViewUser({
         setEditingPeriodId(null);
         setStartDate("");
         setEndDate("");
+        setReason("");
+        setHours("");
         setErrors({});
+        setAbsenceActionError("");
     };
 
     const handleRemoveUnavailability = async (periodId: number) => {
@@ -179,6 +234,20 @@ export default function ViewUser({
             nextErrors.endDate = "End date must be on or after the start date.";
         }
 
+        if (reason.trim().length > MAX_ABSENCE_REASON_LENGTH) {
+            nextErrors.reason = `Reason must be at most ${MAX_ABSENCE_REASON_LENGTH} characters.`;
+        }
+
+        // Hours are only for a one-day absence; empty means the whole day.
+        const isOneDay = Boolean(startDate) && startDate === endDate;
+        const hoursValue = isOneDay && hours.trim() ? Number(hours) : null;
+        if (
+            hoursValue !== null &&
+            (!Number.isInteger(hoursValue) || hoursValue < 1 || hoursValue > MAX_ABSENCE_HOURS)
+        ) {
+            nextErrors.hours = `Hours must be a whole number between 1 and ${MAX_ABSENCE_HOURS}.`;
+        }
+
         setErrors(nextErrors);
         if (
             Object.keys(nextErrors).length > 0 ||
@@ -195,6 +264,8 @@ export default function ViewUser({
                 savedAbsence = await createUserAbsence(user.id, {
                     start_date: startDate,
                     end_date: endDate,
+                    reason: reason.trim(),
+                    hours: hoursValue,
                 });
             } else {
                 const existing = user.unavailabilities.find(
@@ -207,8 +278,8 @@ export default function ViewUser({
                 const replacement: UpdateAbsencePayload = {
                     start_date: startDate,
                     end_date: endDate,
-                    reason: existing.reason,
-                    hours: startDate === endDate ? existing.hours : null,
+                    reason: reason.trim(),
+                    hours: hoursValue,
                 };
                 savedAbsence = await updateUserAbsence(existing.id, replacement);
             }
@@ -226,10 +297,21 @@ export default function ViewUser({
             });
             resetPeriodForm();
         } catch (error) {
-            const message = error instanceof Error
-                ? error.message
-                : "Failed to save the absence.";
-            setAbsenceActionError(message);
+            // Field errors go under their input, anything else under the form.
+            const fieldErrors: UnavailabilityErrors = {};
+            if (error instanceof ApiFieldsError) {
+                for (const [field, message] of Object.entries(error.fieldErrors)) {
+                    const formField = ABSENCE_API_FIELDS[field];
+                    if (formField) fieldErrors[formField] = message;
+                }
+            }
+            if (Object.keys(fieldErrors).length > 0) {
+                setErrors(fieldErrors);
+            } else {
+                setAbsenceActionError(
+                    error instanceof Error ? error.message : "Failed to save the absence."
+                );
+            }
         } finally {
             setIsSubmittingAbsence(false);
         }
@@ -255,26 +337,14 @@ export default function ViewUser({
                 {formatDate(period.startDate)} – {formatDate(period.endDate)}
             </span>
             {period.reason && (
-                <span className={styles.periodReason}>
+                // long reasons are cut with "…", the full text is in the tooltip
+                <span className={styles.periodReason} title={period.reason}>
                     {period.reason}
                 </span>
             )}
             <span className={styles.periodDuration}>
                 {getPeriodDuration(period)}
             </span>
-            {canManageUsers && (
-                <button
-                    type="button"
-                    className={styles.removeChip}
-                    aria-label={`Remove unavailability ${period.startDate} to ${period.endDate}`}
-                    disabled={deletingAbsenceId !== null}
-                    onClick={() =>
-                        void handleRemoveUnavailability(period.id)
-                    }
-                >
-                    <CloseIcon size={12} />
-                </button>
-            )}
         </li>
     );
 
@@ -288,17 +358,16 @@ export default function ViewUser({
 
     return (
         <>
-            <Notification type="error" message={absenceActionError} />
-
             {/* User View Modal */}
             <Modal
                 isOpen={user !== null && !isEditUserOpen}
                 onClose={onClose}
                 labelledBy="user-details-title"
                 showCloseButton={true}
+                wide
             >
                 {user && (
-                    <div className={styles.container}>
+                    <div className={`${styles.container} ${styles.viewContainer}`}>
                         {/* Modal Title */}
                         <div className={styles.userHeader}>
                             <div className="form-title">
@@ -308,6 +377,8 @@ export default function ViewUser({
                             </div>
                         </div>
 
+                        {/* Details on the left, unavailabilities on the right */}
+                        <div className={styles.viewBody}>
                         {/* User details block  */}
                         <div className={styles.userDetails}>
                             {/* LHS */}
@@ -323,7 +394,11 @@ export default function ViewUser({
                                             type="button"
                                             variant="primary"
                                             aria-label="Edit User"
-                                            disabled={isLoadingAbsences}
+                                            disabled={
+                                                isLoadingAbsences ||
+                                                isLoadingDetails ||
+                                                Boolean(detailsError)
+                                            }
                                             onClick={() => setIsEditUserOpen(true)}
                                         >
                                             <EditIcon size={16} />
@@ -343,55 +418,81 @@ export default function ViewUser({
                             </div>
 
                             {/* RHS */}
-                            <div className={styles.userFields}>
+                            {isLoadingDetails ? (
+                                <p className={styles.userFields}>Loading user...</p>
+                            ) : detailsError ? (
+                                <div className={styles.userFields} role="alert">
+                                    <p>{detailsError}</p>
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        onClick={() =>
+                                            setDetailsRetryCount((count) => count + 1)
+                                        }
+                                    >
+                                        Retry
+                                    </Button>
+                                </div>
+                            ) : (
+                                <div className={styles.userFields}>
 
-                                <div className={styles.formRow}>
-                                    <div className={styles.usernameField}>
-                                        <label>Username</label>
-                                        <p className={styles.fieldValue}>{user.username}</p>
+                                    <div className={styles.formRow}>
+                                        <div className={styles.usernameField}>
+                                            <label>Username</label>
+                                            <p className={styles.fieldValue}>{user.username}</p>
+                                        </div>
+
+                                        <div className={styles.roleField}>
+                                            <label>Role</label>
+                                            <span className={`${styles.roleBadge} ${styles[roleClassNames[user.role]]}`}>
+                                                {getUserRoleLabel(user.role)}
+                                            </span>
+                                        </div>
                                     </div>
 
-                                    <div className={styles.roleField}>
-                                        <label>Role</label>
-                                        <span className={`${styles.roleBadge} ${styles[roleClassNames[user.role]]}`}>
-                                            {getUserRoleLabel(user.role)}
-                                        </span>
+                                    <div className={styles.field}>
+                                        <label>First name</label>
+                                        <p className={`${styles.fieldValue} ${!user.first_name ? styles.placeholder : ""}`}>
+                                            {user.first_name || "—"}
+                                        </p>
+                                    </div>
+
+                                    <div className={styles.field}>
+                                        <label>Last name</label>
+                                        <p className={`${styles.fieldValue} ${!user.last_name ? styles.placeholder : ""}`}>
+                                            {user.last_name || "—"}
+                                        </p>
+                                    </div>
+
+                                    <div className={styles.field}>
+                                        <label>Email</label>
+                                        <p className={`${styles.fieldValue} ${!user.email ? styles.placeholder : ""}`}>
+                                            {user.email || "—"}
+                                        </p>
                                     </div>
                                 </div>
-
-                                <div className={styles.field}>
-                                    <label>First name</label>
-                                    <p className={`${styles.fieldValue} ${!user.first_name ? styles.placeholder : ""}`}>
-                                        {user.first_name || "—"}
-                                    </p>
-                                </div>
-
-                                <div className={styles.field}>
-                                    <label>Last name</label>
-                                    <p className={`${styles.fieldValue} ${!user.last_name ? styles.placeholder : ""}`}>
-                                        {user.last_name || "—"}
-                                    </p>
-                                </div>
-
-                                <div className={styles.field}>
-                                    <label>Email</label>
-                                    <p className={`${styles.fieldValue} ${!user.email ? styles.placeholder : ""}`}>
-                                        {user.email || "—"}
-                                    </p>
-                                </div>
-                            </div>
+                            )}
                         </div>
 
                         {/* User availabilities block  */}
                         <section className={styles.unavail}>
                             <div className={styles.unavailHeader}>
-                                <h3>Unavailability ({upcomingPeriods.length})</h3>
+                                <h3>Unavailabilities</h3>
 
                                 {canManageUsers && (
                                     <Button
                                         type="button"
-                                        disabled={isLoadingAbsences || Boolean(absenceFetchError)}
-                                        onClick={() => setIsUpdateModalOpen(true)}
+                                        disabled={
+                                            isLoadingAbsences ||
+                                            isLoadingDetails ||
+                                            Boolean(absenceFetchError)
+                                        }
+                                        onClick={() => {
+                                            // Always get the periods again, someone
+                                            // else may have changed them meanwhile.
+                                            onUserChange({ ...user, unavailabilitiesLoaded: false });
+                                            setIsUpdateModalOpen(true);
+                                        }}
                                     >
                                         Manage Unavailability
                                     </Button>
@@ -414,6 +515,14 @@ export default function ViewUser({
                                 </div>
                             ) : (
                                 <>
+                                    {absenceActionError && !isUpdateModalOpen && (
+                                        <p className={styles.formError} role="alert">
+                                            {absenceActionError}
+                                        </p>
+                                    )}
+                                    <h4 className={styles.periodGroupHeading}>
+                                        Future ({upcomingPeriods.length})
+                                    </h4>
                                     {upcomingPeriods.length > 0 ? (
                                         <ul className={styles.chipList}>
                                             {upcomingPeriods.map((period) => renderChip(period, false))}
@@ -425,7 +534,7 @@ export default function ViewUser({
                                     )}
                                     {pastPeriods.length > 0 && (
                                         <>
-                                            <h4 className={styles.pastHeading}>
+                                            <h4 className={styles.periodGroupHeading}>
                                                 Past ({pastPeriods.length})
                                             </h4>
                                             <ul className={styles.chipList}>
@@ -436,6 +545,7 @@ export default function ViewUser({
                                 </>
                             )}
                         </section>
+                        </div>
                     </div>
                 )}
             </Modal >
@@ -466,6 +576,7 @@ export default function ViewUser({
 
                         <div className={styles.manageContent}>
                             <form
+                                noValidate
                                 className={styles.manageLhs}
                                 onSubmit={handleAddUnavailability}
                             >
@@ -535,6 +646,55 @@ export default function ViewUser({
                                     </div>
                                 </div>
 
+                                <div className={styles.dateField}>
+                                    <label htmlFor="unavailability-reason">Reason</label>
+                                    <input
+                                        id="unavailability-reason"
+                                        type="text"
+                                        maxLength={MAX_ABSENCE_REASON_LENGTH}
+                                        placeholder="Vacation"
+                                        value={reason}
+                                        onChange={(event) => setReason(event.target.value)}
+                                        aria-invalid={Boolean(errors.reason)}
+                                        aria-describedby={errors.reason ? "unavailability-reason-error" : undefined}
+                                    />
+                                    {errors.reason && (
+                                        <small id="unavailability-reason-error" className={styles.error}>
+                                            {errors.reason}
+                                        </small>
+                                    )}
+                                </div>
+
+                                {/* Hours only make sense for a one-day absence */}
+                                {startDate && startDate === endDate && (
+                                    <div className={styles.dateField}>
+                                        <label htmlFor="unavailability-hours">Hours</label>
+                                        <input
+                                            id="unavailability-hours"
+                                            type="number"
+                                            min={1}
+                                            max={MAX_ABSENCE_HOURS}
+                                            step={1}
+                                            placeholder="Whole day"
+                                            value={hours}
+                                            onChange={(event) => setHours(event.target.value)}
+                                            aria-invalid={Boolean(errors.hours)}
+                                            aria-describedby={errors.hours ? "unavailability-hours-error" : undefined}
+                                        />
+                                        {errors.hours && (
+                                            <small id="unavailability-hours-error" className={styles.error}>
+                                                {errors.hours}
+                                            </small>
+                                        )}
+                                    </div>
+                                )}
+
+                                {absenceActionError && (
+                                    <p className={styles.formError} role="alert">
+                                        {absenceActionError}
+                                    </p>
+                                )}
+
                                 {/* Action Button */}
                                 <div className={styles.periodFormActions}>
                                     {editingPeriodId !== null && (
@@ -594,7 +754,10 @@ export default function ViewUser({
                                                         setEditingPeriodId(period.id);
                                                         setStartDate(period.startDate);
                                                         setEndDate(period.endDate);
+                                                        setReason(period.reason);
+                                                        setHours(period.hours === null ? "" : String(period.hours));
                                                         setErrors({});
+                                                        setAbsenceActionError("");
                                                     }}
                                                 >
                                                     <EditIcon size={14} />

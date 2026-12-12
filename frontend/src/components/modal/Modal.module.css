@@ -39,6 +39,10 @@
     overflow: hidden;
 }
 
+.wide {
+    max-width: 1000px;
+}
+
 .content {
     display: flex;
     flex: 1 1 auto;

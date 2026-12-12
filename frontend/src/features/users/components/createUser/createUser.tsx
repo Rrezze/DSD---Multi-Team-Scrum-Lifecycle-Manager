@@ -3,8 +3,14 @@ import { useState, type FormEvent } from "react";
 import Button from "../../../../components/button/Button";
 import Modal from "../../../../components/modal/Modal";
 import Notification from "../../../../components/notification/notification";
-import { createUser } from "../../usersApi";
-import { USER_ROLE_OPTIONS, UserRole, type ApiUser } from "../../usersTypes";
+import { ApiFieldsError, createUser } from "../../usersApi";
+import {
+    EMAIL_PATTERN,
+    USER_ROLE_OPTIONS,
+    USERNAME_PATTERN,
+    UserRole,
+    type ApiUser,
+} from "../../usersTypes";
 import styles from "./createUser.module.css";
 
 interface CreateUserProps {
@@ -14,7 +20,15 @@ interface CreateUserProps {
 const MAX_USERNAME_LENGTH = 30;
 const MAX_NAME_LENGTH = 30;
 
-type FormField = "username" | "firstName" | "lastName";
+type FormField = "username" | "firstName" | "lastName" | "email";
+
+// Backend field names to the form fields they belong to.
+const API_FIELDS: Record<string, FormField> = {
+    username: "username",
+    first_name: "firstName",
+    last_name: "lastName",
+    email: "email",
+};
 
 export default function CreateUser({ onCreated }: CreateUserProps) {
 
@@ -52,6 +66,12 @@ export default function CreateUser({ onCreated }: CreateUserProps) {
             newErrors.username = "Username is required.";
         } else if (trimmedUsername.length > MAX_USERNAME_LENGTH) {
             newErrors.username = `Username must be at most ${MAX_USERNAME_LENGTH} characters.`;
+        } else if (!USERNAME_PATTERN.test(trimmedUsername)) {
+            newErrors.username = "Username can only contain letters, numbers, dots and underscores.";
+        }
+
+        if (email.trim() && !EMAIL_PATTERN.test(email.trim())) {
+            newErrors.email = "Enter a valid email address.";
         }
 
         if (trimmedFirstName.length > MAX_NAME_LENGTH) {
@@ -78,9 +98,21 @@ export default function CreateUser({ onCreated }: CreateUserProps) {
                 setIsOpen(false);
                 setSuccessMessage("User created successfully!");
             } catch (error) {
-                setActionError(
-                    error instanceof Error ? error.message : "Failed to create user."
-                );
+                // Field errors go under their input, anything else under the form.
+                const fieldErrors: Partial<Record<FormField, string>> = {};
+                if (error instanceof ApiFieldsError) {
+                    for (const [field, message] of Object.entries(error.fieldErrors)) {
+                        const formField = API_FIELDS[field];
+                        if (formField) fieldErrors[formField] = message;
+                    }
+                }
+                if (Object.keys(fieldErrors).length > 0) {
+                    setErrors(fieldErrors);
+                } else {
+                    setActionError(
+                        error instanceof Error ? error.message : "Failed to create user."
+                    );
+                }
             } finally {
                 setIsSubmitting(false);
             }
@@ -91,7 +123,6 @@ export default function CreateUser({ onCreated }: CreateUserProps) {
         <>
             <div className={styles.actions}>
                 <Notification type="success" message={successMessage} />
-                <Notification type="error" message={actionError} />
                 <Button type="button" onClick={handleOpen}>
                     + Create User
                 </Button>
@@ -174,7 +205,14 @@ export default function CreateUser({ onCreated }: CreateUserProps) {
                                     autoComplete="email"
                                     value={email}
                                     onChange={(event) => setEmail(event.target.value)}
+                                    aria-invalid={Boolean(errors.email)}
+                                    aria-describedby={errors.email ? "create-user-email-error" : undefined}
                                 />
+                                {errors.email && (
+                                    <small id="create-user-email-error" className={styles.error}>
+                                        {errors.email}
+                                    </small>
+                                )}
                             </div>
 
                             <div className={styles.formGroup}>
@@ -192,6 +230,12 @@ export default function CreateUser({ onCreated }: CreateUserProps) {
                                 </select>
                             </div>
                         </div>
+
+                        {actionError && (
+                            <p className={styles.formError} role="alert">
+                                {actionError}
+                            </p>
+                        )}
 
                         <div className={styles.createFooter}>
                             <Button

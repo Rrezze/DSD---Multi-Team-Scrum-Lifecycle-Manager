@@ -24,6 +24,7 @@ import type { ApiTeam } from "../teams/teamsTypes";
 import { useAuth } from "../authentication/authContext";
 import styles from "./teamBoards.module.css";
 import CapacityBar from "./components/capacityBar/capacityBar";
+import useDelayedFlag from "../../hooks/useDelayedFlag";
 
 export default function TeamBoards() {
     const { user, permissions } = useAuth();
@@ -44,6 +45,7 @@ export default function TeamBoards() {
     const [isBaseDataLoaded, setIsBaseDataLoaded] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [hasLoadedBoard, setHasLoadedBoard] = useState(false);
+    const showBoardLoading = useDelayedFlag(isLoading && !hasLoadedBoard);
     const [loadError, setLoadError] = useState("");
     const [statusError, setStatusError] = useState("");
     const error = loadError || statusError;
@@ -482,7 +484,7 @@ export default function TeamBoards() {
                                 <span className={styles.sprintDates}>
                                     {selectedSprint
                                         ? `${selectedSprint.startDate} – ${selectedSprint.endDate}`
-                                        : "No dates available"}
+                                        : isBaseDataLoaded ? "No dates available" : ""}
                                 </span>
                                 {/* <span className={styles.sprintDates}>
                                     {selectedSprint ? (
@@ -518,7 +520,9 @@ export default function TeamBoards() {
                             <div className={styles.capacityHeader}>
                                 <span className={styles.capacityTitle}>Planned/Available</span>
                                 <span className={styles.capacityValue}>
-                                    {plannedPoints} / {selectedTeam?.availablePoints || 0}
+                                    {hasLoadedBoard
+                                        ? `${plannedPoints} / ${selectedTeam?.availablePoints || 0}`
+                                        : "–"}
                                 </span>
                             </div>
                             <CapacityBar
@@ -530,7 +534,9 @@ export default function TeamBoards() {
                             <div className={styles.capacityHeader}>
                                 <span className={styles.capacityTitle}>Done</span>
                                 <span className={styles.capacityValue}>
-                                    {donePointsByNow} / {selectedTeam?.availablePoints ?? 0}
+                                    {hasLoadedBoard
+                                        ? `${donePointsByNow} / ${selectedTeam?.availablePoints ?? 0}`
+                                        : "–"}
                                 </span>
                             </div>
                             <CapacityBar
@@ -542,7 +548,7 @@ export default function TeamBoards() {
                 </header>
 
                 {error && <p className={styles.error} role="alert">{error}</p>}
-                {isLoading && !hasLoadedBoard && (
+                {showBoardLoading && (
                     <p className={styles.message} role="status">Loading team board...</p>
                 )}
                 {/* {!isLoading && !loadError && isDeveloper && selectedSprint && teamLookupSprintId === selectedSprintId && !selectedTeam && (

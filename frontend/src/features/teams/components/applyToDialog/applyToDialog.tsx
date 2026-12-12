@@ -16,6 +16,8 @@ interface ApplyToDialogProps {
     // The change, e.g. "Add <b>Sara</b> to <b>Team O</b>".
     title: ReactNode;
     sprintName: string;
+    // Optional warning under the question, e.g. about a refined capacity.
+    warning?: ReactNode;
     onChoose: (applyTo: ApplyTo) => void;
     onCancel: () => void;
 }
@@ -23,6 +25,7 @@ interface ApplyToDialogProps {
 export default function ApplyToDialog({
     title,
     sprintName,
+    warning,
     onChoose,
     onCancel,
 }: ApplyToDialogProps) {
@@ -46,6 +49,11 @@ export default function ApplyToDialog({
                         Should this change apply only to <strong>{sprintName}</strong>,
                         or also to all the sprints after it?
                     </p>
+                    {warning && (
+                        <p className={styles.warning} role="note">
+                            {warning}
+                        </p>
+                    )}
                 </div>
 
                 <footer className={`${styles.actions} ${modalStyles.footer}`}>

@@ -619,9 +619,7 @@ export default function EditTicket({
                                 <div className={`${styles.formGroup} ${styles.fullWidth}`}>
                                     <label>Assigned Teams</label>
 
-                                    {isLoadingTeams ? (
-                                        <p>Loading teams...</p>
-                                    ) : teamsError ? (
+                                    {isLoadingTeams ? null : teamsError ? (
                                         <p role="alert" className={styles.error}>
                                             {teamsError}
                                         </p>

@@ -6,12 +6,12 @@ import { http, HttpResponse } from "msw";
 
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
-import { UserRole } from "../usersTypes";
+import { UserRole, type ApiAbsence } from "../usersTypes";
 import { AuthProvider } from "../../authentication/authContext";
 import { saveSessionUser } from "../../authentication/authenticationSession";
 import { loginUser } from "../../authentication/tests/authentication.fixtures";
 import Users from "../users";
-import { createUsersHandlers } from "./users.handlers";
+import { createUsersHandlers, listUsers } from "./users.handlers";
 import {
     existingUser,
     existingUserAbsence,
@@ -51,6 +51,14 @@ async function openUserDetails(name: string) {
     });
 }
 
+// Opening Manage Unavailability loads the periods again, so wait for it.
+async function openManageUnavailability() {
+    fireEvent.click(
+        screen.getByRole("button", { name: "Manage Unavailability" })
+    );
+    await screen.findByRole("heading", { name: "Manage Unavailability" });
+}
+
 function dateOffset(offset: number) {
     const date = new Date();
     date.setDate(date.getDate() + offset);
@@ -63,8 +71,9 @@ describe("Users", () => {
     it("lets the PO view users and their absences but not change them", async () => {
         saveSessionUser({ ...loginUser, role: "PRODUCT_OWNER" });
         server.use(
-            http.get(API_ENDPOINTS.USERS, () => HttpResponse.json([sampleAna])),
-            http.get(API_ENDPOINTS.ABSENCES, () =>
+            ...listUsers([sampleAna]),
+            // the modal loads all periods of the user, past ones too
+            http.get("/api/users/:userId/absences/", () =>
                 HttpResponse.json([{
                     id: 31, user: 21, start_date: dateOffset(3), end_date: dateOffset(4),
                     reason: "Holiday", hours: null,
@@ -89,14 +98,12 @@ describe("Users", () => {
     it("hides Delete for the default accounts and the logged-in user", async () => {
         saveSessionUser({ ...loginUser, id: 7, username: "boss", role: "ENGINEERING_MANAGER" });
         server.use(
-            http.get(API_ENDPOINTS.USERS, () =>
-                HttpResponse.json([
+            ...listUsers([
                     { ...sampleAna, id: 1, username: "po", first_name: "Default", last_name: "PO" },
                     { ...sampleAna, id: 2, username: "em", first_name: "Default", last_name: "EM" },
                     { ...sampleAna, id: 7, username: "boss", first_name: "The", last_name: "Boss" },
                     { ...sampleAna, id: 8, username: "ana" },
                 ])
-            )
         );
         render(<Users />, { wrapper: AuthProvider });
 
@@ -110,9 +117,7 @@ describe("Users", () => {
 
     it("loads users from the API, creates a user, shows its details, and allows editing", async () => {
         server.use(
-            http.get(API_ENDPOINTS.USERS, () =>
-                HttpResponse.json([existingUser])
-            ),
+            ...listUsers([existingUser]),
             http.get(API_ENDPOINTS.ABSENCES, () =>
                 HttpResponse.json([{
                     ...existingUserAbsence,
@@ -206,8 +211,7 @@ describe("Users", () => {
         const expectedFullName = `${maxFirstName} ${maxLastName}`;
 
         server.use(
-            http.get(API_ENDPOINTS.USERS, () =>
-                HttpResponse.json([
+            ...listUsers([
                     {
                         ...sampleAna,
                         id: 99,
@@ -216,7 +220,6 @@ describe("Users", () => {
                         last_name: maxLastName,
                     },
                 ])
-            )
         );
 
         render(<Users />, { wrapper: AuthProvider });
@@ -238,9 +241,7 @@ describe("Users", () => {
     it("counts only upcoming periods in the table and shows partial days in hours", async () => {
         const requests: string[] = [];
         server.use(
-            http.get(API_ENDPOINTS.USERS, () =>
-                HttpResponse.json([sampleAna, existingUser])
-            ),
+            ...listUsers([sampleAna, existingUser]),
             http.get(API_ENDPOINTS.ABSENCES, ({ request }) => {
                 requests.push(new URL(request.url).search);
                 return HttpResponse.json([
@@ -259,17 +260,16 @@ describe("Users", () => {
             screen.getByRole("row", { name: "View Existing User" })
         ).toHaveTextContent("—");
         // all absences come from one request
-        expect(requests).toEqual(["?users=21,12"]);
+        // only the ones that haven't ended yet are asked for
+        expect(requests).toEqual([`?users=21,12&from=${dateOffset(0)}`]);
     });
 
     it("sorts users by ascending ID without showing the ID column", async () => {
         server.use(
-            http.get(API_ENDPOINTS.USERS, () =>
-                HttpResponse.json([
+            ...listUsers([
                     { ...sampleAna, id: 10, username: "high-id", first_name: "High", last_name: "ID" },
                     { ...sampleAna, id: 2, username: "low-id", first_name: "Low", last_name: "ID" },
                 ])
-            )
         );
         render(<Users />, { wrapper: AuthProvider });
 
@@ -333,9 +333,7 @@ describe("Users", () => {
 
     it("confirms user deletion before removing the user from the table", async () => {
         server.use(
-            http.get(API_ENDPOINTS.USERS, () =>
-                HttpResponse.json([{ ...sampleAna, id: 44, email: "" }])
-            )
+            ...listUsers([{ ...sampleAna, id: 44, email: "" }])
         );
         render(<Users />, { wrapper: AuthProvider });
 
@@ -369,10 +367,9 @@ describe("Users", () => {
 
     it("loads existing absences for the selected user", async () => {
         server.use(
-            http.get(API_ENDPOINTS.USERS, () =>
-                HttpResponse.json([sampleAna])
-            ),
-            http.get(API_ENDPOINTS.ABSENCES, () =>
+            ...listUsers([sampleAna]),
+            // the modal loads all periods of the user, past ones too
+            http.get("/api/users/:userId/absences/", () =>
                 HttpResponse.json([
                     {
                         id: 31,
@@ -397,16 +394,16 @@ describe("Users", () => {
 
         fireEvent.click(await screen.findByRole("row", { name: "View Ana Dev" }));
 
-        expect(await screen.findByText("Unavailability (1)")).toBeInTheDocument();
+        expect(await screen.findByText("Future (1)")).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Unavailabilities" })).toBeInTheDocument();
         expect(screen.getByText("Holiday")).toBeInTheDocument();
         // past periods are still listed so they can be deleted
         expect(screen.getByText("Past (1)")).toBeInTheDocument();
         expect(screen.getByText("Sick")).toBeInTheDocument();
+        // deleting is done in Manage Unavailability, not in this list
         expect(
-            screen.getByRole("button", {
-                name: `Remove unavailability ${dateOffset(-6)} to ${dateOffset(-5)}`,
-            })
-        ).toBeInTheDocument();
+            screen.queryByRole("button", { name: /^Remove unavailability/ })
+        ).toBeNull();
         const dialog = screen.getByRole("dialog");
         expect(within(dialog).queryByText("User ID")).not.toBeInTheDocument();
         expect(within(dialog).getByText("ana")).toBeInTheDocument();
@@ -424,9 +421,7 @@ describe("Users", () => {
         const userDetailsDialog = screen.getByRole("dialog");
         expect(userDetailsDialog).not.toHaveClass(modalStyles.fixedLayout);
         expect(within(userDetailsDialog).queryByText("VIEW USER")).not.toBeInTheDocument();
-        fireEvent.click(
-            screen.getByRole("button", { name: "Manage Unavailability" })
-        );
+        await openManageUnavailability();
 
         expect(
             screen.getByRole("heading", { name: "Manage Unavailability" })
@@ -448,7 +443,7 @@ describe("Users", () => {
 
     it("enforces 30 chars limit on first name and last name when editing a user", async () => {
         server.use(
-            http.get(API_ENDPOINTS.USERS, () => HttpResponse.json([sampleAna]))
+            ...listUsers([sampleAna])
         );
         render(<Users />, { wrapper: AuthProvider });
 
@@ -499,39 +494,124 @@ describe("Users", () => {
         ).toBeInTheDocument();
     });
 
-    it("searches users by name or role and clears the search", async () => {
-        await renderUsers();
+    it("searches and filters users through the backend", async () => {
+        const searches: string[] = [];
+        const onRequest = ({ request }: { request: Request }) => {
+            const url = new URL(request.url);
+            if (url.pathname === API_ENDPOINTS.USERS) searches.push(url.search);
+        };
+        server.events.on("request:start", onRequest);
 
+        await renderUsers();
         fillCreateUser("ada", "Ada Lovelace");
         await screen.findByText("Ada Lovelace");
         fillCreateUser("grace", "Grace Hopper");
         await screen.findByText("Grace Hopper");
 
-        const searchInput = screen.getByRole("textbox", {
-            name: "Search users",
-        });
+        const searchInput = screen.getByRole("textbox", { name: "Search users" });
         const roleFilter = screen.getByLabelText("Role");
 
         fireEvent.change(roleFilter, {
             target: { value: UserRole.ENGINEERING_MANAGER },
         });
         expect(
-            screen.getByText("No users match these filters.")
+            await screen.findByText("No users match these filters.")
         ).toBeInTheDocument();
+        expect(screen.getByText("Total members").nextSibling).toHaveTextContent("2");
 
         fireEvent.change(roleFilter, { target: { value: "" } });
-
-        fireEvent.change(searchInput, { target: { value: "developer" } });
-        expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
-        expect(screen.getByText("Grace Hopper")).toBeInTheDocument();
+        await screen.findByText("Grace Hopper");
 
         fireEvent.change(searchInput, { target: { value: "ada" } });
+        await waitFor(() => {
+            expect(screen.queryByText("Grace Hopper")).not.toBeInTheDocument();
+        });
         expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
-        expect(screen.queryByText("Grace Hopper")).not.toBeInTheDocument();
 
         fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+        expect(await screen.findByText("Grace Hopper")).toBeInTheDocument();
         expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
-        expect(screen.getByText("Grace Hopper")).toBeInTheDocument();
+
+        server.events.removeListener("request:start", onRequest);
+        expect(searches).toContain("?role=ENGINEERING_MANAGER");
+        expect(searches).toContain("?search=ada");
+    });
+
+    it("loads the user from the backend when the row is clicked", async () => {
+        let detailRequests = 0;
+        let failNext = true;
+        server.use(
+            http.get(API_ENDPOINTS.USERS, () => HttpResponse.json([sampleAna])),
+            http.get("/api/users/:userId/", () => {
+                detailRequests += 1;
+                if (failNext) {
+                    failNext = false;
+                    return HttpResponse.json({ detail: "Server error." }, { status: 500 });
+                }
+                return HttpResponse.json({ ...sampleAna, email: "ana.new@example.com" });
+            })
+        );
+        render(<Users />, { wrapper: AuthProvider });
+
+        fireEvent.click(await screen.findByRole("row", { name: "View Ana Dev" }));
+        const dialog = await screen.findByRole("dialog");
+        const alert = await within(dialog).findByRole("alert");
+        expect(alert).toHaveTextContent("Server error.");
+        expect(screen.getByRole("button", { name: "Edit User" })).toBeDisabled();
+
+        fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+        expect(await within(dialog).findByText("ana.new@example.com")).toBeInTheDocument();
+        expect(detailRequests).toBe(2);
+    });
+
+    it("loads the periods again every time Manage Unavailability is opened", async () => {
+        let absences: ApiAbsence[] = [];
+        let requests = 0;
+        server.use(
+            ...listUsers([sampleAna]),
+            http.get("/api/users/:userId/absences/", () => {
+                requests += 1;
+                return HttpResponse.json(absences);
+            })
+        );
+        render(<Users />, { wrapper: AuthProvider });
+        await openUserDetails("Ana Dev");
+        expect(requests).toBe(1);
+
+        // someone else adds a period while the user is open
+        absences = [{
+            id: 50, user: 21, start_date: dateOffset(5), end_date: dateOffset(6),
+            reason: "Conference", hours: null,
+        }];
+        await openManageUnavailability();
+        expect(await screen.findByText("Existing Periods (1)")).toBeInTheDocument();
+        expect(requests).toBe(2);
+
+        const dialogs = screen.getAllByRole("dialog");
+        fireEvent.click(dialogs[dialogs.length - 1].parentElement!);
+        await openManageUnavailability();
+        expect(requests).toBe(3);
+    });
+
+    it("counts 8 hours of partial days as one full day in the table", async () => {
+        server.use(
+            ...listUsers([sampleAna]),
+            http.get(API_ENDPOINTS.ABSENCES, () =>
+                HttpResponse.json([
+                    { id: 1, user: 21, start_date: dateOffset(2), end_date: dateOffset(7), reason: "", hours: null },
+                    { id: 2, user: 21, start_date: dateOffset(9), end_date: dateOffset(9), reason: "", hours: 8 },
+                    { id: 3, user: 21, start_date: dateOffset(10), end_date: dateOffset(10), reason: "", hours: 8 },
+                    { id: 4, user: 21, start_date: dateOffset(11), end_date: dateOffset(11), reason: "", hours: 8 },
+                    { id: 5, user: 21, start_date: dateOffset(12), end_date: dateOffset(12), reason: "", hours: 4 },
+                ])
+            )
+        );
+        render(<Users />, { wrapper: AuthProvider });
+
+        // 6 days + 3 x 8 hours + 4 hours
+        expect(
+            await screen.findByRole("row", { name: "View Ana Dev" })
+        ).toHaveTextContent("5 periods (9 days, 4 hours)");
     });
 
     it("adds multiple upcoming unavailability periods and removes a selected period", async () => {
@@ -540,9 +620,7 @@ describe("Users", () => {
         fillCreateUser("ada", "Ada Lovelace");
         await screen.findByText("Ada Lovelace");
         await openUserDetails("Ada Lovelace");
-        fireEvent.click(
-            screen.getByRole("button", { name: "Manage Unavailability" })
-        );
+        await openManageUnavailability();
 
         const firstStart = dateOffset(2);
         const firstEnd = dateOffset(4);
@@ -566,38 +644,26 @@ describe("Users", () => {
         fireEvent.click(screen.getByRole("button", { name: "+ Add Period" }));
         await screen.findByText("Existing Periods (2)");
 
-        const dialogs = screen.getAllByRole("dialog");
-        fireEvent.click(dialogs[dialogs.length - 1].parentElement!);
-
-        expect(
-            screen.getByRole("button", {
-                name: `Remove unavailability ${firstStart} to ${firstEnd}`,
-            })
-        ).toBeInTheDocument();
-        expect(
-            screen.getByRole("button", {
-                name: `Remove unavailability ${secondStart} to ${secondEnd}`,
-            })
-        ).toBeInTheDocument();
-
         fireEvent.click(
             screen.getByRole("button", {
-                name: `Remove unavailability ${firstStart} to ${firstEnd}`,
+                name: `Delete unavailability ${firstStart} to ${firstEnd}`,
             })
         );
-
-        await waitFor(() => {
-            expect(
-                screen.queryByRole("button", {
-                    name: `Remove unavailability ${firstStart} to ${firstEnd}`,
-                })
-            ).not.toBeInTheDocument();
-        });
+        await screen.findByText("Existing Periods (1)");
+        expect(
+            screen.queryByRole("button", {
+                name: `Delete unavailability ${firstStart} to ${firstEnd}`,
+            })
+        ).not.toBeInTheDocument();
         expect(
             screen.getByRole("button", {
-                name: `Remove unavailability ${secondStart} to ${secondEnd}`,
+                name: `Delete unavailability ${secondStart} to ${secondEnd}`,
             })
         ).toBeInTheDocument();
+
+        const dialogs = screen.getAllByRole("dialog");
+        fireEvent.click(dialogs[dialogs.length - 1].parentElement!);
+        expect(await screen.findByText("Future (1)")).toBeInTheDocument();
     });
 
     it("goes back to adding a period when the edited one is deleted or editing is cancelled", async () => {
@@ -606,9 +672,7 @@ describe("Users", () => {
         fillCreateUser("ada", "Ada Lovelace");
         await screen.findByText("Ada Lovelace");
         await openUserDetails("Ada Lovelace");
-        fireEvent.click(
-            screen.getByRole("button", { name: "Manage Unavailability" })
-        );
+        await openManageUnavailability();
 
         const start = dateOffset(2);
         const end = dateOffset(4);
@@ -631,5 +695,88 @@ describe("Users", () => {
         expect(screen.getByRole("heading", { name: "Add Unavailability" })).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "+ Add Period" })).toBeInTheDocument();
         expect(screen.getByLabelText(/^Start date/)).toHaveValue("");
+    });
+
+    it("checks username and email in the form before sending them", async () => {
+        await renderUsers();
+        fireEvent.click(screen.getByRole("button", { name: "+ Create User" }));
+        fireEvent.change(screen.getByLabelText(/^Username \*$/), { target: { value: "ana-dev" } });
+        fireEvent.change(screen.getByLabelText("Email"), { target: { value: "not-an-email" } });
+        fireEvent.click(screen.getByRole("button", { name: "Create User" }));
+
+        expect(
+            screen.getByText("Username can only contain letters, numbers, dots and underscores.")
+        ).toBeInTheDocument();
+        expect(screen.getByText("Enter a valid email address.")).toBeInTheDocument();
+        expect(screen.getByRole("dialog")).toBeInTheDocument();
+    });
+
+    it("shows backend errors under the right field instead of a toast", async () => {
+        await renderUsers();
+        server.use(
+            http.post(API_ENDPOINTS.USERS, () =>
+                HttpResponse.json(
+                    {
+                        username: ["A user with that username already exists."],
+                        email: ["A user with that email already exists."],
+                    },
+                    { status: 400 }
+                )
+            )
+        );
+        fireEvent.click(screen.getByRole("button", { name: "+ Create User" }));
+        fireEvent.change(screen.getByLabelText(/^Username \*$/), { target: { value: "ana" } });
+        fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ana@example.com" } });
+        fireEvent.click(screen.getByRole("button", { name: "Create User" }));
+
+        const dialog = screen.getByRole("dialog");
+        expect(
+            await within(dialog).findByText("A user with that username already exists.")
+        ).toBeInTheDocument();
+        expect(within(dialog).getByText("A user with that email already exists.")).toBeInTheDocument();
+        expect(screen.getByLabelText(/^Username \*$/)).toHaveAttribute("aria-invalid", "true");
+    });
+
+    it("saves reason and hours for a one-day absence and shows overlap errors in the form", async () => {
+        await renderUsers();
+
+        fillCreateUser("ada", "Ada Lovelace");
+        await screen.findByText("Ada Lovelace");
+        await openUserDetails("Ada Lovelace");
+        await openManageUnavailability();
+
+        const day = dateOffset(3);
+        expect(screen.queryByLabelText("Hours")).toBeNull();
+        fireEvent.change(screen.getByLabelText(/^Start date/), { target: { value: day } });
+        fireEvent.change(screen.getByLabelText(/^End date/), { target: { value: day } });
+        fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Doctor appointment" } });
+
+        // hours only for a one-day absence, and between 1 and 8
+        fireEvent.change(screen.getByLabelText("Hours"), { target: { value: "9" } });
+        fireEvent.click(screen.getByRole("button", { name: "+ Add Period" }));
+        expect(
+            screen.getByText("Hours must be a whole number between 1 and 8.")
+        ).toBeInTheDocument();
+
+        fireEvent.change(screen.getByLabelText("Hours"), { target: { value: "4" } });
+        fireEvent.click(screen.getByRole("button", { name: "+ Add Period" }));
+        await screen.findByText("Existing Periods (1)");
+        expect(screen.getAllByText("Doctor appointment").length).toBeGreaterThan(0);
+        expect(screen.getAllByText("4 hours").length).toBeGreaterThan(0);
+
+        server.use(
+            http.post("/api/users/:userId/absences/", () =>
+                HttpResponse.json(
+                    { non_field_errors: ["This user already has an absence in this period."] },
+                    { status: 400 }
+                )
+            )
+        );
+        fireEvent.change(screen.getByLabelText(/^Start date/), { target: { value: day } });
+        fireEvent.change(screen.getByLabelText(/^End date/), { target: { value: day } });
+        fireEvent.click(screen.getByRole("button", { name: "+ Add Period" }));
+        const alert = await screen.findByRole("alert");
+        expect(alert).toHaveTextContent("This user already has an absence in this period.");
+        expect(screen.getByRole("heading", { name: "Add Unavailability" })).toBeInTheDocument();
     });
 });

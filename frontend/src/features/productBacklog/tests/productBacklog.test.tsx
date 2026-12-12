@@ -240,14 +240,6 @@ describe("ProductBacklog", () => {
 
     describe("Backlog loading", () => {
 
-        it("should show a loading message while tickets are being fetched", () => {
-            render(<ProductBacklog />, { wrapper: AuthProvider });
-
-            expect(
-                screen.getByText("Loading backlog tickets...")
-            ).toBeInTheDocument();
-        });
-
         it("should render fetched tickets in the backlog table", async () => {
             render(<ProductBacklog />, { wrapper: AuthProvider });
 

@@ -13,7 +13,7 @@ import {
     type UserRole,
 } from "./usersTypes";
 
-interface UserFilters {
+export interface UserFilters {
     role?: UserRole;
     search?: string;
 }
@@ -51,6 +51,31 @@ function isApiAbsence(value: unknown): value is ApiAbsence {
         typeof absence.reason === "string" &&
         (typeof absence.hours === "number" || absence.hours === null)
     );
+}
+
+// An error from the backend, with the messages of each field kept apart so a
+// form can show them next to the right input.
+export class ApiFieldsError extends Error {
+    fieldErrors: Record<string, string>;
+
+    constructor(message: string, fieldErrors: Record<string, string>) {
+        super(message);
+        this.fieldErrors = fieldErrors;
+    }
+}
+
+function toApiError(data: unknown, status: number) {
+    const body = (data ?? {}) as ApiErrorResponse;
+    const fieldErrors: Record<string, string> = {};
+    if (data && typeof data === "object" && !Array.isArray(data)) {
+        for (const [field, value] of Object.entries(data as Record<string, unknown>)) {
+            if (field === "detail" || field === "non_field_errors") continue;
+            const messages = Array.isArray(value) ? value : [value];
+            const text = messages.filter((item) => typeof item === "string").join(" ");
+            if (text) fieldErrors[field] = text;
+        }
+    }
+    return new ApiFieldsError(getApiErrorMessage(body, status), fieldErrors);
 }
 
 async function readResponseData(response: Response): Promise<unknown> {
@@ -99,6 +124,26 @@ export async function getUsers(
     return data;
 }
 
+export async function getUser(userId: number): Promise<ApiUser> {
+    const response = await apiClient.request(
+        API_ENDPOINTS.USER_DETAIL(userId),
+        { method: "GET" }
+    );
+    const data = await readResponseData(response);
+
+    if (!response.ok) {
+        throw new Error(
+            getApiErrorMessage(data as ApiErrorResponse ?? {}, response.status)
+        );
+    }
+
+    if (!isApiUser(data)) {
+        throw new Error("Invalid user response.");
+    }
+
+    return data;
+}
+
 export async function createUser(
     userData: CreateUserPayload
 ): Promise<ApiUser> {
@@ -109,9 +154,7 @@ export async function createUser(
     const data = await readResponseData(response);
 
     if (!response.ok) {
-        throw new Error(
-            getApiErrorMessage(data as ApiErrorResponse ?? {}, response.status)
-        );
+        throw toApiError(data, response.status);
     }
 
     if (!isApiUser(data)) {
@@ -135,9 +178,7 @@ export async function updateUser(
     const data = await readResponseData(response);
 
     if (!response.ok) {
-        throw new Error(
-            getApiErrorMessage(data as ApiErrorResponse ?? {}, response.status)
-        );
+        throw toApiError(data, response.status);
     }
 
     if (!isApiUser(data)) {
@@ -161,12 +202,18 @@ export async function deleteUser(userId: number): Promise<void> {
     }
 }
 
-// Absences of several users in one request.
-export async function getAbsences(userIds: number[]): Promise<ApiAbsence[]> {
+// Absences of several users in one request. With `from`, only the ones
+// that end on or after that date.
+export async function getAbsences(
+    userIds: number[],
+    from?: string
+): Promise<ApiAbsence[]> {
     if (userIds.length === 0) return [];
 
+    const params = new URLSearchParams({ users: userIds.join(",") });
+    if (from) params.set("from", from);
     const response = await apiClient.request(
-        `${API_ENDPOINTS.ABSENCES}?users=${userIds.join(",")}`,
+        `${API_ENDPOINTS.ABSENCES}?${params.toString().replace(/%2C/g, ",")}`,
         { method: "GET" }
     );
     const data = await readResponseData(response);
@@ -218,9 +265,7 @@ export async function createUserAbsence(
     const data = await readResponseData(response);
 
     if (!response.ok) {
-        throw new Error(
-            getApiErrorMessage(data as ApiErrorResponse ?? {}, response.status)
-        );
+        throw toApiError(data, response.status);
     }
 
     if (!isApiAbsence(data)) {
@@ -258,9 +303,7 @@ export async function updateUserAbsence(
     const data = await readResponseData(response);
 
     if (!response.ok) {
-        throw new Error(
-            getApiErrorMessage(data as ApiErrorResponse ?? {}, response.status)
-        );
+        throw toApiError(data, response.status);
     }
 
     if (!isApiAbsence(data)) {
