@@ -44,7 +44,7 @@ interface BacklogTicketFilters {
     type?: string;
     status?: string;
     team?: string;
-    priority_level?: PriorityLevel;
+    priority_level?: PriorityLevel | string;
     sprint?: number;
     includeSprintTickets?: boolean;
 }
@@ -118,6 +118,44 @@ export async function getBacklogTickets(
     return (data as BacklogTicket[]).sort(
         (a, b) => a.priority - b.priority
     );
+}
+
+export async function getTicketDetail(
+    ticketId: number
+): Promise<BacklogTicket> {
+    const response = await apiClient.request(
+        API_ENDPOINTS.TICKET_DETAIL(ticketId),
+        {
+            method: "GET",
+        }
+    );
+
+    const responseText = await response.text();
+
+    let data: unknown = null;
+
+    try {
+        data = responseText ? JSON.parse(responseText) : null;
+    } catch {
+        if (response.ok) {
+            throw new Error("Invalid response received from the server.");
+        }
+    }
+
+    if (!response.ok) {
+        throw new Error(
+            getApiErrorMessage(
+                data as ApiErrorResponse,
+                response.status
+            )
+        );
+    }
+
+    if (!data || typeof data !== "object" || !("id" in data)) {
+        throw new Error("Invalid ticket details response.");
+    }
+
+    return data as BacklogTicket;
 }
 
 

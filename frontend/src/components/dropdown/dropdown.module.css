@@ -1,0 +1,143 @@
+.filterDropdown {
+    position: relative;
+    min-width: 0;
+}
+
+.dropdownTrigger {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background-color: #fff;
+    color: #334155;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.dropdownTrigger:hover {
+    border-color: #94a3b8;
+}
+
+.dropdownTrigger:focus-visible {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgb(37 99 235 / 10%);
+}
+
+.dropdownTrigger:disabled {
+    background: var(--color-surface-subtle);
+    color: var(--color-text-muted);
+    cursor: not-allowed;
+}
+
+.dropdownLabel {
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.dropdownValue {
+    overflow: hidden;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 400;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dropdownChevron {
+    width: 7px;
+    height: 7px;
+    flex: 0 0 auto;
+    margin-left: auto;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: translateY(-2px) rotate(45deg);
+    transition: transform 120ms ease;
+}
+
+.dropdownTrigger[aria-expanded="true"] .dropdownChevron {
+    transform: translateY(2px) rotate(225deg);
+}
+
+.dropdownOptions {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    z-index: 1001;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+    max-height: 180px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 4px 0 0;
+    padding: 9px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.dropdownOptions:focus-within {
+    border-color: var(--color-primary);
+}
+
+.checkboxOption,
+.optionButton {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 400;
+    cursor: pointer;
+}
+
+.dropdownOptions label.checkboxOption {
+    font-weight: 400;
+}
+
+.optionButton {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 400;
+    text-align: left;
+}
+
+.checkboxOption input {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    margin: 0;
+    accent-color: var(--color-primary);
+}
+
+.checkboxOption input:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(37 99 235 / 20%);
+}
+
+.optionLabel {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+

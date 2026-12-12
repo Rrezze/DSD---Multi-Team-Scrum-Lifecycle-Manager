@@ -372,9 +372,13 @@ export default function EditTicket({
                                     ref={titleTextarea}
                                     className={styles.titleTextarea}
                                     value={title}
-                                    onChange={(e) =>
-                                        setTitle(e.target.value)
-                                    }
+                                    onChange={(event) => {
+                                        setTitle(event.target.value);
+                                        event.currentTarget.style.height =
+                                            "auto";
+                                        event.currentTarget.style.height =
+                                            `${event.currentTarget.scrollHeight}px`;
+                                    }}
                                     rows={1}
                                     placeholder="Enter ticket title"
                                 />

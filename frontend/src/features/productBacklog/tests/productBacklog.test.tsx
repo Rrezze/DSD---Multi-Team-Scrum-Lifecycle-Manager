@@ -313,13 +313,13 @@ describe("ProductBacklog", () => {
             render(<ProductBacklog />, { wrapper: AuthProvider });
             await screen.findByText("Implement login");
 
-            const filter = screen.getByLabelText("Priority");
-            for (const [level, expectedQuery] of [
-                ["HIGH", "?priority_level=HIGH&include_sprint_tickets=true"],
-                ["MEDIUM", "?priority_level=MEDIUM&include_sprint_tickets=true"],
-                ["LOW", "?priority_level=LOW&include_sprint_tickets=true"],
+            fireEvent.click(screen.getByRole("button", { name: "Priority" }));
+            for (const [label, expectedQuery] of [
+                ["High", "?priority_level=HIGH&include_sprint_tickets=true"],
+                ["Medium", "?priority_level=HIGH%2CMEDIUM&include_sprint_tickets=true"],
+                ["Low", "?priority_level=HIGH%2CMEDIUM%2CLOW&include_sprint_tickets=true"],
             ] as const) {
-                fireEvent.change(filter, { target: { value: level } });
+                fireEvent.click(screen.getByRole("checkbox", { name: label }));
                 await waitFor(() => {
                     expect(receivedQueries).toContain(expectedQuery);
                 });
@@ -329,11 +329,38 @@ describe("ProductBacklog", () => {
             const previousAllQueryCount = receivedQueries.filter(
                 (query) => query === allQuery
             ).length;
-            fireEvent.change(filter, { target: { value: "" } });
+            fireEvent.click(screen.getByRole("checkbox", { name: "High" }));
+            fireEvent.click(screen.getByRole("checkbox", { name: "Medium" }));
+            fireEvent.click(screen.getByRole("checkbox", { name: "Low" }));
             await waitFor(() => {
                 expect(
                     receivedQueries.filter((query) => query === allQuery)
                 ).toHaveLength(previousAllQueryCount + 1);
+            });
+        });
+
+        it("sends multiple ticket types from the checkbox filter", async () => {
+            const receivedQueries: string[] = [];
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                    receivedQueries.push(new URL(request.url).search);
+                    return HttpResponse.json(backlogTickets);
+                })
+            );
+
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+            await screen.findByText("Implement login");
+
+            fireEvent.click(
+                screen.getByRole("button", { name: "Ticket Type" })
+            );
+            fireEvent.click(screen.getByRole("checkbox", { name: "Bug" }));
+            fireEvent.click(screen.getByRole("checkbox", { name: "Story" }));
+
+            await waitFor(() => {
+                expect(receivedQueries).toContain(
+                    "?type=BUG%2CSTORY&include_sprint_tickets=true"
+                );
             });
         });
 
@@ -574,6 +601,34 @@ describe("ProductBacklog", () => {
     });
 
     describe("Ticket details", () => {
+
+        it("fetches ticket details when opening view and edit", async () => {
+            let detailRequestCount = 0;
+            let teamsRequestCount = 0;
+            server.use(
+                http.get(
+                    API_ENDPOINTS.TICKET_DETAIL(backlogTickets[0].id),
+                    () => {
+                        detailRequestCount += 1;
+                        return HttpResponse.json(backlogTickets[0]);
+                    }
+                ),
+                http.get(API_ENDPOINTS.TEAMS, () => {
+                    teamsRequestCount += 1;
+                    return HttpResponse.json([]);
+                })
+            );
+
+            saveSessionUser({ ...loginUser, role: "PRODUCT_OWNER" });
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            fireEvent.click(await screen.findByText("Implement login"));
+            await waitFor(() => expect(detailRequestCount).toBe(1));
+            await waitFor(() => expect(teamsRequestCount).toBe(2));
+
+            fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
+            await waitFor(() => expect(detailRequestCount).toBe(2));
+        });
 
         it("should open a selected ticket's details and close the dialog", async () => {
             render(<ProductBacklog />, { wrapper: AuthProvider });
