@@ -109,18 +109,27 @@ export async function getTeamBoardTickets(
     return data;
 }
 
-function isUpdatedTicketStatus(
-    value: unknown
-): value is Pick<ApiBoardTicket, "id" | "status"> {
-    if (!value || typeof value !== "object") return false;
-    const ticket = value as Record<string, unknown>;
-    return typeof ticket.id === "number" && isOneOf(ticket.status, ticketStatuses);
+export async function getTeamBoardTicket(
+    ticketId: number
+): Promise<ApiBoardTicket> {
+    const response = await apiClient.request(
+        API_ENDPOINTS.TICKET_DETAIL(ticketId),
+        { method: "GET" }
+    );
+    const data = await readResponseData(response);
+    throwForError(data, response);
+
+    if (!isApiBoardTicket(data) || data.id !== ticketId) {
+        throw new Error("Invalid team board ticket response.");
+    }
+
+    return data;
 }
 
 export async function updateTeamBoardTicketStatus(
     ticketId: number,
     status: BoardTicketStatus
-): Promise<Pick<ApiBoardTicket, "id" | "status">> {
+): Promise<ApiBoardTicket> {
     const response = await apiClient.request(
         API_ENDPOINTS.TICKET_DETAIL(ticketId),
         {
@@ -131,14 +140,11 @@ export async function updateTeamBoardTicketStatus(
     const data = await readResponseData(response);
     throwForError(data, response);
 
-    if (!isUpdatedTicketStatus(data)) {
+    if (!isApiBoardTicket(data) || data.id !== ticketId) {
         throw new Error("Invalid updated team board ticket response.");
     }
 
-    return {
-        id: data.id,
-        status: data.status,
-    };
+    return data;
 }
 
 export async function updateTeamBoardTicket(

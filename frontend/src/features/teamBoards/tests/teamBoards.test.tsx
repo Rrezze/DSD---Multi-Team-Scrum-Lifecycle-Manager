@@ -10,7 +10,13 @@ import { AuthProvider } from "../../authentication/authContext";
 import { saveSessionUser } from "../../authentication/authenticationSession";
 import TeamBoards from "../teamBoards";
 import { getTeamBoardTickets } from "../teamBoardsApi";
-import { membershipsFixture, ticketsFixture, usersFixture, teamsFixture } from "./teamBoards.fixtures";
+import {
+    membershipsFixture,
+    sprintsFixture,
+    teamsFixture,
+    ticketsFixture,
+    usersFixture,
+} from "./teamBoards.fixtures";
 import {
     resetTeamBoardsApiState,
     teamBoardsHandlers,
@@ -65,6 +71,106 @@ describe("Team Boards", () => {
         expect(screen.getByText("Fix token refresh error")).toBeInTheDocument();
         expect(screen.queryByText("Team members")).not.toBeInTheDocument();
         expect(screen.queryByRole("group", { name: "Team members" })).not.toBeInTheDocument();
+    });
+
+    it("refreshes users, sprints, and teams when the page regains focus", async () => {
+        let refreshed = false;
+        const refreshedTeams = teamsFixture.map((team) =>
+            team.id === 10 ? { ...team, name: "Platform Reloaded" } : team
+        );
+        const refreshedUsers = usersFixture.map((user) =>
+            user.id === 101
+                ? { ...user, first_name: "Taylor", last_name: "Rivers" }
+                : user
+        );
+        const refreshedSprints = sprintsFixture.map((sprint) =>
+            sprint.id === 5
+                ? { ...sprint, start_date: "2026-11-17", end_date: "2026-11-30" }
+                : sprint
+        );
+        server.use(
+            http.get(API_ENDPOINTS.TEAMS, ({ request }) => {
+                const url = new URL(request.url);
+                const teams = refreshed ? refreshedTeams : teamsFixture;
+                return HttpResponse.json(
+                    url.searchParams.has("sprint")
+                        ? teams.filter((team) => team.id === 10 || team.id === 20)
+                        : teams
+                );
+            }),
+            http.get(API_ENDPOINTS.USERS, () =>
+                HttpResponse.json(refreshed ? refreshedUsers : usersFixture)
+            ),
+            http.get(API_ENDPOINTS.SPRINTS, () =>
+                HttpResponse.json(refreshed ? refreshedSprints : sprintsFixture)
+            )
+        );
+        renderTeamBoards();
+
+        expect(await screen.findByRole("option", { name: "Platform" }))
+            .toBeInTheDocument();
+        expect(await screen.findByText("16/11/2026 – 29/11/2026"))
+            .toBeInTheDocument();
+
+        refreshed = true;
+        window.dispatchEvent(new Event("focus"));
+
+        expect(await screen.findByRole("option", { name: "Platform Reloaded" }))
+            .toBeInTheDocument();
+        expect(await screen.findByText("17/11/2026 – 30/11/2026"))
+            .toBeInTheDocument();
+        expect(await screen.findByLabelText("Assigned to Taylor Rivers"))
+            .toBeInTheDocument();
+    });
+
+    it("uses the full team directory for ticket names but keeps the selector sprint-scoped", async () => {
+        server.use(
+            http.get(API_ENDPOINTS.TEAMS, ({ request }) => {
+                const url = new URL(request.url);
+                return HttpResponse.json(
+                    url.searchParams.has("sprint")
+                        ? teamsFixture.filter((team) => team.id !== 30)
+                        : teamsFixture
+                );
+            }),
+            http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                const url = new URL(request.url);
+                const teamId = Number(url.searchParams.get("team"));
+                const sprintId = Number(url.searchParams.get("sprint"));
+                return HttpResponse.json(
+                    ticketsFixture
+                        .filter(
+                            (ticket) =>
+                                ticket.sprint === sprintId &&
+                                ticket.teams.includes(teamId)
+                        )
+                        .map((ticket) =>
+                            ticket.id === 233
+                                ? { ...ticket, teams: [10, 30] }
+                                : ticket
+                        )
+                );
+            })
+        );
+        renderTeamBoards();
+
+        const teamSelector = await screen.findByRole("combobox", { name: "Team" });
+        expect(
+            within(teamSelector).queryByRole("option", { name: "Archived" })
+        ).not.toBeInTheDocument();
+
+        fireEvent.click(await screen.findByRole("button", {
+            name: "#233 Fix token refresh error, 3 points",
+        }));
+        const details = await screen.findByRole("dialog");
+        expect(within(details).getByText("Archived")).toBeInTheDocument();
+        fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
+
+        const editor = await screen.findByRole("dialog");
+        expect(within(editor).getByText("Archived")).toBeInTheDocument();
+        expect(
+            within(editor).getByLabelText("Add team")
+        ).not.toHaveTextContent("Archived");
     });
 
     it("renders epic, multiple assignees, unassigned tickets, and null estimates", async () => {
@@ -346,7 +452,7 @@ describe("Team Boards", () => {
         expect(screen.queryByText("Team members")).not.toBeInTheDocument();
     });
 
-    it("keeps the current board mounted while fetching another sprint", async () => {
+    it("clears the previous sprint board while fetching another sprint", async () => {
         let refreshStarted = false;
 
         server.use(
@@ -371,10 +477,11 @@ describe("Team Boards", () => {
         fireEvent.change(screen.getByLabelText("Sprint"), {
             target: { value: "4" },
         });
+        expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
+        expect(screen.getAllByText("–")).toHaveLength(2);
         await waitFor(() => expect(refreshStarted).toBe(true));
 
-        expect(screen.getByText("Fix token refresh error")).toBeInTheDocument();
-        expect(screen.queryByText("Loading team board...")).not.toBeInTheDocument();
+        expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
 
         await screen.findByRole("button", {
             name: "#201 Add service health dashboard, 8 points",
@@ -385,6 +492,39 @@ describe("Team Boards", () => {
             })
         ).toBeInTheDocument();
         expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
+    });
+
+    it("does not keep the previous board visible if switching teams fails", async () => {
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                const url = new URL(request.url);
+                const teamId = Number(url.searchParams.get("team"));
+                if (teamId === 20) {
+                    return HttpResponse.json(
+                        { detail: "Unable to load the selected team board." },
+                        { status: 500 }
+                    );
+                }
+                return HttpResponse.json(
+                    ticketsFixture.filter((ticket) =>
+                        ticket.sprint === Number(url.searchParams.get("sprint")) &&
+                        ticket.teams.includes(teamId)
+                    )
+                );
+            })
+        );
+        renderTeamBoards("ENGINEERING_MANAGER");
+
+        expect(await screen.findByText("Fix token refresh error")).toBeInTheDocument();
+        fireEvent.change(await screen.findByLabelText("Team"), {
+            target: { value: "20" },
+        });
+
+        expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
+        expect(await screen.findByRole("alert")).toHaveTextContent(
+            "Unable to load the selected team board."
+        );
+        expect(screen.getAllByText("–")).toHaveLength(2);
     });
 
     it("shows an empty placeholder in each column when the selected board has no tickets", async () => {
@@ -521,6 +661,115 @@ describe("Team Boards", () => {
         });
     });
 
+    it("refreshes all ticket fields from the response after a status move", async () => {
+        const updatedTicket = {
+            ...ticketsFixture[0],
+            title: "Updated by a teammate",
+            estimate_points: 8,
+            assignees: [102],
+            status: "IN_PROGRESS" as const,
+        };
+        server.use(
+            http.patch(API_ENDPOINTS.TICKET_DETAIL(233), () =>
+                HttpResponse.json(updatedTicket)
+            )
+        );
+        renderTeamBoards();
+
+        const ticket = await screen.findByRole("button", {
+            name: "#233 Fix token refresh error, 3 points",
+        });
+        const inProgress = screen.getByRole("region", { name: "In Progress" });
+        fireEvent.dragStart(ticket);
+        fireEvent.dragOver(inProgress);
+        fireEvent.drop(inProgress);
+
+        const updatedCard = await within(inProgress).findByRole("button", {
+            name: "#233 Updated by a teammate, 8 points",
+        });
+        expect(within(updatedCard).getByLabelText("Assigned to Sofia Park"))
+            .toBeInTheDocument();
+    });
+
+    it.each(["succeeds", "fails"] as const)(
+        "ignores a delayed move response after switching sprints when it %s",
+        async (outcome) => {
+            let finishPatch!: () => void;
+            let startPatch!: () => void;
+            let releasePatch!: () => void;
+            const patchFinished = new Promise<void>((resolve) => {
+                finishPatch = resolve;
+            });
+            const patchStarted = new Promise<void>((resolve) => {
+                startPatch = resolve;
+            });
+            const patchGate = new Promise<void>((resolve) => {
+                releasePatch = resolve;
+            });
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                    const sprintId = Number(
+                        new URL(request.url).searchParams.get("sprint")
+                    );
+                    return HttpResponse.json([
+                        {
+                            ...ticketsFixture[0],
+                            status: sprintId === 5 ? "IN_PROGRESS" : "TODO",
+                            sprint: sprintId,
+                            teams: [10],
+                        },
+                    ]);
+                }),
+                http.patch(`${API_ENDPOINTS.TICKETS}:ticketId/`, async () => {
+                    startPatch();
+                    await patchGate;
+                    finishPatch();
+                    return outcome === "succeeds"
+                        ? HttpResponse.json({
+                            ...ticketsFixture[0],
+                            status: "DONE",
+                        })
+                        : HttpResponse.json(
+                            { detail: "Unable to update ticket status." },
+                            { status: 500 }
+                        );
+                })
+            );
+            renderTeamBoards();
+
+            const ticket = await screen.findByRole("button", {
+                name: "#233 Fix token refresh error, 3 points",
+            });
+            fireEvent.dragStart(ticket);
+            const done = screen.getByRole("region", { name: "Done" });
+            fireEvent.dragOver(done);
+            fireEvent.drop(done);
+            await patchStarted;
+
+            fireEvent.change(await screen.findByLabelText("Sprint"), {
+                target: { value: "4" },
+            });
+            const todoRegion = await screen.findByRole("region", { name: "To Do" });
+            expect(
+                await within(todoRegion).findByRole("button", {
+                    name: "#233 Fix token refresh error, 3 points",
+                })
+            ).toBeInTheDocument();
+            releasePatch();
+            await patchFinished;
+
+            await waitFor(() => {
+                expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+                expect(
+                    within(screen.getByRole("region", { name: "To Do" })).getByRole(
+                        "button",
+                        { name: "#233 Fix token refresh error, 3 points" }
+                    )
+                ).toBeInTheDocument();
+            });
+        }
+    );
+
     it("restores the previous ticket status and reports an error when saving fails", async () => {
         server.use(
             http.patch(`${API_ENDPOINTS.TICKETS}:ticketId/`, () =>
@@ -636,6 +885,102 @@ describe("Team Boards", () => {
         expect(within(details).getByText("Low")).toBeInTheDocument();
         expect(within(details).getByText("In progress", { exact: true }))
             .toBeInTheDocument();
+    });
+
+    it("loads an external parent title and keeps the original parent selectable", async () => {
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                const url = new URL(request.url);
+                const teamId = Number(url.searchParams.get("team"));
+                const sprintId = Number(url.searchParams.get("sprint"));
+                return HttpResponse.json(
+                    ticketsFixture
+                        .filter(
+                            (ticket) =>
+                                ticket.sprint === sprintId &&
+                                ticket.teams.includes(teamId)
+                        )
+                        .map((ticket) =>
+                            ticket.id === 233
+                                ? { ...ticket, parent: 201 }
+                                : ticket
+                        )
+                );
+            })
+        );
+        renderTeamBoards();
+
+        fireEvent.click(await screen.findByRole("button", {
+            name: "#233 Fix token refresh error, 3 points",
+        }));
+        const details = await screen.findByRole("dialog");
+        expect(
+            await within(details).findByText(
+                "STORY #201 · Add service health dashboard"
+            )
+        ).toBeInTheDocument();
+        fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
+
+        const editor = await screen.findByRole("dialog");
+        const parent = within(editor).getByLabelText("Parent ticket");
+        expect(parent).toHaveValue("201");
+        expect(
+            within(parent).getByRole("option", {
+                name: /#201.*Add service health dashboard/,
+            })
+        ).toBeInTheDocument();
+
+        fireEvent.change(parent, { target: { value: "250" } });
+        expect(parent).toHaveValue("250");
+        expect(
+            within(parent).getByRole("option", {
+                name: /#201.*Add service health dashboard/,
+            })
+        ).toBeInTheDocument();
+
+        fireEvent.change(parent, { target: { value: "201" } });
+        expect(parent).toHaveValue("201");
+    });
+
+    it("discards unsaved edits when reopening the same ticket", async () => {
+        renderTeamBoards();
+
+        const dialog = await openTicketEditor();
+        fireEvent.change(within(dialog).getByLabelText("Title *"), {
+            target: { value: "Unsaved title" },
+        });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+        const details = await screen.findByRole("dialog");
+        fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
+
+        const reopenedDialog = await screen.findByRole("dialog");
+        expect(within(reopenedDialog).getByLabelText("Title *"))
+            .toHaveValue("Fix token refresh error");
+    });
+
+    it("preserves ticket edits when the board updates in the background", async () => {
+        renderTeamBoards();
+
+        const dialog = await openTicketEditor();
+        const titleInput = within(dialog).getByLabelText("Title *");
+        fireEvent.change(titleInput, {
+            target: { value: "Draft while the board updates" },
+        });
+
+        const ticketCard = screen.getByRole("button", {
+            name: "#233 Fix token refresh error, 3 points",
+        });
+        const inProgress = screen.getByRole("region", { name: "In Progress" });
+        fireEvent.dragStart(ticketCard);
+        fireEvent.dragOver(inProgress);
+        fireEvent.drop(inProgress);
+
+        await waitFor(async () => {
+            expect((await getTeamBoardTickets(10, 5))
+                .find((ticket) => ticket.id === 233)?.status).toBe("IN_PROGRESS");
+        });
+        expect(titleInput).toHaveValue("Draft while the board updates");
     });
 
     it("allows an empty estimate and saves it as null", async () => {

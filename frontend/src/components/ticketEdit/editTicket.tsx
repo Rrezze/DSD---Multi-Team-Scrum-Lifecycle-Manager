@@ -42,6 +42,10 @@ export interface EditTicketData {
     priority_level?: PriorityLevel | null;
 }
 
+type ParentTicketOption = Pick<EditTicketData, "id" | "title"> & {
+    type: TicketType | null;
+};
+
 export interface EditTicketFormPayload {
     type: TicketType;
     title: string;
@@ -117,10 +121,16 @@ export default function EditTicket({
     const [isLoadingTeams, setIsLoadingTeams] = useState(false);
     const [teamsError, setTeamsError] = useState("");
     const titleTextarea = useRef<HTMLTextAreaElement>(null);
+    const initializedTicketId = useRef<number | null>(null);
 
     // 2. Populate the form when a ticket is selected
     useEffect(() => {
-        if (!ticket) return;
+        if (!ticket) {
+            initializedTicketId.current = null;
+            return;
+        }
+        if (initializedTicketId.current === ticket.id) return;
+        initializedTicketId.current = ticket.id;
 
         setTicketType(ticket.type);
         setPriorityLevel(ticket.priority_level ?? "");
@@ -198,11 +208,30 @@ export default function EditTicket({
                 ? ["EPIC", "STORY"]
                 : [];
 
-    const availableParentTickets = tickets.filter(
-        (availableTicket) =>
-            availableTicket.id !== ticket?.id &&
-            allowedParentTypes.includes(availableTicket.type)
-    );
+    const availableParentTickets: ParentTicketOption[] = tickets
+        .filter(
+            (availableTicket) =>
+                availableTicket.id !== ticket?.id &&
+                allowedParentTypes.includes(availableTicket.type)
+        )
+        .map(({ id, type, title: parentTitle }) => ({
+            id,
+            type,
+            title: parentTitle,
+        }));
+    if (
+        ticket?.parent !== null &&
+        ticket?.parent !== undefined &&
+        !availableParentTickets.some(
+            (parentTicket) => parentTicket.id === ticket.parent
+        )
+    ) {
+        availableParentTickets.push({
+            id: ticket.parent,
+            type: ticket.parentType ?? null,
+            title: ticket.parentTitle ?? `Ticket #${ticket.parent}`,
+        });
+    }
     const hasAdditionalFields =
         additionalFields !== null &&
         additionalFields !== undefined &&
@@ -212,7 +241,7 @@ export default function EditTicket({
     const handleTicketTypeChange = (newType: TicketType) => {
         setTicketType(newType);
 
-        const selectedParent = tickets.find(
+        const selectedParent = availableParentTickets.find(
             (availableTicket) =>
                 availableTicket.id === Number(parent)
         );
@@ -228,7 +257,8 @@ export default function EditTicket({
             newType === "EPIC" ||
             (parent &&
                 (!selectedParent ||
-                    !allowedTypes.includes(selectedParent.type)))
+                    (selectedParent.type !== null &&
+                        !allowedTypes.includes(selectedParent.type))))
         ) {
             setParent("");
         }
@@ -262,6 +292,23 @@ export default function EditTicket({
         setErrors(newErrors);
 
         return Object.keys(newErrors).length === 0;
+    };
+
+    const handleClose = () => {
+        initializedTicketId.current = null;
+        setTicketType("STORY");
+        setPriorityLevel("");
+        setTitle("");
+        setDescription("");
+        setEstimatePoints("");
+        setStatus("");
+        setStatusError("");
+        setParent("");
+        setErrors({});
+        setIsSubmitting(false);
+        setApiError("");
+        setSelectedTeamIds([]);
+        onClose();
     };
 
     // 6. Submit updated ticket
@@ -323,7 +370,7 @@ export default function EditTicket({
                 const updatedTicket = await updateTicket(ticket.id, updatePayload);
                 onSuccess?.(updatedTicket);
             }
-            onClose();
+            handleClose();
         } catch (error) {
             setApiError(
                 error instanceof Error
@@ -339,7 +386,7 @@ export default function EditTicket({
     return (
         <Modal
             isOpen={ticket !== null}
-            onClose={onClose}
+            onClose={handleClose}
             labelledBy="edit-ticket-title"
             fixedLayout
             showCloseButton={false}
@@ -570,23 +617,10 @@ export default function EditTicket({
                                             No parent selected
                                         </option>
 
-                                        {parent &&
-                                            !availableParentTickets.some(
-                                                (parentTicket) => parentTicket.id === Number(parent)
-                                            ) && (
-                                                <option value={parent}>
-                                                    {ticket.parentType
-                                                        ? formatLabel(ticket.parentType)
-                                                        : "Ticket"}{" "}
-                                                    #{parent}
-                                                    {ticket.parentTitle
-                                                        ? ` · ${ticket.parentTitle}`
-                                                        : ""}
-                                                </option>
-                                            )}
-
                                         {availableParentTickets.map((parentTicket) => {
-                                            const prefix = `(#${parentTicket.id} - ${formatLabel(parentTicket.type)}) `;
+                                            const prefix = parentTicket.type
+                                                ? `(#${parentTicket.id} - ${formatLabel(parentTicket.type)}) `
+                                                : `(#${parentTicket.id}) `;
                                             const fullLabel = `${prefix}${parentTicket.title}`;
                                             const titleLimit =
                                                 MAX_PARENT_OPTION_CHARACTERS - Array.from(prefix).length;
@@ -682,7 +716,7 @@ export default function EditTicket({
                             <Button
                                 variant="secondary"
                                 type="button"
-                                onClick={onClose}
+                                onClick={handleClose}
                             >
                                 Cancel
                             </Button>
