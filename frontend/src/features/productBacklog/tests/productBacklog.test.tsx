@@ -269,6 +269,7 @@ describe("ProductBacklog", () => {
                 "TEAM",
                 "PTS",
                 "STATUS",
+                "ACTIONS",
             ]);
 
             const firstTicketRow = screen.getByRole("row", {
