@@ -1,7 +1,18 @@
-export {
-    MAX_TICKET_TITLE_CHARACTERS as MAX_BACKLOG_TITLE_CHARACTERS,
-    truncateTicketTitle as truncateBacklogTitle,
-} from "../../components/ticketCard/ticketCard";
+export const MAX_BACKLOG_TITLE_CHARACTERS = 40;
+
+export function truncateBacklogTitle(
+    title: string,
+    maxCharacters = MAX_BACKLOG_TITLE_CHARACTERS
+): string {
+    const characters = Array.from(title);
+    if (characters.length <= maxCharacters) {
+        return title;
+    }
+
+    return `${characters
+        .slice(0, Math.max(0, maxCharacters))
+        .join("")}...`;
+}
 
 export function reorderBacklogTicketsToDropIndex<T>(
     tickets: T[],

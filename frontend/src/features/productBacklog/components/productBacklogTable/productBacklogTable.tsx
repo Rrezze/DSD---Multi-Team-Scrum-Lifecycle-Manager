@@ -69,6 +69,26 @@ interface SortableTicketRowProps {
         row: HTMLTableRowElement | null
     ) => void;
 }
+
+function renderTeamNames(ticket: BacklogTicket, teams: ApiTeam[]) {
+    if (ticket.teams.length === 0) {
+        return "-";
+    }
+
+    const teamNames = ticket.teams.map((teamId) =>
+        teams.find((team) => team.id === teamId)?.name ?? String(teamId)
+    ).join(", ");
+
+    return (
+        <span
+            title={teamNames}
+            aria-label={teamNames}
+        >
+            {truncateBacklogTitle(teamNames, 40)}
+        </span>
+    );
+}
+
 /**
  * A single sortable ticket row.
  */
@@ -187,17 +207,7 @@ function SortableTicketRow({
 
             {/* Assigned team names */}
             <td>
-                {ticket.teams.length > 0
-                    ? ticket.teams
-                        .map((teamId) => {
-                            const team = teams.find(
-                                (item) => item.id === teamId
-                            );
-
-                            return team ? team.name : teamId;
-                        })
-                        .join(", ")
-                    : "-"}
+                {renderTeamNames(ticket, teams)}
             </td>
 
             {/* Estimate points */}
@@ -344,7 +354,7 @@ export default function ProductBacklogTable({
             setOrderedTickets(
                 latestTickets.current
                     .map((ticket) => savedTicketsById.get(ticket.id) ?? ticket)
-                    .sort((a, b) => a.priority - b.priority || a.id - b.id)
+                    .sort((a, b) => a.priority - b.priority)
             );
             setReorderNotification({
                 type: "success",
@@ -515,17 +525,7 @@ export default function ProductBacklogTable({
                                     : "-"}
                             </div>
                             <div className={styles.dragOverlayCell}>
-                                {activeTicket.teams.length > 0
-                                    ? activeTicket.teams
-                                        .map((teamId) => {
-                                            const team = teams.find(
-                                                (item) => item.id === teamId
-                                            );
-
-                                            return team ? team.name : teamId;
-                                        })
-                                        .join(", ")
-                                    : "-"}
+                                {renderTeamNames(activeTicket, teams)}
                             </div>
                             <div className={`${styles.dragOverlayCell} ${styles.pointsCell}`}>
                                 {activeTicket.estimate_points !== null
