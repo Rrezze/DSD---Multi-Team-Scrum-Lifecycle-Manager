@@ -15,6 +15,7 @@
     cursor: grab;
     box-shadow: 0 1px 2px rgb(15 23 42 / 5%);
     transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+    min-width: 0;
 }
 
 .compact {
@@ -115,7 +116,13 @@
 }
 
 .title {
+    line-clamp: 3;
+    min-width: 0;
+    max-width: 100%;
     min-height: 36px;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    word-break: break-word;
     color: var(--color-text-primary);
     font-size: 13px;
     font-weight: 600;

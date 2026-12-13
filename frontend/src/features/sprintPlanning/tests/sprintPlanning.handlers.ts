@@ -69,10 +69,74 @@ export function createSprintPlanningHandlers({
             return new HttpResponse(null, { status: 204 });
         }),
         http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
-            const sprintId = new URL(request.url).searchParams.get("sprint");
-            return HttpResponse.json(sprintId === null
-                ? tickets.filter((ticket) => ticket.sprint === null)
-                : tickets.filter((ticket) => ticket.sprint === Number(sprintId)));
+            const params = new URL(request.url).searchParams;
+            const sprintId = params.get("sprint");
+            const types = params.get("type")?.split(",");
+            const statuses = params.get("status")?.split(",");
+            const priorities = params.get("priority_level")?.split(",");
+            const search = params.get("search")?.toLowerCase();
+            const pointsMin = params.get("points_min");
+            const pointsMax = params.get("points_max");
+
+            let result = tickets.filter((ticket) =>
+                sprintId === null
+                    ? ticket.sprint === null
+                    : ticket.sprint === Number(sprintId)
+            );
+
+            if (types?.length) {
+                result = result.filter((ticket) => types.includes(ticket.type));
+            }
+
+            if (statuses?.length) {
+                result = result.filter((ticket) => statuses.includes(ticket.status));
+            }
+
+            if (priorities?.length) {
+                result = result.filter((ticket) =>
+                    ticket.priority_level !== null
+                    && ticket.priority_level !== undefined
+                    && priorities.includes(ticket.priority_level)
+                );
+            }
+
+            if (search) {
+                result = result.filter((ticket) =>
+                    ticket.title.toLowerCase().includes(search)
+                    || ticket.description.toLowerCase().includes(search)
+                );
+            }
+
+            if (pointsMin !== null) {
+                result = result.filter((ticket) =>
+                    ticket.estimate_points !== null
+                    && ticket.estimate_points >= Number(pointsMin)
+                );
+            }
+
+            if (pointsMax !== null) {
+                result = result.filter((ticket) =>
+                    ticket.estimate_points !== null
+                    && ticket.estimate_points <= Number(pointsMax)
+                );
+            }
+
+            return HttpResponse.json(
+                result.sort((a, b) => a.priority - b.priority || a.id - b.id)
+            );
+        }),
+        http.get("/api/tickets/:ticketId/", ({ params }) => {
+            const ticketId = Number(params.ticketId);
+            const ticket = tickets.find((item) => item.id === ticketId);
+
+            if (!ticket) {
+                return HttpResponse.json(
+                    { detail: "Ticket not found." },
+                    { status: 404 }
+                );
+            }
+
+            return HttpResponse.json(ticket);
         }),
         http.patch("/api/tickets/:ticketId/", async ({ params, request }) => {
             const ticketId = Number(params.ticketId);

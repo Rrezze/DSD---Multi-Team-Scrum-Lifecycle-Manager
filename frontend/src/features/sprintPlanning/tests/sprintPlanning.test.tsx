@@ -856,11 +856,22 @@ describe("Sprint Planning", () => {
 
         const backlog = await screen.findByRole("region", { name: "Product Backlog" });
         fireEvent.click(await within(backlog).findByText(ticket.title));
-        const details = await screen.findByRole("dialog");
+        const details = await screen.findByRole("dialog", {
+            name: /View Ticket/i,
+        });
+
+        fireEvent.click(
+            within(details).getByRole("button", { name: "Edit Ticket" })
+        );
+
+        const editDialog = await screen.findByRole("dialog", {
+            name: /Edit Ticket/i,
+        });
         fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
 
-        const editDialog = await screen.findByRole("dialog");
+        await waitFor(() => {
         expect(within(editDialog).getByLabelText("Title *")).toHaveValue(ticket.title);
+        });
         expect(within(editDialog).queryByText("Assigned Teams")).not.toBeInTheDocument();
         expect(within(editDialog).queryByText("Assignees", { exact: true }))
             .not.toBeInTheDocument();
@@ -916,14 +927,18 @@ describe("Sprint Planning", () => {
 
             const backlog = await screen.findByRole("region", { name: "Product Backlog" });
             fireEvent.click(await within(backlog).findByText(ticket.title));
-            const details = await screen.findByRole("dialog");
+            const details = await screen.findByRole("dialog", {name: /View Ticket/i,});
             expect(within(details).getByText("Priority")).toBeInTheDocument();
             expect(within(details).getByText(currentLabel)).toBeInTheDocument();
-            fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
-
-            const editDialog = await screen.findByRole("dialog");
+            // Open Edit Ticket once; the form appears after the detail API request completes.
+            fireEvent.click(
+                within(details).getByRole("button", { name: "Edit Ticket" })
+            );
+            const editDialog = await screen.findByRole("dialog", {
+                name: /Edit Ticket/i,
+            });
             const prioritySelect = within(editDialog).getByLabelText(/^Priority/);
-            expect(prioritySelect).toHaveValue(currentPriority);
+            await waitFor(() => expect(prioritySelect).toHaveValue(currentPriority));
             fireEvent.change(prioritySelect, { target: { value: nextPriority } });
             fireEvent.click(within(editDialog).getByRole("button", { name: "Save Changes" }));
 
@@ -1015,13 +1030,16 @@ describe("Sprint Planning", () => {
         await within(sprintSix).findByText(sprintTicket.title);
         await waitFor(() => expect(within(sprintFive).queryByText(sprintTicket.title)).not.toBeInTheDocument());
 
-        const backlogCard = within(backlogPanel).getByText(backlogTicket.title).closest("article");
+        const backlogTicketTitle = await within(backlogPanel).findByText(backlogTicket.title);
+        const backlogCard = backlogTicketTitle.closest("article");
         if (!backlogCard) throw new Error("Backlog ticket was not rendered.");
         fireEvent.dragStart(backlogCard, { dataTransfer });
         fireEvent.drop(sprintSix, { dataTransfer });
 
         await within(sprintSix).findByText(backlogTicket.title);
+        await waitFor(() => {
         expect(within(backlogPanel).queryByText(backlogTicket.title)).not.toBeInTheDocument();
+    });
     });
 
     it("keeps backlog tickets ordered by priority", async () => {
@@ -1151,7 +1169,9 @@ describe("Sprint Planning", () => {
         fireEvent.drop(sprintColumn, { dataTransfer });
 
         await within(sprintColumn).findByText("Implement login");
+        await waitFor(() => {
         expect(within(backlog).queryByText("Implement login")).not.toBeInTheDocument();
+        });
         fireEvent.click(within(sprintColumn).getByRole("button", { name: /Sprint 5/ }));
         const teamsPanel = await screen.findByRole("region", { name: "Teams" });
         expect(within(teamsPanel).getByText("5/30")).toBeInTheDocument();
@@ -1243,7 +1263,10 @@ describe("Sprint Planning", () => {
             .toHaveAttribute("title", "5 filters applied");
 
         expect(within(backlog).getByText("Set up CI pipeline")).toBeInTheDocument();
-        expect(within(backlog).queryByText("Implement login")).not.toBeInTheDocument();
+        await waitFor(() => {
+            expect(within(backlog).queryByText("Implement login"))
+                .not.toBeInTheDocument();
+        });
         expect(within(backlog).queryByRole("textbox", { name: "Search sprint tickets" }))
             .not.toBeInTheDocument();
 
@@ -1298,7 +1321,10 @@ describe("Sprint Planning", () => {
 
         expect(within(backlog).getByText("Waiting for QA ticket")).toBeInTheDocument();
         expect(within(backlog).getByText("In QA ticket")).toBeInTheDocument();
-        expect(within(backlog).queryByText("To do ticket")).not.toBeInTheDocument();
+        await waitFor(() => {
+            expect(within(backlog).queryByText("To do ticket"))
+                .not.toBeInTheDocument();
+        });
     });
 
     it("allows changing sprint filters after the current filter returns no tickets", async () => {
@@ -1322,7 +1348,7 @@ describe("Sprint Planning", () => {
         openFilterDropdown(filters, "Ticket type");
         fireEvent.click(within(filters).getByRole("checkbox", { name: "Epic" }));
         fireEvent.click(within(filters).getByRole("button", { name: "Apply" }));
-        expect(within(backlog).getByText("No sprint tickets match the selected filters."))
+        expect(await within(backlog).findByText("No sprint tickets match the selected filters."))
             .toBeInTheDocument();
 
         fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
@@ -1332,7 +1358,7 @@ describe("Sprint Planning", () => {
         fireEvent.click(within(filters).getByRole("checkbox", { name: "Task" }));
         fireEvent.click(within(filters).getByRole("button", { name: "Apply" }));
 
-        expect(within(backlog).getByText("Set up CI pipeline")).toBeInTheDocument();
+        expect(await within(backlog).findByText("Set up CI pipeline")).toBeInTheDocument();
     });
 
     it("allows tickets to remain unassigned when saved or added to a sprint", async () => {
@@ -1391,23 +1417,30 @@ describe("Sprint Planning", () => {
         expect(within(backlog).getByRole("button", { name: "Filters" }))
             .toHaveAttribute("title", "2 filters applied");
         expect(within(backlog).getByText("Implement login")).toBeInTheDocument();
+        await waitFor(() => {
         expect(within(backlog).queryByText("Set up CI pipeline")).not.toBeInTheDocument();
-
+            });
         fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
         const revisedFilters = screen.getByRole("dialog", { name: "Filter backlog" });
         openFilterDropdown(revisedFilters, "Estimate points");
         fireEvent.click(within(revisedFilters).getByRole("checkbox", { name: "5 points" }));
         fireEvent.click(within(revisedFilters).getByRole("checkbox", { name: "Not estimated" }));
         fireEvent.click(within(revisedFilters).getByRole("button", { name: "Apply" }));
-        expect(within(backlog).getByText("Unestimated story")).toBeInTheDocument();
-        expect(within(backlog).queryByText("Implement login")).not.toBeInTheDocument();
+        // Wait for the API-filtered backlog to display the unestimated ticket.
+        expect(await within(backlog).findByText("Unestimated story"))
+            .toBeInTheDocument();
+
+        await waitFor(() => {
+            expect(within(backlog).queryByText("Implement login"))
+                .not.toBeInTheDocument();
+        });
 
         fireEvent.change(within(backlog).getByRole("textbox", { name: "Search backlog" }), {
             target: { value: "not found" },
         });
-        expect(within(backlog).getByText("No backlog tickets match these filters."))
-            .toBeInTheDocument();
-    });
+        // Wait for the debounced API search to return an empty result.
+        expect(await within(backlog).findByText("No backlog tickets match these filters.")).toBeInTheDocument();
+        });
 
     it("filters overview backlog tickets by priority", async () => {
         const lowPriorityTicket = {
@@ -1437,16 +1470,22 @@ describe("Sprint Planning", () => {
         expect(within(backlog).getByRole("button", { name: "Filters" }))
             .toHaveAttribute("title", "1 filters applied");
         expect(within(backlog).getByText("Low priority ticket")).toBeInTheDocument();
+        await waitFor(() => {
         expect(within(backlog).queryByText("Implement login")).not.toBeInTheDocument();
         expect(within(backlog).queryByText("Set up CI pipeline")).not.toBeInTheDocument();
-
+        });
         fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
         const clearFilters = screen.getByRole("dialog", { name: "Filter backlog" });
         fireEvent.click(within(clearFilters).getByRole("button", { name: "Clear" }));
         fireEvent.click(within(clearFilters).getByRole("button", { name: "Apply" }));
-        expect(within(backlog).getByText("Implement login")).toBeInTheDocument();
-        expect(within(backlog).getByText("Set up CI pipeline")).toBeInTheDocument();
-    });
+        // Clearing the filter triggers another API request.
+        // Wait until the complete backlog is displayed again.
+        expect(await within(backlog).findByText("Implement login"))
+            .toBeInTheDocument();
+
+        expect(await within(backlog).findByText("Set up CI pipeline"))
+            .toBeInTheDocument();
+            });
 
     it("matches overview backlog tickets against multiple selected statuses", async () => {
         const tickets = [
@@ -1490,7 +1529,9 @@ describe("Sprint Planning", () => {
 
         expect(within(backlog).getByText("Waiting for QA ticket")).toBeInTheDocument();
         expect(within(backlog).getByText("In QA ticket")).toBeInTheDocument();
+        await waitFor(() => {
         expect(within(backlog).queryByText("To do ticket")).not.toBeInTheDocument();
+    });
     });
 
     it("closes the backlog filters when clicking outside the popover", async () => {

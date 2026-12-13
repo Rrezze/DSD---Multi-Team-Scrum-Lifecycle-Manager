@@ -22,6 +22,7 @@ import styles from "./sprintPlanningOverview.module.css";
 
 interface SprintPlanningOverviewProps {
     tickets: BacklogTicket[];
+    availableEstimateValues: Array<number | null>;
     sprints: SprintDraft[];
     teams: PlanningTeam[];
     plannedBySprint: Record<number, PlannedTicket[]>;
@@ -69,6 +70,7 @@ function readDraggedTicket(event: DragEvent<HTMLElement>) {
 
 export default function SprintPlanningOverview({
     tickets,
+    availableEstimateValues,
     sprints,
     teams,
     plannedBySprint,
@@ -100,7 +102,7 @@ export default function SprintPlanningOverview({
     const [sprintNameSearch, setSprintNameSearch] = useState("");
     const [sprintDateFrom, setSprintDateFrom] = useState("");
     const [sprintDateTo, setSprintDateTo] = useState("");
-    const searchTerm = search.trim().toLowerCase();
+    /*const searchTerm = search.trim().toLowerCase();
     const overviewFilterCount = typeFilter.length
         + statusFilter.length
         + estimateFilter.length
@@ -120,7 +122,13 @@ export default function SprintPlanningOverview({
         ))
         .filter((ticket) => !searchTerm
             || ticket.title.toLowerCase().includes(searchTerm)
-            || ticket.description.toLowerCase().includes(searchTerm));
+            || ticket.description.toLowerCase().includes(searchTerm)); */
+    // This component only displays the results returned by the API.
+    const backlogTickets = tickets;
+    const overviewFilterCount = typeFilter.length
+        + statusFilter.length
+        + estimateFilter.length
+        + priorityFilter.length;
     const sprintDateRangeIsInvalid = Boolean(
         sprintDateFrom && sprintDateTo && sprintDateFrom > sprintDateTo
     );
@@ -314,12 +322,13 @@ export default function SprintPlanningOverview({
                                 </div>
                             </TicketCard>
                         ))}
-                        {!tickets.length && (
-                            <p className={styles.emptyState}>No tickets left in the backlog.</p>
-                        )}
-                        {tickets.length > 0 && backlogTickets.length === 0 && (
-                            <p className={styles.emptyState}>No backlog tickets match these filters.</p>
-                        )}
+                        {!backlogTickets.length && (
+                        <p className={styles.emptyState}>
+                            {overviewFilterCount > 0 || search.trim().length > 0
+                                ? "No backlog tickets match these filters."
+                                : "No tickets left in the backlog."}
+                        </p>
+                    )}
                     </div>
                 </section>
 
@@ -332,7 +341,7 @@ export default function SprintPlanningOverview({
                     onTypeFilterChange={onTypeFilterChange}
                     estimateFilter={estimateFilter}
                     onEstimateFilterChange={onEstimateFilterChange}
-                    estimateValues={tickets.map((ticket) => ticket.estimate_points)}
+                    estimateValues={availableEstimateValues}
                     priorityFilter={priorityFilter}
                     onPriorityFilterChange={onPriorityFilterChange}
                     statusFilter={statusFilter}
@@ -409,7 +418,7 @@ export default function SprintPlanningOverview({
                                         onClick={() => onSelectSprint(sprint.id)}
                                     >
                                         <div className={styles.sprintColumnInfo}>
-                                            <strong>{sprint.name}</strong>
+                                            <strong title={sprint.name}>{sprint.name}</strong>
                                             <span>{formatSprintDate(sprint.startDate)} - {formatSprintDate(sprint.endDate)}</span>
                                         </div>
                                         <div className={styles.sprintColumnActions}>

@@ -431,7 +431,9 @@
 .sprintColumnTitle strong {
     grid-area: title;
     min-width: 0;
-    overflow-wrap: anywhere;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 16px;
 }
 
