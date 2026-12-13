@@ -20,7 +20,7 @@ export function getRolePermissions(role: LoginUser["role"]): RolePermissions {
         canManageUsers: role === "ENGINEERING_MANAGER",
         canCreateTickets: true,
         canReorderTickets: role === "PRODUCT_OWNER",
-        canDeleteTickets: role === "PRODUCT_OWNER",
+        canDeleteTickets: true,
         canManageTeams: role === "ENGINEERING_MANAGER",
         canCreateSprints: role === "PRODUCT_OWNER",
         canPlanSprints: role !== "ENGINEERING_MANAGER",
