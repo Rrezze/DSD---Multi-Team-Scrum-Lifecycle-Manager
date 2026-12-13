@@ -21,49 +21,51 @@ export default function EditTicket({
     onClose,
     onSuccess,
 }: EditTicketProps) {
-    if (ticket) {
+    if (isLoading || !ticket) {
         return (
-            <SharedEditTicket
-                ticket={ticket}
-                tickets={tickets}
-                showPriority
+            <Modal
+                isOpen
                 onClose={onClose}
-                onSuccess={onSuccess}
-            />
+                labelledBy="edit-ticket-status-title"
+                fixedLayout
+                showCloseButton={false}
+            >
+                <div className={modalStyles.content}>
+                    <header className={modalStyles.header}>
+                        <div className="form-title">
+                            <h2 id="edit-ticket-status-title">Edit Ticket</h2>
+                        </div>
+                    </header>
+                    <div className={modalStyles.scrollArea}>
+                        {isLoading ? (
+                            <p role="status">Loading ticket details...</p>
+                        ) : (
+                            <p role="alert">{error}</p>
+                        )}
+                    </div>
+                    <footer className={modalStyles.footer}>
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={onClose}
+                        >
+                            Cancel
+                        </Button>
+                    </footer>
+                </div>
+            </Modal>
         );
     }
 
     return (
-        <Modal
-            isOpen
+        <SharedEditTicket
+            ticket={ticket}
+            tickets={tickets}
+            showPriority
+            truncateTeamNames
+            estimateRequired={false}
             onClose={onClose}
-            labelledBy="edit-ticket-status-title"
-            fixedLayout
-            showCloseButton={false}
-        >
-            <div className={modalStyles.content}>
-                <header className={modalStyles.header}>
-                    <div className="form-title">
-                        <h2 id="edit-ticket-status-title">Edit Ticket</h2>
-                    </div>
-                </header>
-                <div className={modalStyles.scrollArea}>
-                    {isLoading ? (
-                        <p role="status">Loading ticket details...</p>
-                    ) : (
-                        <p role="alert">{error}</p>
-                    )}
-                </div>
-                <footer className={modalStyles.footer}>
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={onClose}
-                    >
-                        Cancel
-                    </Button>
-                </footer>
-            </div>
-        </Modal>
+            onSuccess={onSuccess}
+        />
     );
 }

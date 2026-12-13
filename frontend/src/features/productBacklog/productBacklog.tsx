@@ -53,6 +53,7 @@ export default function ProductBacklog({
                 isLoadingTickets={backlog.isLoadingTickets}
                 showTicketsLoading={backlog.showTicketsLoading}
                 ticketFetchError={backlog.ticketFetchError}
+                allTicketsFetchError={backlog.allTicketsFetchError}
                 teamFetchError={backlog.teamFetchError}
                 onRetryTickets={() => void backlog.retryTickets()}
                 onTicketClick={(ticket) => void backlog.openTicketDetails(ticket)}

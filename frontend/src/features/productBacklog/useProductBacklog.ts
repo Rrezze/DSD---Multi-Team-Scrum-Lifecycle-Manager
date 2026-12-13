@@ -19,6 +19,7 @@ export default function useProductBacklog() {
 
     const [tickets, setTickets] = useState<BacklogTicket[]>([]);
     const [allTickets, setAllTickets] = useState<BacklogTicket[]>([]);
+    const [allTicketsFetchError, setAllTicketsFetchError] = useState("");
     const [teams, setTeams] = useState<ApiTeam[]>([]);
 
     const [searchTerm, setSearchTerm] = useState("");
@@ -31,6 +32,8 @@ export default function useProductBacklog() {
     const [isLoadingTickets, setIsLoadingTickets] = useState(true);
     const showTicketsLoading = useDelayedFlag(isLoadingTickets);
     const [ticketFetchError, setTicketFetchError] = useState("");
+    const ticketRequest = useRef(0);
+    const allTicketsRequest = useRef(0);
 
     const [isLoadingTeams, setIsLoadingTeams] = useState(true);
     const [teamFetchError, setTeamFetchError] = useState("");
@@ -51,6 +54,9 @@ export default function useProductBacklog() {
     const [successMessage, setSuccessMessage] = useState("");
 
     const fetchTickets = useCallback(async () => {
+        const requestId = ticketRequest.current + 1;
+        ticketRequest.current = requestId;
+
         try {
             setIsLoadingTickets(true);
             setTicketFetchError("");
@@ -64,15 +70,21 @@ export default function useProductBacklog() {
                 includeSprintTickets: true,
             });
 
-            setTickets(data);
+            if (ticketRequest.current === requestId) {
+                setTickets(data);
+            }
         } catch (error) {
-            setTicketFetchError(
-                error instanceof Error
-                    ? error.message
-                    : "Failed to load backlog tickets."
-            );
+            if (ticketRequest.current === requestId) {
+                setTicketFetchError(
+                    error instanceof Error
+                        ? error.message
+                        : "Failed to load backlog tickets."
+                );
+            }
         } finally {
-            setIsLoadingTickets(false);
+            if (ticketRequest.current === requestId) {
+                setIsLoadingTickets(false);
+            }
         }
     }, [
         searchTerm,
@@ -83,13 +95,25 @@ export default function useProductBacklog() {
     ]);
 
     const fetchAllTickets = useCallback(async () => {
+        const requestId = allTicketsRequest.current + 1;
+        allTicketsRequest.current = requestId;
+
         try {
+            setAllTicketsFetchError("");
             const data = await getBacklogTickets({
                 includeSprintTickets: true,
             });
-            setAllTickets(data);
+            if (allTicketsRequest.current === requestId) {
+                setAllTickets(data);
+            }
         } catch (error) {
-            console.error("Failed to load parent ticket information:", error);
+            if (allTicketsRequest.current === requestId) {
+                setAllTicketsFetchError(
+                    error instanceof Error
+                        ? error.message
+                        : "Failed to load parent ticket information."
+                );
+            }
         }
     }, []);
 
@@ -215,6 +239,11 @@ export default function useProductBacklog() {
         void fetchAllTickets();
     }, [fetchAllTickets, fetchTickets]);
 
+    const retryTickets = useCallback(() => {
+        void fetchTickets();
+        void fetchAllTickets();
+    }, [fetchAllTickets, fetchTickets]);
+
     const openCreateTicket = useCallback(() => {
         setSuccessMessage("");
         setIsCreateTicketModalOpen(true);
@@ -251,6 +280,7 @@ export default function useProductBacklog() {
         isLoadingTickets,
         showTicketsLoading,
         ticketFetchError,
+        allTicketsFetchError,
         detailMode,
         selectedTicket,
         ticketToEdit,
@@ -265,6 +295,6 @@ export default function useProductBacklog() {
         closeTicketDetails,
         handleTicketCreated,
         handleTicketUpdated,
-        retryTickets: fetchTickets,
+        retryTickets,
     };
 }

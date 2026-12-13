@@ -12,6 +12,7 @@ interface ProductBacklogContentProps {
     isLoadingTickets: boolean;
     showTicketsLoading: boolean;
     ticketFetchError: string;
+    allTicketsFetchError: string;
     teamFetchError: string;
     onRetryTickets: () => void;
     onTicketClick: (ticket: BacklogTicket) => void;
@@ -25,13 +26,14 @@ export default function ProductBacklogContent({
     isLoadingTickets,
     showTicketsLoading,
     ticketFetchError,
+    allTicketsFetchError,
     teamFetchError,
     onRetryTickets,
     onTicketClick,
 }: ProductBacklogContentProps) {
     return (
         <>
-            {(teamFetchError || ticketFetchError) && (
+            {(teamFetchError || ticketFetchError || allTicketsFetchError) && (
                 <div className={styles.errorMessages}>
                     {teamFetchError && (
                         <div className={styles.fetchError} role="alert">
@@ -41,6 +43,18 @@ export default function ProductBacklogContent({
                     {ticketFetchError && (
                         <div className={styles.fetchError} role="alert">
                             <p>{ticketFetchError}</p>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={onRetryTickets}
+                            >
+                                Retry
+                            </Button>
+                        </div>
+                    )}
+                    {allTicketsFetchError && !ticketFetchError && (
+                        <div className={styles.fetchError} role="alert">
+                            <p>{allTicketsFetchError}</p>
                             <Button
                                 type="button"
                                 variant="secondary"

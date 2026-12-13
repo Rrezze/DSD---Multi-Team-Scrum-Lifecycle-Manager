@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import styles from "./dropdown.module.css";
 
@@ -32,6 +32,7 @@ export default function Dropdown(props: DropdownProps) {
         className,
     } = props;
     const [isExpanded, setIsExpanded] = useState(false);
+    const dropdownRef = useRef<HTMLDivElement>(null);
     const optionsId = useId();
     const selectedLabel = value.length === 1
         ? options.find(
@@ -57,8 +58,35 @@ export default function Dropdown(props: DropdownProps) {
         setIsExpanded(false);
     };
 
+    useEffect(() => {
+        if (!isExpanded) return;
+
+        const handlePointerDown = (event: PointerEvent) => {
+            if (
+                event.target instanceof Node &&
+                !dropdownRef.current?.contains(event.target)
+            ) {
+                setIsExpanded(false);
+            }
+        };
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+                setIsExpanded(false);
+            }
+        };
+
+        document.addEventListener("pointerdown", handlePointerDown);
+        document.addEventListener("keydown", handleKeyDown);
+
+        return () => {
+            document.removeEventListener("pointerdown", handlePointerDown);
+            document.removeEventListener("keydown", handleKeyDown);
+        };
+    }, [isExpanded]);
+
     return (
         <div
+            ref={dropdownRef}
             className={[styles.filterDropdown, className]
                 .filter(Boolean)
                 .join(" ")}

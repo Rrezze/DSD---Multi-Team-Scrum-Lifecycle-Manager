@@ -68,7 +68,7 @@ export interface UpdateTicketPayload {
     type?: TicketType;
     title?: string;
     description?: string;
-    estimate_points?: number;
+    estimate_points?: number | null;
     status?: string;
     parent?: number | null;
     sprint?: number | null;
