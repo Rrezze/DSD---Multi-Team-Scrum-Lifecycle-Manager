@@ -19,6 +19,8 @@ export interface SprintPlanningBacklogFilters {
     status?: string[];
     priorityLevel?: string[];
     estimate?: string[];
+    sprint?: number;
+    team?: string[];
 }
 async function readResponseData(response: Response): Promise<unknown> {
     const responseText = await response.text();
@@ -117,6 +119,12 @@ export async function getSprintPlanningBacklog(
     }
     if (filters.priorityLevel?.length) {
         baseParams.set("priority_level", filters.priorityLevel.join(","));
+    }
+    if (filters.sprint !== undefined) {
+    baseParams.set("sprint", String(filters.sprint));
+    }
+    if (filters.team?.length) {
+        baseParams.set("team", filters.team.join(","));
     }
 
     const selectedEstimates = filters.estimate ?? [];

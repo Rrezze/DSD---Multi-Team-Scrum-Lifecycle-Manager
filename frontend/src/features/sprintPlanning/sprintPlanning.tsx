@@ -91,6 +91,15 @@ export default function SprintPlanning() {
                     canTogglePlanning={permissions.canTogglePlanning}
                     canDeleteSprint={data.canDeleteSprint}
                     planningLocked={data.planningLocked}
+                    backlogTickets={data.backlogTickets}
+                    backlogTypeFilter={view.backlogTypeFilter}
+                    onBacklogTypeFilterChange={view.setBacklogTypeFilter}
+                    backlogTeamFilter={view.backlogTeamFilter}
+                    onBacklogTeamFilterChange={view.setBacklogTeamFilter}
+                    backlogEstimateFilter={view.backlogEstimateFilter}
+                    onBacklogEstimateFilterChange={view.setBacklogEstimateFilter}
+                    backlogPriorityFilter={view.backlogPriorityFilter}
+                    onBacklogPriorityFilterChange={view.setBacklogPriorityFilter}
                     backlogStatusFilter={view.backlogStatusFilter}
                     backlogFilterOpen={view.backlogFilterOpen}
                     onCloseBacklogFilter={() => view.setBacklogFilterOpen(false)}

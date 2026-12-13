@@ -117,6 +117,12 @@ export default function useSprintPlanning() {
     const [overviewEstimateFilter, setOverviewEstimateFilter] = useState<string[]>([]);
     const [overviewPriorityFilter, setOverviewPriorityFilter] = useState<string[]>([]);
     const [backlogStatusFilter, setBacklogStatusFilter] = useState<string[]>([]);
+    const [backlogTypeFilter, setBacklogTypeFilter] = useState<string[]>([]);
+    const [backlogTeamFilter, setBacklogTeamFilter] = useState<string[]>([]);
+    const [backlogEstimateFilter, setBacklogEstimateFilter] = useState<string[]>([]);
+    const [backlogPriorityFilter, setBacklogPriorityFilter] = useState<string[]>([]);
+    const [filteredBacklog, setFilteredBacklog] = useState<PlannedTicket[] | null>(null);
+    const backlogRequestId = useRef(0);
 
     // Load the shared backlog and team list alongside this sprint's planned tickets.
     const loadPlanningData = useCallback(async (sprintId: number) => {
@@ -307,6 +313,43 @@ export default function useSprintPlanning() {
         void loadPlanningData(selectedSprintId);
     }, [isSprintsLoading, loadPlanningData, selectedSprintId, sprints]);
 
+    const plannedCache = selectedSprintId === null ? undefined : plannedBySprint[selectedSprintId];
+    const hasBacklogFilters =
+        (backlogTypeFilter.length + backlogStatusFilter.length + backlogTeamFilter.length
+        + backlogEstimateFilter.length + backlogPriorityFilter.length) > 0;
+
+    useEffect(() => {
+        const requestId = ++backlogRequestId.current;
+        if (viewMode !== "planning" || selectedSprintId === null || !hasBacklogFilters) {
+            setFilteredBacklog(null);
+            return;
+        }
+        const timeoutId = window.setTimeout(() => {
+            void getSprintPlanningBacklog({
+                sprint: selectedSprintId,
+                type: backlogTypeFilter,
+                status: backlogStatusFilter,
+                priorityLevel: backlogPriorityFilter,
+                estimate: backlogEstimateFilter,
+                team: backlogTeamFilter,
+            })
+                .then((result) => {
+                    if (backlogRequestId.current !== requestId) return;
+                    setFilteredBacklog(result.map((ticket) => ({ ticket, teamIds: ticket.teams })));
+                })
+                .catch((loadError) => {
+                    if (backlogRequestId.current !== requestId) return;
+                    setError(loadError instanceof Error ? loadError.message : "Failed to filter sprint tickets.");
+                });
+        }, 300);
+        return () => window.clearTimeout(timeoutId);
+    }, [
+        viewMode, selectedSprintId, hasBacklogFilters,
+        backlogTypeFilter, backlogStatusFilter, backlogTeamFilter,
+        backlogEstimateFilter, backlogPriorityFilter,
+        plannedCache,
+    ]);
+
     // Derive the selected sprint's view from cached data, and build the overview backlog by excluding planned tickets.
     const sprint = sprints.find((item) => item.id === selectedSprintId) ?? null;
     const plannedTickets = (selectedSprintId === null ? [] : plannedBySprint[selectedSprintId] ?? [])
@@ -324,6 +367,12 @@ export default function useSprintPlanning() {
             selectedDeveloperTeamId !== null && teamIds.includes(selectedDeveloperTeamId)
         )
         : plannedTickets;
+    const backlogTickets = (hasBacklogFilters && filteredBacklog ? filteredBacklog : plannedTickets)
+        .filter(({ teamIds }) =>
+            !isDeveloper || (selectedDeveloperTeamId !== null && teamIds.includes(selectedDeveloperTeamId))
+        )
+        .slice()
+        .sort((a, b) => a.ticket.priority - b.ticket.priority || a.ticket.id - b.ticket.id);
     const overviewPlannedBySprint = isDeveloper
         ? Object.fromEntries(Object.entries(plannedBySprint).map(([sprintId, planned]) => {
             const teamId = developerTeamBySprint[Number(sprintId)] ?? null;
@@ -715,6 +764,7 @@ export default function useSprintPlanning() {
             overviewPlannedBySprint,
             plannedTickets,
             visiblePlannedTickets,
+            backlogTickets,
             overviewBacklogTickets,
             editingTickets,
             availableEstimateValues: tickets.map(
@@ -746,6 +796,10 @@ export default function useSprintPlanning() {
             setOverviewPriorityFilter,
             backlogStatusFilter,
             setBacklogStatusFilter,
+            backlogTypeFilter, setBacklogTypeFilter,
+            backlogTeamFilter, setBacklogTeamFilter,
+            backlogEstimateFilter, setBacklogEstimateFilter,
+            backlogPriorityFilter, setBacklogPriorityFilter,
             overviewFilterOpen,
             setOverviewFilterOpen,
             backlogFilterOpen,

@@ -21,6 +21,15 @@ interface SprintPlanningDetailsProps {
     backlogFilterOpen: boolean;
     onCloseBacklogFilter: () => void;
     onBacklogStatusFilterChange: (value: string[]) => void;
+    backlogTickets: PlannedTicket[];
+    backlogTypeFilter: string[];
+    onBacklogTypeFilterChange: (value: string[]) => void;
+    backlogTeamFilter: string[];
+    onBacklogTeamFilterChange: (value: string[]) => void;
+    backlogEstimateFilter: string[];
+    onBacklogEstimateFilterChange: (value: string[]) => void;
+    backlogPriorityFilter: string[];
+    onBacklogPriorityFilterChange: (value: string[]) => void;
     onBack: () => void;
     onTogglePlanning: () => void;
     onOpenFilter: () => void;
@@ -47,6 +56,15 @@ export default function SprintPlanningDetails({
     backlogFilterOpen,
     onCloseBacklogFilter,
     onBacklogStatusFilterChange,
+    backlogTickets,
+    backlogTypeFilter,
+    onBacklogTypeFilterChange,
+    backlogTeamFilter,
+    onBacklogTeamFilterChange,
+    backlogEstimateFilter,
+    onBacklogEstimateFilterChange,
+    backlogPriorityFilter,
+    onBacklogPriorityFilterChange,
     onBack,
     onTogglePlanning,
     onOpenFilter,
@@ -75,6 +93,15 @@ export default function SprintPlanningDetails({
                 ? styles.individualGrid
                 : `${styles.individualGrid} ${styles.individualGridSingleColumn}`}>
                 <SprintBacklog
+                    displayedTickets={backlogTickets}
+                    typeFilter={backlogTypeFilter}
+                    onTypeFilterChange={onBacklogTypeFilterChange}
+                    teamFilter={backlogTeamFilter}
+                    onTeamFilterChange={onBacklogTeamFilterChange}
+                    estimateFilter={backlogEstimateFilter}
+                    onEstimateFilterChange={onBacklogEstimateFilterChange}
+                    priorityFilter={backlogPriorityFilter}
+                    onPriorityFilterChange={onBacklogPriorityFilterChange}
                     plannedTickets={plannedTickets}
                     isLoaded={isLoaded}
                     availableTeams={availableTeams}
