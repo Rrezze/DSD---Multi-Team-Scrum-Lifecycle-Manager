@@ -591,43 +591,80 @@ describe("Sprint Planning", () => {
         expect(screen.getAllByRole("checkbox")).toHaveLength(2);
     });
 
-    it("shows assigned points against all planned points in sprint details", async () => {
+    it("shows planned points against total capacity and completed against assigned points in sprint details", async () => {
+        const formatPoints = new Intl.NumberFormat("en-GB");
+        const tickets = [
+            {
+                ...backlogTickets[0],
+                sprint: sprintFiveFixture.id,
+                status: "IN_PROGRESS",
+                teams: [1],
+            },
+            {
+                ...backlogTickets[1],
+                sprint: sprintFiveFixture.id,
+                status: "DONE",
+                teams: [],
+            },
+            {
+                ...backlogTickets[1],
+                id: 3,
+                title: "Large estimate ticket",
+                estimate_points: 32767,
+                sprint: sprintFiveFixture.id,
+                status: "TODO",
+                teams: [],
+            },
+        ];
+
+        // Extracts teams that are active in the sprint
+        const activeTeamIds = new Set(
+            teamFixtures.filter((team) => team.is_active).map((team) => team.id)
+        );
+
+        // Extracts the capacity of the active teams and sums them up
+        const totalCapacity = capacityFixtures
+            .filter((capacity) => activeTeamIds.has(capacity.team))
+            .reduce((sum, capacity) => sum + (capacity.capacity_points ?? 0), 0);
+
+        // Selects the tickets assigned to at least one team and sums the estimates
+        const assignedPoints = tickets
+            .filter((ticket) => ticket.teams.length > 0)
+            .reduce((sum, ticket) => sum + (ticket.estimate_points ?? 0), 0);
+
+        // Calculates total sprint planned points
+        const plannedPoints = tickets.reduce(
+            (sum, ticket) => sum + (ticket.estimate_points ?? 0),
+            0
+        );
+
+        // Selects tickets with status done and sums the estimates together
+        const completedPoints = tickets
+            .filter((ticket) => ticket.status === "DONE")
+            .reduce((sum, ticket) => sum + (ticket.estimate_points ?? 0), 0);
+
         server.use(
             ...createSprintPlanningHandlers({
                 sprints: [sprintFiveFixture],
                 teams: teamFixtures,
                 capacities: capacityFixtures,
-                tickets: [
-                    {
-                        ...backlogTickets[0],
-                        sprint: sprintFiveFixture.id,
-                        status: "IN_PROGRESS",
-                        teams: [1],
-                    },
-                    {
-                        ...backlogTickets[1],
-                        sprint: sprintFiveFixture.id,
-                        status: "DONE",
-                        teams: [],
-                    },
-                    {
-                        ...backlogTickets[1],
-                        id: 3,
-                        title: "Large estimate ticket",
-                        estimate_points: 32767,
-                        sprint: sprintFiveFixture.id,
-                        status: "TODO",
-                        teams: [],
-                    },
-                ],
+                tickets,
             })
         );
         renderSprintPlanning(<SprintPlanning />);
 
         await openSprintDetails();
 
-        expect(await screen.findByText("5 / 32,775 pts")).toBeInTheDocument();
-        expect(screen.getByText("3 / 32,775")).toBeInTheDocument();
+        expect(
+            await screen.findByText(
+                `${formatPoints.format(assignedPoints)} / ${formatPoints.format(totalCapacity)} pts`
+            )
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(
+                `${formatPoints.format(completedPoints)} / ${formatPoints.format(plannedPoints)} pts`
+            )
+        ).toBeInTheDocument();
     });
 
     it("shows sprint duration choices in a styled dropdown", async () => {
@@ -870,7 +907,7 @@ describe("Sprint Planning", () => {
         fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
 
         await waitFor(() => {
-        expect(within(editDialog).getByLabelText("Title *")).toHaveValue(ticket.title);
+            expect(within(editDialog).getByLabelText("Title *")).toHaveValue(ticket.title);
         });
         expect(within(editDialog).queryByText("Assigned Teams")).not.toBeInTheDocument();
         expect(within(editDialog).queryByText("Assignees", { exact: true }))
@@ -927,7 +964,7 @@ describe("Sprint Planning", () => {
 
             const backlog = await screen.findByRole("region", { name: "Product Backlog" });
             fireEvent.click(await within(backlog).findByText(ticket.title));
-            const details = await screen.findByRole("dialog", {name: /View Ticket/i,});
+            const details = await screen.findByRole("dialog", { name: /View Ticket/i, });
             expect(within(details).getByText("Priority")).toBeInTheDocument();
             expect(within(details).getByText(currentLabel)).toBeInTheDocument();
             // Open Edit Ticket once; the form appears after the detail API request completes.
@@ -1038,8 +1075,8 @@ describe("Sprint Planning", () => {
 
         await within(sprintSix).findByText(backlogTicket.title);
         await waitFor(() => {
-        expect(within(backlogPanel).queryByText(backlogTicket.title)).not.toBeInTheDocument();
-    });
+            expect(within(backlogPanel).queryByText(backlogTicket.title)).not.toBeInTheDocument();
+        });
     });
 
     it("keeps backlog tickets ordered by priority", async () => {
@@ -1170,7 +1207,7 @@ describe("Sprint Planning", () => {
 
         await within(sprintColumn).findByText("Implement login");
         await waitFor(() => {
-        expect(within(backlog).queryByText("Implement login")).not.toBeInTheDocument();
+            expect(within(backlog).queryByText("Implement login")).not.toBeInTheDocument();
         });
         fireEvent.click(within(sprintColumn).getByRole("button", { name: /Sprint 5/ }));
         const teamsPanel = await screen.findByRole("region", { name: "Teams" });
@@ -1418,8 +1455,8 @@ describe("Sprint Planning", () => {
             .toHaveAttribute("title", "2 filters applied");
         expect(within(backlog).getByText("Implement login")).toBeInTheDocument();
         await waitFor(() => {
-        expect(within(backlog).queryByText("Set up CI pipeline")).not.toBeInTheDocument();
-            });
+            expect(within(backlog).queryByText("Set up CI pipeline")).not.toBeInTheDocument();
+        });
         fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
         const revisedFilters = screen.getByRole("dialog", { name: "Filter backlog" });
         openFilterDropdown(revisedFilters, "Estimate points");
@@ -1440,7 +1477,7 @@ describe("Sprint Planning", () => {
         });
         // Wait for the debounced API search to return an empty result.
         expect(await within(backlog).findByText("No backlog tickets match these filters.")).toBeInTheDocument();
-        });
+    });
 
     it("filters overview backlog tickets by priority", async () => {
         const lowPriorityTicket = {
@@ -1471,8 +1508,8 @@ describe("Sprint Planning", () => {
             .toHaveAttribute("title", "1 filters applied");
         expect(within(backlog).getByText("Low priority ticket")).toBeInTheDocument();
         await waitFor(() => {
-        expect(within(backlog).queryByText("Implement login")).not.toBeInTheDocument();
-        expect(within(backlog).queryByText("Set up CI pipeline")).not.toBeInTheDocument();
+            expect(within(backlog).queryByText("Implement login")).not.toBeInTheDocument();
+            expect(within(backlog).queryByText("Set up CI pipeline")).not.toBeInTheDocument();
         });
         fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
         const clearFilters = screen.getByRole("dialog", { name: "Filter backlog" });
@@ -1485,7 +1522,7 @@ describe("Sprint Planning", () => {
 
         expect(await within(backlog).findByText("Set up CI pipeline"))
             .toBeInTheDocument();
-            });
+    });
 
     it("matches overview backlog tickets against multiple selected statuses", async () => {
         const tickets = [
@@ -1530,8 +1567,8 @@ describe("Sprint Planning", () => {
         expect(within(backlog).getByText("Waiting for QA ticket")).toBeInTheDocument();
         expect(within(backlog).getByText("In QA ticket")).toBeInTheDocument();
         await waitFor(() => {
-        expect(within(backlog).queryByText("To do ticket")).not.toBeInTheDocument();
-    });
+            expect(within(backlog).queryByText("To do ticket")).not.toBeInTheDocument();
+        });
     });
 
     it("closes the backlog filters when clicking outside the popover", async () => {

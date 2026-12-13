@@ -8,6 +8,7 @@ import styles from "./sprintPlanningDetails.module.css";
 interface SprintPlanningHeaderProps {
     sprint: SprintDraft;
     plannedTickets: PlannedTicket[];
+    totalCapacity: number;
     canManageSprints: boolean;
     canTogglePlanning: boolean;
     canDeleteSprint: boolean;
@@ -22,6 +23,7 @@ interface SprintPlanningHeaderProps {
 export default function SprintPlanningHeader({
     sprint,
     plannedTickets,
+    totalCapacity,
     isLoaded,
     canManageSprints,
     canTogglePlanning,
@@ -123,23 +125,23 @@ export default function SprintPlanningHeader({
             <div className={styles.progressSummary}>
                 <div>
                     <div className={styles.progressMetric}>
-                        <span>Total Assigned</span>
+                        <span>Planned/Capacity</span>
                         <strong>
                             {isLoaded
-                                ? `${formatPoints.format(assigned)} / ${formatPoints.format(planned)} pts`
+                                ? `${formatPoints.format(assigned)} / ${formatPoints.format(totalCapacity)} pts`
                                 : "–"}
                         </strong>
                     </div>
                     <div className={styles.progressTrack}>
-                        <span style={{ width: planned ? `${Math.min(assigned / planned * 100, 100)}%` : "0%" }} />
+                        <span style={{ width: totalCapacity ? `${Math.min(planned / totalCapacity * 100, 100)}%` : "0%" }} />
                     </div>
                 </div>
                 <div>
                     <div className={styles.progressMetric}>
-                        <span>Total Progress</span>
+                        <span>Done/Planned</span>
                         <strong>
                             {isLoaded
-                                ? `${formatPoints.format(completed)} / ${formatPoints.format(planned)}`
+                                ? `${formatPoints.format(completed)} / ${formatPoints.format(planned)} pts`
                                 : "–"}
                         </strong>
                     </div>
