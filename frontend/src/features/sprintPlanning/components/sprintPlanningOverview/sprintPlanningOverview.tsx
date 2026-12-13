@@ -124,6 +124,8 @@ export default function SprintPlanningOverview({
             || ticket.title.toLowerCase().includes(searchTerm)
             || ticket.description.toLowerCase().includes(searchTerm)); */
     // This component only displays the results returned by the API.
+    const truncate = (text: string, max = 22) =>
+        text.length > max ? `${text.slice(0, max - 1)}…` : text;
     const backlogTickets = tickets;
     const overviewFilterCount = typeFilter.length
         + statusFilter.length
@@ -418,7 +420,7 @@ export default function SprintPlanningOverview({
                                         onClick={() => onSelectSprint(sprint.id)}
                                     >
                                         <div className={styles.sprintColumnInfo}>
-                                            <strong>{sprint.name}</strong>
+                                            <strong title={sprint.name}>{sprint.name}</strong>
                                             <span>{formatSprintDate(sprint.startDate)} - {formatSprintDate(sprint.endDate)}</span>
                                         </div>
                                         <div className={styles.sprintColumnActions}>
