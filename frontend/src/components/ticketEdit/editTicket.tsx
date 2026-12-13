@@ -42,6 +42,10 @@ export interface EditTicketData {
     priority_level?: PriorityLevel | null;
 }
 
+type ParentTicketOption = Pick<EditTicketData, "id" | "title"> & {
+    type: TicketType | null;
+};
+
 export interface EditTicketFormPayload {
     type: TicketType;
     title: string;
@@ -66,6 +70,7 @@ interface EditTicketProps {
     editableStatus?: boolean;
     statusOptions?: readonly EditTicketStatusOption[];
     showTeams?: boolean;
+    truncateTeamNames?: boolean;
     estimateRequired?: boolean;
     estimateLabel?: string;
     parentLabel?: string;
@@ -87,6 +92,7 @@ export default function EditTicket({
     editableStatus = false,
     statusOptions,
     showTeams = true,
+    truncateTeamNames = false,
     estimateRequired = true,
     estimateLabel,
     parentLabel = "Parent Ticket",
@@ -117,10 +123,16 @@ export default function EditTicket({
     const [isLoadingTeams, setIsLoadingTeams] = useState(false);
     const [teamsError, setTeamsError] = useState("");
     const titleTextarea = useRef<HTMLTextAreaElement>(null);
+    const initializedTicketId = useRef<number | null>(null);
 
     // 2. Populate the form when a ticket is selected
     useEffect(() => {
-        if (!ticket) return;
+        if (!ticket) {
+            initializedTicketId.current = null;
+            return;
+        }
+        if (initializedTicketId.current === ticket.id) return;
+        initializedTicketId.current = ticket.id;
 
         setTicketType(ticket.type);
         setPriorityLevel(ticket.priority_level ?? "");
@@ -198,11 +210,30 @@ export default function EditTicket({
                 ? ["EPIC", "STORY"]
                 : [];
 
-    const availableParentTickets = tickets.filter(
-        (availableTicket) =>
-            availableTicket.id !== ticket?.id &&
-            allowedParentTypes.includes(availableTicket.type)
-    );
+    const availableParentTickets: ParentTicketOption[] = tickets
+        .filter(
+            (availableTicket) =>
+                availableTicket.id !== ticket?.id &&
+                allowedParentTypes.includes(availableTicket.type)
+        )
+        .map(({ id, type, title: parentTitle }) => ({
+            id,
+            type,
+            title: parentTitle,
+        }));
+    if (
+        ticket?.parent !== null &&
+        ticket?.parent !== undefined &&
+        !availableParentTickets.some(
+            (parentTicket) => parentTicket.id === ticket.parent
+        )
+    ) {
+        availableParentTickets.push({
+            id: ticket.parent,
+            type: ticket.parentType ?? null,
+            title: ticket.parentTitle ?? `Ticket #${ticket.parent}`,
+        });
+    }
     const hasAdditionalFields =
         additionalFields !== null &&
         additionalFields !== undefined &&
@@ -212,7 +243,7 @@ export default function EditTicket({
     const handleTicketTypeChange = (newType: TicketType) => {
         setTicketType(newType);
 
-        const selectedParent = tickets.find(
+        const selectedParent = availableParentTickets.find(
             (availableTicket) =>
                 availableTicket.id === Number(parent)
         );
@@ -228,7 +259,8 @@ export default function EditTicket({
             newType === "EPIC" ||
             (parent &&
                 (!selectedParent ||
-                    !allowedTypes.includes(selectedParent.type)))
+                    (selectedParent.type !== null &&
+                        !allowedTypes.includes(selectedParent.type))))
         ) {
             setParent("");
         }
@@ -262,6 +294,23 @@ export default function EditTicket({
         setErrors(newErrors);
 
         return Object.keys(newErrors).length === 0;
+    };
+
+    const handleClose = () => {
+        initializedTicketId.current = null;
+        setTicketType("STORY");
+        setPriorityLevel("");
+        setTitle("");
+        setDescription("");
+        setEstimatePoints("");
+        setStatus("");
+        setStatusError("");
+        setParent("");
+        setErrors({});
+        setIsSubmitting(false);
+        setApiError("");
+        setSelectedTeamIds([]);
+        onClose();
     };
 
     // 6. Submit updated ticket
@@ -308,9 +357,7 @@ export default function EditTicket({
                     type: payload.type,
                     title: payload.title,
                     description: payload.description,
-                    ...(payload.estimate_points !== null
-                        ? { estimate_points: payload.estimate_points }
-                        : {}),
+                    estimate_points: payload.estimate_points,
                     parent: payload.parent,
                     teams: payload.teams,
                     ...(payload.priority_level
@@ -323,7 +370,7 @@ export default function EditTicket({
                 const updatedTicket = await updateTicket(ticket.id, updatePayload);
                 onSuccess?.(updatedTicket);
             }
-            onClose();
+            handleClose();
         } catch (error) {
             setApiError(
                 error instanceof Error
@@ -339,7 +386,7 @@ export default function EditTicket({
     return (
         <Modal
             isOpen={ticket !== null}
-            onClose={onClose}
+            onClose={handleClose}
             labelledBy="edit-ticket-title"
             fixedLayout
             showCloseButton={false}
@@ -372,9 +419,13 @@ export default function EditTicket({
                                     ref={titleTextarea}
                                     className={styles.titleTextarea}
                                     value={title}
-                                    onChange={(e) =>
-                                        setTitle(e.target.value)
-                                    }
+                                    onChange={(event) => {
+                                        setTitle(event.target.value);
+                                        event.currentTarget.style.height =
+                                            "auto";
+                                        event.currentTarget.style.height =
+                                            `${event.currentTarget.scrollHeight}px`;
+                                    }}
                                     rows={1}
                                     placeholder="Enter ticket title"
                                 />
@@ -570,26 +621,15 @@ export default function EditTicket({
                                             No parent selected
                                         </option>
 
-                                        {parent &&
-                                            !availableParentTickets.some(
-                                                (parentTicket) => parentTicket.id === Number(parent)
-                                            ) && (
-                                                <option value={parent}>
-                                                    {ticket.parentType
-                                                        ? formatLabel(ticket.parentType)
-                                                        : "Ticket"}{" "}
-                                                    #{parent}
-                                                    {ticket.parentTitle
-                                                        ? ` · ${ticket.parentTitle}`
-                                                        : ""}
-                                                </option>
-                                            )}
-
                                         {availableParentTickets.map((parentTicket) => {
-                                            const prefix = `(#${parentTicket.id} - ${formatLabel(parentTicket.type)}) `;
+                                            const prefix = parentTicket.type
+                                                ? `(#${parentTicket.id} - ${formatLabel(parentTicket.type)}) `
+                                                : `(#${parentTicket.id}) `;
                                             const fullLabel = `${prefix}${parentTicket.title}`;
                                             const titleLimit =
-                                                MAX_PARENT_OPTION_CHARACTERS - Array.from(prefix).length;
+                                                MAX_PARENT_OPTION_CHARACTERS -
+                                                Array.from(prefix).length -
+                                                3;
 
                                             return (
                                                 <option
@@ -638,6 +678,11 @@ export default function EditTicket({
                                                             type="checkbox"
                                                             checked={isSelected}
                                                             disabled={isDisabled}
+                                                            aria-label={
+                                                                truncateTeamNames
+                                                                    ? `${team.name}${!team.is_active ? " (Inactive)" : ""}`
+                                                                    : undefined
+                                                            }
                                                             onChange={(e) => {
                                                                 setSelectedTeamIds((currentTeams) =>
                                                                     e.target.checked
@@ -649,7 +694,14 @@ export default function EditTicket({
                                                             }}
                                                         />
 
-                                                        <span>{team.name}</span>
+                                                        <span
+                                                            title={truncateTeamNames ? team.name : undefined}
+                                                            aria-label={truncateTeamNames ? team.name : undefined}
+                                                        >
+                                                            {truncateTeamNames
+                                                                ? truncateBacklogTitle(team.name, 40)
+                                                                : team.name}
+                                                        </span>
 
                                                         {!team.is_active && (
                                                             <span>(Inactive)</span>
@@ -682,7 +734,7 @@ export default function EditTicket({
                             <Button
                                 variant="secondary"
                                 type="button"
-                                onClick={onClose}
+                                onClick={handleClose}
                             >
                                 Cancel
                             </Button>

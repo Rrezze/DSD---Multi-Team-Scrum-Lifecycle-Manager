@@ -7,6 +7,7 @@ import type {
     TicketType,
 } from "../../features/productBacklog/productBacklogTypes";
 import type { ApiTeam } from "../../features/teams/teamsTypes";
+import { truncateBacklogTitle } from "../../features/productBacklog/productBacklogUtils";
 
 import styles from "./viewTicket.module.css";
 import { formatLabel } from "../../utils/stringUtils";
@@ -32,6 +33,7 @@ interface TicketDetailsProps<TTicket extends TicketDetailsData> {
     teams: ApiTeam[];
     canEdit?: boolean;
     showPriority?: boolean;
+    truncateTeamNames?: boolean;
     headerTitle?: string;
     emptyEstimateLabel?: string;
     onClose: () => void;
@@ -52,6 +54,7 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
     teams,
     canEdit = false,
     showPriority = false,
+    truncateTeamNames = false,
     headerTitle,
     emptyEstimateLabel = "-",
     onClose,
@@ -67,6 +70,11 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
     const teamsFieldClassName = `${styles.field}${
         trailingFieldCount % 2 === 1 ? ` ${styles.fullWidth}` : ""
     }`;
+    const teamNames = ticket?.teams.map((teamId, index) =>
+        ticket.teamNames?.[index]
+            ?? teams.find((team) => team.id === teamId)?.name
+            ?? "Team name unavailable"
+    ) ?? [];
 
     return (
         <Modal
@@ -183,13 +191,27 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
 
                             <div className={styles.teamList}>
                                 {ticket.teams.length > 0 ? (
-                                    ticket.teams.map((teamId, index) => (
-                                        <span key={teamId} className={styles.teamBadge}>
-                                            {ticket.teamNames?.[index]
-                                                ?? teams.find((team) => team.id === teamId)?.name
-                                                ?? "Team name unavailable"}
+                                    truncateTeamNames ? (
+                                        <span
+                                            className={styles.teamBadge}
+                                            title={teamNames.join(", ")}
+                                            aria-label={teamNames.join(", ")}
+                                        >
+                                            {truncateBacklogTitle(
+                                                teamNames.join(", "),
+                                                40
+                                            )}
                                         </span>
-                                    ))
+                                    ) : (
+                                        teamNames.map((teamName, index) => (
+                                            <span
+                                                key={ticket.teams[index]}
+                                                className={styles.teamBadge}
+                                            >
+                                                {teamName}
+                                            </span>
+                                        ))
+                                    )
                                 ) : (
                                     <p className={styles.fieldValue}>No teams assigned</p>
                                 )}

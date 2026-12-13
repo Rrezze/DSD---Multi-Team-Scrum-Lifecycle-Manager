@@ -17,6 +17,7 @@ interface EditTicketProps {
     ticket: BoardTicket | null;
     tickets: BoardTicket[];
     teams: ApiTeam[];
+    availableTeams: ApiTeam[];
     users: ApiUser[];
     memberships: ApiMembership[];
     sprintId: number;
@@ -36,6 +37,7 @@ export default function EditTicket({
     ticket,
     tickets,
     teams,
+    availableTeams,
     users,
     memberships,
     sprintId,
@@ -190,7 +192,7 @@ export default function EditTicket({
                         onChange={(event) => handleAddTeam(event.target.value)}
                     >
                         <option value="">+ Add Team</option>
-                        {teams
+                        {availableTeams
                             .filter((team) => !teamIds.includes(team.id))
                             .map((team) => (
                                 <option key={team.id} value={team.id}>

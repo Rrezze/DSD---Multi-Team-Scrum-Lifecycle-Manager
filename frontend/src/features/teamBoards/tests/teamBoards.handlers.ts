@@ -77,6 +77,13 @@ export const teamBoardsHandlers = [
         );
     }),
 
+    http.get(`${API_ENDPOINTS.TICKETS}:ticketId/`, ({ params }) => {
+        const ticket = tickets.find((item) => item.id === Number(params.ticketId));
+        return ticket
+            ? HttpResponse.json(ticket)
+            : HttpResponse.json({ detail: "Ticket not found." }, { status: 404 });
+    }),
+
     http.patch(
         `${API_ENDPOINTS.TICKETS}:ticketId/`,
         async ({ params, request }) => {
