@@ -74,12 +74,18 @@ export default function SprintPlanningDetails({
     onEditSprint,
     onDeleteSprint,
 }: SprintPlanningDetailsProps) {
+    const totalCapacity = activeTeams.reduce(
+        (total, team) => total + (team.capacity_points ?? 0),
+        0
+    );
+
     return (
         <>
             <IndividualSprintHeader
                 sprint={sprint}
                 isLoaded={isLoaded}
                 plannedTickets={plannedTickets}
+                totalCapacity={totalCapacity}
                 canManageSprints={canManageSprints}
                 canTogglePlanning={canTogglePlanning}
                 canDeleteSprint={canDeleteSprint}

@@ -105,7 +105,7 @@
     flex-shrink: 0;
 }
 
-.teamHeader > h1 {
+.teamHeader>h1 {
     margin: 0;
     line-height: 1.2;
 }
@@ -120,9 +120,7 @@
     min-width: 0;
     box-sizing: border-box;
     grid-template-columns:
-        max-content
-        200px
-        200px;
+        max-content 200px 200px;
     align-items: center;
     gap: 64px;
     padding: 18px;
@@ -158,7 +156,7 @@
     line-height: 1.2;
 }
 
-.sprintHeaderLeft{
+.sprintHeaderLeft {
     justify-content: start;
     display: flex;
     gap: 30px;
@@ -173,7 +171,9 @@
 }
 
 .sprintDates {
-    font-size: 14px;
+    margin: 3px 0 0;
+    color: var(--color-text-muted);
+    font-size: 13px;
     text-align: center;
     min-width: 160px;
 }
@@ -184,8 +184,8 @@
     align-items: baseline;
     justify-content: space-between;
     gap: 10px;
-    font-size: 14px;
-    color: var(--color-text-heading);
+    font-size: 13px;
+    color: var(--color-text-muted);
     padding: 0 2px;
 }
 
@@ -197,6 +197,8 @@
     flex-shrink: 0;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+    color: var(--color-text-heading);
+    font-weight: bold;
 }
 
 .capacity {

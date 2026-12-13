@@ -65,7 +65,7 @@ export default function TeamDetails({ teams, plannedTickets, isLoaded }: TeamDet
                             <div className={styles.teamMetric}>
                                 <span>Assigned Load</span>
                                 <span className={overCapacity ? styles.overCapacity : ""}>
-                                    {assigned}/{capacity ?? "—"}
+                                    {assigned}/{capacity ?? "—"} pts
                                 </span>
                             </div>
                             <div className={styles.progressTrack}>
@@ -80,7 +80,7 @@ export default function TeamDetails({ teams, plannedTickets, isLoaded }: TeamDet
                             </div>
                             <div className={styles.teamMetric}>
                                 <span>Progress</span>
-                                <span>{completed}/{assigned}</span>
+                                <span>{completed}/{assigned} pts</span>
                             </div>
                             <div className={styles.progressTrack}>
                                 <span style={{
