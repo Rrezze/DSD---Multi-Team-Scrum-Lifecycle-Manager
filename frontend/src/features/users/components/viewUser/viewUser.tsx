@@ -29,10 +29,14 @@ import {
 import styles from "./viewUser.module.css";
 import { CalendarIcon, EditIcon, TrashIcon } from "../../../../components/icons/Icons";
 import DeleteUser from "../deleteUser/deleteUser";
+import useDelayedFlag from "../../../../hooks/useDelayedFlag";
 
 interface ViewUserProps {
     user: User | null;
     canManageUsers: boolean;
+    // Manage Unavailability without editing/deleting the user, e.g. the
+    // Scrum Master for their team. Defaults to canManageUsers.
+    canManageUnavailability?: boolean;
     currentUserId: number | null;
     onClose: () => void;
     onUserChange: (user: User) => void;
@@ -79,6 +83,7 @@ const roleClassNames: Record<UserRole, string> = {
 export default function ViewUser({
     user,
     canManageUsers,
+    canManageUnavailability = canManageUsers,
     currentUserId,
     onClose,
     onUserChange,
@@ -94,12 +99,19 @@ export default function ViewUser({
     const [isEditUserOpen, setIsEditUserOpen] = useState(false);
     const [editingPeriodId, setEditingPeriodId] = useState<number | null>(null);
     const [isLoadingAbsences, setIsLoadingAbsences] = useState(false);
+    // Also true before the first request starts, so "No upcoming
+    // unavailability periods." doesn't flash for a moment.
+    const isAbsencesPending = isLoadingAbsences || user?.unavailabilitiesLoaded === false;
+    const showAbsencesLoading = useDelayedFlag(isAbsencesPending);
     const [absenceFetchError, setAbsenceFetchError] = useState("");
     const [absenceActionError, setAbsenceActionError] = useState("");
     const [absenceRetryCount, setAbsenceRetryCount] = useState(0);
     const [isSubmittingAbsence, setIsSubmittingAbsence] = useState(false);
     const [deletingAbsenceId, setDeletingAbsenceId] = useState<number | null>(null);
     const [isLoadingDetails, setIsLoadingDetails] = useState(false);
+    // Loading texts only show when loading is slow, so opening a user
+    // doesn't flash them.
+    const showDetailsLoading = useDelayedFlag(isLoadingDetails);
     const [detailsError, setDetailsError] = useState("");
     const [detailsRetryCount, setDetailsRetryCount] = useState(0);
     const today = getLocalDateValue();
@@ -418,7 +430,7 @@ export default function ViewUser({
                             </div>
 
                             {/* RHS */}
-                            {isLoadingDetails ? (
+                            {showDetailsLoading ? (
                                 <p className={styles.userFields}>Loading user...</p>
                             ) : detailsError ? (
                                 <div className={styles.userFields} role="alert">
@@ -479,7 +491,7 @@ export default function ViewUser({
                             <div className={styles.unavailHeader}>
                                 <h3>Unavailabilities</h3>
 
-                                {canManageUsers && (
+                                {canManageUnavailability && (
                                     <Button
                                         type="button"
                                         disabled={
@@ -498,9 +510,7 @@ export default function ViewUser({
                                     </Button>
                                 )}
                             </div>
-                            {isLoadingAbsences ? (
-                                <p>Loading unavailabilities...</p>
-                            ) : absenceFetchError ? (
+                            {absenceFetchError ? (
                                 <div role="alert">
                                     <p>{absenceFetchError}</p>
                                     <Button
@@ -513,6 +523,8 @@ export default function ViewUser({
                                         Retry
                                     </Button>
                                 </div>
+                            ) : isAbsencesPending ? (
+                                showAbsencesLoading ? <p>Loading unavailabilities...</p> : null
                             ) : (
                                 <>
                                     {absenceActionError && !isUpdateModalOpen && (

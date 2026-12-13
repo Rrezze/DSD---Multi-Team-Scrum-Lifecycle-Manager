@@ -1,6 +1,7 @@
 from datetime import date
 
 from django.db import transaction
+from django.db import IntegrityError
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
@@ -271,17 +272,27 @@ class TeamMembershipDetailView(generics.RetrieveUpdateDestroyAPIView):
         # The team before the change: only later memberships in that same
         # team follow, so plans in other teams are kept (like POST and DELETE).
         old_team = serializer.instance.team
-        with transaction.atomic():
-            membership = serializer.save()
-            sprints = [membership.sprint]
-            if apply_to == "following":
-                later = later_memberships(membership).filter(team=old_team)
-                sprints += list(Sprint.objects.filter(pk__in=later.values("sprint")))
-                later.update(team=membership.team, role=membership.role)
-            # The team is part of every sprint it has members in.
-            add_team_to_sprints(membership.team, sprints)
-            if old_team != membership.team:
-                drop_capacity_of_empty_teams(old_team, sprints)
+        # Moving to another team makes them a Developer there: a Scrum
+        # Master is SM of their old team only (like removing and adding them).
+        if serializer.validated_data.get("team", old_team) != old_team:
+            serializer.validated_data["role"] = TeamMembership.Role.DEVELOPER
+        try:
+            with transaction.atomic():
+                membership = serializer.save()
+                sprints = [membership.sprint]
+                if apply_to == "following":
+                    later = later_memberships(membership).filter(team=old_team)
+                    sprints += list(Sprint.objects.filter(pk__in=later.values("sprint")))
+                    later.update(team=membership.team, role=membership.role)
+                # The team is part of every sprint it has members in.
+                add_team_to_sprints(membership.team, sprints)
+                if old_team != membership.team:
+                    drop_capacity_of_empty_teams(old_team, sprints)
+        except IntegrityError:
+            # Two Developers took the Scrum Master role at the same time.
+            raise ValidationError(
+                {"role": "Someone else just became the Scrum Master of this team in this sprint."}
+            )
 
     def perform_destroy(self, instance):
         if instance.sprint.end_date < date.today():

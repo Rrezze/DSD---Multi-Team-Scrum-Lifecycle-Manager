@@ -51,6 +51,9 @@
     width: 100%;
     min-height: 0;
     padding: 24px;
+    /* Long names without spaces (teams, sprints, users) wrap instead of
+       going outside the dialog. */
+    overflow-wrap: anywhere;
 }
 
 .content :global(.form-title) {

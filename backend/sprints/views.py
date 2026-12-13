@@ -55,7 +55,8 @@ class SprintListCreateView(generics.ListCreateAPIView):
                     user_id=membership.user_id,
                     team_id=membership.team_id,
                     sprint=sprint,
-                    role=membership.role,
+                    # Scrum Master is self-assigned again each sprint.
+                    role=TeamMembership.Role.DEVELOPER,
                 )
                 for membership in memberships
             ])

@@ -81,3 +81,49 @@
     font-size: 13px;
     text-align: center;
 }
+
+/* "Scrum Master: …" line under the header, with the take/leave button.
+   The button always stays on the same line; a long name is cut instead. */
+.scrumMasterRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 10px;
+}
+
+.scrumMasterLabel {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    min-width: 0;
+    color: var(--color-text-muted);
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.scrumMasterLabel strong {
+    color: var(--color-text);
+}
+
+/* Only the name gets "..." ("Scrum Master:" and "(you)" stay whole). */
+.scrumMasterName {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.scrumMasterButton {
+    flex-shrink: 0;
+}
+
+/* Member rows the Scrum Master can click (same as the Users table rows). */
+.clickableRow {
+    cursor: pointer;
+}
+
+.clickableRow:hover,
+.clickableRow:focus-visible {
+    background: var(--color-surface-subtle);
+    outline: none;
+}

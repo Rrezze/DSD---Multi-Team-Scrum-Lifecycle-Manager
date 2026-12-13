@@ -39,6 +39,9 @@ export interface EditTicketData {
     parentType?: TicketType | null;
     status: string;
     teams: number[];
+    // The ticket's sprint, or null in the product backlog. Decides which
+    // teams can be picked (teams are per sprint, TEAM-5a).
+    sprint?: number | null;
     priority_level?: PriorityLevel | null;
 }
 
@@ -161,7 +164,7 @@ export default function EditTicket({
         textarea.style.height = "auto";
         textarea.style.height = `${textarea.scrollHeight}px`;
     }, [ticket, title]);
-
+    const ticketSprint = ticket?.sprint ?? null;
     // Fetch available teams when the Edit Ticket component loads.
     useEffect(() => {
         if (!showTeams) return;
@@ -173,7 +176,11 @@ export default function EditTicket({
                 setIsLoadingTeams(true);
                 setTeamsError("");
 
-                const data = await getTeams();
+                // A ticket in a sprint can only get the teams of that sprint;
+                // a ticket in the product backlog any active team.
+                const data = ticketSprint !== null
+                    ? await getTeams({ sprint: ticketSprint })
+                    : await getTeams();
 
                 if (isMounted) {
                     setAvailableTeams(data);
@@ -198,7 +205,7 @@ export default function EditTicket({
         return () => {
             isMounted = false;
         };
-    }, [showTeams]);
+    }, [showTeams, ticketSprint]);
 
     // 3. Parent ticket filtering
     const showParentField = ticketType !== "EPIC";
