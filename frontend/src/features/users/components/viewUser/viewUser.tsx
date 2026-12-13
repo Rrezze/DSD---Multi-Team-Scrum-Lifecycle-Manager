@@ -564,7 +564,7 @@ export default function ViewUser({
 
             {/* Manage Availability Modal */}
             < Modal
-                isOpen={user !== null && isUpdateModalOpen && !isLoadingAbsences && !absenceFetchError
+                isOpen={user !== null && isUpdateModalOpen && !isAbsencesPending && !absenceFetchError
                 }
                 onClose={() => {
                     setIsUpdateModalOpen(false);
