@@ -31,7 +31,7 @@ import {
 } from "../../productBacklogUtils";
 
 import Notification from "../../../../components/notification/notification";
-import { GripVerticalIcon } from "../../../../components/icons/Icons";
+import { GripVerticalIcon, TrashIcon } from "../../../../components/icons/Icons";
 import type { ApiTeam } from "../../../teams/teamsTypes";
 import { formatLabel } from "../../../../utils/stringUtils";
 
@@ -56,6 +56,7 @@ interface ProductBacklogTableProps {
     parentTickets: BacklogTicket[];
     teams: ApiTeam[];
     onTicketClick: (ticket: BacklogTicket) => void;
+    onDelete?: (ticket: BacklogTicket) => void;
 }
 
 interface SortableTicketRowProps {
@@ -64,6 +65,7 @@ interface SortableTicketRowProps {
     parentTickets: BacklogTicket[];
     teams: ApiTeam[];
     onTicketClick: (ticket: BacklogTicket) => void;
+    onDelete?: (ticket: BacklogTicket) => void;
     onRowRef: (
         ticketId: number,
         row: HTMLTableRowElement | null
@@ -98,6 +100,7 @@ function SortableTicketRow({
     parentTickets,
     teams,
     onTicketClick,
+    onDelete,
     onRowRef,
 }: SortableTicketRowProps) {
     const {
@@ -221,6 +224,22 @@ function SortableTicketRow({
                     {ticket.status.replace(/_/g, " ")}
                 </span>
             </td>
+            {onDelete && (
+                <td className={styles.actionsCell}>
+                    <button
+                        type="button"
+                        className={styles.deleteButton}
+                        aria-label={`Delete ticket #${ticket.id}`}
+                        title="Delete ticket"
+                        onClick={(event) => {
+                            event.stopPropagation();
+                            onDelete(ticket);
+                        }}
+                    >
+                        <TrashIcon size={16} />
+                    </button>
+                </td>
+            )}
         </tr>
     );
 }
@@ -230,7 +249,8 @@ export default function ProductBacklogTable({
     canReorder,
     parentTickets,
     teams,
-    onTicketClick
+    onTicketClick,
+    onDelete,
 }: ProductBacklogTableProps) {
     const [orderedTickets, setOrderedTickets] =
         React.useState<BacklogTicket[]>(tickets);
@@ -428,6 +448,7 @@ export default function ProductBacklogTable({
                             <th>TEAM</th>
                             <th>PTS</th>
                             <th>STATUS</th>
+                            {onDelete && <th className={styles.actionsCell}>ACTIONS</th>}
                         </tr>
                     </thead>
 
@@ -446,6 +467,7 @@ export default function ProductBacklogTable({
                                     parentTickets={parentTickets}
                                     teams={teams}
                                     onTicketClick={onTicketClick}
+                                    onDelete={onDelete}
                                     onRowRef={registerTicketRow}
                                 />
                             ))}
@@ -537,6 +559,7 @@ export default function ProductBacklogTable({
                                     {activeTicket.status.replace(/_/g, " ")}
                                 </span>
                             </div>
+                            {onDelete && <div className={styles.dragOverlayCell} />}
                         </div>
                     ) : null}
                 </DragOverlay>

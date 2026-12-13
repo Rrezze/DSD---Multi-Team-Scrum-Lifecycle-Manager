@@ -42,6 +42,8 @@ export default function useProductBacklog() {
         useState<TicketDetailMode>(null);
     const [selectedTicket, setSelectedTicket] =
         useState<BacklogTicket | null>(null);
+    const [ticketToDelete, setTicketToDelete] =
+        useState<BacklogTicket | null>(null);
     const [ticketToEdit, setTicketToEdit] =
         useState<BacklogTicket | null>(null);
     const [isLoadingTicketDetails, setIsLoadingTicketDetails] =
@@ -253,6 +255,22 @@ export default function useProductBacklog() {
         setIsCreateTicketModalOpen(false);
     }, []);
 
+    const openDeleteTicket = useCallback((ticket: BacklogTicket) => {
+        setSuccessMessage("");
+        setTicketToDelete(ticket);
+    }, []);
+
+    const closeDeleteTicket = useCallback(() => {
+        setTicketToDelete(null);
+    }, []);
+
+    const handleTicketDeleted = useCallback(() => {
+        setTicketToDelete(null);
+        setSuccessMessage("Ticket deleted successfully!");
+        void fetchTickets();
+        void fetchAllTickets();
+    }, [fetchAllTickets, fetchTickets]);
+
     const handleTicketUpdated = useCallback(() => {
         setSuccessMessage("Ticket updated successfully!");
         void fetchTickets();
@@ -261,6 +279,7 @@ export default function useProductBacklog() {
 
     return {
         canEditTickets,
+        canDeleteTickets: permissions.canDeleteTickets,
         canReorder: permissions.canReorderTickets,
         tickets,
         allTickets,
@@ -284,6 +303,7 @@ export default function useProductBacklog() {
         detailMode,
         selectedTicket,
         ticketToEdit,
+        ticketToDelete,
         isLoadingTicketDetails,
         ticketDetailsError,
         isCreateTicketModalOpen,
@@ -293,6 +313,9 @@ export default function useProductBacklog() {
         openTicketDetails,
         openTicketEdit,
         closeTicketDetails,
+        openDeleteTicket,
+        closeDeleteTicket,
+        handleTicketDeleted,
         handleTicketCreated,
         handleTicketUpdated,
         retryTickets,

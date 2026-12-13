@@ -250,3 +250,15 @@ export async function updateTicket(
 
     return data as BacklogTicket;
 }
+
+export async function deleteTicket(ticketId: number): Promise<void> {
+    const response = await apiClient.request(
+        API_ENDPOINTS.TICKET_DETAIL(ticketId),
+        { method: "DELETE" }
+    );
+
+    if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(getApiErrorMessage(data ?? {}, response.status));
+    }
+}

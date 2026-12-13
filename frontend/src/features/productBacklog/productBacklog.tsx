@@ -1,5 +1,8 @@
+import { useRef } from "react";
+
 import Notification from "../../components/notification/notification";
 import CreateTicket from "./components/createTicket/createTicket";
+import DeleteTicket from "./components/deleteTicket/deleteTicket";
 import EditTicket from "./components/editTicket/editTicket";
 import ProductBacklogContent from "./components/productBacklogContent/productBacklogContent";
 import ProductBacklogFilters from "./components/productBacklogFilters/productBacklogFilters";
@@ -16,10 +19,13 @@ export default function ProductBacklog({
     focusHeading = false,
 }: ProductBacklogProps) {
     const backlog = useProductBacklog();
+    const heading = useRef<HTMLHeadingElement>(null);
+
 
     return (
         <main className={styles.page}>
             <ProductBacklogHeader
+                headingRef={heading}
                 focusHeading={focusHeading}
                 onCreateTicket={backlog.openCreateTicket}
             />
@@ -57,7 +63,19 @@ export default function ProductBacklog({
                 teamFetchError={backlog.teamFetchError}
                 onRetryTickets={() => void backlog.retryTickets()}
                 onTicketClick={(ticket) => void backlog.openTicketDetails(ticket)}
+                onDelete={backlog.canDeleteTickets ? backlog.openDeleteTicket : undefined}
             />
+
+            {backlog.canDeleteTickets && backlog.ticketToDelete && (
+                <DeleteTicket
+                    ticket={backlog.ticketToDelete}
+                    onClose={backlog.closeDeleteTicket}
+                    onSuccess={() => {
+                        heading.current?.focus();
+                        backlog.handleTicketDeleted();
+                    }}
+                />
+            )}
 
             <CreateTicket
                 isOpen={backlog.isCreateTicketModalOpen}

@@ -15,6 +15,7 @@ interface ProductBacklogContentProps {
     allTicketsFetchError: string;
     teamFetchError: string;
     onRetryTickets: () => void;
+    onDelete?: (ticket: BacklogTicket) => void;
     onTicketClick: (ticket: BacklogTicket) => void;
 }
 
@@ -29,6 +30,7 @@ export default function ProductBacklogContent({
     allTicketsFetchError,
     teamFetchError,
     onRetryTickets,
+    onDelete,
     onTicketClick,
 }: ProductBacklogContentProps) {
     return (
@@ -75,6 +77,7 @@ export default function ProductBacklogContent({
                     tickets={tickets}
                     parentTickets={allTickets}
                     teams={teams}
+                    onDelete={onDelete}
                     onTicketClick={onTicketClick}
                 />
             ) : null}

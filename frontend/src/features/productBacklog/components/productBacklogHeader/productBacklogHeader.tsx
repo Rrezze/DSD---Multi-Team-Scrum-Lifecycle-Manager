@@ -1,28 +1,28 @@
-import { useEffect, useRef } from "react";
+import { useEffect, type RefObject } from "react";
 
 import Button from "../../../../components/button/Button";
 import styles from "../../productBacklog.module.css";
 
 interface ProductBacklogHeaderProps {
+    headingRef: RefObject<HTMLHeadingElement | null>;
     focusHeading: boolean;
     onCreateTicket: () => void;
 }
 
 export default function ProductBacklogHeader({
+    headingRef,
     focusHeading,
     onCreateTicket,
 }: ProductBacklogHeaderProps) {
-    const heading = useRef<HTMLHeadingElement>(null);
-
     useEffect(() => {
         document.title = "Product Backlog | Multi-Team Scrum";
-        if (focusHeading) heading.current?.focus();
-    }, [focusHeading]);
+        if (focusHeading) headingRef.current?.focus();
+    }, [focusHeading, headingRef]);
 
     return (
         <div className={styles.pageHeader}>
             <div className="page-title">
-                <h1 ref={heading} tabIndex={-1}>
+                <h1 ref={headingRef} tabIndex={-1}>
                     Product Backlog
                 </h1>
                 <p className="page-description">

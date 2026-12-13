@@ -83,6 +83,7 @@ describe("Login session routing", () => {
             canManageUsers: role === "ENGINEERING_MANAGER",
             canCreateTickets: true,
             canReorderTickets: reorder,
+            canDeleteTickets: true,
             canManageTeams: role === "ENGINEERING_MANAGER",
             canCreateSprints: role === "PRODUCT_OWNER",
             canPlanSprints: role !== "ENGINEERING_MANAGER",
