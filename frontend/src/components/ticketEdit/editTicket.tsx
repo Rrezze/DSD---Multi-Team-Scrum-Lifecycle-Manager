@@ -39,6 +39,9 @@ export interface EditTicketData {
     parentType?: TicketType | null;
     status: string;
     teams: number[];
+    // The ticket's sprint, or null in the product backlog. Decides which
+    // teams can be picked (teams are per sprint, TEAM-5a).
+    sprint?: number | null;
     priority_level?: PriorityLevel | null;
 }
 
@@ -70,6 +73,7 @@ interface EditTicketProps {
     editableStatus?: boolean;
     statusOptions?: readonly EditTicketStatusOption[];
     showTeams?: boolean;
+    truncateTeamNames?: boolean;
     estimateRequired?: boolean;
     estimateLabel?: string;
     parentLabel?: string;
@@ -91,6 +95,7 @@ export default function EditTicket({
     editableStatus = false,
     statusOptions,
     showTeams = true,
+    truncateTeamNames = false,
     estimateRequired = true,
     estimateLabel,
     parentLabel = "Parent Ticket",
@@ -159,7 +164,7 @@ export default function EditTicket({
         textarea.style.height = "auto";
         textarea.style.height = `${textarea.scrollHeight}px`;
     }, [ticket, title]);
-
+    const ticketSprint = ticket?.sprint ?? null;
     // Fetch available teams when the Edit Ticket component loads.
     useEffect(() => {
         if (!showTeams) return;
@@ -171,7 +176,11 @@ export default function EditTicket({
                 setIsLoadingTeams(true);
                 setTeamsError("");
 
-                const data = await getTeams();
+                // A ticket in a sprint can only get the teams of that sprint;
+                // a ticket in the product backlog any active team.
+                const data = ticketSprint !== null
+                    ? await getTeams({ sprint: ticketSprint })
+                    : await getTeams();
 
                 if (isMounted) {
                     setAvailableTeams(data);
@@ -196,7 +205,7 @@ export default function EditTicket({
         return () => {
             isMounted = false;
         };
-    }, [showTeams]);
+    }, [showTeams, ticketSprint]);
 
     // 3. Parent ticket filtering
     const showParentField = ticketType !== "EPIC";
@@ -355,9 +364,7 @@ export default function EditTicket({
                     type: payload.type,
                     title: payload.title,
                     description: payload.description,
-                    ...(payload.estimate_points !== null
-                        ? { estimate_points: payload.estimate_points }
-                        : {}),
+                    estimate_points: payload.estimate_points,
                     parent: payload.parent,
                     teams: payload.teams,
                     ...(payload.priority_level
@@ -419,9 +426,13 @@ export default function EditTicket({
                                     ref={titleTextarea}
                                     className={styles.titleTextarea}
                                     value={title}
-                                    onChange={(e) =>
-                                        setTitle(e.target.value)
-                                    }
+                                    onChange={(event) => {
+                                        setTitle(event.target.value);
+                                        event.currentTarget.style.height =
+                                            "auto";
+                                        event.currentTarget.style.height =
+                                            `${event.currentTarget.scrollHeight}px`;
+                                    }}
                                     rows={1}
                                     placeholder="Enter ticket title"
                                 />
@@ -623,7 +634,9 @@ export default function EditTicket({
                                                 : `(#${parentTicket.id}) `;
                                             const fullLabel = `${prefix}${parentTicket.title}`;
                                             const titleLimit =
-                                                MAX_PARENT_OPTION_CHARACTERS - Array.from(prefix).length;
+                                                MAX_PARENT_OPTION_CHARACTERS -
+                                                Array.from(prefix).length -
+                                                3;
 
                                             return (
                                                 <option
@@ -672,6 +685,11 @@ export default function EditTicket({
                                                             type="checkbox"
                                                             checked={isSelected}
                                                             disabled={isDisabled}
+                                                            aria-label={
+                                                                truncateTeamNames
+                                                                    ? `${team.name}${!team.is_active ? " (Inactive)" : ""}`
+                                                                    : undefined
+                                                            }
                                                             onChange={(e) => {
                                                                 setSelectedTeamIds((currentTeams) =>
                                                                     e.target.checked
@@ -683,7 +701,14 @@ export default function EditTicket({
                                                             }}
                                                         />
 
-                                                        <span>{team.name}</span>
+                                                        <span
+                                                            title={truncateTeamNames ? team.name : undefined}
+                                                            aria-label={truncateTeamNames ? team.name : undefined}
+                                                        >
+                                                            {truncateTeamNames
+                                                                ? truncateBacklogTitle(team.name, 40)
+                                                                : team.name}
+                                                        </span>
 
                                                         {!team.is_active && (
                                                             <span>(Inactive)</span>

@@ -12,6 +12,8 @@ export type TicketType = "EPIC" | "STORY" | "TASK" | "BUG";
 
 export type PriorityLevel = "HIGH" | "MEDIUM" | "LOW";
 
+export type TicketDetailMode = "view" | "edit" | null;
+
 /**
  * Represents the data required to create a new ticket.
  *
@@ -66,7 +68,7 @@ export interface UpdateTicketPayload {
     type?: TicketType;
     title?: string;
     description?: string;
-    estimate_points?: number;
+    estimate_points?: number | null;
     status?: string;
     parent?: number | null;
     sprint?: number | null;

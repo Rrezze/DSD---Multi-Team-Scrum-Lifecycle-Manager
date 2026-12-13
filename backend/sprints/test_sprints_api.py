@@ -347,7 +347,7 @@ class SprintCreateCopiesTeamsTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         return Sprint.objects.get(pk=response.data["id"])
 
-    def test_new_sprint_copies_teams_and_roles(self):
+    def test_new_sprint_copies_teams_but_not_the_scrum_master(self):
         sprint = self.create_next_sprint()
 
         copied = {
@@ -355,11 +355,15 @@ class SprintCreateCopiesTeamsTests(APITestCase):
             for m in self.Membership.objects.filter(sprint=sprint)
         }
         self.assertEqual(copied, {
-            ("ana", "Backend", "SCRUM_MASTER"),
+            ("ana", "Backend", "DEVELOPER"),
             ("ben", "Backend", "DEVELOPER"),
         })
         # The previous sprint is not changed.
         self.assertEqual(self.Membership.objects.filter(sprint=self.previous).count(), 2)
+        self.assertEqual(
+            self.Membership.objects.get(sprint=self.previous, user=self.ana).role,
+            "SCRUM_MASTER",
+        )
 
     def test_inactive_users_and_teams_are_not_copied(self):
         self.ben.is_active = False

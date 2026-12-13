@@ -64,7 +64,7 @@ async function renderTeams() {
 async function openCreateTeamModal() {
     fireEvent.click(
         screen.getByRole("button", {
-            name: /Create Team/i,
+            name: "+ New Team",
         })
     );
 
@@ -211,7 +211,7 @@ describe("Teams", () => {
     it("loads teams, selects the first team and displays its members and capacity", async () => {
         await renderTeams();
 
-        const newTeamButton = screen.getByRole("button", { name: "+ Create Team" });
+        const newTeamButton = screen.getByRole("button", { name: "+ New Team" });
         const sprintPicker = screen.getByRole("combobox", { name: "Select sprint" });
         expect(screen.queryByText("Sprint", { exact: true })).not.toBeInTheDocument();
         expect(newTeamButton.parentElement?.firstElementChild).toBe(newTeamButton);
@@ -257,7 +257,7 @@ describe("Teams", () => {
         await renderTeams();
 
         expect(screen.getByText("View teams and their members.")).toBeVisible();
-        expect(screen.queryByRole("button", { name: /Create Team/i })).toBeNull();
+        expect(screen.queryByRole("button", { name: "+ New Team" })).toBeNull();
         expect(screen.queryByRole("button", { name: "Team actions" })).toBeNull();
         expect(screen.queryByRole("button", { name: "+ Add Members" })).toBeNull();
         expect(
@@ -311,6 +311,71 @@ describe("Teams", () => {
         ).toBeNull();
     });
 
+    it("lets a developer become Scrum Master of their own team and step down", async () => {
+        saveSessionUser({
+            id: developerOne.id,
+            username: "team-one-developer",
+            first_name: "Team",
+            last_name: "Developer",
+            role: "DEVELOPER",
+        });
+
+        render(<Teams />, { wrapper: AuthProvider });
+
+        const myTeam = await screen.findByRole("region", { name: "My Team" });
+        fireEvent.click(
+            await within(myTeam).findByRole("button", { name: "Become Scrum Master" })
+        );
+
+        expect(
+            await screen.findByText("You are now the Scrum Master of your team.")
+        ).toBeInTheDocument();
+        expect(await within(myTeam).findByText("SCRUM MASTER")).toBeInTheDocument();
+
+        fireEvent.click(
+            await within(myTeam).findByRole("button", { name: "Step down as Scrum Master" })
+        );
+
+        expect(
+            await screen.findByText("You are no longer the Scrum Master.")
+        ).toBeInTheDocument();
+    });
+
+    it("lets the Scrum Master open a team member and manage their unavailability", async () => {
+        server.use(
+            http.get("/api/users/:userId/", () => HttpResponse.json(developerOne)),
+            http.get("/api/users/:userId/absences/", () => HttpResponse.json([]))
+        );
+        saveSessionUser({
+            id: developerOne.id,
+            username: "team-one-developer",
+            first_name: "Team",
+            last_name: "Developer",
+            role: "DEVELOPER",
+        });
+
+        render(<Teams />, { wrapper: AuthProvider });
+
+        const myTeam = await screen.findByRole("region", { name: "My Team" });
+        // Not Scrum Master yet: the members can't be opened.
+        expect(
+            within(myTeam).queryByRole("button", { name: `View ${developerName(developerOne)}` })
+        ).toBeNull();
+
+        fireEvent.click(
+            await within(myTeam).findByRole("button", { name: "Become Scrum Master" })
+        );
+        fireEvent.click(
+            await within(myTeam).findByRole("button", { name: `View ${developerName(developerOne)}` })
+        );
+
+        expect(await screen.findByRole("heading", { name: "View User" })).toBeInTheDocument();
+        expect(
+            await screen.findByRole("button", { name: "Manage Unavailability" })
+        ).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Edit User" })).toBeNull();
+    });
+    
     it("allows product owners to view teams without creating teams or changing membership", async () => {
         sessionStorage.setItem("scrumflow.user", JSON.stringify({
             username: "teams-owner",
@@ -430,7 +495,7 @@ describe("Teams", () => {
             screen.queryByRole("button", { name: "+ Add Members" })
         ).not.toBeInTheDocument();
         expect(
-            screen.queryByRole("button", { name: "+ Create Team" })
+            screen.queryByRole("button", { name: "+ New Team" })
         ).not.toBeInTheDocument();
         expect(
             screen.queryByRole("button", {

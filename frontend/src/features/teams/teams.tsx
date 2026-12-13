@@ -32,6 +32,7 @@ import {
     updateTeam,
     deleteTeam,
     setRefinedCapacity,
+    updateMembership,
 } from "./teamsApi";
 import type { ApiMembership, ApiTeamCapacity, ApplyTo } from "./teamsApi";
 import type { ApiTeam, Team, TeamMember } from "./teamsTypes";
@@ -43,7 +44,14 @@ import type { User } from "../../types/userTypes";
 import { useAuth } from "../authentication/authContext";
 
 import { getUsers } from "../users/usersApi";
-import { UserRole, type ApiUser } from "../users/usersTypes";
+import {
+    getUserName,
+    toUser,
+    UserRole,
+    type ApiUser,
+    type User as ViewedUser,
+} from "../users/usersTypes";
+import ViewUser from "../users/components/viewUser/viewUser";
 
 import styles from "./teams.module.css";
 type NotificationType = "success" | "error" | "warning" | "info";
@@ -142,7 +150,9 @@ function mapMembershipsToTeamMembers(
 
     return memberships.flatMap((membership) => {
         const user = usersById.get(membership.user);
-        if (user) return [{ user }];
+        if (user) {
+            return [{ user, membershipId: membership.id, role: membership.role }];
+        }
         // A Developer deleted after the sprint isn't in the users list
         // anymore, but stays in the teams of past sprints (TEAM-5a).
         if (membership.user_is_active === false && membership.user_name) {
@@ -153,6 +163,8 @@ function mapMembershipsToTeamMembers(
                     email: membership.user_email ?? "",
                     role: UserRole.DEVELOPER,
                 },
+                membershipId: membership.id,
+                role: membership.role,
             }];
         }
         return [];
@@ -206,6 +218,12 @@ export default function Teams() {
     // Stores all application users.
     const [users, setUsers] = useState<User[]>([]);
     const [activeUser, setActiveUser] = useState<User | null>(null);
+
+    // The same developers as the backend returns them (username, first and
+    // last name...), for the View User modal the Scrum Master opens.
+    const [apiUsers, setApiUsers] = useState<ApiUser[]>([]);
+    // Team member the Scrum Master opened in View User.
+    const [viewedUser, setViewedUser] = useState<ViewedUser | null>(null);
 
     // Each Developer's availability in the selected sprint, in % (TEAM-8).
     const [availability, setAvailability] = useState<Map<number, number>>(new Map());
@@ -276,6 +294,7 @@ export default function Teams() {
                     .map(mapApiUserToUser);
 
                 setUsers(mappedUsers);
+                setApiUsers(apiUsers);
                 setSprints(loadedSprints);
                 setSelectedSprintId(defaultSprint(loadedSprints)?.id ?? null);
             } catch (error) {
@@ -313,7 +332,12 @@ export default function Teams() {
             setUsers(
                 apiUsers.filter((user) => user.is_active).map(mapApiUserToUser)
             );
+            setApiUsers(apiUsers);
             setSprints(loadedSprints);
+            // If the first load failed, no sprint is selected yet.
+            setSelectedSprintId((current) =>
+                current ?? defaultSprint(loadedSprints)?.id ?? null
+            );
         } catch {
             // Keep showing the current data; the next reload tries again.
         }
@@ -395,6 +419,11 @@ export default function Teams() {
                         ? error.message
                         : "Failed to load team members for this sprint.",
                 });
+                // Switching sprint failed: go back to the sprint still on
+                // the page, so the header and the teams match.
+                if (loadedSprintIdRef.current !== null) {
+                    setSelectedSprintId(loadedSprintIdRef.current);
+                }
             } finally {
                 if (!cancelled) {
                     setIsLoading(false);
@@ -419,7 +448,8 @@ export default function Teams() {
         || deletingTeam !== null
         || addingMembersTeam !== null
         || refiningTeam !== null
-        || applyToQuestion !== null;
+        || applyToQuestion !== null
+        || viewedUser !== null;
 
     // Reload every 30 seconds and when the user comes back to the tab.
     useEffect(() => {
@@ -430,9 +460,12 @@ export default function Teams() {
         };
         const intervalId = window.setInterval(reloadIfVisible, RELOAD_INTERVAL_MS);
         window.addEventListener("focus", reloadIfVisible);
+        // Switching back to this browser tab doesn't always fire "focus".
+        document.addEventListener("visibilitychange", reloadIfVisible);
         return () => {
             window.clearInterval(intervalId);
             window.removeEventListener("focus", reloadIfVisible);
+            document.removeEventListener("visibilitychange", reloadIfVisible);
         };
     }, [isEditing, reloadFromBackend]);
 
@@ -457,6 +490,20 @@ export default function Teams() {
             team.members.some((member) => member.user.id === sessionUser.id)
         ) ?? null
         : null;
+    // The Scrum Master of the team in the selected sprint (Active or
+    // Planning) can open its members and manage their unavailability
+    // (not edit or delete them).
+    const isMyTeamScrumMaster =
+        !isSprintFinished
+        && myTeam?.members.some(
+            (member) =>
+                member.user.id === sessionUser?.id && member.role === "SCRUM_MASTER"
+        ) === true;
+
+    const handleOpenMember = (userId: number) => {
+        const apiUser = apiUsers.find((user) => user.id === userId);
+        if (apiUser) setViewedUser(toUser(apiUser));
+    };
     const listedTeams = myTeam
         ? teams.filter((team) => team.id !== myTeam.id)
         : teams;
@@ -707,6 +754,31 @@ const confirmDeleteTeam = async (applyTo: ApplyTo) => {
     }
 };
 
+// A developer makes themselves Scrum Master of their own team in the
+// selected sprint, or steps down (ROL-3). Only this sprint.
+const handleSetScrumMaster = async (membershipId: number, isScrumMaster: boolean) => {
+    if (!isDeveloper || isSprintFinished) return;
+    try {
+        await updateMembership(membershipId, {
+            role: isScrumMaster ? "SCRUM_MASTER" : "DEVELOPER",
+        });
+        setNotification({
+            type: "success",
+            message: isScrumMaster
+                ? "You are now the Scrum Master of your team."
+                : "You are no longer the Scrum Master.",
+        });
+    } catch (error) {
+        setNotification({
+            type: "error",
+            message: error instanceof Error
+                ? error.message
+                : "Failed to change the Scrum Master.",
+        });
+    }
+    // Shows the new role (and someone else's, if they were faster).
+    void reloadFromBackend();
+};
 
 /**
  * Remove a developer from a team and delete the corresponding
@@ -1216,7 +1288,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                                     : "Create a new team"
                             }
                         >
-                            + Create Team
+                            + New Team
                         </Button>
                     )}
                     <div className={styles.sprintPicker} ref={sprintPickerRef}>
@@ -1234,8 +1306,13 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                                 setSprintSearch("");
                             }}
                         >
-                            {selectedSprint?.name
-                                ?? (isSprintsLoading ? "" : "No sprints available")}
+                            <span
+                                className={styles.sprintPickerName}
+                                title={selectedSprint?.name}
+                            >
+                                {selectedSprint?.name
+                                    ?? (isSprintsLoading ? "" : "No sprints available")}
+                            </span>
                             <span className={styles.sprintPickerChevron} aria-hidden="true" />
                         </button>
                         {isSprintPickerOpen && (
@@ -1325,7 +1402,9 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                         onSelectTeam={handleSelectTeam}
                     />
 
+                    {/* The key closes the ⋯ menu when another team or sprint is shown. */}
                     <TeamDetails
+                        key={`${selectedSprintId}-${selectedTeam?.id}`}
                         team={selectedTeam}
                         onEditTeam={handleEditTeam}
                         onDeleteTeam={handleDeleteTeam}
@@ -1341,6 +1420,11 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                             team={myTeam}
                             currentUserId={sessionUser.id}
                             availability={availability}
+                            canChangeScrumMaster={!isSprintFinished}
+                            onSetScrumMaster={(membershipId, isScrumMaster) =>
+                                void handleSetScrumMaster(membershipId, isScrumMaster)
+                            }
+                            onMemberClick={isMyTeamScrumMaster ? handleOpenMember : undefined}
                         />
                     ) : !isProductOwner && (
                         <MemberPool
@@ -1412,6 +1496,28 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                     onSave={handleRefineCapacity}
                 />
             )}
+            {/* View User opened by the Scrum Master from My Team: only
+                Manage Unavailability, no edit or delete. */}
+            <ViewUser
+                user={viewedUser}
+                canManageUsers={false}
+                canManageUnavailability={isMyTeamScrumMaster}
+                currentUserId={sessionUser?.id ?? null}
+                onClose={() => {
+                    setViewedUser(null);
+                    // Unavailability changes the availability % and the capacity.
+                    void reloadFromBackend();
+                }}
+                onUserChange={setViewedUser}
+                onUserDetailsLoaded={(apiUser) =>
+                    setViewedUser((current) =>
+                        current?.id === apiUser.id
+                            ? { ...current, ...apiUser, name: getUserName(apiUser) }
+                            : current
+                    )
+                }
+                onUserDelete={() => setViewedUser(null)}
+            />
             {/* "Only this sprint or also the following ones?" question */}
             {applyToQuestion && (
                 <ApplyToDialog

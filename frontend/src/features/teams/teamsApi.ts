@@ -4,16 +4,15 @@
  *
  * Handles communication with the backend Teams and Team Membership endpoints.
  *
- * Teams:
- * - Fetch active teams
- * - Create a team
- * - Update a team
- * - Deactivate a team
+ * Teams (stored per sprint):
+ * - Fetch the teams of a sprint, and a user's team in each sprint
+ * - Create, update and delete a team (only this sprint or also the following ones)
+ * - Team capacities, developer availability and refined capacity
  *
  * Memberships:
  * - Fetch team memberships
  * - Add a developer to a team
- * - Update a membership
+ * - Update a membership (e.g. becoming or stepping down as Scrum Master)
  * - Remove a developer from a team
  */
 
@@ -472,7 +471,7 @@ export async function createMembership(
 /**
  * Updates an existing team membership.
  *
- * Can change the team, role or available working hours.
+ * Can change the team or role.
  * The backend does not allow changing the user or sprint.
  *
  * @param membershipId - ID of the membership to update.

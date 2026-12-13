@@ -298,6 +298,20 @@ export function createTeamsHandlers(sprints: ApiSprint[] = testSprints) {
             }
         ),
 
+        // Change a membership, e.g. make a developer Scrum Master.
+        http.patch("/api/memberships/:membershipId/", async ({ params, request }) => {
+            const membershipId = Number(params.membershipId);
+            const payload = await request.json() as Partial<ApiMembership>;
+            const membership = memberships.find((item) => item.id === membershipId);
+
+            if (!membership) {
+                return HttpResponse.json({ detail: "Not found." }, { status: 404 });
+            }
+
+            Object.assign(membership, payload);
+            return HttpResponse.json(membership);
+        }),
+
         // Create a team membership.
         http.post("/api/memberships/", async ({ request }) => {
             const payload = await request.json() as {
