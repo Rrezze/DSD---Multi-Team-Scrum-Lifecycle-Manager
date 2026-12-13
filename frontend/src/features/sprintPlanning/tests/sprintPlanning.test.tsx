@@ -938,7 +938,7 @@ describe("Sprint Planning", () => {
                 name: /Edit Ticket/i,
             });
             const prioritySelect = within(editDialog).getByLabelText(/^Priority/);
-            expect(prioritySelect).toHaveValue(currentPriority);
+            await waitFor(() => expect(prioritySelect).toHaveValue(currentPriority));
             fireEvent.change(prioritySelect, { target: { value: nextPriority } });
             fireEvent.click(within(editDialog).getByRole("button", { name: "Save Changes" }));
 
@@ -1263,7 +1263,10 @@ describe("Sprint Planning", () => {
             .toHaveAttribute("title", "5 filters applied");
 
         expect(within(backlog).getByText("Set up CI pipeline")).toBeInTheDocument();
-        expect(within(backlog).queryByText("Implement login")).not.toBeInTheDocument();
+        await waitFor(() => {
+            expect(within(backlog).queryByText("Implement login"))
+                .not.toBeInTheDocument();
+        });
         expect(within(backlog).queryByRole("textbox", { name: "Search sprint tickets" }))
             .not.toBeInTheDocument();
 
@@ -1318,7 +1321,10 @@ describe("Sprint Planning", () => {
 
         expect(within(backlog).getByText("Waiting for QA ticket")).toBeInTheDocument();
         expect(within(backlog).getByText("In QA ticket")).toBeInTheDocument();
-        expect(within(backlog).queryByText("To do ticket")).not.toBeInTheDocument();
+        await waitFor(() => {
+            expect(within(backlog).queryByText("To do ticket"))
+                .not.toBeInTheDocument();
+        });
     });
 
     it("allows changing sprint filters after the current filter returns no tickets", async () => {
@@ -1342,7 +1348,7 @@ describe("Sprint Planning", () => {
         openFilterDropdown(filters, "Ticket type");
         fireEvent.click(within(filters).getByRole("checkbox", { name: "Epic" }));
         fireEvent.click(within(filters).getByRole("button", { name: "Apply" }));
-        expect(within(backlog).getByText("No sprint tickets match the selected filters."))
+        expect(await within(backlog).findByText("No sprint tickets match the selected filters."))
             .toBeInTheDocument();
 
         fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
@@ -1352,7 +1358,7 @@ describe("Sprint Planning", () => {
         fireEvent.click(within(filters).getByRole("checkbox", { name: "Task" }));
         fireEvent.click(within(filters).getByRole("button", { name: "Apply" }));
 
-        expect(within(backlog).getByText("Set up CI pipeline")).toBeInTheDocument();
+        expect(await within(backlog).findByText("Set up CI pipeline")).toBeInTheDocument();
     });
 
     it("allows tickets to remain unassigned when saved or added to a sprint", async () => {
