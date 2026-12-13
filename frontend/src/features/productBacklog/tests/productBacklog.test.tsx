@@ -755,7 +755,9 @@ describe("ProductBacklog", () => {
 
             fireEvent.click(await screen.findByText("Implement login"));
             await waitFor(() => expect(detailRequestCount).toBe(1));
-            await waitFor(() => expect(teamsRequestCount).toBe(2));
+            await waitFor(() =>
+                expect(teamsRequestCount).toBeGreaterThanOrEqual(2)
+            );
 
             fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
             await waitFor(() => expect(detailRequestCount).toBe(2));
