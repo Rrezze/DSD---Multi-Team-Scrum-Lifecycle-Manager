@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 
 import Column from "../../../../components/column/column";
 import TicketCard, {
@@ -15,14 +15,23 @@ import styles from "./sprintPlanningDetails.module.css";
 
 interface SprintBacklogProps {
     plannedTickets: PlannedTicket[];
+    displayedTickets: PlannedTicket[];
     availableTeams: PlanningTeam[];
     canEditTeams: boolean;
     planningLocked: boolean;
     statusFilter: string[];
+    typeFilter: string[];
+    teamFilter: string[];
+    estimateFilter: string[];
+    priorityFilter: string[];
     filterOpen: boolean;
     isLoaded: boolean;
     onCloseFilter: () => void;
     onStatusFilterChange: (value: string[]) => void;
+    onTypeFilterChange: (value: string[]) => void;
+    onTeamFilterChange: (value: string[]) => void;
+    onEstimateFilterChange: (value: string[]) => void;
+    onPriorityFilterChange: (value: string[]) => void;
     onOpenFilter: () => void;
     onViewTicket: (ticket: BacklogTicket) => void;
     onOpenTeamAssignment: (ticketId: number, teamIds: number[]) => void;
@@ -31,48 +40,58 @@ interface SprintBacklogProps {
 
 export default function SprintBacklog({
     plannedTickets,
+    displayedTickets,
     availableTeams,
     canEditTeams,
     planningLocked,
     statusFilter,
+    typeFilter,
+    teamFilter,
+    estimateFilter,
+    priorityFilter,
     filterOpen,
     isLoaded,
     onCloseFilter,
     onStatusFilterChange,
+    onTypeFilterChange,
+    onTeamFilterChange,
+    onEstimateFilterChange,
+    onPriorityFilterChange,
     onOpenFilter,
     onViewTicket,
     onOpenTeamAssignment,
     onRemoveTeamAssignment,
 }: SprintBacklogProps) {
-    const [typeFilter, setTypeFilter] = useState<string[]>([]);
-    const [teamFilter, setTeamFilter] = useState<string[]>([]);
-    const [estimateFilter, setEstimateFilter] = useState<string[]>([]);
-    const [priorityFilter, setPriorityFilter] = useState<string[]>([]);
+    // const [typeFilter, setTypeFilter] = useState<string[]>([]);
+    // const [teamFilter, setTeamFilter] = useState<string[]>([]);
+    // const [estimateFilter, setEstimateFilter] = useState<string[]>([]);
+    // const [priorityFilter, setPriorityFilter] = useState<string[]>([]);
     const filterButtonRef = useRef<HTMLButtonElement>(null);
     const backlogFilterCount = typeFilter.length
         + statusFilter.length
         + teamFilter.length
         + estimateFilter.length
         + priorityFilter.length;
-    const filteredTickets = plannedTickets.filter(({ ticket, teamIds }) =>
-        (!statusFilter.length || statusFilter.includes(ticket.status))
-        && (!typeFilter.length || typeFilter.includes(ticket.type))
-        && (!priorityFilter.length || (
-            ticket.priority_level !== null
-            && ticket.priority_level !== undefined
-            && priorityFilter.includes(ticket.priority_level)
-        ))
-        && (!estimateFilter.length || estimateFilter.includes(
-            ticket.estimate_points === null
-                ? "not-estimated"
-                : String(ticket.estimate_points)
-        ))
-        && (!teamFilter.length || teamFilter.some((team) => (
-            team === "unassigned"
-                ? teamIds.length === 0
-                : teamIds.includes(Number(team))
-        )))
-    );
+    
+    // const filteredTickets = plannedTickets.filter(({ ticket, teamIds }) =>
+    //     (!statusFilter.length || statusFilter.includes(ticket.status))
+    //     && (!typeFilter.length || typeFilter.includes(ticket.type))
+    //     && (!priorityFilter.length || (
+    //         ticket.priority_level !== null
+    //         && ticket.priority_level !== undefined
+    //         && priorityFilter.includes(ticket.priority_level)
+    //     ))
+    //     && (!estimateFilter.length || estimateFilter.includes(
+    //         ticket.estimate_points === null
+    //             ? "not-estimated"
+    //             : String(ticket.estimate_points)
+    //     ))
+    //     && (!teamFilter.length || teamFilter.some((team) => (
+    //         team === "unassigned"
+    //             ? teamIds.length === 0
+    //             : teamIds.includes(Number(team))
+    //     )))
+    // );
 
     return (
         <Column
@@ -107,20 +126,20 @@ export default function SprintBacklog({
                 anchorElement={filterButtonRef.current}
                 onClose={onCloseFilter}
                 typeFilter={typeFilter}
-                onTypeFilterChange={setTypeFilter}
+                onTypeFilterChange={onTypeFilterChange} 
                 estimateFilter={estimateFilter}
-                onEstimateFilterChange={setEstimateFilter}
+                onEstimateFilterChange={onEstimateFilterChange}
                 estimateValues={plannedTickets.map(({ ticket }) => ticket.estimate_points)}
                 priorityFilter={priorityFilter}
-                onPriorityFilterChange={setPriorityFilter}
+                onPriorityFilterChange={onPriorityFilterChange}
                 teamFilter={teamFilter}
-                onTeamFilterChange={setTeamFilter}
+                onTeamFilterChange={onTeamFilterChange}
                 teams={availableTeams}
                 statusFilter={statusFilter}
                 onStatusFilterChange={onStatusFilterChange}
             />
             <div className={styles.individualTicketList}>
-                {filteredTickets.map(({ ticket, teamIds }) => (
+                {displayedTickets.map(({ ticket, teamIds }) => (
                     <TicketCard
                         as="article"
                         key={ticket.id}
@@ -195,7 +214,7 @@ export default function SprintBacklog({
                 {isLoaded && !plannedTickets.length && (
                     <p className={styles.emptyState}>No tickets planned for this sprint.</p>
                 )}
-                {plannedTickets.length > 0 && !filteredTickets.length && (
+                {plannedTickets.length > 0 && !displayedTickets.length && (
                     <p className={styles.emptyState}>No sprint tickets match the selected filters.</p>
                 )}
             </div>

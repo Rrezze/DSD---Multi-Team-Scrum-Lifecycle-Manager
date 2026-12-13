@@ -47,6 +47,7 @@ export default function SprintPlanning() {
             {showOverview ? (
                 <SprintPlanningOverview
                     tickets={data.overviewBacklogTickets}
+                    availableEstimateValues={data.availableEstimateValues}
                     sprints={data.sprints}
                     teams={data.teams}
                     plannedBySprint={data.overviewPlannedBySprint}
@@ -72,7 +73,7 @@ export default function SprintPlanning() {
                         data.setSelectedSprintId(sprintId);
                         view.setViewMode("planning");
                     }}
-                    onViewTicket={view.setViewedTicket}
+                    onViewTicket={actions.openViewTicket}
                     onAssignTeams={(ticket) => openTeamAssignment(ticket.id, ticket.teams)}
                     onRemoveTeamAssignment={actions.removeTeamAssignment}
                     onMoveTicket={actions.moveTicket}
@@ -90,6 +91,15 @@ export default function SprintPlanning() {
                     canTogglePlanning={permissions.canTogglePlanning}
                     canDeleteSprint={data.canDeleteSprint}
                     planningLocked={data.planningLocked}
+                    backlogTickets={data.backlogTickets}
+                    backlogTypeFilter={view.backlogTypeFilter}
+                    onBacklogTypeFilterChange={view.setBacklogTypeFilter}
+                    backlogTeamFilter={view.backlogTeamFilter}
+                    onBacklogTeamFilterChange={view.setBacklogTeamFilter}
+                    backlogEstimateFilter={view.backlogEstimateFilter}
+                    onBacklogEstimateFilterChange={view.setBacklogEstimateFilter}
+                    backlogPriorityFilter={view.backlogPriorityFilter}
+                    onBacklogPriorityFilterChange={view.setBacklogPriorityFilter}
                     backlogStatusFilter={view.backlogStatusFilter}
                     backlogFilterOpen={view.backlogFilterOpen}
                     onCloseBacklogFilter={() => view.setBacklogFilterOpen(false)}
@@ -100,7 +110,7 @@ export default function SprintPlanning() {
                     }}
                     onTogglePlanning={() => actions.togglePlanningLock(sprint.id)}
                     onOpenFilter={() => view.setBacklogFilterOpen(true)}
-                    onViewTicket={view.setViewedTicket}
+                    onViewTicket={actions.openViewTicket}
                     onOpenTeamAssignment={openTeamAssignment}
                     onRemoveTeamAssignment={actions.removeTeamAssignment}
                     onEditSprint={actions.openEditForm}
@@ -125,8 +135,8 @@ export default function SprintPlanning() {
                 showPriority
                 onClose={() => view.setViewedTicket(null)}
                 onEdit={(ticket) => {
-                    view.setViewedTicket(null);
-                    view.setTicketToEdit(ticket);
+                    //view.setViewedTicket(null);
+                    void actions.openEditTicket(ticket);
                 }}
             />
             {permissions.canEditTickets && (
