@@ -8,7 +8,6 @@ import type { ApiUser } from "../users/usersTypes";
 import ColumnGrid from "../../components/column/columnGrid";
 import BoardColumn, { boardColumns } from "./components/boardColumn/boardColumn";
 import TicketDetails from "./components/ticketDetails/ticketDetails";
-// import EditTicket from "./components/editTicket/editTicket";
 import EditTicket from "./components/editTicket/editTicket";
 import {
     getTeamBoardTickets,
@@ -92,21 +91,21 @@ export default function TeamBoards() {
                 setAllTeams(loadedTeams);
                 const initialSprint =
                     apiSprints.find((sprint) => sprint.status === "Active") ??
-                        apiSprints
-                            .filter((sprint) => sprint.status === "Planning")
-                            .sort(
-                                (a, b) =>
-                                    new Date(a.start_date).getTime() -
-                                    new Date(b.start_date).getTime()
-                            )[0] ??
-                        apiSprints
-                            .filter((sprint) => sprint.status === "Finished")
-                            .sort(
-                                (a, b) =>
-                                    new Date(b.end_date).getTime() -
-                                    new Date(a.end_date).getTime()
-                            )[0] ??
-                        apiSprints[0];
+                    apiSprints
+                        .filter((sprint) => sprint.status === "Planning")
+                        .sort(
+                            (a, b) =>
+                                new Date(a.start_date).getTime() -
+                                new Date(b.start_date).getTime()
+                        )[0] ??
+                    apiSprints
+                        .filter((sprint) => sprint.status === "Finished")
+                        .sort(
+                            (a, b) =>
+                                new Date(b.end_date).getTime() -
+                                new Date(a.end_date).getTime()
+                        )[0] ??
+                    apiSprints[0];
 
                 const currentSprintId = selectedSprintIdRef.current;
                 const nextSprintId = apiSprints.some(
@@ -349,8 +348,8 @@ export default function TeamBoards() {
     const selectedTicket = tickets.find((ticket) => ticket.id === selectedTicketId) ?? null;
     const unresolvedParentId =
         selectedTicket?.parent !== null &&
-        selectedTicket?.parent !== undefined &&
-        !tickets.some((ticket) => ticket.id === selectedTicket.parent)
+            selectedTicket?.parent !== undefined &&
+            !tickets.some((ticket) => ticket.id === selectedTicket.parent)
             ? selectedTicket.parent
             : null;
 
@@ -389,9 +388,9 @@ export default function TeamBoards() {
             const parentTicket = selectedTicket.parent === null
                 ? null
                 : tickets.find((ticket) => ticket.id === selectedTicket.parent) ??
-                    (resolvedParentTicket?.id === selectedTicket.parent
-                        ? resolvedParentTicket
-                        : null);
+                (resolvedParentTicket?.id === selectedTicket.parent
+                    ? resolvedParentTicket
+                    : null);
             return {
                 ...selectedTicket,
                 parentTitle: parentTicket?.title ?? null,
@@ -637,7 +636,7 @@ export default function TeamBoards() {
                                     <div className={`${styles.selectorDisplay} ${styles.teamSelector}`}>
                                         <span className={styles.noElementFound}>No sprints found</span>
                                     </div>
-                            )}
+                                )}
                             </div>
                             <div className={styles.sprintInfo}>
                                 <span className={styles.sprintDates}>
@@ -657,13 +656,12 @@ export default function TeamBoards() {
                                     )}
                                 </span> */}
                                 {selectedSprint && (
-                                    <span className={`${styles.sprintStatus} ${
-                                        selectedSprint.state === "Active"
-                                            ? styles.active
-                                            : selectedSprint.state === "Finished"
-                                                ? styles.completed
-                                                : styles.planning
-                                    }`}>
+                                    <span className={`${styles.sprintStatus} ${selectedSprint.state === "Active"
+                                        ? styles.active
+                                        : selectedSprint.state === "Finished"
+                                            ? styles.completed
+                                            : styles.planning
+                                        }`}>
                                         {selectedSprint.state === "Active"
                                             ? "Active"
                                             : selectedSprint.state === "Finished"
@@ -677,10 +675,10 @@ export default function TeamBoards() {
                         </div>
                         <div className={styles.capacity}>
                             <div className={styles.capacityHeader}>
-                                <span className={styles.capacityTitle}>Planned/Available</span>
+                                <span className={styles.capacityTitle}>Planned/Capacity</span>
                                 <span className={styles.capacityValue}>
                                     {hasLoadedBoard
-                                        ? `${plannedPoints} / ${selectedTeam?.availablePoints || 0}`
+                                        ? `${plannedPoints} / ${selectedTeam?.availablePoints || 0} pts`
                                         : "–"}
                                 </span>
                             </div>
@@ -691,16 +689,16 @@ export default function TeamBoards() {
                         </div>
                         <div className={styles.capacity}>
                             <div className={styles.capacityHeader}>
-                                <span className={styles.capacityTitle}>Done</span>
+                                <span className={styles.capacityTitle}>Done/Planned</span>
                                 <span className={styles.capacityValue}>
                                     {hasLoadedBoard
-                                        ? `${donePointsByNow} / ${selectedTeam?.availablePoints ?? 0}`
+                                        ? `${donePointsByNow} / ${plannedPoints ?? 0} pts`
                                         : "–"}
                                 </span>
                             </div>
                             <CapacityBar
                                 first={donePointsByNow}
-                                second={selectedTeam?.availablePoints ?? 0}
+                                second={plannedPoints ?? 0}
                             />
                         </div>
                     </div>
