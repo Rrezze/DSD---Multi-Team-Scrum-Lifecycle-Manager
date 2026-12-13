@@ -9,15 +9,15 @@ describe("teamBoardsData", () => {
         ).toMatchObject({
             startDate: "16/11/2026",
             endDate: "29/11/2026",
-            state: "ACTIVE",
+            state: "Active",
         });
 
         expect(
             mapApiSprintToBoardSprint({ ...sprintsFixture[0], status: "Planning" }).state
-        ).toBe("PLANNING");
+        ).toBe("Planning");
 
         expect(
             mapApiSprintToBoardSprint({ ...sprintsFixture[0], status: "Finished" }).state
-        ).toBe("COMPLETED");
+        ).toBe("Finished");
     });
 });
