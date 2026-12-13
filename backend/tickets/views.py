@@ -1,0 +1,258 @@
+from django.contrib.auth import get_user_model
+from django.db import transaction
+from django.db.models import Max, Q
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
+from rest_framework import filters, generics
+from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
+
+from sprints.models import Sprint
+from teams.models import Team
+
+from .models import Ticket
+from .serializers import ReorderBacklogSerializer, TicketSerializer, TicketUpdateSerializer
+
+# Created by the users.0002_create_default_po migration.
+# Used as the ticket creator until authentication is added.
+DEFAULT_PO_USERNAME = "po"
+
+
+def split_values(params, name):
+    """Values of a filter that can take several of them separated by commas,
+    e.g. ?status=WAITING_FOR_QA,IN_QA. None when the filter is not used."""
+    value = params.get(name)
+    if value is None:
+        return None
+    values = [part.strip() for part in value.split(",") if part.strip()]
+    if not values:
+        raise ValidationError({name: f"Give at least one value for {name}."})
+    return values
+
+
+@extend_schema_view(
+    get=extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "type", OpenApiTypes.STR,
+                description="Only tickets of this type, e.g. EPIC for the parent dropdown. "
+                            "Several types can be given separated by commas, e.g. STORY,TASK. "
+                            f"Values: {', '.join(Ticket.Type.values)}.",
+            ),
+            OpenApiParameter(
+                "status", OpenApiTypes.STR,
+                description="Only tickets with this status. Several statuses can be given "
+                            "separated by commas, e.g. WAITING_FOR_QA,IN_QA. "
+                            f"Values: {', '.join(Ticket.Status.values)}.",
+            ),
+            OpenApiParameter(
+                "team", OpenApiTypes.STR,
+                description="Only tickets of this team (team id), or 'none' for the "
+                            "shared pool (tickets without a team). Several can be given "
+                            "separated by commas, e.g. 1,2 or 1,none.",
+            ),
+            OpenApiParameter(
+                "sprint", OpenApiTypes.STR,
+                description="Only tickets of this sprint (sprint id). Without it, or "
+                            "with 'none', the product backlog is returned.",
+            ),
+            OpenApiParameter(
+                "include_sprint_tickets", OpenApiTypes.BOOL,
+                description="With 'true' and no sprint filter, include unfinished "
+                            "tickets assigned to any sprint.",
+            ),
+            OpenApiParameter(
+                "priority_level", OpenApiTypes.STR,
+                description="Only tickets with this priority level. Several levels can be "
+                            "given separated by commas, e.g. HIGH,MEDIUM. "
+                            f"Values: {', '.join(Ticket.PriorityLevel.values)}.",
+            ),
+            OpenApiParameter(
+                "points_min", OpenApiTypes.INT,
+                description="Only tickets estimated at least this many points.",
+            ),
+            OpenApiParameter(
+                "points_max", OpenApiTypes.INT,
+                description="Only tickets estimated at most this many points.",
+            ),
+        ]
+    )
+)
+class TicketListCreateView(generics.ListCreateAPIView):
+    """Product backlog and sprint tickets.
+
+    GET returns the tickets that are not in any sprint, ordered by priority
+    (top of the backlog first). With ?include_sprint_tickets=true it also
+    includes unfinished tickets assigned to any sprint. With ?sprint= (a sprint
+    id) it returns the tickets of that sprint instead, e.g. ?sprint=3&team=1
+    for a team board and ?sprint=3&team=none for sprint tickets no team has taken yet.
+    Optional filters: ?type=, ?status=, ?priority_level=, ?team= (a team id,
+    or "none" for tickets without a team), ?points_min= and ?points_max=
+    (estimate in story points) and ?search= (title and description,
+    case-insensitive). They can be combined. ?type=, ?status=,
+    ?priority_level= and ?team= also take several values separated by commas,
+    e.g. ?status=WAITING_FOR_QA,IN_QA returns tickets in either status.
+
+    POST creates a ticket. It goes to the bottom of the backlog
+    (priority = last + 1), starts in TODO, is not in a sprint and is created
+    by the default PO.
+    """
+
+    serializer_class = TicketSerializer
+    filter_backends = [filters.SearchFilter]
+    search_fields = ["title", "description"]
+
+    def get_queryset(self):
+        params = self.request.query_params
+        include_sprint_tickets = params.get("include_sprint_tickets", "false")
+        if include_sprint_tickets not in ("true", "false"):
+            raise ValidationError(
+                {"include_sprint_tickets": "Use 'true' or 'false'."}
+            )
+        if include_sprint_tickets == "true" and "sprint" not in params:
+            queryset = Ticket.objects.filter(
+                Q(sprint__isnull=True) | ~Q(status=Ticket.Status.DONE)
+            )
+        else:
+            sprint = params.get("sprint", "none")
+            if sprint == "none":
+                queryset = Ticket.objects.filter(sprint__isnull=True)
+            elif sprint.isdigit() and Sprint.objects.filter(pk=int(sprint)).exists():
+                queryset = Ticket.objects.filter(sprint_id=int(sprint))
+            else:
+                raise ValidationError(
+                    {"sprint": [f"Unknown sprint '{sprint}'. Use a sprint id or 'none'."]}
+                )
+        queryset = queryset.prefetch_related("assignees", "teams")
+        for name, choices in (("type", Ticket.Type), ("status", Ticket.Status), ("priority_level", Ticket.PriorityLevel)):
+            values = split_values(params, name)
+            if values is None:
+                continue
+            for value in values:
+                if value not in choices.values:
+                    raise ValidationError(
+                        {name: f"Unknown {name} '{value}'. Use one of: {', '.join(choices.values)}."}
+                    )
+            queryset = queryset.filter(**{f"{name}__in": values})
+        # Estimate in story points, e.g. to find small tickets that fill a
+        # gap in a sprint. Tickets without an estimate are left out.
+        for name, lookup in (("points_min", "gte"), ("points_max", "lte")):
+            value = params.get(name)
+            if value is None:
+                continue
+            if not value.isdigit():
+                raise ValidationError({name: "Use a whole number, e.g. ?points_max=3."})
+            queryset = queryset.filter(**{f"estimate_points__{lookup}": int(value)})
+        teams = split_values(params, "team")
+        if teams is not None:
+            condition = Q()
+            for team in teams:
+                if team == "none":
+                    condition |= Q(teams__isnull=True)
+                elif team.isdigit() and Team.objects.filter(pk=int(team)).exists():
+                    condition |= Q(teams__id=int(team))
+                else:
+                    raise ValidationError(
+                        {"team": f"Unknown team '{team}'. Use a team id or 'none'."}
+                    )
+            # a ticket of two of the chosen teams must be listed only once
+            queryset = queryset.filter(condition).distinct()
+        return queryset.order_by("priority", "id")
+
+    def perform_create(self, serializer):
+        creator = get_user_model().objects.get(username=DEFAULT_PO_USERNAME)
+        with transaction.atomic():
+            last = Ticket.objects.aggregate(m=Max("priority"))["m"]
+            serializer.save(priority=(last or 0) + 1, created_by=creator)
+
+
+class TicketDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """One ticket.
+
+    GET returns the ticket. PATCH edits it: type, title, description,
+    estimate_points, parent, priority_level,status, sprint, teams and assignees can be
+    changed (teams: [] puts the ticket back in the shared pool, assignees: []
+    removes everyone, only active Developers can be assigned, sprint: null puts it
+    back at its previous position in the product backlog). A ticket can't be
+    moved into a sprint that has already ended. Backlog order is managed by
+    reordering and preserved when tickets return from a sprint.
+    DELETE removes the ticket and all its children (e.g. an epic with its
+    stories and their tasks) and returns 204.
+    """
+
+    queryset = Ticket.objects.all()
+    serializer_class = TicketUpdateSerializer
+    # only partial updates, no PUT
+    http_method_names = ["get", "patch", "delete", "head", "options"]
+
+    def perform_destroy(self, instance):
+        # Collect the ticket and everything under it, level by level, then
+        # delete from the deepest level up (a parent can't be deleted while
+        # it still has children).
+        with transaction.atomic():
+            levels = [[instance.pk]]
+            while True:
+                children = list(
+                    Ticket.objects.filter(parent_id__in=levels[-1]).values_list("pk", flat=True)
+                )
+                if not children:
+                    break
+                levels.append(children)
+            for ids in reversed(levels):
+                Ticket.objects.filter(pk__in=ids).delete()
+
+    def perform_update(self, serializer):
+        with transaction.atomic():
+            serializer.save()
+
+
+class BacklogReorderView(generics.GenericAPIView):
+    """Move one Product Backlog ticket before or after another ticket.
+
+    The request contains only the moved ticket id, target ticket id, and placement.
+    The server derives and saves the resulting order.
+    """
+
+    serializer_class = ReorderBacklogSerializer
+
+    @extend_schema(request=ReorderBacklogSerializer, responses=TicketSerializer(many=True))
+    def post(self, request):
+        body = ReorderBacklogSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        ticket_id = body.validated_data["ticket_id"]
+        target_ticket_id = body.validated_data["target_ticket_id"]
+        placement = body.validated_data["placement"]
+
+        with transaction.atomic():
+            ordered = list(
+                Ticket.objects.select_for_update()
+                .filter(
+                    Q(sprint__isnull=True) | ~Q(status=Ticket.Status.DONE)
+                )
+                .order_by("priority", "id")
+            )
+            ticket_index = next(
+                (index for index, ticket in enumerate(ordered) if ticket.pk == ticket_id),
+                None,
+            )
+            if ticket_index is None:
+                raise ValidationError(
+                    {"ticket_id": "Ticket is not in the Product Backlog."}
+                )
+            if not any(ticket.pk == target_ticket_id for ticket in ordered):
+                raise ValidationError(
+                    {"target_ticket_id": "Target ticket is not in the Product Backlog."}
+                )
+
+            ticket = ordered.pop(ticket_index)
+            target_index = next(
+                index for index, item in enumerate(ordered)
+                if item.pk == target_ticket_id
+            )
+            insert_index = target_index + (1 if placement == "after" else 0)
+            ordered.insert(insert_index, ticket)
+            for position, ticket in enumerate(ordered, start=1):
+                ticket.priority = position
+            Ticket.objects.bulk_update(ordered, ["priority"])
+
+        return Response(TicketSerializer(ordered, many=True).data)

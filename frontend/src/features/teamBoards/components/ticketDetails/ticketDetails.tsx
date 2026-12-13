@@ -1,0 +1,51 @@
+import SharedViewTicket from "../../../../components/ticketDetails/viewTicket";
+import type { TicketDetailsData } from "../../../../components/ticketDetails/viewTicket";
+import type { ApiTeam } from "../../../teams/teamsTypes";
+import type { BoardTicket } from "../../teamBoardsTypes";
+
+interface TicketDetailsProps {
+    ticket: BoardTicket | null;
+    teams: ApiTeam[];
+    canEdit: boolean;
+    onClose: () => void;
+    onEdit: () => void;
+}
+
+export default function TicketDetails({
+    ticket,
+    teams,
+    canEdit,
+    onClose,
+    onEdit,
+}: TicketDetailsProps) {
+    const sharedTicket: TicketDetailsData | null = ticket
+        ? {
+            id: ticket.id,
+            type: ticket.type,
+            title: ticket.title,
+            description: ticket.description,
+            estimate_points: ticket.estimatePoints,
+            status: ticket.status,
+            teams: ticket.teamIds,
+            teamNames: ticket.teamNames,
+            priority_level: ticket.priority_level,
+            parent: ticket.parent,
+            parentTitle: ticket.parentTitle,
+            parentType: ticket.parentType,
+            assigneeNames: ticket.assigneeNames,
+        }
+        : null;
+
+    return (
+        <SharedViewTicket
+            ticket={sharedTicket}
+            teams={teams}
+            canEdit={canEdit}
+            showPriority
+            headerTitle={ticket ? `Ticket #${ticket.id}` : undefined}
+            emptyEstimateLabel="Not estimated"
+            onClose={onClose}
+            onEdit={() => onEdit()}
+        />
+    );
+}

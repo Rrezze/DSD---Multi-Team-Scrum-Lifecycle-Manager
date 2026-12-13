@@ -1,0 +1,840 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { useAuth } from "../authentication/authContext";
+import type { LoginUser } from "../authentication/authenticationTypes";
+import { updateTicket } from "../productBacklog/productBacklogApi";
+import type { BacklogTicket } from "../productBacklog/productBacklogTypes";
+import { getUserSprintTeams } from "../teams/teamsApi";
+import {
+    createSprint,
+    deleteSprint,
+    getSprintPlanningBacklog,
+    getSprintPlanningData,
+    getSprintPlanningTicket,
+    getSprints,
+    updateSprint,
+} from "./sprintPlanningApi";
+import type { SprintPlanningBacklogFilters } from "./sprintPlanningApi";
+import type { PlannedTicket, PlanningTeam, SprintDraft, SprintPayload } from "./sprintPlanningTypes";
+import {
+    getTodayDateInputValue,
+    isCurrentOrFutureSprint,
+    toSprintDraft,
+} from "./sprintPlanningUtils";
+
+// This hook coordinates Sprint Planning's data, UI state, and actions.
+// It keeps the page component focused on rendering the overview or selected sprint,
+// while handling loading, persistence, permissions, and sprint/ticket updates here.
+
+// Keep the last planning context when navigating to another page in this tab.
+const SELECTED_SPRINT_STORAGE_KEY = "scrumflow.sprintPlanning.selectedSprintId";
+const SELECTED_SPRINT_ROLE_STORAGE_KEY = "scrumflow.sprintPlanning.selectedSprintRole";
+const VIEW_MODE_STORAGE_KEY = "scrumflow.sprintPlanning.viewMode";
+const VIEW_MODE_ROLE_STORAGE_KEY = "scrumflow.sprintPlanning.viewModeRole";
+
+function getStoredSelection(key: string): number | null {
+    const storedValue = sessionStorage.getItem(key);
+    if (!storedValue) return null;
+    const selectedId = Number(storedValue);
+    return Number.isSafeInteger(selectedId) ? selectedId : null;
+}
+
+function getStoredSelectionForRole(role: LoginUser["role"] | undefined): number | null {
+    if (sessionStorage.getItem(SELECTED_SPRINT_ROLE_STORAGE_KEY) !== (role ?? "anonymous")) {
+        return null;
+    }
+    return getStoredSelection(SELECTED_SPRINT_STORAGE_KEY);
+}
+
+function getStoredViewMode(role: LoginUser["role"] | undefined): "overview" | "planning" {
+    const storedMode = sessionStorage.getItem(VIEW_MODE_STORAGE_KEY);
+    if (
+        sessionStorage.getItem(VIEW_MODE_ROLE_STORAGE_KEY) === (role ?? "anonymous")
+        && (storedMode === "overview" || storedMode === "planning")
+    ) {
+        return storedMode;
+    }
+    return role === "PRODUCT_OWNER" ? "overview" : "planning";
+}
+
+export default function useSprintPlanning() {
+    const { permissions, user } = useAuth();
+    const role = user?.role;
+    // Keep permission checks here so UI actions and data updates use the same rules.
+    const canEditTickets = user?.role === "PRODUCT_OWNER" || user?.role === "DEVELOPER";
+    const canEditTicketTeams = user?.role === "PRODUCT_OWNER";
+    const canTogglePlanning = user?.role === "PRODUCT_OWNER";
+    const canManageSprints = permissions.canCreateSprints;
+    const canCreateSprint = canManageSprints;
+    const canPlanSprint = permissions.canPlanSprints;
+    const isDeveloper = user?.role === "DEVELOPER";
+
+    // Keep source data and per-sprint plans separate so the overview can show several sprints at once.
+    const [tickets, setTickets] = useState<BacklogTicket[]>([]);
+    // Stores only the tickets returned by the Overview filter endpoint.
+    // The original tickets state remains available for planning operations.
+    const [overviewTickets, setOverviewTickets] = useState<BacklogTicket[]>([]);
+    const overviewRequestId = useRef(0);
+    const [overviewRefreshKey, setOverviewRefreshKey] = useState(0);
+    const [teams, setTeams] = useState<PlanningTeam[]>([]);
+    const [sprints, setSprints] = useState<SprintDraft[]>([]);
+    const [selectedSprintId, setSelectedSprintId] = useState<number | null>(
+        () => getStoredSelectionForRole(role)
+    );
+    const [plannedBySprint, setPlannedBySprint] = useState<Record<number, PlannedTicket[]>>({});
+    const [developerTeamBySprint, setDeveloperTeamBySprint] = useState<Record<number, number | null>>({});
+    const developerTeamsRequestId = useRef(0);
+    const [search, setSearch] = useState("");
+    const [isSprintsLoading, setIsSprintsLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [notification, setNotification] = useState<{
+        type: "success";
+        message: string;
+    } | {
+        type: "error";
+        message: string;
+    } | null>(null);
+    const [isFormOpen, setIsFormOpen] = useState(false);
+    const [editingSprint, setEditingSprint] = useState<SprintDraft | null>(null);
+    const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState("");
+    const [viewMode, setViewMode] = useState<"overview" | "planning">(
+        () => getStoredViewMode(role)
+    );
+    const [planningLockedBySprint, setPlanningLockedBySprint] = useState<Record<number, boolean>>({});
+    const [viewedTicket, setViewedTicket] = useState<BacklogTicket | null>(null);
+    const [ticketToEdit, setTicketToEdit] = useState<BacklogTicket | null>(null);
+    // Prevent an older ticket-detail response from replacing a newer selection.
+    const ticketDetailRequestId = useRef(0);
+    const [teamModalTicketId, setTeamModalTicketId] = useState<number | null>(null);
+    const [teamModalSelection, setTeamModalSelection] = useState<number[]>([]);
+    const [teamModalSearch, setTeamModalSearch] = useState("");
+    const [overviewFilterOpen, setOverviewFilterOpen] = useState(false);
+    const [backlogFilterOpen, setBacklogFilterOpen] = useState(false);
+    const [overviewTypeFilter, setOverviewTypeFilter] = useState<string[]>([]);
+    const [overviewStatusFilter, setOverviewStatusFilter] = useState<string[]>([]);
+    const [overviewEstimateFilter, setOverviewEstimateFilter] = useState<string[]>([]);
+    const [overviewPriorityFilter, setOverviewPriorityFilter] = useState<string[]>([]);
+    const [backlogStatusFilter, setBacklogStatusFilter] = useState<string[]>([]);
+    const [backlogTypeFilter, setBacklogTypeFilter] = useState<string[]>([]);
+    const [backlogTeamFilter, setBacklogTeamFilter] = useState<string[]>([]);
+    const [backlogEstimateFilter, setBacklogEstimateFilter] = useState<string[]>([]);
+    const [backlogPriorityFilter, setBacklogPriorityFilter] = useState<string[]>([]);
+    const [filteredBacklog, setFilteredBacklog] = useState<PlannedTicket[] | null>(null);
+    const backlogRequestId = useRef(0);
+
+    // Load the shared backlog and team list alongside this sprint's planned tickets.
+    const loadPlanningData = useCallback(async (sprintId: number) => {
+        setError("");
+        try {
+            const data = await getSprintPlanningData(sprintId);
+            setTickets(data.tickets);
+            setTeams(data.teams);
+            // Index plans by sprint so switching views does not discard already loaded sprint data.
+            setPlannedBySprint((current) => ({
+                ...current,
+                [sprintId]: data.plannedTickets.map((ticket) => ({
+                    ticket,
+                    teamIds: ticket.teams,
+                })),
+            }));
+        } catch (loadError) {
+            setError(
+                loadError instanceof Error
+                    ? loadError.message
+                    : "Failed to load sprint planning data."
+            );
+        }
+    }, []);
+
+    const loadSprints = useCallback(async () => {
+        setIsSprintsLoading(true);
+        setError("");
+        try {
+            const apiSprints = await getSprints();
+            const loadedSprints = apiSprints.map(toSprintDraft);
+            const currentAndFutureSprints = loadedSprints.filter(isCurrentOrFutureSprint);
+            setSprints(loadedSprints);
+            // Keep the role's valid selection; otherwise open the active sprint by default.
+            setSelectedSprintId((current) =>
+                currentAndFutureSprints.some((item) => item.id === current)
+                    ? current
+                    : viewMode === "planning"
+                        ? currentAndFutureSprints.find((item) => item.status === "Active")?.id
+                            ?? currentAndFutureSprints.find((item) => item.status === "Planning")?.id
+                            ?? currentAndFutureSprints[0]?.id
+                            ?? null
+                        : null
+            );
+        } catch (loadError) {
+            setError(
+                loadError instanceof Error
+                    ? loadError.message
+                    : "Failed to load sprints."
+            );
+        } finally {
+            setIsSprintsLoading(false);
+        }
+    }, [viewMode]);
+
+    const loadDeveloperTeams = useCallback(async () => {
+        const requestId = ++developerTeamsRequestId.current;
+        if (!isDeveloper || user?.id === undefined || sprints.length === 0) {
+            setDeveloperTeamBySprint({});
+            return;
+        }
+
+        setDeveloperTeamBySprint({});
+        try {
+            const memberships = await Promise.all(sprints.map(async (item) => {
+                const userTeams = await getUserSprintTeams(user.id, item.id);
+                return [item.id, userTeams[0]?.id ?? null] as const;
+            }));
+            if (developerTeamsRequestId.current !== requestId) return;
+            setDeveloperTeamBySprint(Object.fromEntries(memberships));
+        } catch (loadError) {
+            if (developerTeamsRequestId.current !== requestId) return;
+            setDeveloperTeamBySprint({});
+            setError(
+                loadError instanceof Error
+                    ? loadError.message
+                    : "Failed to load your sprint team assignments."
+            );
+        }
+    }, [isDeveloper, sprints, user?.id]);
+
+    useEffect(() => {
+        void loadSprints();
+    }, [loadSprints]);
+
+    useEffect(() => {
+        void loadDeveloperTeams();
+    }, [loadDeveloperTeams]);
+
+    useEffect(() => {
+        if (viewMode !== "overview" || sprints.length === 0) return;
+        // The overview needs each sprint's planned tickets, not only the currently selected sprint.
+        void Promise.all(sprints.map((item) => getSprintPlanningData(item.id)))
+            .then((results) => {
+                results.forEach((data, index) => {
+                    const sprintId = sprints[index].id;
+                    setPlannedBySprint((current) => ({
+                        ...current,
+                        [sprintId]: data.plannedTickets.map((ticket) => ({
+                            ticket,
+                            teamIds: ticket.teams,
+                        })),
+                    }));
+                });
+                // Teams are per sprint: show the teams of the active sprint.
+                const shownIndex = Math.max(
+                    sprints.findIndex((sprint) => sprint.status === "Active"),
+                    0
+                );
+                setTeams(results[shownIndex]?.teams ?? []);
+                setTickets(results[0]?.tickets ?? []);
+            })
+            .catch((loadError) => {
+                setError(loadError instanceof Error ? loadError.message : "Failed to load sprint overview.");
+            });
+    }, [sprints, viewMode]);
+    // Fetch filtered backlog tickets from the backend for the Overview.
+    // A short delay prevents a request on every individual search keystroke.
+    useEffect(() => {
+        if (viewMode !== "overview" || sprints.length === 0) return;
+
+        const requestId = ++overviewRequestId.current;
+
+        const filters: SprintPlanningBacklogFilters = {
+            search,
+            type: overviewTypeFilter,
+            status: overviewStatusFilter,
+            priorityLevel: overviewPriorityFilter,
+            estimate: overviewEstimateFilter,
+        };
+
+        const timeoutId = window.setTimeout(() => {
+            void getSprintPlanningBacklog(filters)
+                .then((result) => {
+                    // Ignore older responses if the user has changed filters.
+                    if (overviewRequestId.current !== requestId) return;
+                    setOverviewTickets(result);
+                })
+                .catch((loadError) => {
+                    if (overviewRequestId.current !== requestId) return;
+                    setError(
+                        loadError instanceof Error
+                            ? loadError.message
+                            : "Failed to load filtered backlog tickets."
+                    );
+                });
+        }, 300);
+
+        return () => {
+            window.clearTimeout(timeoutId);
+        };
+    }, [
+        viewMode,
+        sprints.length,
+        search,
+        overviewTypeFilter,
+        overviewStatusFilter,
+        overviewPriorityFilter,
+        overviewEstimateFilter,
+        overviewRefreshKey,
+    ]);
+
+    useEffect(() => {
+        if (selectedSprintId === null) {
+            sessionStorage.removeItem(SELECTED_SPRINT_STORAGE_KEY);
+            sessionStorage.removeItem(SELECTED_SPRINT_ROLE_STORAGE_KEY);
+            return;
+        }
+        sessionStorage.setItem(SELECTED_SPRINT_STORAGE_KEY, String(selectedSprintId));
+        sessionStorage.setItem(SELECTED_SPRINT_ROLE_STORAGE_KEY, role ?? "anonymous");
+    }, [role, selectedSprintId]);
+
+    // Persist view mode separately: returning to the overview should not reopen the last sprint.
+    useEffect(() => {
+        sessionStorage.setItem(VIEW_MODE_STORAGE_KEY, viewMode);
+        sessionStorage.setItem(VIEW_MODE_ROLE_STORAGE_KEY, role ?? "anonymous");
+    }, [role, viewMode]);
+
+    useEffect(() => {
+        if (
+            isSprintsLoading
+            || selectedSprintId === null
+            || !sprints.some((item) => item.id === selectedSprintId)
+        ) {
+            return;
+        }
+        // Do not fetch a sprint until the list is ready and the saved ID is confirmed to exist.
+        void loadPlanningData(selectedSprintId);
+    }, [isSprintsLoading, loadPlanningData, selectedSprintId, sprints]);
+
+    const plannedCache = selectedSprintId === null ? undefined : plannedBySprint[selectedSprintId];
+    const hasBacklogFilters =
+        (backlogTypeFilter.length + backlogStatusFilter.length + backlogTeamFilter.length
+        + backlogEstimateFilter.length + backlogPriorityFilter.length) > 0;
+
+    useEffect(() => {
+        const requestId = ++backlogRequestId.current;
+        if (viewMode !== "planning" || selectedSprintId === null || !hasBacklogFilters) {
+            setFilteredBacklog(null);
+            return;
+        }
+        const timeoutId = window.setTimeout(() => {
+            void getSprintPlanningBacklog({
+                sprint: selectedSprintId,
+                type: backlogTypeFilter,
+                status: backlogStatusFilter,
+                priorityLevel: backlogPriorityFilter,
+                estimate: backlogEstimateFilter,
+                team: backlogTeamFilter,
+            })
+                .then((result) => {
+                    if (backlogRequestId.current !== requestId) return;
+                    setFilteredBacklog(result.map((ticket) => ({ ticket, teamIds: ticket.teams })));
+                })
+                .catch((loadError) => {
+                    if (backlogRequestId.current !== requestId) return;
+                    setError(loadError instanceof Error ? loadError.message : "Failed to filter sprint tickets.");
+                });
+        }, 300);
+        return () => window.clearTimeout(timeoutId);
+    }, [
+        viewMode, selectedSprintId, hasBacklogFilters,
+        backlogTypeFilter, backlogStatusFilter, backlogTeamFilter,
+        backlogEstimateFilter, backlogPriorityFilter,
+        plannedCache,
+    ]);
+
+    // Derive the selected sprint's view from cached data, and build the overview backlog by excluding planned tickets.
+    const sprint = sprints.find((item) => item.id === selectedSprintId) ?? null;
+    const plannedTickets = (selectedSprintId === null ? [] : plannedBySprint[selectedSprintId] ?? [])
+        .slice()
+        .sort((a, b) => a.ticket.priority - b.ticket.priority || a.ticket.id - b.ticket.id);
+    // The selected sprint's tickets and teams have arrived from the backend,
+    // so empty states and points can be shown (before that they'd be wrong).
+    const isSprintPlanLoaded =
+        selectedSprintId !== null && plannedBySprint[selectedSprintId] !== undefined;
+    const selectedDeveloperTeamId = selectedSprintId === null
+        ? null
+        : developerTeamBySprint[selectedSprintId] ?? null;
+    const visiblePlannedTickets = isDeveloper
+        ? plannedTickets.filter(({ teamIds }) =>
+            selectedDeveloperTeamId !== null && teamIds.includes(selectedDeveloperTeamId)
+        )
+        : plannedTickets;
+    const backlogTickets = (hasBacklogFilters && filteredBacklog ? filteredBacklog : plannedTickets)
+        .filter(({ teamIds }) =>
+            !isDeveloper || (selectedDeveloperTeamId !== null && teamIds.includes(selectedDeveloperTeamId))
+        )
+        .slice()
+        .sort((a, b) => a.ticket.priority - b.ticket.priority || a.ticket.id - b.ticket.id);
+    const overviewPlannedBySprint = isDeveloper
+        ? Object.fromEntries(Object.entries(plannedBySprint).map(([sprintId, planned]) => {
+            const teamId = developerTeamBySprint[Number(sprintId)] ?? null;
+            return [
+                Number(sprintId),
+                teamId === null
+                    ? []
+                    : planned.filter(({ teamIds }) => teamIds.includes(teamId)),
+            ];
+        }))
+        : plannedBySprint;
+    const availableTeams = teams;
+    const activeTeams = availableTeams.filter((team) =>
+        team.is_active && (
+            !isDeveloper
+            || (selectedDeveloperTeamId !== null && team.id === selectedDeveloperTeamId)
+        )
+    );
+    const plannedTicketIds = new Set(plannedTickets.map(({ ticket }) => ticket.id));
+    const backlogTeamIds = new Set(
+        sprints
+            .filter((item) => item.status !== "Finished")
+            .map((item) => developerTeamBySprint[item.id])
+            .filter((teamId): teamId is number => teamId !== null && teamId !== undefined)
+    );
+    const overviewBacklogTickets = overviewTickets
+        .filter((ticket) => !plannedTicketIds.has(ticket.id))
+        .filter((ticket) =>
+            !isDeveloper || ticket.teams.some((teamId) => backlogTeamIds.has(teamId))
+        )
+        .sort((a, b) => a.priority - b.priority || a.id - b.id);
+    const editingTickets = Array.from(new Map(
+        [
+            ...tickets,
+            ...Object.values(plannedBySprint).flat().map(({ ticket }) => ticket),
+        ].map((ticket) => [ticket.id, ticket])
+    ).values());
+    const canDeleteSprint = canManageSprints
+        && sprint !== null
+        && sprint.startDate > getTodayDateInputValue();
+    const planningLocked = sprint !== null
+        ? planningLockedBySprint[sprint.id] === true
+        : false;
+
+    const updateTicketState = (updatedTicket: BacklogTicket) => {
+        // A ticket can appear in the backlog and in any sprint cache; keep every copy in sync after edits.
+        setTickets((current) => current.map((ticket) =>
+            ticket.id === updatedTicket.id ? updatedTicket : ticket
+        ));
+        // Keep the Overview results synchronised with ticket updates.
+        setOverviewTickets((current) =>
+            current.map((ticket) =>
+                ticket.id === updatedTicket.id ? updatedTicket : ticket
+            )
+        );
+        setPlannedBySprint((current) => Object.fromEntries(
+            Object.entries(current).map(([sprintId, planned]) => [
+                Number(sprintId),
+                planned.map((item) => item.ticket.id === updatedTicket.id
+                    ? { ticket: updatedTicket, teamIds: updatedTicket.teams }
+                    : item
+                ),
+            ])
+        ) as Record<number, PlannedTicket[]>);
+        setOverviewRefreshKey((current) => current + 1);
+    };
+    // Fetch the latest ticket details before opening the View Ticket modal.
+    const openViewTicket = async (ticket: BacklogTicket) => {
+        const requestId = ++ticketDetailRequestId.current;
+
+        setViewedTicket(null);
+        setNotification(null);
+
+        try {
+            const latestTicket = await getSprintPlanningTicket(ticket.id);
+
+            // Ignore the response if another ticket was selected while loading.
+            if (ticketDetailRequestId.current !== requestId) return;
+
+            setViewedTicket(latestTicket);
+        } catch (loadError) {
+            if (ticketDetailRequestId.current !== requestId) return;
+
+            setNotification({
+                type: "error",
+                message: loadError instanceof Error
+                    ? loadError.message
+                    : "Unable to load ticket details.",
+            });
+        }
+    };
+
+    // Fetch the latest ticket details before opening the Edit Ticket modal.
+    const openEditTicket = async (ticket: BacklogTicket) => {
+    const requestId = ++ticketDetailRequestId.current;
+
+    setTicketToEdit(null);
+    setNotification(null);
+
+    try {
+        const latestTicket = await getSprintPlanningTicket(ticket.id);
+
+        // Ignore the response if another ticket was selected while loading.
+        if (ticketDetailRequestId.current !== requestId) return;
+
+        // Close View Ticket and open Edit Ticket together after the API response.
+        setViewedTicket(null);
+        setTicketToEdit(latestTicket);
+    } catch (loadError) {
+        if (ticketDetailRequestId.current !== requestId) return;
+
+        setNotification({
+            type: "error",
+            message: loadError instanceof Error
+                ? loadError.message
+                : "Unable to load ticket details for editing.",
+        });
+    }
+    };
+
+    const updateTeamAssignments = async (ticketId: number, teamIds: number[]) => {
+        if (!canEditTicketTeams) return false;
+        try {
+            const updatedTicket = await updateTicket(ticketId, { teams: teamIds });
+            updateTicketState(updatedTicket);
+            setNotification({ type: "success", message: "Team assignments updated." });
+            return true;
+        } catch (updateError) {
+            setNotification({
+                type: "error",
+                message: updateError instanceof Error
+                    ? updateError.message
+                    : "Unable to update team assignments.",
+            });
+            return false;
+        }
+    };
+
+    const removeTeamAssignment = (ticketId: number, teamId: number, currentTeamIds: number[]) => {
+        if (!canEditTicketTeams) return;
+        const remainingTeamIds = currentTeamIds.filter((id) => id !== teamId);
+        const sourceSprintId = Object.entries(plannedBySprint).find(([, planned]) =>
+            planned.some(({ ticket }) => ticket.id === ticketId)
+        )?.[0];
+        if (
+            sourceSprintId !== undefined
+            && planningLockedBySprint[Number(sourceSprintId)]
+        ) {
+            setNotification({
+                type: "error",
+                message: "Open planning before changing team assignments.",
+            });
+            return;
+        }
+        void updateTeamAssignments(ticketId, remainingTeamIds);
+    };
+
+    const saveTeamAssignments = async () => {
+        if (!canEditTicketTeams || teamModalTicketId === null) return;
+        const succeeded = await updateTeamAssignments(teamModalTicketId, teamModalSelection);
+        if (succeeded) setTeamModalTicketId(null);
+    };
+
+    const moveTicket = async (
+        ticketId: number,
+        destinationSprintId: number | null,
+        sourceSprintId?: number | null
+    ) => {
+        if (!canPlanSprint) return;
+        // Drag/drop callers may provide the source sprint; otherwise find which cached sprint owns the ticket.
+        const sourceId = sourceSprintId === undefined
+            ? Object.entries(plannedBySprint).find(([, planned]) =>
+                planned.some((item) => item.ticket.id === ticketId)
+            )?.[0]
+            : sourceSprintId === null ? undefined : String(sourceSprintId);
+        const sourceSprint = sourceId === undefined ? null : Number(sourceId);
+        if (
+            (sourceSprint !== null && planningLockedBySprint[sourceSprint])
+            || (destinationSprintId !== null && planningLockedBySprint[destinationSprintId])
+        ) {
+            setNotification({ type: "error", message: "Open planning before moving tickets to or from this sprint." });
+            return;
+        }
+        if (destinationSprintId !== null && sourceSprint === destinationSprintId) return;
+
+        const ticket = tickets.find((item) => item.id === ticketId)
+            ?? Object.values(plannedBySprint)
+                .flat()
+                .find((item) => item.ticket.id === ticketId)?.ticket;
+        if (!ticket) return;
+        if (isDeveloper) {
+            const sourceTeamId = sourceSprint === null
+                ? null
+                : developerTeamBySprint[sourceSprint];
+            const canAccessSource = sourceSprint === null
+                ? ticket.teams.some((teamId) => backlogTeamIds.has(teamId))
+                : sourceTeamId !== undefined
+                    && sourceTeamId !== null
+                    && ticket.teams.includes(sourceTeamId);
+            const destinationTeamId = destinationSprintId === null
+                ? null
+                : developerTeamBySprint[destinationSprintId] ?? null;
+            if (
+                !canAccessSource
+                || (destinationSprintId !== null && (
+                    destinationTeamId === null
+                    || !ticket.teams.includes(destinationTeamId)
+                ))
+            ) {
+                setNotification({
+                    type: "error",
+                    message: "Only tickets assigned to your team can be moved, and team assignments cannot be changed.",
+                });
+                return;
+            }
+        }
+        setNotification(null);
+        try {
+            const updatedTicket = await updateTicket(ticketId, { sprint: destinationSprintId });
+            // Fetch the latest backlog using the currently selected Overview filters.
+            setOverviewRefreshKey((current) => current + 1);
+            setPlannedBySprint((current) => {
+                // Remove the ticket from every cached sprint before adding it to its destination.
+                const next = Object.fromEntries(
+                    Object.entries(current).map(([id, planned]) => [
+                        id,
+                        planned.filter((item) => item.ticket.id !== ticketId),
+                    ])
+                ) as Record<number, PlannedTicket[]>;
+                if (destinationSprintId !== null) {
+                    next[destinationSprintId] = [
+                        ...(next[destinationSprintId] ?? []),
+                        { ticket: updatedTicket, teamIds: updatedTicket.teams },
+                    ].sort((a, b) => a.ticket.priority - b.ticket.priority || a.ticket.id - b.ticket.id);
+                }
+                return next;
+            });
+            if (destinationSprintId === null) {
+                setTickets((current) => [
+                    ...current.filter((item) => item.id !== ticketId),
+                    updatedTicket,
+                ].sort((a, b) => a.priority - b.priority || a.id - b.id));
+                setNotification({ type: "success", message: "Ticket returned to backlog." });
+            } else {
+                setTickets((current) => current.filter((item) => item.id !== ticketId));
+                setNotification({
+                    type: "success",
+                    message: sourceSprint === null ? "Ticket added to sprint." : "Ticket moved to another sprint.",
+                });
+            }
+        } catch (moveError) {
+            setNotification({
+                type: "error",
+                message: moveError instanceof Error
+                    ? moveError.message
+                    : "Unable to update the ticket sprint.",
+            });
+        }
+    };
+
+    const openCreateForm = () => {
+        if (!canManageSprints) return;
+        setNotification(null);
+        setEditingSprint(null);
+        setIsFormOpen(true);
+    };
+
+    const openEditForm = () => {
+        if (!canManageSprints) return;
+        setNotification(null);
+        setEditingSprint(sprint);
+        setIsFormOpen(true);
+    };
+
+    const openDeleteDialog = () => {
+        if (!canManageSprints) return;
+        setDeleteError("");
+        setNotification(null);
+        setIsDeleteOpen(true);
+    };
+
+    const handleSubmitSprint = async (payload: SprintPayload) => {
+        if (!canManageSprints) {
+            throw new Error("You do not have permission to manage sprints.");
+        }
+        try {
+            if (editingSprint) {
+                const updated = await updateSprint(editingSprint.id, payload);
+                const updatedSprint = toSprintDraft(updated);
+                setSprints((current) =>
+                    current
+                        .map((item) => item.id === updatedSprint.id ? updatedSprint : item)
+                        .sort((a, b) => a.startDate.localeCompare(b.startDate))
+                );
+                setSelectedSprintId(updatedSprint.id);
+                setNotification({ type: "success", message: "Sprint updated successfully." });
+                return;
+            }
+
+            const created = await createSprint(payload);
+            const createdSprint = toSprintDraft(created);
+            setSprints((current) =>
+                [...current, createdSprint].sort((a, b) => a.startDate.localeCompare(b.startDate))
+            );
+            setPlannedBySprint((current) => ({ ...current, [createdSprint.id]: [] }));
+            // Open the sprint just created so planning can continue immediately.
+            setSelectedSprintId(createdSprint.id);
+            setNotification({ type: "success", message: "Sprint created successfully." });
+        } catch (submitError) {
+            setNotification({
+                type: "error",
+                message: submitError instanceof Error
+                    ? submitError.message
+                    : "Unable to save the sprint.",
+            });
+            throw submitError;
+        }
+    };
+
+    const handleDeleteSprint = async () => {
+        if (!canManageSprints || isDeleting || selectedSprintId === null) return;
+        setIsDeleting(true);
+        setDeleteError("");
+        setNotification(null);
+        try {
+            const plannedTicketsToReturn = plannedBySprint[selectedSprintId] ?? [];
+            await deleteSprint(selectedSprintId);
+            // Deleting a sprint returns its tickets to the backlog locally, matching the server-side behavior.
+            setTickets((current) => [
+                ...current,
+                ...plannedTicketsToReturn.map(({ ticket }) => ({ ...ticket, sprint: null })),
+            ].sort((a, b) => a.priority - b.priority));
+            const remaining = sprints.filter((item) => item.id !== selectedSprintId);
+            setSprints(remaining);
+            setPlannedBySprint((current) => {
+                const next = { ...current };
+                delete next[selectedSprintId];
+                return next;
+            });
+            setSelectedSprintId(remaining.filter(isCurrentOrFutureSprint)[0]?.id ?? null);
+            setIsDeleteOpen(false);
+            setNotification({ type: "success", message: "Sprint deleted successfully." });
+        } catch (deleteFailure) {
+            const message = deleteFailure instanceof Error
+                ? deleteFailure.message
+                : "Failed to delete the sprint.";
+            setDeleteError(message);
+            setNotification({ type: "error", message });
+        } finally {
+            setIsDeleting(false);
+        }
+    };
+
+    const togglePlanningLock = (sprintId: number) => {
+        if (!canTogglePlanning) return;
+        setPlanningLockedBySprint((current) => ({
+            ...current,
+            [sprintId]: !current[sprintId],
+        }));
+    };
+
+    const retryLoad = () => {
+        if (selectedSprintId === null) {
+            void loadSprints();
+        } else {
+            void loadPlanningData(selectedSprintId);
+        }
+        void loadDeveloperTeams();
+    };
+
+    return {
+        permissions: {
+            canCreateSprint,
+            canManageSprints,
+            canPlanSprint,
+            canEditTickets,
+            canEditTicketTeams,
+            canTogglePlanning,
+            canViewTeamDetails: !isDeveloper,
+        },
+        data: {
+            teams,
+            activeTeams,
+            availableTeams,
+            sprints,
+            sprint,
+            setSelectedSprintId,
+            plannedBySprint,
+            overviewPlannedBySprint,
+            plannedTickets,
+            visiblePlannedTickets,
+            backlogTickets,
+            overviewBacklogTickets,
+            editingTickets,
+            availableEstimateValues: tickets.map(
+        (ticket: BacklogTicket) => ticket.estimate_points
+    ),
+            isSprintsLoading,
+            isSprintPlanLoaded,
+            error,
+            notification,
+            setNotification,
+            planningLocked,
+            planningLockedBySprint,
+            canDeleteSprint,
+            isDeleting,
+            deleteError,
+        },
+        view: {
+            viewMode,
+            setViewMode,
+            search,
+            setSearch,
+            overviewTypeFilter,
+            setOverviewTypeFilter,
+            overviewStatusFilter,
+            setOverviewStatusFilter,
+            overviewEstimateFilter,
+            setOverviewEstimateFilter,
+            overviewPriorityFilter,
+            setOverviewPriorityFilter,
+            backlogStatusFilter,
+            setBacklogStatusFilter,
+            backlogTypeFilter, setBacklogTypeFilter,
+            backlogTeamFilter, setBacklogTeamFilter,
+            backlogEstimateFilter, setBacklogEstimateFilter,
+            backlogPriorityFilter, setBacklogPriorityFilter,
+            overviewFilterOpen,
+            setOverviewFilterOpen,
+            backlogFilterOpen,
+            setBacklogFilterOpen,
+            teamModalTicketId,
+            setTeamModalTicketId,
+            teamModalSelection,
+            setTeamModalSelection,
+            teamModalSearch,
+            setTeamModalSearch,
+            viewedTicket,
+            setViewedTicket,
+            ticketToEdit,
+            setTicketToEdit,
+            isFormOpen,
+            setIsFormOpen,
+            editingSprint,
+            setEditingSprint,
+            isDeleteOpen,
+            setIsDeleteOpen,
+        },
+        actions: {
+            openCreateForm,
+            openEditForm,
+            openDeleteDialog,
+            handleSubmitSprint,
+            handleDeleteSprint,
+            moveTicket,
+            updateTicketState,
+            removeTeamAssignment,
+            saveTeamAssignments,
+            togglePlanningLock,
+            retryLoad,
+            openViewTicket,
+            openEditTicket,
+        },
+    };
+}

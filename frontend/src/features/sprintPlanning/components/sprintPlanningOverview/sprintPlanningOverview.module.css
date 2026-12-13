@@ -1,0 +1,557 @@
+.overviewHeader {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+
+.overviewGrid {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-columns: var(--board-column-width, 200px) minmax(0, 1fr);
+    gap: 16px;
+    min-width: 0;
+    min-height: 0;
+}
+
+.backlogPanel {
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-surface);
+    box-shadow: 0 2px 6px rgb(15 23 42 / 4%);
+}
+
+.backlogPanel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.panelHeading {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 68px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.panelHeading h2 {
+    margin: 0;
+    color: var(--color-text-heading);
+    font-size: 16px;
+}
+
+.filterButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 8px 12px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 8px;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+}
+
+.filterButton:hover {
+    background: var(--color-surface-subtle);
+}
+
+.filterButton:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
+    outline-offset: 2px;
+}
+
+.filterIconWrapper {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.filterCountBadge {
+    position: absolute;
+    top: -7px;
+    right: -8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 14px;
+    height: 14px;
+    padding: 0 3px;
+    border: 1px solid var(--color-surface);
+    border-radius: 999px;
+    background: var(--color-primary);
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.overviewBacklogList,
+.sprintColumnTickets {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.overviewBacklogList {
+    flex: 1 1 0;
+    min-height: 0;
+    padding: 0 8px 8px;
+}
+
+.overviewTicket,
+.overviewSprintTicket {
+    position: relative;
+}
+
+.overviewTicket {
+    margin-bottom: 7px;
+}
+
+.overviewCardTop {
+    flex-wrap: wrap;
+}
+
+.statusBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 8px;
+    border-radius: 5px;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.epic {
+    background: var(--color-ticket-epic-background);
+    color: var(--color-ticket-epic-text);
+}
+
+.story {
+    background: var(--color-ticket-story-background);
+    color: var(--color-ticket-story-text);
+}
+
+.task {
+    background: var(--color-ticket-task-background);
+    color: var(--color-ticket-task-text);
+}
+
+.bug {
+    background: var(--color-ticket-bug-background);
+    color: var(--color-ticket-bug-text);
+}
+
+.statusBadge {
+    background: var(--color-surface-hover);
+    color: var(--color-text-tertiary);
+}
+
+.statusBadgeBeforeDrag {
+    margin-left: 0;
+}
+
+.dragIcon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    margin-left: auto;
+    color: var(--color-text-muted);
+}
+
+.overviewTicketTeams {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+}
+
+.overviewTicketTeams > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    max-width: 100%;
+    padding: 4px 8px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.overviewTeamChip {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.overviewTeamName {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.overviewTeamChip button {
+    flex: 0 0 auto;
+}
+
+.overviewTicketTeams > span:not(.overviewTeamChip) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.overviewTicket .overviewTeamChip {
+    padding: 3px 7px;
+    font-size: 11px;
+}
+
+.overviewTeamChip button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    font: inherit;
+    line-height: 1;
+}
+
+.overviewTeamChip button:hover {
+    color: var(--color-danger);
+}
+
+.statusBadge {
+    margin-left: auto;
+}
+
+.addTeamButton {
+    display: grid;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    place-items: center;
+    border: 1px solid var(--color-border);
+    border-radius: 7px;
+    background: var(--color-surface-subtle);
+    color: var(--color-text-heading);
+    cursor: pointer;
+    font-size: 24px;
+    line-height: 1;
+}
+
+.overviewTicketTeams .addTeamButton {
+    width: 22px;
+    height: 22px;
+    flex-basis: 22px;
+    font-size: 20px;
+}
+
+.sprintArea {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding-left: 16px;
+    border-left: 1px solid var(--color-border);
+}
+
+.sprintSearchControls {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.sprintSearchContainer {
+    display: flex;
+    flex: 2 1 220px;
+    align-items: center;
+    gap: 10px;
+    min-width: 250px;
+    padding: 11px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    background: var(--color-surface, #fff);
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.panelSearchContainer {
+    flex: 0 0 auto;
+    width: calc(100% - 20px);
+    min-width: 0;
+    margin: 10px;
+}
+
+.sprintSearchContainer:focus-within {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgb(37 99 235 / 10%);
+}
+
+.sprintSearchIcon {
+    flex-shrink: 0;
+    color: #64748b;
+}
+
+.sprintSearchInput {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+}
+
+.sprintSearchInput::placeholder {
+    color: #94a3b8;
+}
+
+.clearSprintSearchButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #64748b;
+    cursor: pointer;
+}
+
+.clearSprintSearchButton:hover {
+    color: #dc2626;
+}
+
+.sprintDateFilter input {
+    min-height: 44px;
+    padding: 11px 13px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: var(--color-surface, #fff);
+    font: inherit;
+    font-size: 14px;
+}
+
+.sprintDateFilter {
+    display: grid;
+    flex: 1 1 145px;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 7px;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.sprintDateFilter input {
+    width: 100%;
+    min-width: 0;
+}
+
+.sprintDateFilter input:focus {
+    border-color: var(--color-primary);
+    outline: 2px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
+    outline-offset: 0;
+}
+
+.sprintDateError {
+    flex: 0 0 auto;
+    margin: -4px 0 10px;
+    color: var(--color-danger);
+    font-size: 12px;
+}
+
+.sprintCarousel {
+    display: flex;
+    flex: 1 1 0;
+    align-items: stretch;
+    height: auto;
+    min-width: 0;
+    min-height: 0;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+.sprintColumn {
+    flex: 0 0 var(--board-column-width, 200px);
+}
+
+.sprintColumnTitle {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+        "title actions"
+        "date date";
+    align-items: center;
+    column-gap: 6px;
+    row-gap: 4px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-text-heading);
+    cursor: pointer;
+    text-align: left;
+}
+
+.sprintColumnTitle .sprintColumnInfo {
+    display: contents;
+}
+
+.sprintColumnTitle .sprintColumnActions {
+    display: flex;
+    grid-area: actions;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+
+.sprintColumnTitle strong {
+    grid-area: title;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 16px;
+}
+
+.sprintColumnTitle span {
+    color: var(--color-text-muted);
+    font-size: 12px;
+}
+
+.sprintColumnTitle .sprintColumnInfo > span {
+    grid-area: date;
+    white-space: nowrap;
+}
+
+.sprintColumnTitle .sprintStatusChips {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    gap: 4px;
+}
+
+.sprintColumnTitle .sprintStatusChip {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    padding: 2px 6px;
+    border-radius: 999px;
+    font-size: 9px;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.sprintColumnTitle .sprintLifecycleStatus {
+    background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface));
+    color: var(--color-primary);
+}
+
+.sprintColumnTitle .planningOpenStatus {
+    background: color-mix(in srgb, var(--color-success) 14%, var(--color-surface));
+    color: var(--color-success);
+}
+
+.sprintColumnTitle .planningClosedStatus {
+    background: color-mix(in srgb, var(--color-danger) 14%, var(--color-surface));
+    color: var(--color-danger);
+}
+
+.sprintColumnActions > span {
+    flex: 0 0 auto;
+    color: var(--color-primary);
+    font-size: 20px;
+}
+
+.overviewSprintTicketTeams {
+    min-width: 0;
+}
+
+.overviewSprintTicketTeams > span {
+    padding: 3px 7px;
+    border-radius: 10px;
+    font-size: 11px;
+}
+
+.overviewSprintTicketTeams .overviewTeamChip button {
+    font-size: 11px;
+}
+
+.emptyState {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: 180px;
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: 14px;
+    text-align: center;
+}
+
+@media (max-width: 720px) {
+    .overviewHeader {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .overviewGrid {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(260px, 0.9fr) minmax(320px, 1.1fr);
+    }
+
+    .backlogPanel {
+        height: auto;
+    }
+
+    .sprintArea {
+        min-height: 0;
+        padding-left: 0;
+        border-left: 0;
+    }
+
+    .sprintCarousel {
+        min-height: 260px;
+    }
+
+    .sprintSearchControls .sprintSearchContainer {
+        flex-basis: 100%;
+        min-width: 0;
+    }
+
+}
+
+@media (min-width: 721px) and (max-width: 1000px) {
+    .sprintSearchControls .sprintSearchContainer {
+        flex-basis: 100%;
+    }
+
+    .sprintDateFilter {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 5px;
+    }
+}

@@ -1,0 +1,104 @@
+.field {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    min-width: 0;
+}
+
+.field label {
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.field select {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 43px;
+    padding: 11px 14px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 8px;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    font: inherit;
+    font-size: 13px;
+}
+
+.field select:focus-visible {
+    outline: 3px solid rgb(37 99 235 / 20%);
+    border-color: var(--color-primary);
+}
+
+.field select.addSelect {
+    width: auto;
+    max-width: 150px;
+    min-height: 0;
+    padding: 7px 25px 7px 10px;
+    border-style: dashed;
+    border-radius: 999px;
+    color: var(--color-text-secondary);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.chipBox {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    min-height: 43px;
+    padding: 6px 8px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 8px;
+    background: var(--color-surface);
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    min-width: 0;
+    padding: 3px 7px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-text-secondary);
+    font-size: 10px;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+.chip button {
+    display: inline-grid;
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-text-muted);
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.chip button:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text-primary);
+}
+
+.chip .avatar {
+    display: inline-grid;
+    width: 21px;
+    height: 21px;
+    place-items: center;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    font-size: 8px;
+    font-weight: 700;
+}

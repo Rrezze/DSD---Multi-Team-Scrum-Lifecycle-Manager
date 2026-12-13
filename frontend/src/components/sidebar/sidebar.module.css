@@ -1,0 +1,160 @@
+.sidebar {
+    height: 100%;
+    grid-column: 1;
+    grid-row: 1;
+    background: #15182d;
+    color: #c2c7dc;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow-y: auto;
+}
+
+.sidebar-top {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.sidebar-brand {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 20px 12px;
+    border-bottom: 1px solid #292d42;
+}
+
+.sidebar-logo {
+    width: 32px;
+    height: 32px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    background: #5154ed;
+    color: white;
+    border-radius: 8px;
+}
+
+.sidebar-brand strong {
+    display: block;
+    color: white;
+    font-size: 14px;
+}
+
+.sidebar-brand span {
+    display: block;
+    color: #8991b0;
+    font-size: 11px;
+    margin-top: 4px;
+}
+
+.sidebar-navigation {
+    width: 100%;
+    padding: 24px 12px;
+}
+
+.sidebar-navigation nav {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.sidebar-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 8px;
+    text-decoration: none;
+    color: #b8bfd5;
+    font-size: 12px;
+    transition: background 0.2s, color 0.2s;
+}
+
+.sidebar-link:hover {
+    background: #252944;
+    color: white;
+}
+
+.sidebar-link.active {
+    background: #5052e9;
+    color: white;
+    font-weight: 600;
+}
+
+.sidebar-link-icon svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.sidebar-footer {
+    display: grid;
+    gap: 8px;
+    padding: 20px 12px;
+    border-top: 1px solid #292d42;
+}
+
+.sidebar-footer .footerButton,
+.footerUser {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+}
+
+.footerIcon {
+    flex: none;
+}
+
+.footerUser {
+    margin-top: 4px;
+    color: white;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.userName {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+    .sidebar-brand {
+        justify-content: center;
+    }
+
+    .sidebar-brand>div:last-child,
+    .sidebar-link>span:last-child {
+        display: none;
+    }
+
+    .sidebar-link {
+        justify-content: center;
+        padding-inline: 0;
+    }
+
+    .sidebar-footer .footerButton,
+    .footerUser {
+        justify-content: center;
+        padding-inline: 0;
+    }
+
+    .footerLabel,
+    .userName {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+}

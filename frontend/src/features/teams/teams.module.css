@@ -1,0 +1,284 @@
+/**
+ * Teams Overview Page Styles
+ *
+ * Defines the page header and three-column layout.
+ */
+
+.teamsPage {
+    display: flex;
+    flex-direction: column;
+    height: calc(100% + 64px);
+    margin: -32px -36px;
+    padding: 32px 36px;
+    overflow-y: auto;
+    box-sizing: border-box;
+}
+
+.pageHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 14px;
+}
+
+.pageActions {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.sprintPicker {
+    position: relative;
+}
+
+.sprintPickerButton {
+    max-width: 280px;
+    min-width: 120px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 0 12px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 9px;
+    background: var(--color-surface);
+    color: var(--color-text-heading);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+/* A long sprint name is cut with "..." (the full name is in the tooltip). */
+.sprintPickerName {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sprintPickerButton:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
+    outline-offset: 1px;
+}
+
+.sprintPickerButton:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+.sprintPickerChevron {
+    width: 6px;
+    height: 6px;
+    border-right: 1.5px solid var(--color-text-heading);
+    border-bottom: 1.5px solid var(--color-text-heading);
+    transform: rotate(45deg) translateY(-1px);
+    flex: 0 0 auto;
+}
+
+.sprintPickerMenu {
+    position: absolute;
+    z-index: 5;
+    top: calc(100% + 6px);
+    right: 0;
+    width: 240px;
+    padding: 8px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-surface);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+}
+
+.sprintSearch {
+    width: 100%;
+    min-height: 38px;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 7px;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    font: inherit;
+    font-size: 13px;
+}
+
+.sprintSearch:focus {
+    border-color: var(--color-primary);
+    outline: 2px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
+}
+
+.sprintOptions {
+    display: flex;
+    flex-direction: column;
+    max-height: 220px;
+    gap: 3px;
+    margin-top: 7px;
+    overflow-y: auto;
+}
+
+.sprintOption,
+.sprintOptionSelected {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    width: 100%;
+    padding: 9px 10px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--color-text-primary);
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    /* Long sprint names without spaces wrap instead of overflowing. */
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.sprintOption:hover {
+    background: var(--color-surface-hover);
+}
+
+.sprintOptionDates {
+    color: var(--color-text-secondary);
+    font-size: 11px;
+    font-weight: 400;
+}
+
+.sprintOptionSelected,
+.sprintOptionSelected:hover {
+    background: var(--color-primary-surface);
+    color: var(--color-primary);
+    font-weight: 700;
+}
+
+.noSprintResults {
+    padding: 12px 10px;
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    text-align: center;
+}
+
+.feedbackMessage {
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 6px;
+    background-color: var(--color-primary-surface);
+    color: var(--color-text-primary);
+    font-size: 13px;
+}
+
+.teamsLayout {
+    display: grid;
+    grid-template-columns: minmax(240px, 1fr) minmax(0, 3fr) minmax(220px, 2fr);
+    gap: 24px;
+    align-items: stretch;
+    flex: 1;
+    min-height: 500px;
+    flex-shrink: 0;
+}
+
+/* Developer view: the team details and My Team columns get the same width. */
+.developerLayout {
+    grid-template-columns: minmax(240px, 1fr) minmax(0, 2.5fr) minmax(0, 2.5fr);
+}
+
+/* Product Owner: no "Not in a Team" column, team details take the space. */
+.productOwnerLayout {
+    grid-template-columns: minmax(240px, 1fr) minmax(0, 5fr);
+}
+
+@media (max-width: 1200px) {
+    .teamsLayout {
+        grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr);
+        grid-template-rows: 480px auto;
+        height: auto;
+        flex: none;
+    }
+
+    .teamsLayout> :last-child {
+        grid-column: 1 / -1;
+        min-height: 300px;
+    }
+
+    /* Product Owner: keep the two columns side by side. */
+    .productOwnerLayout {
+        grid-template-rows: 480px;
+    }
+
+    .productOwnerLayout> :last-child {
+        grid-column: auto;
+    }
+}
+
+@media (max-width: 900px) {
+    .teamsPage {
+        height: calc(100% + 48px);
+        margin: -24px -18px;
+        padding: 24px 18px;
+    }
+
+    .pageHeader {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .pageActions {
+        flex-wrap: wrap;
+    }
+
+    .teamsLayout {
+        grid-template-columns: 1fr;
+        grid-template-rows: none;
+        grid-auto-rows: 420px;
+    }
+
+    .teamsLayout> :last-child {
+        grid-column: auto;
+    }
+}
+
+/* Floating developer card displayed while dragging. */
+.dragOverlayCard {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 240px;
+    padding: 12px;
+    border: 1px solid var(--color-primary);
+    border-radius: 8px;
+    background: var(--color-surface);
+    box-shadow: 0 8px 20px rgb(0 0 0 / 15%);
+    cursor: grabbing;
+    pointer-events: none;
+}
+
+.dragOverlayCard strong {
+    color: var(--color-text-primary);
+    font-size: 13px;
+}
+
+.dragOverlayCard span {
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.loadingMessage {
+    padding: 24px;
+    text-align: center;
+    color: var(--color-text-secondary);
+}
+
+/* While another sprint loads, the previous one can't be changed. */
+.switchingSprint {
+    pointer-events: none;
+}
+
+/* Only dimmed when loading the new sprint is slow (after 400 ms). */
+.switchingSprintSlow {
+    opacity: 0.6;
+    transition: opacity 0.15s ease;
+}

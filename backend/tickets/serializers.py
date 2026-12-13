@@ -1,0 +1,143 @@
+from datetime import date
+
+from rest_framework import serializers
+
+from users.models import User
+
+from .models import Ticket
+
+# Which ticket types each type may have as its parent (epic -> story -> task/bug).
+ALLOWED_PARENT_TYPES = {
+    Ticket.Type.EPIC: set(),
+    Ticket.Type.STORY: {Ticket.Type.EPIC},
+    Ticket.Type.TASK: {Ticket.Type.STORY, Ticket.Type.EPIC},
+    Ticket.Type.BUG: {Ticket.Type.STORY, Ticket.Type.EPIC},
+}
+
+
+class TicketSerializer(serializers.ModelSerializer):
+    """Ticket as sent to and returned by the API.
+
+    The client only sends type, title, description, estimate_points, parent and priority_level.
+    Everything else is set by the backend and is read-only.
+    """
+
+    class Meta:
+        model = Ticket
+        fields = [
+            "id",
+            "type",
+            "title",
+            "description",
+            "estimate_points",
+            "parent",
+            "priority",
+            "priority_level",
+            "status",
+            "sprint",
+            "assignees",
+            "teams",
+            "created_by",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "id",
+            "priority",
+            "status",
+            "sprint",
+            "assignees",
+            "teams",
+            "created_by",
+            "created_at",
+            "updated_at",
+        ]
+
+    def validate(self, attrs):
+        # On edit (PATCH) only the changed fields are sent, so missing ones
+        # come from the ticket that is being edited.
+        ticket = self.instance
+        ticket_type = attrs.get("type", ticket.type if ticket else None)
+        parent = attrs["parent"] if "parent" in attrs else (ticket.parent if ticket else None)
+
+        if parent is not None:
+            if ticket is not None and parent.pk == ticket.pk:
+                raise serializers.ValidationError({"parent": "A ticket cannot be its own parent."})
+            allowed = ALLOWED_PARENT_TYPES[ticket_type]
+            if not allowed:
+                raise serializers.ValidationError({"parent": "An epic cannot have a parent."})
+            if parent.type not in allowed:
+                names = " or ".join(sorted(t.lower() for t in allowed))
+                raise serializers.ValidationError(
+                    {"parent": f"A {ticket_type.lower()} can only belong to a {names}."}
+                )
+
+        # Changing the type must not break the tickets that are under this one.
+        if ticket is not None and "type" in attrs:
+            for child in ticket.children.all():
+                if ticket_type not in ALLOWED_PARENT_TYPES[child.type]:
+                    raise serializers.ValidationError(
+                        {"type": f"This ticket has a {child.type.lower()} under it, "
+                                 f"so it cannot become a {ticket_type.lower()}."}
+                    )
+        return attrs
+
+
+class TicketUpdateSerializer(TicketSerializer):
+    """Used for editing a ticket. Same as TicketSerializer, but status,
+    sprint, teams and assignees can be changed too (e.g. moving the ticket on
+    the team board, moving it into a sprint, sharing it with another team or
+    assigning it to Developers). Priority is only changed by reordering the
+    backlog."""
+
+    class Meta(TicketSerializer.Meta):
+        read_only_fields = [
+            f for f in TicketSerializer.Meta.read_only_fields
+            if f not in ("status", "sprint", "teams", "assignees")
+        ]
+
+    def validate_sprint(self, sprint):
+        # null puts the ticket back in the product backlog. A ticket can't be
+        # moved into a sprint that has already ended, but it can stay in one.
+        current = self.instance.sprint if self.instance else None
+        if sprint is not None and sprint != current and sprint.end_date < date.today():
+            raise serializers.ValidationError("This sprint has already ended.")
+        return sprint
+
+    def validate_teams(self, teams):
+        # An empty list means the ticket goes back to the shared pool.
+        # A deactivated team can't be added, but a ticket can keep one it
+        # already has.
+        current = set(self.instance.teams.values_list("pk", flat=True)) if self.instance else set()
+        for team in teams:
+            if not team.is_active and team.pk not in current:
+                raise serializers.ValidationError(f'Team "{team.name}" is not active.')
+        return teams
+
+    def validate_assignees(self, users):
+        # An empty list removes everyone. Only active Developers can be
+        # added, but a ticket can keep someone it already has.
+        current = (
+            set(self.instance.assignees.values_list("pk", flat=True)) if self.instance else set()
+        )
+        for user in users:
+            if user.pk in current:
+                continue
+            if not user.is_active or user.role != User.Role.DEVELOPER:
+                raise serializers.ValidationError(f'"{user.username}" is not an active Developer.')
+        return users
+
+
+class ReorderBacklogSerializer(serializers.Serializer):
+    """Move one Product Backlog ticket relative to another."""
+
+    ticket_id = serializers.IntegerField(min_value=1)
+    target_ticket_id = serializers.IntegerField(min_value=1)
+    placement = serializers.ChoiceField(choices=("before", "after"))
+
+    def validate(self, attrs):
+        if attrs["ticket_id"] == attrs["target_ticket_id"]:
+            raise serializers.ValidationError(
+                {"target_ticket_id": "Choose a different ticket as the target."}
+            )
+        return attrs

@@ -1,0 +1,555 @@
+.container {
+    height: 100%;
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 28px;
+    box-sizing: border-box;
+    color: #1f2937;
+    font-family: inherit;
+
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+
+    overflow: hidden;
+}
+
+/* USER DETAILS MODAL */
+.userHeader {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 30px;
+    flex-shrink: 0;
+}
+
+.userDetails {
+    width: 100%;
+
+    display: flex;
+    flex-direction: row;
+    gap: 20px;
+    flex-shrink: 0;
+}
+
+.userAvatar {
+    height: 100%;
+    width: 25%;
+    min-width: 120px;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+}
+
+.avatar {
+    width: 120px;
+    height: 120px;
+
+    font-size: 35px;
+    font-weight: 700;
+
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--color-primary-surface);
+    color: var(--color-primary-hover);
+}
+
+.userActions button {
+    width: 60px;
+    padding: 10px;
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.editButton {
+    width: 100%;
+    max-width: 36px;
+    height: 36px;
+    padding: 4px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--color-primary);
+    cursor: pointer;
+}
+
+.editButton:hover {
+    background: var(--color-primary-surface);
+    color: var(--color-text-inverse);
+}
+
+.deleteButton:focus-visible {
+    outline: 2px solid var(--color-danger);
+    outline-offset: 2px;
+}
+
+.formRow {
+    width: 100%;
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+}
+
+.userFields {
+    height: 100%;
+    width: 75%;
+
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.field {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.usernameField {
+    width: 50%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.roleField {
+    width: 50%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.roleBadge {
+    width: fit-content;
+    display: inline-flex;
+    align-items: center;
+
+    padding: 10px;
+    border-radius: 5px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.productOwner {
+    background: var(--color-ticket-epic-background);
+    color: var(--color-ticket-epic-text);
+}
+
+.developer {
+    background: var(--color-ticket-task-background);
+    color: var(--color-ticket-task-text);
+}
+
+.engineeringManager {
+    background: var(--color-ticket-story-background);
+    color: var(--color-ticket-story-text);
+}
+
+.userActions {
+    display: flex;
+    flex-direction: row;
+    gap: 20px;
+}
+
+.field label,
+.roleField label,
+.usernameField label {
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.fieldValue {
+    width: 100%;
+    min-height: 43px;
+    margin: 0;
+    padding: 11px 14px;
+    box-sizing: border-box;
+    border: 1px solid var(--color-border-control);
+    border-radius: 8px;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: normal;
+    overflow-wrap: anywhere;
+    display: flex;
+    align-items: center;
+}
+
+.placeholder {
+    color: var(--color-text-subtle);
+}
+
+/* Availability Section */
+.unavail {
+    flex: 1;
+    min-height: 0;
+    padding-top: 20px;
+    border-top: 1px solid var(--color-border-subtle);
+
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.unavailHeader {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.chipList {
+    flex: 1;
+    min-height: 0;
+    max-height: 180px;
+    overflow-y: auto;
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.emptyPeriods {
+    margin: 0;
+    padding: 12px;
+    border: 1px dashed var(--color-border-control);
+    border-radius: 7px;
+    color: var(--color-text-muted);
+    font-size: 13px;
+}
+
+.periodList {
+    max-height: 240px;
+    overflow-y: auto;
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 7px 8px;
+    border: 1px solid var(--color-primary-border);
+    border-radius: 8px;
+    background: var(--color-primary-surface);
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.periodIcon {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 23px;
+    height: 23px;
+    border-radius: 6px;
+    background: var(--color-primary-border);
+    color: var(--color-primary-hover);
+}
+
+.periodDates {
+    flex: 1;
+    min-width: 0;
+}
+
+.periodReason {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 80px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--color-text-muted);
+    font-size: 11px;
+}
+
+.periodDuration {
+    flex-shrink: 0;
+    padding: 4px 7px;
+    border-radius: 5px;
+    background: var(--color-surface-hover);
+    color: var(--color-text-tertiary);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.periodAction {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 4px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+}
+
+.periodAction:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-primary-hover);
+}
+
+
+/* MANAGE AVAILABILITY MODAL */
+.manageHeader {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 30px;
+    flex-shrink: 0;
+}
+
+.manageContent {
+    min-height: 300px;
+
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 20px;
+}
+
+.manageLhs {
+    width: 35%;
+    padding: 15px;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+
+    border: 1px solid var(--color-primary-border);
+    border-radius: 8px;
+    background: var(--color-primary-surface);
+}
+
+.manageLhs>button {
+    width: 100%;
+    font-size: 14px;
+}
+
+.manageForm {
+    width: 100%;
+    height: 70%;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+}
+
+.dateField {
+    width: 100%;
+
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.dateField label {
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.dateField label span {
+    color: var(--color-danger);
+}
+
+.dateField input {
+    width: 100%;
+    min-height: 40px;
+    padding: 9px 11px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 8px;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    font: inherit;
+    font-size: 13px;
+}
+
+.existingPeriods {
+    width: 65%;
+    padding: 15px;
+    contain: size;
+
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.periodList {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.periodRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 7px;
+    border: 1px solid var(--color-border);
+    border-radius: 7px;
+    background: var(--color-surface);
+}
+
+.periodRow .periodDates {
+    font-size: 12px;
+}
+
+.deletePeriod {
+    color: var(--color-danger);
+}
+
+.deletePeriod:hover {
+    background: var(--color-danger-surface);
+    color: var(--color-danger-hover);
+}
+
+.error {
+    color: var(--color-danger);
+    font-size: 12px;
+}
+
+@media (max-width: 900px) {
+    .container {
+        padding: 30px;
+        overflow-y: auto;
+    }
+
+    .userDetails {
+        flex-direction: column;
+    }
+
+    .userAvatar,
+    .userFields {
+        width: 100%;
+    }
+
+    .unavail {
+        flex: none;
+    }
+
+    .chipList {
+        flex: none;
+        max-height: 180px;
+        overflow-y: auto;
+    }
+}
+/* Past unavailability periods: still listed (so they can be deleted), but muted */
+/* "Future (n)" and "Past (n)": same look */
+.periodGroupHeading {
+    margin: 4px 0 0;
+    color: var(--color-text-heading);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.pastPeriod {
+    opacity: 0.6;
+    border-style: dashed;
+}
+
+.editingPeriod {
+    border-color: var(--color-primary-border);
+    background: var(--color-primary-surface);
+}
+
+.periodFormActions {
+    display: flex;
+    gap: 8px;
+}
+
+.periodFormActions > * {
+    flex: 1;
+}
+
+/* View User: details on the left, a narrower unavailabilities column on the right */
+.viewBody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 28px;
+    min-height: 0;
+}
+
+.viewBody .userDetails {
+    align-self: start;
+}
+
+.viewBody .unavail {
+    padding-top: 0;
+    padding-left: 24px;
+    border-top: 0;
+    border-left: 1px solid var(--color-border-subtle);
+}
+
+.viewBody .chipList {
+    max-height: 220px;
+}
+
+.formError {
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--color-danger-surface);
+    color: var(--color-danger);
+    font-size: 13px;
+}
+
+@media (max-width: 900px) {
+    .viewBody {
+        grid-template-columns: 1fr;
+    }
+
+    .viewBody .unavail {
+        padding-top: 20px;
+        padding-left: 0;
+        border-top: 1px solid var(--color-border-subtle);
+        border-left: 0;
+    }
+}
+
+.viewContainer {
+    max-width: none;
+}

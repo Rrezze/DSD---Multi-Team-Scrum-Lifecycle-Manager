@@ -1,0 +1,191 @@
+import Button from "../../components/button/Button";
+import Notification from "../../components/notification/notification";
+import ViewTicket from "../../components/ticketDetails/viewTicket";
+import EditTicket from "../../components/ticketEdit/editTicket";
+import DeleteSprint from "./components/deleteSprint/deleteSprint";
+import SprintPlanningDetails from "./components/sprintPlanningDetails/sprintPlanningDetails";
+import SprintPlanningOverview from "./components/sprintPlanningOverview/sprintPlanningOverview";
+import SprintForm from "./components/sprintForm/sprintForm";
+import TeamAssignment from "./components/teamAssignment/teamAssignment";
+import useSprintPlanning from "./useSprintPlanning";
+import styles from "./sprintPlanning.module.css";
+import useDelayedFlag from "../../hooks/useDelayedFlag";
+
+export default function SprintPlanning() {
+    const planning = useSprintPlanning();
+    const { data, view, actions, permissions } = planning;
+    const sprint = data.sprint;
+    const showSprintsLoading = useDelayedFlag(data.isSprintsLoading);
+    const showOverview = view.viewMode === "overview"
+        || (!sprint && !data.isSprintsLoading && permissions.canCreateSprint);
+
+    const openTeamAssignment = (ticketId: number, teamIds: number[]) => {
+        if (!permissions.canEditTicketTeams) return;
+        view.setTeamModalTicketId(ticketId);
+        view.setTeamModalSelection(teamIds);
+        view.setTeamModalSearch("");
+    };
+
+    return (
+        <main className={styles.page}>
+            {data.notification && (
+                <Notification
+                    key={`${data.notification.type}-${data.notification.message}`}
+                    type={data.notification.type}
+                    message={data.notification.message}
+                />
+            )}
+            {data.error && (
+                <div className={styles.errorBanner} role="alert">
+                    <span>{data.error}</span>
+                    <Button type="button" variant="secondary" onClick={actions.retryLoad}>
+                        Retry
+                    </Button>
+                </div>
+            )}
+
+            {showOverview ? (
+                <SprintPlanningOverview
+                    tickets={data.overviewBacklogTickets}
+                    availableEstimateValues={data.availableEstimateValues}
+                    sprints={data.sprints}
+                    teams={data.teams}
+                    plannedBySprint={data.overviewPlannedBySprint}
+                    canCreateSprint={permissions.canCreateSprint}
+                    canPlanSprint={permissions.canPlanSprint}
+                    canEditTeams={permissions.canEditTicketTeams}
+                    planningLockedBySprint={data.planningLockedBySprint}
+                    search={view.search}
+                    onSearchChange={view.setSearch}
+                    typeFilter={view.overviewTypeFilter}
+                    statusFilter={view.overviewStatusFilter}
+                    estimateFilter={view.overviewEstimateFilter}
+                    priorityFilter={view.overviewPriorityFilter}
+                    onOpenFilter={() => view.setOverviewFilterOpen(true)}
+                    filterOpen={view.overviewFilterOpen}
+                    onCloseFilter={() => view.setOverviewFilterOpen(false)}
+                    onTypeFilterChange={view.setOverviewTypeFilter}
+                    onStatusFilterChange={view.setOverviewStatusFilter}
+                    onEstimateFilterChange={view.setOverviewEstimateFilter}
+                    onPriorityFilterChange={view.setOverviewPriorityFilter}
+                    onCreateSprint={actions.openCreateForm}
+                    onSelectSprint={(sprintId) => {
+                        data.setSelectedSprintId(sprintId);
+                        view.setViewMode("planning");
+                    }}
+                    onViewTicket={actions.openViewTicket}
+                    onAssignTeams={(ticket) => openTeamAssignment(ticket.id, ticket.teams)}
+                    onRemoveTeamAssignment={actions.removeTeamAssignment}
+                    onMoveTicket={actions.moveTicket}
+                />
+            ) : sprint ? (
+                <SprintPlanningDetails
+                    sprint={sprint}
+                    isLoaded={data.isSprintPlanLoaded}
+                    plannedTickets={data.visiblePlannedTickets}
+                    activeTeams={data.activeTeams}
+                    availableTeams={data.availableTeams}
+                    canViewTeamDetails={permissions.canViewTeamDetails}
+                    canManageSprints={permissions.canManageSprints}
+                    canEditTeams={permissions.canEditTicketTeams}
+                    canTogglePlanning={permissions.canTogglePlanning}
+                    canDeleteSprint={data.canDeleteSprint}
+                    planningLocked={data.planningLocked}
+                    backlogTickets={data.backlogTickets}
+                    backlogTypeFilter={view.backlogTypeFilter}
+                    onBacklogTypeFilterChange={view.setBacklogTypeFilter}
+                    backlogTeamFilter={view.backlogTeamFilter}
+                    onBacklogTeamFilterChange={view.setBacklogTeamFilter}
+                    backlogEstimateFilter={view.backlogEstimateFilter}
+                    onBacklogEstimateFilterChange={view.setBacklogEstimateFilter}
+                    backlogPriorityFilter={view.backlogPriorityFilter}
+                    onBacklogPriorityFilterChange={view.setBacklogPriorityFilter}
+                    backlogStatusFilter={view.backlogStatusFilter}
+                    backlogFilterOpen={view.backlogFilterOpen}
+                    onCloseBacklogFilter={() => view.setBacklogFilterOpen(false)}
+                    onBacklogStatusFilterChange={view.setBacklogStatusFilter}
+                    onBack={() => {
+                        data.setSelectedSprintId(null);
+                        view.setViewMode("overview");
+                    }}
+                    onTogglePlanning={() => actions.togglePlanningLock(sprint.id)}
+                    onOpenFilter={() => view.setBacklogFilterOpen(true)}
+                    onViewTicket={actions.openViewTicket}
+                    onOpenTeamAssignment={openTeamAssignment}
+                    onRemoveTeamAssignment={actions.removeTeamAssignment}
+                    onEditSprint={actions.openEditForm}
+                    onDeleteSprint={actions.openDeleteDialog}
+                />
+            ) : data.isSprintsLoading ? (
+                showSprintsLoading
+                    ? <p className={styles.emptyState}>Loading sprints...</p>
+                    : null
+            ) : (
+                <p className={styles.emptyState}>
+                    {permissions.canCreateSprint
+                        ? "No sprints yet. Create a sprint to start planning."
+                        : "No sprints are available to view yet."}
+                </p>
+            )}  
+
+            <ViewTicket
+                ticket={view.viewedTicket}
+                teams={data.availableTeams}
+                canEdit={permissions.canEditTickets}
+                showPriority
+                onClose={() => view.setViewedTicket(null)}
+                onEdit={(ticket) => {
+                    //view.setViewedTicket(null);
+                    void actions.openEditTicket(ticket);
+                }}
+            />
+            {permissions.canEditTickets && (
+                <EditTicket
+                    ticket={view.ticketToEdit}
+                    tickets={data.editingTickets}
+                    showPriority
+                    showTeams={permissions.canEditTicketTeams}
+                    onClose={() => view.setTicketToEdit(null)}
+                    onSuccess={(updatedTicket) => {
+                        actions.updateTicketState(updatedTicket);
+                        data.setNotification({
+                            type: "success",
+                            message: "Ticket updated successfully.",
+                        });
+                    }}
+                />
+            )}
+
+            <TeamAssignment
+                isOpen={permissions.canEditTicketTeams && view.teamModalTicketId !== null}
+                teams={data.teams}
+                selection={view.teamModalSelection}
+                onSelectionChange={view.setTeamModalSelection}
+                search={view.teamModalSearch}
+                onSearchChange={view.setTeamModalSearch}
+                onClose={() => view.setTeamModalTicketId(null)}
+                onSave={actions.saveTeamAssignments}
+            />
+            <DeleteSprint
+                isOpen={view.isDeleteOpen && permissions.canManageSprints}
+                sprint={data.sprint}
+                plannedTicketCount={data.plannedTickets.length}
+                isDeleting={data.isDeleting}
+                error={data.deleteError}
+                onClose={() => view.setIsDeleteOpen(false)}
+                onDelete={() => void actions.handleDeleteSprint()}
+            />
+
+            {permissions.canManageSprints && (
+                <SprintForm
+                    key={view.editingSprint?.id ?? "create-sprint"}
+                    isOpen={view.isFormOpen}
+                    sprint={view.editingSprint}
+                    sprints={data.sprints}
+                    onClose={() => view.setIsFormOpen(false)}
+                    onSubmit={actions.handleSubmitSprint}
+                />
+            )}
+        </main>
+    );
+}

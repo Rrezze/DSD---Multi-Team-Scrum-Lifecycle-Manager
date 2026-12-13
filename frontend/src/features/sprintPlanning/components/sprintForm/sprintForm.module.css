@@ -1,0 +1,185 @@
+.form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    font-family: inherit;
+}
+
+.formFields {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 0;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    color: var(--color-text-heading);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.field input,
+.field textarea {
+    width: 100%;
+    min-height: 42px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 8px;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    font: inherit;
+    font-weight: 400;
+}
+
+.field textarea {
+    resize: vertical;
+}
+
+.durationPicker {
+    position: relative;
+}
+
+.durationPickerButton {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 180px;
+    width: 100%;
+    min-height: 36px;
+    gap: 16px;
+    padding: 0 12px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 8px;
+    background: var(--color-surface);
+    color: var(--color-text-heading);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.durationPickerButton:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
+    outline-offset: 1px;
+}
+
+.durationPickerChevron {
+    width: 6px;
+    height: 6px;
+    border-right: 1.5px solid var(--color-text-heading);
+    border-bottom: 1.5px solid var(--color-text-heading);
+    transform: rotate(45deg) translateY(-1px);
+    flex: 0 0 auto;
+}
+
+.durationPickerMenu {
+    position: absolute;
+    z-index: 5;
+    top: calc(100% + 6px);
+    right: 0;
+    width: 100%;
+    min-width: 180px;
+    box-sizing: border-box;
+    padding: 8px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-surface);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+}
+
+.durationOptions {
+    display: flex;
+    flex-direction: column;
+    max-height: 220px;
+    gap: 3px;
+    overflow-y: auto;
+}
+
+.durationOption,
+.durationOptionSelected {
+    width: 100%;
+    padding: 9px 10px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--color-text-primary);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 400;
+    text-align: left;
+    cursor: pointer;
+}
+
+.durationOption:hover {
+    background: var(--color-surface-hover);
+}
+
+.durationOptionSelected,
+.durationOptionSelected:hover {
+    background: var(--color-primary-surface);
+    color: var(--color-primary);
+}
+
+.field input:focus,
+.field textarea:focus {
+    border-color: var(--color-primary);
+    outline: 2px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
+}
+
+.field input:disabled,
+.field textarea:disabled {
+    border-color: var(--color-border-control);
+    background: var(--color-surface-hover);
+    color: var(--color-text-secondary);
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+.field small {
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.required {
+    color: var(--color-danger);
+}
+
+.dateFields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+}
+
+.notice {
+    padding: 11px 12px;
+    margin: 0;
+    border-radius: 8px;
+    background: var(--color-surface-hover);
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.error {
+    padding: 10px 12px;
+    margin: 0;
+    border: 1px solid var(--color-danger-surface);
+    border-radius: 8px;
+    background: #fffafa;
+    color: var(--color-danger);
+    font-size: 12px;
+}
+
+.actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+@media (max-width: 520px) {
+    .dateFields {
+        grid-template-columns: 1fr;
+    }
+}

@@ -1,0 +1,182 @@
+.container {
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+    box-sizing: border-box;
+    color: #1f2937;
+    font-family: inherit;
+}
+
+.details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 18px;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.field label {
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.fieldValue,
+.descriptionValue {
+    width: 100%;
+    min-width: 0;
+    min-height: 43px;
+    margin: 0;
+    padding: 11px 14px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 8px;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: normal;
+    overflow-wrap: anywhere;
+}
+
+.fieldValue {
+    display: flex;
+    align-items: center;
+}
+
+.priorityBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 7px;
+    border-radius: 9px;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.priorityBadge::before {
+    width: 6px;
+    height: 6px;
+    flex: 0 0 6px;
+    border-radius: 50%;
+    background: currentColor;
+    content: "";
+}
+
+.high {
+    background: #FFEDD5;
+    color: #C2410C;
+}
+
+.medium {
+    background: #F5E6D3;
+    color: #79502D;
+}
+
+.low {
+    background: #CCFBF1;
+    color: #0F766E;
+}
+
+.descriptionField,
+.fullWidth {
+    grid-column: 1 / -1;
+}
+
+.descriptionValue {
+    min-height: 110px;
+    color: var(--color-text-secondary);
+    line-height: 1.5;
+    white-space: pre-wrap;
+}
+
+.placeholder {
+    color: var(--color-text-subtle);
+}
+
+.teamList {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+    min-height: 43px;
+}
+
+.assigneeList {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+    min-height: 43px;
+}
+
+.teamBadge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 8px 16px;
+    border: 1px solid var(--color-primary-border);
+    border-radius: 8px;
+    background: var(--color-primary-surface);
+    color: var(--color-primary-hover);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.assigneeBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 8px 16px;
+    border: 1px solid var(--color-primary-border);
+    border-radius: 8px;
+    background: var(--color-primary-surface);
+    color: var(--color-primary-hover);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.avatar {
+    display: inline-grid;
+    width: 23px;
+    height: 23px;
+    flex: 0 0 23px;
+    place-items: center;
+    border: 1px solid var(--color-border-control);
+    border-radius: 50%;
+    background: var(--color-surface);
+    color: var(--color-text-secondary);
+    font-size: 8px;
+    font-weight: 700;
+}
+
+@media (max-width: 600px) {
+    .details {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+
+    .descriptionField,
+    .fullWidth {
+        grid-column: auto;
+    }
+}
+
+.editButton {
+    flex-shrink: 0;
+}
+
+.editButton :global(button) {
+    width: auto;
+    min-width: 90px;
+    padding: 10px 20px;
+    white-space: nowrap;
+    font-size: 14px;
+    line-height: 1.4;
+}

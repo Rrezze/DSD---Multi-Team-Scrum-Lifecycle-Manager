@@ -1,0 +1,263 @@
+.page {
+    min-height: 0;
+    height: 100%;
+    width: 100%;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 16px;
+    overflow: auto;
+}
+
+.pageInner {
+    width: 100%;
+    min-width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    height: 100%;
+}
+
+/* .pageHeader {
+    display: grid;
+    width: max-content;
+    min-width: 100%;
+    box-sizing: border-box;
+    grid-template-columns: max-content max-content;
+    align-items: center;
+    gap: 24px;
+    justify-content: space-between;
+} */
+
+.pageHeader {
+    display: grid;
+    width: 100%;
+    box-sizing: border-box;
+    grid-template-columns: max-content max-content;
+    align-items: center;
+    gap: 24px;
+    justify-content: space-between;
+}
+
+.selectors {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 12px;
+}
+
+.selectors select,
+.selectorDisplay {
+    max-width: 180px;
+    min-width: 120px;
+    height: 36px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 0 12px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 9px;
+    background: var(--color-surface);
+    color: var(--color-text-heading);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.selectorDisplay {
+    display: flex;
+    align-items: center;
+    cursor: default;
+}
+
+.selectors select:focus-visible {
+    outline: 3px solid rgb(37 99 235 / 20%);
+    border-color: var(--color-primary);
+}
+
+.error,
+.message {
+    margin: 0;
+    padding: 14px 16px;
+    border-radius: 9px;
+    font-size: 13px;
+}
+
+.error {
+    background: var(--color-danger-surface);
+    color: var(--color-danger);
+}
+
+.message {
+    color: var(--color-text-muted);
+    text-align: center;
+}
+
+.teamHeader {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.teamHeader>h1 {
+    margin: 0;
+    line-height: 1.2;
+}
+
+.teamSelector {
+    width: 143px;
+}
+
+.sprintHeader {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    grid-template-columns:
+        max-content 200px 200px;
+    align-items: center;
+    gap: 64px;
+    padding: 18px;
+    border-radius: 5px;
+    border: 1px solid var(--color-border-control);
+    background: var(--color-surface);
+    justify-content: space-between;
+}
+
+.noElementFound {
+    color: var(--color-text-muted);
+    font-weight: 400;
+    font-style: italic;
+}
+
+.sprintInfo {
+    display: flex;
+    min-width: 160px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.sprintStatus {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    padding: 2px 6px;
+    border-radius: 999px;
+    font-size: smaller;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.sprintHeaderLeft {
+    justify-content: start;
+    display: flex;
+    gap: 30px;
+
+}
+
+.active,
+.completed,
+.planning {
+    background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface));
+    color: var(--color-primary);
+}
+
+.sprintDates {
+    margin: 3px 0 0;
+    color: var(--color-text-muted);
+    font-size: 13px;
+    text-align: center;
+    min-width: 160px;
+}
+
+.capacityHeader {
+    display: flex;
+    min-width: 200px;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--color-text-muted);
+    padding: 0 2px;
+}
+
+.capacityTitle {
+    min-width: 0;
+}
+
+.capacityValue {
+    flex-shrink: 0;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-heading);
+    font-weight: bold;
+}
+
+.capacity {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    flex-direction: column;
+    gap: 12px;
+    align-items: stretch;
+}
+
+/* @media (max-width: 700px) {
+    .pageHeader {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+
+    .teamHeader {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .sprintHeader{
+        gap: 30px;
+    }
+
+    .teamSelector {
+        width: 100%;
+    }
+
+    .selectors {
+        width: 100%;
+    }
+
+    .selectors select {
+        flex: 1;
+        width: 100%;
+        min-width: 0;
+    }
+} */
+
+/* @media (max-width: 500px) {
+    .teamHeader {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .sprintHeader {
+        gap: 10px;
+        padding: 14px;
+    }
+
+    .sprintInfo {
+        align-items: flex-start;
+    }
+
+    .sprintDates {
+        text-align: left;
+        white-space: nowrap;
+    }
+} */
