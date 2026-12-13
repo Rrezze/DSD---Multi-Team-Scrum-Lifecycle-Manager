@@ -22,6 +22,7 @@ import styles from "./productBacklog.module.css";
 import Button from "../../components/button/Button";
 import Notification from "../../components/notification/notification";
 
+import DeleteTicket from "./components/deleteTicket/deleteTicket";
 import CreateTicket from "./components/createTicket/createTicket";
 import EditTicket from "../../components/ticketEdit/editTicket";
 import ViewTicket from "../../components/ticketDetails/viewTicket";
@@ -65,6 +66,9 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
     const [ticketFetchError, setTicketFetchError] = useState("");
     const [allTickets, setAllTickets] = useState<BacklogTicket[]>([]);
     const [selectedTicket, setSelectedTicket] =
+        useState<BacklogTicket | null>(null);
+
+    const [ticketToDelete, setTicketToDelete] =
         useState<BacklogTicket | null>(null);
 
     const [ticketToEdit, setTicketToEdit] =
@@ -139,6 +143,19 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
     // Open ticket details.
     const handleTicketClick = (ticket: BacklogTicket) => {
         setSelectedTicket(ticket);
+    };
+
+    const handleDeleteTicket = (ticket: BacklogTicket) => {
+        setSuccessMessage("");
+        setTicketToDelete(ticket);
+    };
+
+    const handleTicketDeleted = () => {
+        heading.current?.focus();
+        setTicketToDelete(null);
+        setSuccessMessage("Ticket deleted successfully!");
+        void fetchTickets();
+        void fetchAllTickets();
     };
 
     // Open Edit Ticket modal.
@@ -368,8 +385,17 @@ export default function ProductBacklog({ focusHeading = false }: ProductBacklogP
                     parentTickets={allTickets}
                     teams={teams}
                     onTicketClick={handleTicketClick}
+                    onDelete={permissions.canDeleteTickets ? handleDeleteTicket : undefined}
                 />
             ) : null}
+
+            {permissions.canDeleteTickets && ticketToDelete && (
+                <DeleteTicket
+                    ticket={ticketToDelete}
+                    onClose={() => setTicketToDelete(null)}
+                    onSuccess={handleTicketDeleted}
+                />
+            )}
 
             {/* Create Ticket */}
             <CreateTicket

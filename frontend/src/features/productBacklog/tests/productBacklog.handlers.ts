@@ -17,6 +17,10 @@ export const productBacklogHandlers = [
         });
     }),
 
+    http.delete(API_ENDPOINTS.TICKET_DETAIL(backlogTickets[0].id), () => {
+        return new HttpResponse(null, { status: 204 });
+    }),
+
     http.post(API_ENDPOINTS.TICKETS, async ({ request }) => {
         const payload = await request.json();
 

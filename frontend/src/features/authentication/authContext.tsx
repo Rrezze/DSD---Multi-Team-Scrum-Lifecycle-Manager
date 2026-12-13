@@ -19,6 +19,7 @@ const guestPermissions: RolePermissions = {
     canManageUsers: false,
     canCreateTickets: false,
     canReorderTickets: false,
+    canDeleteTickets: false,
     canManageTeams: false,
     canCreateSprints: false,
     canPlanSprints: false,

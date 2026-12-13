@@ -53,6 +53,7 @@ describe("Login", () => {
                 canManageUsers: false,
                 canCreateTickets: true,
                 canReorderTickets: false,
+                canDeleteTickets: false,
                 canManageTeams: false,
                 canCreateSprints: false,
                 canPlanSprints: true,

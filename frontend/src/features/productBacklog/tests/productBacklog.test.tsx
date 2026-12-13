@@ -573,6 +573,82 @@ describe("ProductBacklog", () => {
 
     });
 
+    describe("Ticket deletion", () => {
+        beforeEach(() => {
+            saveSessionUser({ ...loginUser, role: "PRODUCT_OWNER" });
+        });
+
+        it.each(["DEVELOPER", "ENGINEERING_MANAGER"] as const)(
+            "hides deletion for %s",
+            async (role) => {
+                saveSessionUser({ ...loginUser, role });
+                render(<ProductBacklog />, { wrapper: AuthProvider });
+                await screen.findByText(backlogTickets[0].title);
+                expect(screen.queryByRole("button", { name: /Delete ticket/ })).toBeNull();
+                expect(screen.queryByRole("columnheader", { name: "ACTIONS" })).toBeNull();
+            }
+        );
+
+        it("confirms the selected row and allows cancellation without deleting", async () => {
+            let requests = 0;
+            server.use(http.delete(API_ENDPOINTS.TICKET_DETAIL(2), () => {
+                requests++;
+                return new HttpResponse(null, { status: 204 });
+            }));
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+            const buttons = await screen.findAllByRole("button", { name: /Delete ticket #/ });
+            expect(buttons).toHaveLength(backlogTickets.length);
+            fireEvent.click(buttons[1]);
+            const dialog = screen.getByRole("dialog", { name: "Delete ticket" });
+            expect(screen.getAllByRole("dialog")).toHaveLength(1);
+            expect(dialog).toHaveTextContent(backlogTickets[1].title);
+            expect(dialog).toHaveTextContent("all child tickets");
+            fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+            expect(screen.queryByRole("dialog")).toBeNull();
+            expect(buttons[1]).toBeVisible();
+            expect(requests).toBe(0);
+        });
+
+        it("refreshes the backlog and parent options after deleting the selected ticket", async () => {
+            let deleted = false;
+            let refreshes = 0;
+            server.use(
+                http.delete(API_ENDPOINTS.TICKET_DETAIL(2), () => {
+                    deleted = true;
+                    return new HttpResponse(null, { status: 204 });
+                }),
+                http.get(API_ENDPOINTS.TICKETS, () => {
+                    if (deleted) refreshes++;
+                    return HttpResponse.json(deleted ? [backlogTickets[0]] : backlogTickets);
+                })
+            );
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+            fireEvent.click(await screen.findByRole("button", { name: "Delete ticket #2" }));
+            expect(deleted).toBe(false);
+            fireEvent.click(screen.getByRole("button", { name: "Delete ticket" }));
+            expect(await screen.findByText("Ticket deleted successfully!")).toBeVisible();
+            await waitFor(() => expect(refreshes).toBe(2));
+            expect(await screen.findByText(backlogTickets[0].title)).toBeVisible();
+            expect(screen.queryByText(backlogTickets[1].title)).toBeNull();
+            expect(screen.queryByRole("dialog")).toBeNull();
+        });
+
+        it("keeps the confirmation open after a failed request and allows retry", async () => {
+            server.use(http.delete(API_ENDPOINTS.TICKET_DETAIL(1), () =>
+                HttpResponse.json({ detail: "Cannot delete this ticket." }, { status: 403 }),
+                { once: true }
+            ));
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+            fireEvent.click(await screen.findByRole("button", { name: "Delete ticket #1" }));
+            const confirm = screen.getByRole("button", { name: "Delete ticket" });
+            fireEvent.click(confirm);
+            expect(await screen.findByRole("alert")).toHaveTextContent("Cannot delete this ticket.");
+            expect(confirm).toBeEnabled();
+            fireEvent.click(confirm);
+            expect(await screen.findByText("Ticket deleted successfully!")).toBeVisible();
+        });
+    });
+
     describe("Ticket details", () => {
 
         it("should open a selected ticket's details and close the dialog", async () => {

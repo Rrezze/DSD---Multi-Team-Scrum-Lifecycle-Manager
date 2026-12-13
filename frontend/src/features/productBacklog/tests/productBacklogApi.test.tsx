@@ -6,6 +6,7 @@ import { server } from "../../../tests/mocks/server";
 import type { CreateTicketPayload, UpdateTicketPayload,} from "../productBacklogTypes";
 import {
     createTicket,
+    deleteTicket,
     getBacklogTickets,
     reorderBacklogTicket,
     updateTicket,
@@ -15,6 +16,23 @@ import {
     backlogTickets,
     reorderTicketRequest,
 } from "./productBacklog.fixtures";
+
+describe("deleteTicket", () => {
+    it("accepts a 204 response without a body", async () => {
+        await expect(deleteTicket(backlogTickets[0].id)).resolves.toBeUndefined();
+    });
+
+    it("uses the shared error fallback for an empty server error", async () => {
+        server.use(
+            http.delete(API_ENDPOINTS.TICKET_DETAIL(2), () =>
+                new HttpResponse(null, { status: 500 })
+            )
+        );
+        await expect(deleteTicket(2)).rejects.toThrow(
+            "Something went wrong on the server. Please try again."
+        );
+    });
+});
 
 describe("createTicket", () => {
     const ticketData: CreateTicketPayload = {

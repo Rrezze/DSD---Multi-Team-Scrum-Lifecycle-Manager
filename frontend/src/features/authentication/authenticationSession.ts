@@ -22,6 +22,7 @@ export function readSessionUser(): SessionUser | null {
             || user.permissions?.canManageUsers !== permissions.canManageUsers
             || user.permissions?.canCreateTickets !== permissions.canCreateTickets
             || user.permissions?.canReorderTickets !== permissions.canReorderTickets
+            || user.permissions?.canDeleteTickets !== permissions.canDeleteTickets
             || user.permissions?.canManageTeams !== permissions.canManageTeams
             || user.permissions?.canCreateSprints !== permissions.canCreateSprints
             || user.permissions?.canPlanSprints !== permissions.canPlanSprints
