@@ -61,7 +61,7 @@ export default function ProductBacklog({
                 ticketFetchError={backlog.ticketFetchError}
                 allTicketsFetchError={backlog.allTicketsFetchError}
                 teamFetchError={backlog.teamFetchError}
-                onRetryTickets={() => void backlog.retryTickets()}
+                onRetryTickets={backlog.retryTickets}
                 onTicketClick={(ticket) => void backlog.openTicketDetails(ticket)}
                 onDelete={backlog.canDeleteTickets ? backlog.openDeleteTicket : undefined}
             />
@@ -96,7 +96,7 @@ export default function ProductBacklog({
                 />
             )}
 
-            {backlog.detailMode === "edit" && backlog.canEditTickets && (
+            {backlog.detailMode === "edit" && (
                 <EditTicket
                     ticket={backlog.ticketToEdit}
                     tickets={backlog.allTickets}
