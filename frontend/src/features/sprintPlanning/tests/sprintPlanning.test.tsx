@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import "@testing-library/jest-dom/vitest";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
@@ -56,6 +56,9 @@ function createDataTransfer() {
 
 describe("Sprint Planning", () => {
     beforeEach(() => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date("2026-12-07T10:00:00Z"));
+
         server.resetHandlers();
         server.use(...createSprintPlanningHandlers());
         sessionStorage.removeItem("scrumflow.user");
@@ -70,6 +73,10 @@ describe("Sprint Planning", () => {
             last_name: "Owner",
             role: "PRODUCT_OWNER",
         });
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
     });
 
     it("opens the overview after returning and remounting from Back to Planning Overview", async () => {
