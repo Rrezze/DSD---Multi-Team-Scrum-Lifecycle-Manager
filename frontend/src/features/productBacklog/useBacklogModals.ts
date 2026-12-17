@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 
 import { deleteTicket, getTicketDetail } from "./productBacklogApi";
 import type { BacklogTicket, TicketDetailMode } from "./productBacklogTypes";
+import useDelayedFlag from "../../hooks/useDelayedFlag";
 
 interface UseBacklogModalsOptions {
   onRefreshTickets: () => void;
@@ -25,6 +26,7 @@ export default function useBacklogModals({
     useState<BacklogTicket | null>(null);
   const [isLoadingTicketDetails, setIsLoadingTicketDetails] =
     useState(false);
+  const showTicketDetailsLoading = useDelayedFlag(isLoadingTicketDetails);
   const [ticketDetailsError, setTicketDetailsError] = useState("");
   const detailRequest = useRef(0);
 
@@ -167,6 +169,7 @@ export default function useBacklogModals({
     ticketToEdit,
     ticketToDelete,
     isLoadingTicketDetails,
+    showTicketDetailsLoading,
     ticketDetailsError,
     isCreateTicketModalOpen,
     successMessage,

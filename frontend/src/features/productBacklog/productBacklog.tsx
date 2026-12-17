@@ -91,7 +91,7 @@ export default function ProductBacklog({
                     ticket={backlog.selectedTicket}
                     teams={backlog.teams}
                     canEdit={backlog.canEditTickets}
-                    isLoading={backlog.isLoadingTicketDetails}
+                    isLoading={backlog.showTicketDetailsLoading}
                     error={backlog.ticketDetailsError}
                     onClose={backlog.closeTicketDetails}
                     onEdit={(ticket) => void backlog.openTicketEdit(ticket)}
@@ -102,7 +102,7 @@ export default function ProductBacklog({
                 <EditTicket
                     ticket={backlog.ticketToEdit}
                     tickets={backlog.allTickets}
-                    isLoading={backlog.isLoadingTicketDetails}
+                    isLoading={backlog.showTicketDetailsLoading}
                     error={backlog.ticketDetailsError}
                     onClose={backlog.closeTicketDetails}
                     onSuccess={backlog.handleTicketUpdated}

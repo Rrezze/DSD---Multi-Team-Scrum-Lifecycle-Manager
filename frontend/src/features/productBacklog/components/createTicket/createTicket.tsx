@@ -12,6 +12,11 @@ import type {
     PriorityLevel,
     BacklogTicket,
 } from "../../productBacklogTypes";
+import {
+    getAllowedParentTypes,
+    PRIORITY_LEVEL_OPTIONS,
+    TICKET_TYPE_OPTIONS,
+} from "../../productBacklogUtils";
 import styles from "./createTicket.module.css";
 import { formatLabel } from "../../../../utils/stringUtils";
 
@@ -125,12 +130,7 @@ export default function CreateTicket({
     };
 
     const showParentField = ticketType !== "EPIC";
-    const allowedParentTypes: TicketType[] =
-        ticketType === "STORY"
-            ? ["EPIC"]
-            : ticketType === "TASK" || ticketType === "BUG"
-                ? ["EPIC", "STORY"]
-                : [];
+    const allowedParentTypes = getAllowedParentTypes(ticketType);
 
     // Filter the available parent tickets.
     const availableParentTickets = tickets.filter((ticket) =>
@@ -182,12 +182,7 @@ export default function CreateTicket({
                                         (ticket) => ticket.id === Number(parent)
                                     );
 
-                                    const allowedTypes: TicketType[] =
-                                        newType === "STORY"
-                                            ? ["EPIC"]
-                                            : newType === "TASK" || newType === "BUG"
-                                                ? ["EPIC", "STORY"]
-                                                : [];
+                                    const allowedTypes = getAllowedParentTypes(newType);
 
                                     if (
                                         newType === "EPIC" ||
@@ -197,10 +192,11 @@ export default function CreateTicket({
                                     }
                                 }}
                             >
-                                <option value="EPIC">Epic</option>
-                                <option value="STORY">Story</option>
-                                <option value="TASK">Task</option>
-                                <option value="BUG">Bug</option>
+                                {TICKET_TYPE_OPTIONS.map((option) => (
+                                    <option key={option.value} value={option.value}>
+                                        {option.label}
+                                    </option>
+                                ))}
                             </select>
                         </div>
 
@@ -226,9 +222,11 @@ export default function CreateTicket({
                                 }
                             >
                                 <option value="">Select priority</option>
-                                <option value="HIGH">High</option>
-                                <option value="MEDIUM">Medium</option>
-                                <option value="LOW">Low</option>
+                                {PRIORITY_LEVEL_OPTIONS.map((option) => (
+                                    <option key={option.value} value={option.value}>
+                                        {option.label}
+                                    </option>
+                                ))}
                             </select>
 
                             {errors.priorityLevel && (

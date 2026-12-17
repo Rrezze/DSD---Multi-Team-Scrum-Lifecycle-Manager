@@ -54,7 +54,7 @@ function renderTeamNames(ticket: BacklogTicket, teams: ApiTeam[]) {
             title={teamNames}
             aria-label={teamNames}
         >
-            {truncateBacklogTitle(teamNames, 40)}
+            {truncateBacklogTitle(teamNames)}
         </span>
     );
 }
@@ -77,7 +77,7 @@ function renderParentTicket(
             title={parentTicket.title}
             aria-label={`${parentTicket.id} — ${parentTicket.title}`}
         >
-            #{parentTicket.id} — {truncateBacklogTitle(parentTicket.title, 40)}
+            #{parentTicket.id} — {truncateBacklogTitle(parentTicket.title)}
         </span>
     );
 }

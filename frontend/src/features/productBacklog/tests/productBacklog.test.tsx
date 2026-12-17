@@ -995,7 +995,7 @@ describe("ProductBacklog", () => {
                 http.get(
                     API_ENDPOINTS.TICKET_DETAIL(backlogTickets[0].id),
                     async () => {
-                        await delay(100);
+                        await delay(600);
                         return HttpResponse.json(backlogTickets[0]);
                     }
                 )
@@ -1006,7 +1006,7 @@ describe("ProductBacklog", () => {
 
             const dialog = screen.getByRole("dialog");
             expect(dialog).toBeInTheDocument();
-            expect(screen.getByText("Loading ticket details...")).toBeInTheDocument();
+            expect(await screen.findByText("Loading ticket details...")).toBeInTheDocument();
 
             await waitFor(() => {
                 expect(
