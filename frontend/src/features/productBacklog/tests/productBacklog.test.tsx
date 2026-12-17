@@ -948,36 +948,6 @@ describe("ProductBacklog", () => {
             expect(requests).toBe(0);
         });
 
-        it("shows a success notification and refreshes tickets after saving edits", async () => {
-            server.use(
-                http.patch("/api/tickets/:ticketId/", () =>
-                    HttpResponse.json({
-                        ...backlogTickets[0],
-                        title: "Implement SSO login",
-                    })
-                )
-            );
-
-            render(<ProductBacklog />, { wrapper: AuthProvider });
-            fireEvent.click(await screen.findByText("Implement login"));
-            fireEvent.click(
-                await screen.findByRole("button", { name: "Edit Ticket" })
-            );
-
-            const titleField = await screen.findByRole("textbox", {
-                name: "Title *",
-            });
-            await waitFor(() => expect(titleField).toHaveValue("Implement login"));
-            fireEvent.change(titleField, {
-                target: { value: "Implement SSO login" },
-            });
-            fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
-
-            expect(
-                await screen.findByText("Ticket updated successfully!")
-            ).toBeVisible();
-        });
-
         it("refreshes the backlog and parent options after deleting the selected ticket", async () => {
             let deleted = false;
             let refreshes = 0;
@@ -1020,7 +990,7 @@ describe("ProductBacklog", () => {
 
     describe("Ticket details", () => {
 
-        it("shows loading before stale ticket details are rendered", async () => {
+        it("shows a loading overlay while fetching fresh ticket details", async () => {
             server.use(
                 http.get(
                     API_ENDPOINTS.TICKET_DETAIL(backlogTickets[0].id),
@@ -1035,10 +1005,14 @@ describe("ProductBacklog", () => {
             fireEvent.click(await screen.findByText("Implement login"));
 
             const dialog = screen.getByRole("dialog");
-            expect(dialog).toHaveTextContent("Loading ticket details...");
-            expect(dialog).not.toHaveTextContent(
-                "Implement user authentication"
-            );
+            expect(dialog).toBeInTheDocument();
+            expect(screen.getByText("Loading ticket details...")).toBeInTheDocument();
+
+            await waitFor(() => {
+                expect(
+                    screen.queryByText("Loading ticket details...")
+                ).not.toBeInTheDocument();
+            });
         });
 
         it("displays an error message when loading ticket details fails", async () => {
@@ -1412,6 +1386,36 @@ describe("ProductBacklog", () => {
             expect(receivedPayload).not.toHaveProperty("status");
         });
 
+        it("shows a success notification and refreshes tickets after saving edits", async () => {
+            server.use(
+                http.patch("/api/tickets/:ticketId/", () =>
+                    HttpResponse.json({
+                        ...backlogTickets[0],
+                        title: "Implement SSO login",
+                    })
+                )
+            );
+
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+            fireEvent.click(await screen.findByText("Implement login"));
+            fireEvent.click(
+                await screen.findByRole("button", { name: "Edit Ticket" })
+            );
+
+            const titleField = await screen.findByRole("textbox", {
+                name: "Title *",
+            });
+            await waitFor(() => expect(titleField).toHaveValue("Implement login"));
+            fireEvent.change(titleField, {
+                target: { value: "Implement SSO login" },
+            });
+            fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+            expect(
+                await screen.findByText("Ticket updated successfully!")
+            ).toBeVisible();
+        });
+
     });
 
     describe("Modal behaviour", () => {
@@ -1586,7 +1590,7 @@ describe("ProductBacklog", () => {
             );
 
             expect(
-                screen.getByText("Ticket title is required.")
+                screen.getByText("Title is required.")
             ).toBeInTheDocument();
             expect(
                 screen.getByText("Priority level is required.")

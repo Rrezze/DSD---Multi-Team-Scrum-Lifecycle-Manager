@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 
-import { getTicketDetail } from "./productBacklogApi";
+import { deleteTicket, getTicketDetail } from "./productBacklogApi";
 import type { BacklogTicket, TicketDetailMode } from "./productBacklogTypes";
 
 interface UseBacklogModalsOptions {
@@ -19,6 +19,8 @@ export default function useBacklogModals({
     useState<BacklogTicket | null>(null);
   const [ticketToDelete, setTicketToDelete] =
     useState<BacklogTicket | null>(null);
+  const [isDeletingTicket, setIsDeletingTicket] = useState(false);
+  const [deleteTicketError, setDeleteTicketError] = useState("");
   const [ticketToEdit, setTicketToEdit] =
     useState<BacklogTicket | null>(null);
   const [isLoadingTicketDetails, setIsLoadingTicketDetails] =
@@ -114,23 +116,44 @@ export default function useBacklogModals({
     onRefreshTickets();
   }, [onRefreshTickets]);
 
-  const openDeleteTicket = useCallback(
-    (ticket: BacklogTicket) => {
-      setSuccessMessage("");
-      setTicketToDelete(ticket);
-    }, []
-  );
-
-  const closeDeleteTicket = useCallback(() => {
-    setTicketToDelete(null);
+  const openDeleteTicket = useCallback((ticket: BacklogTicket) => {
+    setSuccessMessage("");
+    setDeleteTicketError("");
+    setTicketToDelete(ticket);
   }, []);
 
-  const handleTicketDeleted = useCallback(() => {
+  const closeDeleteTicket = useCallback(() => {
+    if (isDeletingTicket) return;
     setTicketToDelete(null);
-    setSuccessMessage("Ticket deleted successfully!");
-    // Refresh tickets list
-    onRefreshTickets();
-  }, [onRefreshTickets]);
+    setDeleteTicketError("");
+  }, [isDeletingTicket]);
+
+  const handleDeleteTicket = useCallback(
+    async (onSuccess?: () => void) => {
+      if (!ticketToDelete || isDeletingTicket) return;
+
+      setIsDeletingTicket(true);
+      setDeleteTicketError("");
+      try {
+        await deleteTicket(ticketToDelete.id);
+        setTicketToDelete(null);
+        setSuccessMessage("Ticket deleted successfully!");
+        onRefreshTickets();
+        onSuccess?.();
+      } catch (error) {
+        setDeleteTicketError(
+          error instanceof Error ? error.message : "Failed to delete ticket."
+        );
+      } finally {
+        setIsDeletingTicket(false);
+      }
+    },
+    [
+      ticketToDelete,
+      isDeletingTicket,
+      onRefreshTickets
+    ]
+  );
 
   const handleTicketUpdated = useCallback(() => {
     setSuccessMessage("Ticket updated successfully!");
@@ -147,6 +170,8 @@ export default function useBacklogModals({
     ticketDetailsError,
     isCreateTicketModalOpen,
     successMessage,
+    isDeletingTicket,
+    deleteTicketError,
     openCreateTicket,
     closeCreateTicket,
     openTicketDetails,
@@ -154,7 +179,7 @@ export default function useBacklogModals({
     closeTicketDetails,
     openDeleteTicket,
     closeDeleteTicket,
-    handleTicketDeleted,
+    handleDeleteTicket,
     handleTicketCreated,
     handleTicketUpdated,
   };

@@ -66,16 +66,18 @@ export default function ProductBacklog({
                 onDelete={backlog.canDeleteTickets ? backlog.openDeleteTicket : undefined}
             />
 
-            {backlog.canDeleteTickets && backlog.ticketToDelete && (
-                <DeleteTicket
-                    ticket={backlog.ticketToDelete}
-                    onClose={backlog.closeDeleteTicket}
-                    onSuccess={() => {
+            <DeleteTicket
+                isOpen={backlog.canDeleteTickets && backlog.ticketToDelete !== null}
+                ticket={backlog.ticketToDelete}
+                isDeleting={backlog.isDeletingTicket}
+                error={backlog.deleteTicketError}
+                onClose={backlog.closeDeleteTicket}
+                onDelete={() => {
+                    void backlog.handleDeleteTicket(() => {
                         heading.current?.focus();
-                        backlog.handleTicketDeleted();
-                    }}
-                />
-            )}
+                    });
+                }}
+            />
 
             <CreateTicket
                 isOpen={backlog.isCreateTicketModalOpen}
