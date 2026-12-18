@@ -227,9 +227,7 @@ class BacklogReorderView(generics.GenericAPIView):
         with transaction.atomic():
             ordered = list(
                 Ticket.objects.select_for_update()
-                .filter(
-                    Q(sprint__isnull=True) | ~Q(status=Ticket.Status.DONE)
-                )
+                .exclude(status=Ticket.Status.DONE)
                 .order_by("priority", "id")
             )
             ticket_index = next(
