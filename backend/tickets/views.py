@@ -53,13 +53,14 @@ def split_values(params, name):
             ),
             OpenApiParameter(
                 "sprint", OpenApiTypes.STR,
-                description="Only tickets of this sprint (sprint id). Without it, or "
-                            "with 'none', the product backlog is returned.",
+                description="Only tickets of this sprint (sprint id), or 'none' for the "
+                            "product backlog (tickets not in any sprint). Without it, "
+                            "tickets of all sprints and of the backlog are returned.",
             ),
             OpenApiParameter(
-                "include_sprint_tickets", OpenApiTypes.BOOL,
-                description="With 'true' and no sprint filter, include unfinished "
-                            "tickets assigned to any sprint.",
+                "done", OpenApiTypes.BOOL,
+                description="'true' for only DONE tickets, 'false' for only tickets "
+                            "that are not DONE. Without it, both are returned.",
             ),
             OpenApiParameter(
                 "priority_level", OpenApiTypes.STR,
@@ -81,12 +82,13 @@ def split_values(params, name):
 class TicketListCreateView(generics.ListCreateAPIView):
     """Product backlog and sprint tickets.
 
-    GET returns the tickets that are not in any sprint, ordered by priority
-    (top of the backlog first). With ?include_sprint_tickets=true it also
-    includes unfinished tickets assigned to any sprint. With ?sprint= (a sprint
-    id) it returns the tickets of that sprint instead, e.g. ?sprint=3&team=1
-    for a team board and ?sprint=3&team=none for sprint tickets no team has taken yet.
-    Optional filters: ?type=, ?status=, ?priority_level=, ?team= (a team id,
+    GET returns all tickets, in a sprint or not and in any status, ordered by
+    priority (top of the backlog first). The filters narrow it down:
+    ?sprint=none for the product backlog (tickets not in any sprint),
+    ?sprint= (a sprint id) for the tickets of that sprint, e.g. ?sprint=3&team=1
+    for a team board and ?sprint=3&team=none for sprint tickets no team has taken yet,
+    ?done=true for only DONE tickets and ?done=false for the ones not DONE yet.
+    Other optional filters: ?type=, ?status=, ?priority_level=, ?team= (a team id,
     or "none" for tickets without a team), ?points_min= and ?points_max=
     (estimate in story points) and ?search= (title and description,
     case-insensitive). They can be combined. ?type=, ?status=,
@@ -104,25 +106,24 @@ class TicketListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         params = self.request.query_params
-        include_sprint_tickets = params.get("include_sprint_tickets", "false")
-        if include_sprint_tickets not in ("true", "false"):
-            raise ValidationError(
-                {"include_sprint_tickets": "Use 'true' or 'false'."}
-            )
-        if include_sprint_tickets == "true" and "sprint" not in params:
-            queryset = Ticket.objects.filter(
-                Q(sprint__isnull=True) | ~Q(status=Ticket.Status.DONE)
-            )
+        sprint = params.get("sprint")
+        if sprint is None:
+            queryset = Ticket.objects.all()
+        elif sprint == "none":
+            queryset = Ticket.objects.filter(sprint__isnull=True)
+        elif sprint.isdigit() and Sprint.objects.filter(pk=int(sprint)).exists():
+            queryset = Ticket.objects.filter(sprint_id=int(sprint))
         else:
-            sprint = params.get("sprint", "none")
-            if sprint == "none":
-                queryset = Ticket.objects.filter(sprint__isnull=True)
-            elif sprint.isdigit() and Sprint.objects.filter(pk=int(sprint)).exists():
-                queryset = Ticket.objects.filter(sprint_id=int(sprint))
-            else:
-                raise ValidationError(
-                    {"sprint": [f"Unknown sprint '{sprint}'. Use a sprint id or 'none'."]}
-                )
+            raise ValidationError(
+                {"sprint": [f"Unknown sprint '{sprint}'. Use a sprint id or 'none'."]}
+            )
+        done = params.get("done")
+        if done == "true":
+            queryset = queryset.filter(status=Ticket.Status.DONE)
+        elif done == "false":
+            queryset = queryset.exclude(status=Ticket.Status.DONE)
+        elif done is not None:
+            raise ValidationError({"done": "Use 'true' or 'false'."})
         queryset = queryset.prefetch_related("assignees", "teams")
         for name, choices in (("type", Ticket.Type), ("status", Ticket.Status), ("priority_level", Ticket.PriorityLevel)):
             values = split_values(params, name)
@@ -226,9 +227,7 @@ class BacklogReorderView(generics.GenericAPIView):
         with transaction.atomic():
             ordered = list(
                 Ticket.objects.select_for_update()
-                .filter(
-                    Q(sprint__isnull=True) | ~Q(status=Ticket.Status.DONE)
-                )
+                .exclude(status=Ticket.Status.DONE)
                 .order_by("priority", "id")
             )
             ticket_index = next(

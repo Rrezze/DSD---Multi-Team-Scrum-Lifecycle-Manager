@@ -1,0 +1,295 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import useDelayedFlag from "../../hooks/useDelayedFlag";
+import { getTeams } from "../teams/teamsApi";
+import type { ApiTeam } from "../teams/teamsTypes";
+import { getBacklogTickets } from "./productBacklogApi";
+import type { BacklogTicket } from "./productBacklogTypes";
+
+const SEARCH_DEBOUNCE_MS = 300;
+
+// Run every time the view is re-rendered
+export default function useBacklogData() {
+
+  const [tickets, setTickets] = useState<BacklogTicket[]>([]);
+  const [allTickets, setAllTickets] = useState<BacklogTicket[]>([]);
+  const [teams, setTeams] = useState<ApiTeam[]>([]);
+
+  const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
+  const [selectedType, setSelectedType] = useState<string[]>([]);
+  const [selectedStatus, setSelectedStatus] = useState<string[]>([]);
+  const [selectedPriorityLevel, setSelectedPriorityLevel] = useState<string[]>([]);
+  const [selectedTeam, setSelectedTeam] = useState<string[]>([]);
+
+  const [isLoadingTickets, setIsLoadingTickets] = useState(true);
+  const showTicketsLoading = useDelayedFlag(isLoadingTickets);
+  const [ticketFetchError, setTicketFetchError] = useState("");
+  const [allTicketsFetchError, setAllTicketsFetchError] = useState("");
+  // Mutable counters shared between all renders
+  const ticketRequest = useRef(0);
+  const allTicketsRequest = useRef(0);
+
+  const [isLoadingTeams, setIsLoadingTeams] = useState(true);
+  const [teamFetchError, setTeamFetchError] = useState("");
+
+  /**
+   * Fires on mount and every time searchTerm changes value
+   */
+  useEffect(() => {
+    // Starts the timer and returns the id of the timer for manual restart
+    const timerId = window.setTimeout(() => {
+      setDebouncedSearchTerm(searchTerm);
+    }, SEARCH_DEBOUNCE_MS);
+
+    // Cleanup function which is fired before the next Effect call
+    // If the searchTerm is edited before the timeout expires, the old timeout is deleted and a new one is started
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [searchTerm]);
+
+  /**
+   * Filters are active if:
+   * 1. the searchTerm is not empty OR
+   * 2. at least one type is selected OR
+   * 3. at least one status is selected OR
+   * 4. at least one priority level is selected OR
+   * 5. at least one team is selected
+   * Used to distinguish when no filters are active on filter change
+   */
+  const hasActiveFilters =
+    debouncedSearchTerm.trim() !== "" ||
+    selectedType.length > 0 ||
+    selectedStatus.length > 0 ||
+    selectedPriorityLevel.length > 0 ||
+    selectedTeam.length > 0;
+
+  /**
+   * Memoized fetch for filtered tickets: used to update tickets list when filters or search changes
+   * Recreated only when one of the active filter dependencies changes
+   * (which in turn triggers the data-fetching useEffect).
+   */
+  const fetchFilteredTickets = useCallback(async () => {
+    // Increments request id and saves it for the current call
+    const requestId = ++ticketRequest.current;
+
+    try {
+      // Starts ticket loading
+      setIsLoadingTickets(true);
+      // Empties ticket error
+      setTicketFetchError("");
+
+      // Fetches data from backend, sending filters
+      const data = await getBacklogTickets({
+        search: debouncedSearchTerm,
+        type: selectedType.join(",") || undefined,
+        status: selectedStatus.join(",") || undefined,
+        priority_level: selectedPriorityLevel.join(",") || undefined,
+        team: selectedTeam.join(",") || undefined,
+        done: false,
+      });
+
+      if (ticketRequest.current === requestId) {
+        // Updates ticket using only data from last request. Older results are discarded
+        setTickets(data);
+      }
+    } catch (error) {
+      if (ticketRequest.current === requestId) {
+        // Shows error only for last request
+        setTicketFetchError(
+          error instanceof Error
+            ? error.message
+            : "Failed to load backlog tickets."
+        );
+      }
+    } finally {
+      if (ticketRequest.current === requestId) {
+        // Stops ticket loading
+        setIsLoadingTickets(false);
+      }
+    }
+  }, [
+    debouncedSearchTerm,
+    selectedType,
+    selectedStatus,
+    selectedPriorityLevel,
+    selectedTeam,
+  ]);
+
+  /**
+  * Memoized fetch for unfiltered tickets: used to update the full list of tickets used in parents assignment
+  * Created on mount and never changes ref
+  */
+  const fetchUnfilteredBacklog = useCallback(
+    async (syncFilteredTickets: boolean) => {
+      // Increments all request counter
+      const allRequestId = ++allTicketsRequest.current;
+      // Increments filtered request counter if the call has no filters (only allTickets needs update)
+      const filteredRequestId = syncFilteredTickets ? ++ticketRequest.current : 0;
+
+      // If tickets needs to be synced
+      if (syncFilteredTickets) {
+        // Starts ticket loading
+        setIsLoadingTickets(true);
+        // Empties ticket error
+        setTicketFetchError("");
+      }
+
+      try {
+        // Empties all ticket error
+        setAllTicketsFetchError("");
+
+        // Retrieves allTickets not in done state
+        const data = await getBacklogTickets({
+          done: false,
+        });
+
+        if (allTicketsRequest.current === allRequestId) {
+          // Updates allTickets only with results from most recent request
+          setAllTickets(data);
+        }
+        if (syncFilteredTickets && ticketRequest.current === filteredRequestId) {
+          // If tickets needs to be synced, updates tickets only with results from most recent request
+          setTickets(data);
+        }
+      } catch (error) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : "Failed to load parent ticket information.";
+
+        if (allTicketsRequest.current === allRequestId) {
+          setAllTicketsFetchError(message);
+        }
+        if (syncFilteredTickets && ticketRequest.current === filteredRequestId) {
+          setTicketFetchError(
+            error instanceof Error
+              ? error.message
+              : "Failed to load backlog tickets."
+          );
+        }
+      } finally {
+        if (syncFilteredTickets && ticketRequest.current === filteredRequestId) {
+          // Stops ticket loading
+          setIsLoadingTickets(false);
+        }
+      }
+    },
+    []
+  );
+
+  /**
+   * Fires on mount and every time that hasActiveFilters, or one of the fetch functions changes
+   * If no filter applied (e.g, on mount): populates tickets and allTickets
+   * If filter applied: populates only tickets
+   */
+  useEffect(() => {
+    // If at least some filters are active
+    if (hasActiveFilters) {
+      // Populates tickets only
+      void fetchFilteredTickets();
+    } else {
+      // Populates both tickets and allTickets
+      void fetchUnfilteredBacklog(true);
+    }
+  }, [
+    hasActiveFilters,
+    fetchFilteredTickets,
+    fetchUnfilteredBacklog
+  ]);
+
+  /**
+   * Fires only on mount
+   */
+  useEffect(() => {
+    let isMounted = true;
+
+    // Fetch team function call
+    // Wrapped in an async void function to avoid the need to wrap useEffect
+    void (async () => {
+      try {
+        // Starts team loading
+        setIsLoadingTeams(true);
+        // Empties team error
+        setTeamFetchError("");
+        // Retrieves teams from backend, inactive included
+        const data = await getTeams({ includeInactive: true });
+
+        if (isMounted) {
+          // Updates teams list
+          setTeams(data);
+        }
+      } catch (error) {
+        if (isMounted) {
+          setTeamFetchError(
+            error instanceof Error
+              ? error.message
+              : "Failed to load teams."
+          );
+        }
+      } finally {
+        if (isMounted) {
+          // Stops team loading
+          setIsLoadingTeams(false);
+        }
+      }
+    })();
+
+    // Cleanup function which is fired on component unmount, to prevent state updates after the component is destroyed
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Callback to refresh tickets
+  const refreshTickets = useCallback(() => {
+    if (hasActiveFilters) {
+      // 2 parallel calls
+      // Updates tickets
+      void fetchFilteredTickets();
+      // Updates allTickets
+      void fetchUnfilteredBacklog(false);
+    } else {
+      // Updates tickets and allTickets in a single call
+      void fetchUnfilteredBacklog(true);
+    }
+  }, [
+    hasActiveFilters,
+    fetchFilteredTickets,
+    fetchUnfilteredBacklog
+  ]);
+
+  // Callback to refresh allTickets
+  const refreshParentTickets = useCallback(() => {
+    // Updates allTickets
+    void fetchUnfilteredBacklog(false);
+  }, [
+    fetchUnfilteredBacklog
+  ]);
+
+  return {
+    tickets,
+    allTickets,
+    teams,
+    searchTerm,
+    setSearchTerm,
+    selectedType,
+    setSelectedType,
+    selectedStatus,
+    setSelectedStatus,
+    selectedPriorityLevel,
+    setSelectedPriorityLevel,
+    selectedTeam,
+    setSelectedTeam,
+    isLoadingTeams,
+    teamFetchError,
+    isLoadingTickets,
+    showTicketsLoading,
+    ticketFetchError,
+    allTicketsFetchError,
+    refreshTickets,
+    refreshParentTickets,
+    retryTickets: refreshTickets,
+  };
+}

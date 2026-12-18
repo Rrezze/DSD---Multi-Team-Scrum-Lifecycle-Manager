@@ -5,7 +5,7 @@ import apiClient from "../../services/apiClient";
 import API_ENDPOINTS from "../../constants/apiEndPoints";
 import type { ApiErrorResponse } from "../../types/apiTypes";
 import { getApiErrorMessage } from "../../utils/apiErrorHandler";
-import type { ApiSprint, PlanningTeam, SprintPayload, SprintStatus } from "./sprintPlanningTypes";
+import type { ApiSprint, PlannedTicket, PlanningTeam, SprintPayload, SprintStatus } from "./sprintPlanningTypes";
 const SPRINT_STATUSES: SprintStatus[] = ["Planning", "Active", "Finished"];
 
 export interface SprintPlanningData {
@@ -19,8 +19,9 @@ export interface SprintPlanningBacklogFilters {
     status?: string[];
     priorityLevel?: string[];
     estimate?: string[];
-    sprint?: number;
+    sprint?: number | "none";
     team?: string[];
+    done?: boolean;
 }
 async function readResponseData(response: Response): Promise<unknown> {
     const responseText = await response.text();
@@ -121,10 +122,10 @@ export async function getSprintPlanningBacklog(
         baseParams.set("priority_level", filters.priorityLevel.join(","));
     }
     if (filters.sprint !== undefined) {
-    baseParams.set("sprint", String(filters.sprint));
+        baseParams.set("sprint", String(filters.sprint));
     }
-    if (filters.team?.length) {
-        baseParams.set("team", filters.team.join(","));
+    if (filters.done !== undefined) {
+        baseParams.set("done", String(filters.done));
     }
 
     const selectedEstimates = filters.estimate ?? [];
@@ -221,9 +222,8 @@ export async function getSprintPlanningTicket(
     return data as BacklogTicket;
 }
 export async function getSprintPlanningData(sprintId: number): Promise<SprintPlanningData> {
-    const [tickets, plannedTickets, apiTeams, capacities] = await Promise.all([
+    const [allTickets, apiTeams, capacities] = await Promise.all([
         getBacklogTickets(),
-        getBacklogTickets({ sprint: sprintId }),
         getTeams({ sprint: sprintId }),
         getTeamCapacities(sprintId),
     ]);
@@ -239,5 +239,44 @@ export async function getSprintPlanningData(sprintId: number): Promise<SprintPla
         capacity_points: capacityByTeamId.get(team.id) ?? null,
     }));
 
-    return { tickets, plannedTickets, teams };
+    return {
+        tickets: allTickets.filter((ticket) => ticket.sprint === null),
+        plannedTickets: allTickets.filter((ticket) => ticket.sprint === sprintId),
+        teams,
+    };
+}
+
+export async function getSprintOverviewData(activeSprintId: number | null) {
+    const [allTickets, apiTeams, capacities] = await Promise.all([
+        getBacklogTickets(),
+        activeSprintId !== null ? getTeams({ sprint: activeSprintId }) : Promise.resolve([]),
+        activeSprintId !== null ? getTeamCapacities(activeSprintId) : Promise.resolve([]),
+    ]);
+
+    const capacityByTeamId = new Map(
+        capacities.map((c) => [c.team, c.capacity_points])
+    );
+
+    const teams: PlanningTeam[] = apiTeams.map((team) => ({
+        id: team.id,
+        name: team.name,
+        description: team.description,
+        is_active: team.is_active,
+        capacity_points: capacityByTeamId.get(team.id) ?? null,
+    }));
+
+    const backlogTickets = allTickets.filter(
+        (t) => t.sprint === null && t.status !== "DONE"
+    );
+
+    const plannedBySprint: Record<number, PlannedTicket[]> = {};
+    for (const ticket of allTickets) {
+        if (ticket.sprint === null) continue;
+        (plannedBySprint[ticket.sprint] ??= []).push({
+            ticket,
+            teamIds: ticket.teams,
+        });
+    }
+
+    return { backlogTickets, plannedBySprint, teams };
 }

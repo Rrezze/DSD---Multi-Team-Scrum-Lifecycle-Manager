@@ -8,6 +8,7 @@ import { getUserSprintTeams } from "../teams/teamsApi";
 import {
     createSprint,
     deleteSprint,
+    getSprintOverviewData,
     getSprintPlanningBacklog,
     getSprintPlanningData,
     getSprintPlanningTicket,
@@ -162,9 +163,9 @@ export default function useSprintPlanning() {
                     ? current
                     : viewMode === "planning"
                         ? currentAndFutureSprints.find((item) => item.status === "Active")?.id
-                            ?? currentAndFutureSprints.find((item) => item.status === "Planning")?.id
-                            ?? currentAndFutureSprints[0]?.id
-                            ?? null
+                        ?? currentAndFutureSprints.find((item) => item.status === "Planning")?.id
+                        ?? currentAndFutureSprints[0]?.id
+                        ?? null
                         : null
             );
         } catch (loadError) {
@@ -214,29 +215,22 @@ export default function useSprintPlanning() {
 
     useEffect(() => {
         if (viewMode !== "overview" || sprints.length === 0) return;
-        // The overview needs each sprint's planned tickets, not only the currently selected sprint.
-        void Promise.all(sprints.map((item) => getSprintPlanningData(item.id)))
-            .then((results) => {
-                results.forEach((data, index) => {
-                    const sprintId = sprints[index].id;
-                    setPlannedBySprint((current) => ({
-                        ...current,
-                        [sprintId]: data.plannedTickets.map((ticket) => ({
-                            ticket,
-                            teamIds: ticket.teams,
-                        })),
-                    }));
-                });
-                // Teams are per sprint: show the teams of the active sprint.
-                const shownIndex = Math.max(
-                    sprints.findIndex((sprint) => sprint.status === "Active"),
-                    0
-                );
-                setTeams(results[shownIndex]?.teams ?? []);
-                setTickets(results[0]?.tickets ?? []);
+
+        const activeSprint =
+            sprints.find((s) => s.status === "Active") ?? sprints[0] ?? null;
+
+        void getSprintOverviewData(activeSprint?.id ?? null)
+            .then((data) => {
+                setTickets(data.backlogTickets);
+                setPlannedBySprint(data.plannedBySprint);
+                setTeams(data.teams);
             })
             .catch((loadError) => {
-                setError(loadError instanceof Error ? loadError.message : "Failed to load sprint overview.");
+                setError(
+                    loadError instanceof Error
+                        ? loadError.message
+                        : "Failed to load sprint overview."
+                );
             });
     }, [sprints, viewMode]);
     // Fetch filtered backlog tickets from the backend for the Overview.
@@ -252,6 +246,8 @@ export default function useSprintPlanning() {
             status: overviewStatusFilter,
             priorityLevel: overviewPriorityFilter,
             estimate: overviewEstimateFilter,
+            sprint: "none",
+            done: false,
         };
 
         const timeoutId = window.setTimeout(() => {
@@ -316,7 +312,7 @@ export default function useSprintPlanning() {
     const plannedCache = selectedSprintId === null ? undefined : plannedBySprint[selectedSprintId];
     const hasBacklogFilters =
         (backlogTypeFilter.length + backlogStatusFilter.length + backlogTeamFilter.length
-        + backlogEstimateFilter.length + backlogPriorityFilter.length) > 0;
+            + backlogEstimateFilter.length + backlogPriorityFilter.length) > 0;
 
     useEffect(() => {
         const requestId = ++backlogRequestId.current;
@@ -467,30 +463,30 @@ export default function useSprintPlanning() {
 
     // Fetch the latest ticket details before opening the Edit Ticket modal.
     const openEditTicket = async (ticket: BacklogTicket) => {
-    const requestId = ++ticketDetailRequestId.current;
+        const requestId = ++ticketDetailRequestId.current;
 
-    setTicketToEdit(null);
-    setNotification(null);
+        setTicketToEdit(null);
+        setNotification(null);
 
-    try {
-        const latestTicket = await getSprintPlanningTicket(ticket.id);
+        try {
+            const latestTicket = await getSprintPlanningTicket(ticket.id);
 
-        // Ignore the response if another ticket was selected while loading.
-        if (ticketDetailRequestId.current !== requestId) return;
+            // Ignore the response if another ticket was selected while loading.
+            if (ticketDetailRequestId.current !== requestId) return;
 
-        // Close View Ticket and open Edit Ticket together after the API response.
-        setViewedTicket(null);
-        setTicketToEdit(latestTicket);
-    } catch (loadError) {
-        if (ticketDetailRequestId.current !== requestId) return;
+            // Close View Ticket and open Edit Ticket together after the API response.
+            setViewedTicket(null);
+            setTicketToEdit(latestTicket);
+        } catch (loadError) {
+            if (ticketDetailRequestId.current !== requestId) return;
 
-        setNotification({
-            type: "error",
-            message: loadError instanceof Error
-                ? loadError.message
-                : "Unable to load ticket details for editing.",
-        });
-    }
+            setNotification({
+                type: "error",
+                message: loadError instanceof Error
+                    ? loadError.message
+                    : "Unable to load ticket details for editing.",
+            });
+        }
     };
 
     const updateTeamAssignments = async (ticketId: number, teamIds: number[]) => {
@@ -570,8 +566,8 @@ export default function useSprintPlanning() {
             const canAccessSource = sourceSprint === null
                 ? ticket.teams.some((teamId) => backlogTeamIds.has(teamId))
                 : sourceTeamId !== undefined
-                    && sourceTeamId !== null
-                    && ticket.teams.includes(sourceTeamId);
+                && sourceTeamId !== null
+                && ticket.teams.includes(sourceTeamId);
             const destinationTeamId = destinationSprintId === null
                 ? null
                 : developerTeamBySprint[destinationSprintId] ?? null;
@@ -768,8 +764,8 @@ export default function useSprintPlanning() {
             overviewBacklogTickets,
             editingTickets,
             availableEstimateValues: tickets.map(
-        (ticket: BacklogTicket) => ticket.estimate_points
-    ),
+                (ticket: BacklogTicket) => ticket.estimate_points
+            ),
             isSprintsLoading,
             isSprintPlanLoaded,
             error,
