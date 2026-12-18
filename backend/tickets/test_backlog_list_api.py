@@ -34,29 +34,47 @@ class BacklogListApiTests(APITestCase):
         self.make_ticket("second", 2)
         self.assertEqual(self.titles(), ["first", "second", "third"])
 
-    def test_tickets_in_a_sprint_are_not_in_the_backlog(self):
+    def make_sprint_tickets(self):
         sprint = Sprint.objects.create(name="Sprint 1", start_date="2026-11-02",
                                        end_date="2026-11-15")
         self.make_ticket("in backlog", 1)
-        self.make_ticket("in sprint", 1, sprint=sprint)
-        self.assertEqual(self.titles(), ["in backlog"])
+        self.make_ticket("done in backlog", 2, status=Ticket.Status.DONE)
+        self.make_ticket("unfinished in sprint", 3, sprint=sprint)
+        self.make_ticket("done in sprint", 4, sprint=sprint, status=Ticket.Status.DONE)
+        return sprint
 
-    def test_product_backlog_can_include_unfinished_sprint_tickets(self):
-        sprint = Sprint.objects.create(name="Sprint 1", start_date="2026-11-02",
-                                       end_date="2026-11-15")
-        self.make_ticket("in backlog", 1)
-        self.make_ticket("unfinished in sprint", 2, sprint=sprint)
-        self.make_ticket("done in sprint", 3, sprint=sprint, status=Ticket.Status.DONE)
-
+    def test_without_filters_all_tickets_are_returned(self):
+        self.make_sprint_tickets()
         self.assertEqual(
-            self.titles("?include_sprint_tickets=true"),
-            ["in backlog", "unfinished in sprint"],
+            self.titles(),
+            ["in backlog", "done in backlog", "unfinished in sprint", "done in sprint"],
         )
 
-    def test_invalid_include_sprint_tickets_value_is_rejected(self):
-        response = self.client.get(URL + "?include_sprint_tickets=yes")
+    def test_sprint_none_returns_only_the_backlog(self):
+        self.make_sprint_tickets()
+        self.assertEqual(self.titles("?sprint=none"), ["in backlog", "done in backlog"])
+
+    def test_done_true_returns_only_done_tickets(self):
+        self.make_sprint_tickets()
+        self.assertEqual(self.titles("?done=true"), ["done in backlog", "done in sprint"])
+
+    def test_done_false_returns_only_tickets_not_done(self):
+        self.make_sprint_tickets()
+        self.assertEqual(
+            self.titles("?done=false"), ["in backlog", "unfinished in sprint"]
+        )
+
+    def test_done_works_with_the_other_filters(self):
+        sprint = self.make_sprint_tickets()
+        self.make_ticket("done bug", 5, type=Ticket.Type.BUG, status=Ticket.Status.DONE)
+        self.assertEqual(self.titles("?done=false&sprint=none"), ["in backlog"])
+        self.assertEqual(self.titles(f"?done=true&sprint={sprint.pk}"), ["done in sprint"])
+        self.assertEqual(self.titles("?done=true&type=BUG"), ["done bug"])
+
+    def test_invalid_done_value_is_rejected(self):
+        response = self.client.get(URL + "?done=yes")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("include_sprint_tickets", response.data)
+        self.assertIn("done", response.data)
 
     def test_response_has_all_ticket_fields(self):
         self.make_ticket("Login page", 1, description="As a user...", estimate_points=3)

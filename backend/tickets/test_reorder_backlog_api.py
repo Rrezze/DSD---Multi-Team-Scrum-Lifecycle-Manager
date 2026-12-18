@@ -34,7 +34,7 @@ class ReorderBacklogApiTests(APITestCase):
         )
 
     def backlog_titles(self):
-        return [t["title"] for t in self.client.get("/api/tickets/").data]
+        return [t["title"] for t in self.client.get("/api/tickets/?sprint=none").data]
 
     def assert_order_unchanged(self):
         self.assertEqual(self.backlog_titles(), ["A", "B", "C"])
