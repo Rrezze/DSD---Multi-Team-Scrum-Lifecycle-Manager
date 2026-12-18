@@ -240,12 +240,38 @@ describe("ProductBacklog", () => {
 
     describe("Backlog loading", () => {
 
-        it("should render fetched tickets in the backlog table", async () => {
+        it("should render fetched not done tickets in the backlog table", async () => {
+            const doneTicket = {
+                ...backlogTickets[0],
+                id: 99,
+                title: "Already completed ticket",
+                status: "DONE",
+            };
+            let receivedQuery = "";
+
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                    const url = new URL(request.url);
+                    receivedQuery = url.search;
+                    const tickets = [...backlogTickets, doneTicket];
+
+                    return HttpResponse.json(
+                        url.searchParams.get("done") === "false"
+                            ? tickets.filter((ticket) => ticket.status !== "DONE")
+                            : tickets
+                    );
+                })
+            );
+
             render(<ProductBacklog />, { wrapper: AuthProvider });
 
             expect(
                 await screen.findByText("Implement login")
             ).toBeInTheDocument();
+            expect(receivedQuery).toBe("?done=false");
+            expect(
+                screen.queryByText("Already completed ticket")
+            ).not.toBeInTheDocument();
             expect(
                 screen.getByText("Set up CI pipeline")
             ).toBeInTheDocument();
@@ -280,6 +306,11 @@ describe("ProductBacklog", () => {
             expect(firstTicketCells[3]).toHaveTextContent("High");
             expect(screen.getByText("TODO")).toBeInTheDocument();
             expect(screen.getByText("IN PROGRESS")).toBeInTheDocument();
+
+            fireEvent.click(screen.getByRole("button", { name: "Status" }));
+            expect(
+                screen.queryByRole("checkbox", { name: "Done" })
+            ).not.toBeInTheDocument();
         });
 
         it("does not fire duplicate GET /tickets requests on initial load without filters", async () => {
@@ -369,9 +400,9 @@ describe("ProductBacklog", () => {
 
             fireEvent.click(screen.getByRole("button", { name: "Priority" }));
             for (const [label, expectedQuery] of [
-                ["High", "?priority_level=HIGH&include_sprint_tickets=true"],
-                ["Medium", "?priority_level=HIGH%2CMEDIUM&include_sprint_tickets=true"],
-                ["Low", "?priority_level=HIGH%2CMEDIUM%2CLOW&include_sprint_tickets=true"],
+                ["High", "?priority_level=HIGH&done=false"],
+                ["Medium", "?priority_level=HIGH%2CMEDIUM&done=false"],
+                ["Low", "?priority_level=HIGH%2CMEDIUM%2CLOW&done=false"],
             ] as const) {
                 fireEvent.click(screen.getByRole("checkbox", { name: label }));
                 await waitFor(() => {
@@ -379,7 +410,7 @@ describe("ProductBacklog", () => {
                 });
             }
 
-            const allQuery = "?include_sprint_tickets=true";
+            const allQuery = "?done=false";
             const previousAllQueryCount = receivedQueries.filter(
                 (query) => query === allQuery
             ).length;
@@ -412,9 +443,7 @@ describe("ProductBacklog", () => {
             fireEvent.click(screen.getByRole("checkbox", { name: "Story" }));
 
             await waitFor(() => {
-                expect(receivedQueries).toContain(
-                    "?type=BUG%2CSTORY&include_sprint_tickets=true"
-                );
+                expect(receivedQueries).toContain("?type=BUG%2CSTORY&done=false");
             });
         });
 

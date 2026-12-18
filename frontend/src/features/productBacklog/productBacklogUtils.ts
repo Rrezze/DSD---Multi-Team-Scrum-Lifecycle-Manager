@@ -14,7 +14,6 @@ export const TICKET_STATUS_OPTIONS: { value: string; label: string }[] = [
     { value: "IN_PROGRESS", label: "In Progress" },
     { value: "WAITING_FOR_QA", label: "Waiting for QA" },
     { value: "IN_QA", label: "In QA" },
-    { value: "DONE", label: "Done" },
 ];
 
 export const PRIORITY_LEVEL_OPTIONS: { value: PriorityLevel; label: string }[] = [

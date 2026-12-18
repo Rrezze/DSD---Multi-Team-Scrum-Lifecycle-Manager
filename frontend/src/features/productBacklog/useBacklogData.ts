@@ -87,7 +87,7 @@ export default function useBacklogData() {
         status: selectedStatus.join(",") || undefined,
         priority_level: selectedPriorityLevel.join(",") || undefined,
         team: selectedTeam.join(",") || undefined,
-        includeSprintTickets: true,
+        done: false,
       });
 
       if (ticketRequest.current === requestId) {
@@ -142,7 +142,7 @@ export default function useBacklogData() {
 
         // Retrieves allTickets not in done state
         const data = await getBacklogTickets({
-          includeSprintTickets: true,
+          done: false,
         });
 
         if (allTicketsRequest.current === allRequestId) {
