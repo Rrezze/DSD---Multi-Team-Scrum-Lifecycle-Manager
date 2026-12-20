@@ -784,7 +784,7 @@ export default function TeamBoards() {
                                     <span>
                                         {displayedMetrics
                                             ? `${displayedMetrics.plannedPoints} / ${displayedMetrics.capacityPoints}`
-                                            : ""}
+                                            : "- / -"}
                                     </span>{" "}
                                     <span>pts</span>
                                 </span>
@@ -801,7 +801,7 @@ export default function TeamBoards() {
                                     <span>
                                         {displayedMetrics
                                             ? `${displayedMetrics.donePoints} / ${displayedMetrics.plannedPoints}`
-                                            : ""}
+                                            : "- / -"}
                                     </span>{" "}
                                     <span>pts</span>
                                 </span>
