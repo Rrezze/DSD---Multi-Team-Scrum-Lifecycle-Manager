@@ -1150,6 +1150,105 @@ describe("Team Boards", () => {
         expect(absenceRequest).not.toHaveBeenCalled();
     });
 
+    describe("finished sprints (S5-01)", () => {
+        // Sprint 4 has ended: one ticket was done, two moved on unfinished.
+        function useFinishedSprintTickets() {
+            const base = ticketsFixture[0];
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                    const sprint = new URL(request.url).searchParams.get("sprint");
+                    if (sprint !== "4") return undefined;
+                    return HttpResponse.json([
+                        { ...base, id: 301, title: "Finished in time", status: "DONE", sprint: 4 },
+                        {
+                            ...base, id: 302, title: "Moved on to sprint 5", status: "IN_PROGRESS",
+                            sprint: 4, from_history: true, moved_to_sprint: 5,
+                        },
+                        {
+                            ...base, id: 303, title: "Back to the backlog", status: "TODO",
+                            sprint: 4, from_history: true, moved_to_sprint: null,
+                        },
+                    ]);
+                })
+            );
+        }
+
+        async function openSprintFour() {
+            await screen.findByText("Fix token refresh error");
+            fireEvent.change(screen.getByLabelText("Sprint"), { target: { value: "4" } });
+            return screen.findByRole("region", { name: "Sprint report" });
+        }
+
+        it("shows a sprint report and where the unfinished tickets went", async () => {
+            useFinishedSprintTickets();
+            renderTeamBoards();
+            const report = await openSprintFour();
+
+            expect(report).toHaveTextContent("Completed1 of 3 tickets");
+            expect(report).toHaveTextContent("Not completed2 tickets");
+            expect(report).toHaveTextContent("1 to Sprint 5 · 1 to backlog");
+            expect(report).toHaveTextContent("Read only");
+        });
+
+        it("keeps moved tickets in their old column with where they went", async () => {
+            useFinishedSprintTickets();
+            renderTeamBoards();
+            await openSprintFour();
+
+            const moved = within(screen.getByRole("region", { name: "In Progress" }))
+                .getByRole("button", { name: /#302 Moved on to sprint 5/ });
+            expect(moved).toHaveTextContent("Moved to Sprint 5");
+            expect(moved).toHaveAccessibleName(
+                "#302 Moved on to sprint 5, 3 points, moved to sprint 5"
+            );
+            expect(within(screen.getByRole("region", { name: "To Do" }))
+                .getByRole("button", { name: /#303 Back to the backlog/ }))
+                .toHaveTextContent("Moved to backlog");
+        });
+
+        it("does not let anything change in a finished sprint", async () => {
+            useFinishedSprintTickets();
+            // the user is in the team in sprint 4, so only the end of the sprint blocks it
+            renderTeamBoards();
+            await openSprintFour();
+
+            for (const name of [/#301 Finished in time/, /#302 Moved on/, /#303 Back to/]) {
+                expect(screen.getByRole("button", { name })).toHaveAttribute("draggable", "false");
+            }
+            fireEvent.click(screen.getByRole("button", { name: /#302 Moved on/ }));
+            const dialog = await screen.findByRole("dialog");
+            expect(within(dialog).queryByRole("button", { name: "Edit Ticket" }))
+                .not.toBeInTheDocument();
+        });
+
+        it("has no sprint report for a sprint that is still running", async () => {
+            renderTeamBoards();
+            await screen.findByText("Fix token refresh error");
+            expect(screen.queryByRole("region", { name: "Sprint report" })).not.toBeInTheDocument();
+        });
+    });
+
+    it("marks tickets that were carried over from earlier sprints", async () => {
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, () =>
+                HttpResponse.json([
+                    { ...ticketsFixture[0], carried_over_count: 1 },
+                    { ...ticketsFixture[1], carried_over_count: 2 },
+                    { ...ticketsFixture[2], carried_over_count: 0 },
+                ])
+            )
+        );
+        renderTeamBoards();
+
+        expect(await screen.findByRole("button", { name: /#233 Fix token refresh error/ }))
+            .toHaveTextContent("Carried over");
+        expect(screen.getByRole("button", { name: /#229 Add audit trail/ }))
+            .toHaveTextContent("Carried over ×2");
+        expect(screen.getByRole("button", { name: /#241 Implement SSO/ }))
+            .not.toHaveTextContent("Carried over");
+        expect(screen.getByTitle("Not finished in 2 earlier sprints")).toBeInTheDocument();
+    });
+
     it("displays an API error when tickets cannot be loaded", async () => {
         server.use(
             http.get(API_ENDPOINTS.TICKETS, () =>

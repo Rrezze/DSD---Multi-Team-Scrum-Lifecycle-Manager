@@ -20,7 +20,8 @@ services:
     build: ./backend
     restart: unless-stopped
     # apply new migrations automatically, then start the dev server
-    command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    # also moves the unfinished tickets of sprints that ended while the app was off
+    command: sh -c "python manage.py migrate && python manage.py close_ended_sprints && python manage.py runserver 0.0.0.0:8000"
     environment:
       DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env}
@@ -37,6 +38,26 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # moves the unfinished tickets of ended sprints on (S5-01), checked every hour
+  # (the backend already checks once when it starts, after the migrations)
+  scheduler:
+    build: ./backend
+    restart: unless-stopped
+    command: sh -c "while true; do sleep 3600; python manage.py close_ended_sprints; done"
+    environment:
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+    volumes:
+      - ./backend:/app
+    depends_on:
+      backend:
+        condition: service_started
 
   # frontend: added by the frontend team in S2-04
   frontend:

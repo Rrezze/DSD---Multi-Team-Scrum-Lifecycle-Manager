@@ -32,6 +32,7 @@ import { useAuth } from "../authentication/authContext";
 import styles from "./teamBoards.module.css";
 import CapacityBar from "./components/capacityBar/capacityBar";
 import useDelayedFlag from "../../hooks/useDelayedFlag";
+import { LockIcon } from "../../components/icons/Icons";
 
 export default function TeamBoards() {
     const { user, permissions } = useAuth();
@@ -261,8 +262,17 @@ export default function TeamBoards() {
     //         (teamLookupSprintId === selectedSprintId &&
     //             userSprintTeam?.id === selectedTeam?.id));
 
+    // A finished sprint is kept as it was: nothing on its board can change.
+    const isFinishedSprint =
+        sprints.find((sprint) => sprint.id === selectedSprintId)?.state === "Finished";
+    const sprintNames = useMemo(
+        () => new Map(sprints.map((sprint) => [sprint.id, sprint.name])),
+        [sprints]
+    );
+
     const canMoveTickets =
         canMoveTeamBoardTickets &&
+        !isFinishedSprint &&
         teamLookupSprintId === selectedSprintId &&
         userSprintTeam?.id === selectedTeam?.id;
 
@@ -577,6 +587,26 @@ export default function TeamBoards() {
         0
     );
 
+    // Sprint report of a finished sprint: what was done and where the rest went.
+    const completedCount = tickets.filter((ticket) => ticket.status === "DONE").length;
+    const notCompletedCount = tickets.length - completedCount;
+    const movedToBacklogCount = tickets.filter(
+        (ticket) => ticket.fromHistory && ticket.movedToSprintId === null
+    ).length;
+    const movedToSprints = Array.from(
+        tickets.reduce((counts, ticket) => {
+            if (ticket.fromHistory && ticket.movedToSprintId !== null) {
+                const name = sprintNames.get(ticket.movedToSprintId) ?? "the next sprint";
+                counts.set(name, (counts.get(name) ?? 0) + 1);
+            }
+            return counts;
+        }, new Map<string, number>())
+    );
+    const movedSummary = [
+        ...movedToSprints.map(([name, count]) => `${count} to ${name}`),
+        ...(movedToBacklogCount ? [`${movedToBacklogCount} to backlog`] : []),
+    ].join(" · ");
+
     const truncate = (text: string, max = 22) =>
         text.length > max ? `${text.slice(0, max - 1)}…` : text;
 
@@ -704,6 +734,28 @@ export default function TeamBoards() {
                     </div>
                 </header>
 
+                {isFinishedSprint && hasLoadedBoard && (
+                    <section className={styles.sprintReport} aria-label="Sprint report">
+                        <div className={styles.reportItem}>
+                            <span>Completed</span>
+                            <strong>
+                                {completedCount} of {tickets.length} {tickets.length === 1 ? "ticket" : "tickets"}
+                            </strong>
+                        </div>
+                        <div className={styles.reportItem}>
+                            <span>Not completed</span>
+                            <strong className={notCompletedCount ? styles.reportWarning : undefined}>
+                                {notCompletedCount} {notCompletedCount === 1 ? "ticket" : "tickets"}
+                            </strong>
+                            {movedSummary && <small>{movedSummary}</small>}
+                        </div>
+                        <span className={styles.readOnly}>
+                            <LockIcon size={13} />
+                            Read only
+                        </span>
+                    </section>
+                )}
+
                 {error && <p className={styles.error} role="alert">{error}</p>}
                 {showBoardLoading && (
                     <p className={styles.message} role="status">Loading team board...</p>
@@ -740,6 +792,7 @@ export default function TeamBoards() {
                                 onTicketDragStart={setDraggedTicketId}
                                 onTicketDrop={handleTicketDrop}
                                 canMoveTickets={canMoveTickets}
+                                sprintNames={sprintNames}
                             />
                         ))}
                     </ColumnGrid>

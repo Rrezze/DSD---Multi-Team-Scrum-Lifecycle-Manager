@@ -17,7 +17,7 @@ export const sprintsFixture: ApiSprint[] = [
         start_date: "2026-11-16",
         end_date: "2026-11-29",
         goal: "Complete platform improvements",
-        status: "Finished",
+        status: "Active",
     },
     {
         id: 4,

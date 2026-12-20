@@ -43,7 +43,7 @@ class SprintListApiTests(APITestCase):
         )
         self.assertEqual(
             set(response.data[0]),
-            {"id", "name", "start_date", "end_date", "goal", "status"},
+            {"id", "name", "start_date", "end_date", "goal", "status", "unfinished_count"},
         )
 
     def test_create_sprint(self):
