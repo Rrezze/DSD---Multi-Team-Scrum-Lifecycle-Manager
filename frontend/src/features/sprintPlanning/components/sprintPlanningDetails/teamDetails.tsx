@@ -10,9 +10,15 @@ interface TeamDetailsProps {
     teams: PlanningTeam[];
     plannedTickets: PlannedTicket[];
     isLoaded: boolean;
+    planningLocked: boolean;
 }
 
-export default function TeamDetails({ teams, plannedTickets, isLoaded }: TeamDetailsProps) {
+export default function TeamDetails({
+    teams,
+    plannedTickets,
+    isLoaded,
+    planningLocked,
+}: TeamDetailsProps) {
     const [search, setSearch] = useState("");
     const searchTerm = search.trim().toLowerCase();
     const filteredTeams = teams.filter((team) =>
@@ -62,6 +68,8 @@ export default function TeamDetails({ teams, plannedTickets, isLoaded }: TeamDet
                     return (
                         <article key={team.id} className={styles.teamDetailCard}>
                             <strong>{team.name}</strong>
+                            {/* load while planning is open, progress once it is closed */}
+                            {!planningLocked && (<>
                             <div className={styles.teamMetric}>
                                 <span>Assigned Load</span>
                                 <span className={overCapacity ? styles.overCapacity : ""}>
@@ -78,6 +86,8 @@ export default function TeamDetails({ teams, plannedTickets, isLoaded }: TeamDet
                                     }}
                                 />
                             </div>
+                            </>)}
+                            {planningLocked && (<>
                             <div className={styles.teamMetric}>
                                 <span>Progress</span>
                                 <span>{completed}/{assigned} pts</span>
@@ -87,6 +97,7 @@ export default function TeamDetails({ teams, plannedTickets, isLoaded }: TeamDet
                                     width: `${assigned ? Math.min(completed / assigned * 100, 100) : 0}%`,
                                 }} />
                             </div>
+                            </>)}
                         </article>
                     );
                 })}

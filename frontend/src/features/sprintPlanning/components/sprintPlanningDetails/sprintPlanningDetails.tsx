@@ -123,7 +123,12 @@ export default function SprintPlanningDetails({
                     onRemoveTeamAssignment={onRemoveTeamAssignment}
                 />
                 {canViewTeamDetails && (
-                    <TeamDetails teams={activeTeams} plannedTickets={plannedTickets} isLoaded={isLoaded} />
+                    <TeamDetails
+                        teams={activeTeams}
+                        plannedTickets={plannedTickets}
+                        isLoaded={isLoaded}
+                        planningLocked={planningLocked}
+                    />
                 )}
             </div>
         </>

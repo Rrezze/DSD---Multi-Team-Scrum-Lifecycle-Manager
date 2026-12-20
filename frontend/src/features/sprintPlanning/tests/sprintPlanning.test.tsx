@@ -662,13 +662,17 @@ describe("Sprint Planning", () => {
 
         await openSprintDetails();
 
+        // planning open: the load
         expect(
             await screen.findByText(
                 `${formatPoints.format(assignedPoints)} / ${formatPoints.format(totalCapacity)} pts`
             )
         ).toBeInTheDocument();
+
+        // planning closed: the progress
+        fireEvent.click(await screen.findByRole("button", { name: "Close Planning" }));
         expect(
-            screen.getByText(
+            await screen.findByText(
                 `${formatPoints.format(completedPoints)} / ${formatPoints.format(plannedPoints)} pts`
             )
         ).toBeInTheDocument();
@@ -1630,6 +1634,34 @@ describe("Sprint Planning", () => {
         expect(await screen.findByRole("alert"))
             .toHaveTextContent("Open planning before moving tickets to or from this sprint.");
         expect(within(sprintColumn).getByText("Implement login")).toBeInTheDocument();
+    });
+
+    it("shows the load while planning is open and the progress once it is closed", async () => {
+        server.use(
+            ...createSprintPlanningHandlers({
+                sprints: [sprintFiveFixture],
+                teams: teamFixtures,
+                capacities: capacityFixtures,
+                tickets: [{ ...backlogTickets[0], sprint: sprintFiveFixture.id, teams: [1] }],
+            })
+        );
+        renderSprintPlanning(<SprintPlanning />);
+        await openSprintDetails();
+
+        // planning open: only the load
+        expect(await screen.findByText("Planned/Capacity")).toBeInTheDocument();
+        expect(screen.getAllByText("Assigned Load").length).toBeGreaterThan(0);
+        expect(screen.queryByText("Done/Planned")).not.toBeInTheDocument();
+        expect(screen.queryByText("Progress", { exact: true })).not.toBeInTheDocument();
+
+        fireEvent.click(await screen.findByRole("button", { name: "Close Planning" }));
+        await screen.findByText("Planning Closed");
+
+        // planning closed: only the progress
+        expect(screen.getByText("Done/Planned")).toBeInTheDocument();
+        expect(screen.getAllByText("Progress", { exact: true }).length).toBeGreaterThan(0);
+        expect(screen.queryByText("Planned/Capacity")).not.toBeInTheDocument();
+        expect(screen.queryByText("Assigned Load")).not.toBeInTheDocument();
     });
 
     it("shows a single planning status for sprints that have not started", async () => {
