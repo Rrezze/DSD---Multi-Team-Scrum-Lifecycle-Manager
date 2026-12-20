@@ -26,6 +26,7 @@ import { AuthProvider } from "../../authentication/authContext";
 import { saveSessionUser } from "../../authentication/authenticationSession";
 
 import Teams from "../teams";
+import { createMembership } from "../teamsApi";
 import {
     deletedTeam,
     developerName,
@@ -1041,6 +1042,49 @@ describe("Teams", () => {
 
         expect(
             screen.getByText(updatedDescription)
+        ).toBeInTheDocument();
+    });
+
+    it("saves Edit Team without deleting or creating memberships", async () => {
+        await renderTeams();
+
+        fireEvent.click(screen.getByRole("button", { name: "Team actions" }));
+        fireEvent.click(screen.getByRole("button", { name: "Edit team" }));
+
+        // Someone else adds a member while the modal is open, so the
+        // page's member list is out of date.
+        await createMembership({
+            user: developerTwo.id,
+            team: teamOne.id,
+            sprint: TEST_SPRINT_ID,
+        });
+        const membershipChanges: string[] = [];
+        server.events.on("request:start", ({ request }) => {
+            if (
+                request.url.includes("/api/memberships/")
+                && (request.method === "DELETE" || request.method === "POST")
+            ) {
+                membershipChanges.push(`${request.method} ${request.url}`);
+            }
+        });
+        const updatedName = `Updated-${crypto.randomUUID()}`;
+        fireEvent.change(screen.getByLabelText(/Team Name/i), {
+            target: { value: updatedName },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+        expect(
+            await screen.findByText("Team updated successfully!")
+        ).toBeInTheDocument();
+        expect(
+            screen.getByRole("heading", { name: updatedName })
+        ).toBeInTheDocument();
+        // The member added meanwhile is not removed, nothing else changes.
+        expect(membershipChanges).toEqual([]);
+        expect(
+            await screen.findByRole("button", {
+                name: `Remove ${developerName(developerTwo)} from ${updatedName}`,
+            })
         ).toBeInTheDocument();
     });
 

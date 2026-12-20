@@ -591,116 +591,34 @@ export default function Teams() {
     // Save the edited team.
 
 /**
- * Save team information and synchronize membership changes
- * with the backend.
+ * Save the team's name and description (the only fields Edit Team
+ * changes). Memberships are not touched, so members added meanwhile stay.
  */
-const handleSaveTeam = async (
-    updatedTeam: Team,
-    newUsers: User[]
-) => {
-   if (!canManageTeams) throw new Error("You do not have permission to manage teams.");
-    const sprintId = selectedSprintId;
-    if (sprintId === null) throw new Error("Select a sprint before updating team members.");
+const handleSaveTeam = async (updatedTeam: Team) => {
+    if (!canManageTeams) throw new Error("You do not have permission to manage teams.");
 
-    try {
-        // Update the team's name and description in the backend.
-        await updateTeam(updatedTeam.id, {
-            name: updatedTeam.name,
-            description: updatedTeam.description,
-        });
+    // Errors go back to the modal so it can display them.
+    const savedTeam = await updateTeam(updatedTeam.id, {
+        name: updatedTeam.name,
+        description: updatedTeam.description,
+    });
 
-        // Find the team's existing memberships for this sprint.
-        const existingMemberships = await getMemberships(
-            undefined,
-            sprintId
-        );
+    setTeams((currentTeams) =>
+        currentTeams.map((team) =>
+            team.id === savedTeam.id
+                ? { ...team, name: savedTeam.name, description: savedTeam.description }
+                : team
+        )
+    );
 
-        const teamMemberships = existingMemberships.filter(
-            (membership) => membership.team === updatedTeam.id
-        );
+    setSelectedTeamId(savedTeam.id);
+    setEditingTeam(null);
 
-        const updatedUserIds = new Set(
-            updatedTeam.members.map((member) => member.user.id)
-        );
-
-        // Identify developers removed through the Edit Team modal.
-        const removedMemberships = teamMemberships.filter(
-            (membership) => !updatedUserIds.has(membership.user)
-        );
-
-        // Delete removed memberships from the backend.
-        await Promise.all(
-            removedMemberships.map((membership) =>
-                deleteMembership(membership.id)
-            )
-        );
-
-        // Add any new developers if the component supplies them.
-        const existingUserIds = new Set(
-            teamMemberships.map((membership) => membership.user)
-        );
-
-        const membersToAdd = newUsers.filter(
-            (user) => !existingUserIds.has(user.id)
-        );
-
-        await Promise.all(
-            membersToAdd.map((user) =>
-                createMembership({
-                    user: user.id,
-                    team: updatedTeam.id,
-                    sprint: sprintId,
-                })
-            )
-        );
-
-        // Fetch the latest memberships and capacity.
-        const [apiMemberships, apiCapacities] = await Promise.all([
-            getMemberships(undefined, sprintId),
-            getTeamCapacities(sprintId),
-        ]);
-
-        const updatedMemberships = apiMemberships.filter(
-            (membership) => membership.team === updatedTeam.id
-        );
-
-        const updatedMembers = mapMembershipsToTeamMembers(
-            updatedMemberships,
-            users
-        );
-
-        const teamCapacity = apiCapacities.find(
-            (capacity) => capacity.team === updatedTeam.id
-        );
-
-        // Update the frontend using the latest backend information.
-        setTeams((currentTeams) =>
-            currentTeams.map((team) =>
-                team.id === updatedTeam.id
-                    ? {
-                        ...updatedTeam,
-                        members: updatedMembers,
-                        memberCount: updatedMembers.length,
-                        ...capacityFields(teamCapacity),
-                    }
-                    : team
-            )
-        );
-
-        setSelectedTeamId(updatedTeam.id);
-        setEditingTeam(null);
-
-        setNotification({
-            type: "success",
-            message: "Team updated successfully!",
-        });
-        void reloadFromBackend();
-
-        setActiveUser(null);
-    } catch (error) {
-        // Pass the error back to the modal so it can display it.
-        throw error;
-    }
+    setNotification({
+        type: "success",
+        message: "Team updated successfully!",
+    });
+    void reloadFromBackend();
 };
 
 
