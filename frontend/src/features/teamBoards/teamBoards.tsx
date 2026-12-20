@@ -51,6 +51,7 @@ export default function TeamBoards() {
     const [refreshKey, setRefreshKey] = useState(0);
     const [draggedTicketId, setDraggedTicketId] = useState<number | null>(null);
     const [isBaseDataLoaded, setIsBaseDataLoaded] = useState(false);
+    const [isRefreshingBaseData, setIsRefreshingBaseData] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [hasLoadedBoard, setHasLoadedBoard] = useState(false);
     const [hasRenderedBoard, setHasRenderedBoard] = useState(false);
@@ -80,6 +81,14 @@ export default function TeamBoards() {
         () => tickets.reduce((sum, ticket) => sum + (ticket.estimatePoints ?? 0), 0),
         [tickets]
     );
+
+    const refreshData = () => {
+        setIsRefreshingBaseData(true);
+        setIsLoading(true);
+        setTeamsSprintId(null);
+        setTeamLookupSprintId(null);
+        setRefreshKey((current) => current + 1);
+    };
 
     const applyFreshTicket = useCallback((fresh: ApiBoardTicket): boolean => {
         const teamId = selectedTeamIdRef.current;
@@ -154,6 +163,8 @@ export default function TeamBoards() {
                 );
                 setIsBaseDataLoaded(true);
                 setIsLoading(false);
+            } finally {
+                if (!cancelled) setIsRefreshingBaseData(false);
             }
         }
 
@@ -166,7 +177,7 @@ export default function TeamBoards() {
     useEffect(() => {
         const refreshOnReturn = () => {
             if (document.visibilityState === "visible") {
-                setRefreshKey((current) => current + 1);
+                refreshData();
             }
         };
 
@@ -266,7 +277,7 @@ export default function TeamBoards() {
         return () => {
             cancelled = true;
         };
-    }, [isBaseDataLoaded, isDeveloper, selectedSprintId, user?.id]);
+    }, [isBaseDataLoaded, isDeveloper, refreshKey, selectedSprintId, user?.id]);
 
     const selectedTeam: BoardTeam | null = useMemo(() => {
         const team = apiTeams.find((item) => item.id === selectedTeamId) ?? null;
@@ -296,6 +307,7 @@ export default function TeamBoards() {
 
     useEffect(() => {
         if (
+            isRefreshingBaseData ||
             !isBaseDataLoaded ||
             selectedSprintId === null ||
             teamsSprintId !== selectedSprintId ||
@@ -368,6 +380,7 @@ export default function TeamBoards() {
         teamsSprintId,
         selectedTeam?.id,
         refreshKey,
+        isRefreshingBaseData,
     ]);
 
     const selectedSprint =
@@ -607,7 +620,7 @@ export default function TeamBoards() {
         });
         setSelectedTicketId(null);
         setIsEditingTicket(false);
-        setRefreshKey((current) => current + 1);
+        refreshData();
     };
 
     const handleEditClick = async () => {

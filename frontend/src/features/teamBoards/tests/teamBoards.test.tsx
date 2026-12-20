@@ -41,7 +41,11 @@ async function openTicketEditor() {
         name: "#233 Fix token refresh error, 3 points",
     }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit Ticket" }));
-    return screen.findByRole("dialog");
+    await waitFor(() => {
+        expect(screen.getByLabelText("Title *"))
+            .toHaveValue("Fix token refresh error");
+    });
+    return screen.getByRole("dialog");
 }
 
 describe("Team Boards", () => {
@@ -126,9 +130,10 @@ describe("Team Boards", () => {
                         : teams
                 );
             }),
-            http.get(API_ENDPOINTS.USERS, () =>
-                HttpResponse.json(refreshed ? refreshedUsers : usersFixture)
-            ),
+            http.get(API_ENDPOINTS.USERS, async () => {
+                if (refreshed) await delay(100);
+                return HttpResponse.json(refreshed ? refreshedUsers : usersFixture);
+            }),
             http.get(API_ENDPOINTS.SPRINTS, () =>
                 HttpResponse.json(refreshed ? refreshedSprints : sprintsFixture)
             )
@@ -178,7 +183,10 @@ describe("Team Boards", () => {
                                 : ticket
                         )
                 );
-            })
+            }),
+            http.get(API_ENDPOINTS.TICKET_DETAIL(233), () =>
+                HttpResponse.json({ ...ticketsFixture[0], teams: [10, 30] })
+            )
         );
         renderTeamBoards();
 
@@ -194,7 +202,11 @@ describe("Team Boards", () => {
         expect(within(details).getByText("Archived")).toBeInTheDocument();
         fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
 
-        const editor = await screen.findByRole("dialog");
+        await waitFor(() => {
+            expect(screen.getByLabelText("Title *"))
+                .toHaveValue("Fix token refresh error");
+        });
+        const editor = screen.getByRole("dialog");
         expect(within(editor).getByText("Archived")).toBeInTheDocument();
         expect(
             within(editor).getByLabelText("Add team")
@@ -936,7 +948,10 @@ describe("Team Boards", () => {
                                 : ticket
                         )
                 );
-            })
+            }),
+            http.get(API_ENDPOINTS.TICKET_DETAIL(233), () =>
+                HttpResponse.json({ ...ticketsFixture[0], parent: 201 })
+            )
         );
         renderTeamBoards();
 
@@ -951,7 +966,12 @@ describe("Team Boards", () => {
         ).toBeInTheDocument();
         fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
 
-        const editor = await screen.findByRole("dialog");
+        await waitFor(() => {
+            expect(screen.getByLabelText("Title *"))
+                .toHaveValue("Fix token refresh error");
+            expect(screen.getByLabelText("Parent ticket")).toHaveValue("201");
+        });
+        const editor = screen.getByRole("dialog");
         const parent = within(editor).getByLabelText("Parent ticket");
         expect(parent).toHaveValue("201");
         expect(
@@ -984,7 +1004,11 @@ describe("Team Boards", () => {
         const details = await screen.findByRole("dialog");
         fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
 
-        const reopenedDialog = await screen.findByRole("dialog");
+        await waitFor(() => {
+            expect(screen.getByLabelText("Title *"))
+                .toHaveValue("Fix token refresh error");
+        });
+        const reopenedDialog = screen.getByRole("dialog");
         expect(within(reopenedDialog).getByLabelText("Title *"))
             .toHaveValue("Fix token refresh error");
     });
