@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 
 import { getMemberships, getTeamCapacities, getTeams, getUserSprintTeams } from "../teams/teamsApi";
 import type { ApiMembership, ApiTeamCapacity, ApiTeamShort } from "../teams/teamsApi";
@@ -69,11 +69,38 @@ export default function TeamBoards() {
     const [teamsSprintId, setTeamsSprintId] = useState<number | null>(null);
     const selectedSprintIdRef = useRef<number | null>(null);
     const selectedTeamIdRef = useRef<number | null>(null);
+    const usersRef = useRef<ApiUser[]>([]);
+    const allTeamsRef = useRef<ApiTeam[]>([]);
+    usersRef.current = users;
+    allTeamsRef.current = allTeams;
+    const [isOpeningEdit, setIsOpeningEdit] = useState(false);
+
     const isDeveloper = user?.role === "DEVELOPER";
     const plannedPoints = useMemo(
         () => tickets.reduce((sum, ticket) => sum + (ticket.estimatePoints ?? 0), 0),
         [tickets]
     );
+
+    const applyFreshTicket = useCallback((fresh: ApiBoardTicket): boolean => {
+        const teamId = selectedTeamIdRef.current;
+        const stillOnBoard =
+            fresh.sprint === selectedSprintIdRef.current &&
+            teamId !== null &&
+            fresh.teams.includes(teamId);
+        setTickets((current) => {
+            const index = current.findIndex((ticket) => ticket.id === fresh.id);
+            if (index < 0) return current;
+            if (!stillOnBoard) return current.filter((ticket) => ticket.id !== fresh.id);
+            const next = [...current];
+            next[index] = mapApiTicketToBoardTicket(
+                fresh,
+                allTeamsRef.current,
+                usersRef.current
+            );
+            return next;
+        });
+        return stillOnBoard;
+    }, []);
 
     useEffect(() => {
         let cancelled = false;
@@ -310,8 +337,8 @@ export default function TeamBoards() {
                     apiTickets.map((ticket) =>
                         mapApiTicketToBoardTicket(
                             ticket,
-                            allTeams,
-                            users
+                            allTeamsRef.current,
+                            usersRef.current
                         )
                     )
                 );
@@ -334,8 +361,6 @@ export default function TeamBoards() {
             cancelled = true;
         };
     }, [
-        apiTeams,
-        allTeams,
         isBaseDataLoaded,
         isDeveloper,
         selectedSprintId,
@@ -343,7 +368,6 @@ export default function TeamBoards() {
         teamsSprintId,
         selectedTeam?.id,
         refreshKey,
-        users,
     ]);
 
     const selectedSprint =
@@ -384,6 +408,21 @@ export default function TeamBoards() {
             cancelled = true;
         };
     }, [unresolvedParentId]);
+
+    useEffect(() => {
+        if (selectedTicketId === null || isEditingTicket) return;
+        let cancelled = false;
+
+        getTeamBoardTicket(selectedTicketId)
+            .then((fresh) => {
+                if (cancelled) return;
+                if (!applyFreshTicket(fresh)) setSelectedTicketId(null);
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, [selectedTicketId, isEditingTicket, applyFreshTicket]);
 
     const ticketWithParentTitle = useMemo(
         () => {
@@ -569,6 +608,28 @@ export default function TeamBoards() {
         setSelectedTicketId(null);
         setIsEditingTicket(false);
         setRefreshKey((current) => current + 1);
+    };
+
+    const handleEditClick = async () => {
+        if (selectedTicketId === null || isOpeningEdit) return;
+        setIsOpeningEdit(true);
+        try {
+            const fresh = await getTeamBoardTicket(selectedTicketId);
+            if (!applyFreshTicket(fresh)) {
+                setSelectedTicketId(null);
+                setStatusError("This ticket was moved and is no longer on this board.");
+                return;
+            }
+            setIsEditingTicket(true);
+        } catch (editLoadError) {
+            setStatusError(
+                editLoadError instanceof Error
+                    ? editLoadError.message
+                    : "Failed to load the ticket."
+            );
+        } finally {
+            setIsOpeningEdit(false);
+        }
     };
 
     const donePointsByNow = tickets.reduce(
@@ -763,7 +824,7 @@ export default function TeamBoards() {
                         setSelectedTicketId(null);
                         setIsEditingTicket(false);
                     }}
-                    onEdit={() => setIsEditingTicket(true)}
+                    onEdit={() => handleEditClick()}
                 />
                 <EditTicket
                     ticket={canMoveTickets && isEditingTicket ? ticketWithParentTitle : null}
