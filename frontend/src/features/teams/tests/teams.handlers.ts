@@ -101,6 +101,14 @@ export function setRefinedCapacityForTest(
     refinedCapacities.set(`${teamId}-${sprintId}`, points);
 }
 
+/**
+ * Adds a team that is only part of the given sprints (none by default).
+ */
+export function addTeamForTest(team: ApiTeam, sprintIds: number[] = []) {
+    teams.push({ ...team });
+    sprintIds.forEach((sprintId) => teamSprints.add(`${team.id}-${sprintId}`));
+}
+
 export function createTeamsHandlers(sprints: ApiSprint[] = testSprints) {
     return [
         // Return available sprints.
@@ -108,18 +116,46 @@ export function createTeamsHandlers(sprints: ApiSprint[] = testSprints) {
             return HttpResponse.json(sprints);
         }),
 
-        // Return active teams, or the teams of one sprint (?sprint=).
+        // Return active teams (?active=true), the teams of one sprint
+        // (?sprint=), or all teams, also deleted ones.
         http.get(API_ENDPOINTS.TEAMS, ({ request }) => {
-            const sprint = new URL(request.url).searchParams.get("sprint");
+            const params = new URL(request.url).searchParams;
+            const sprint = params.get("sprint");
             if (sprint) {
                 return HttpResponse.json(
                     teams.filter((team) => teamSprints.has(`${team.id}-${sprint}`))
                 );
             }
-            return HttpResponse.json(
-                teams.filter((team) => team.is_active)
-            );
+            if (params.get("active") === "true") {
+                return HttpResponse.json(
+                    teams.filter((team) => team.is_active)
+                );
+            }
+            return HttpResponse.json(teams);
         }),
+
+        // Add an existing team to one sprint. A deleted team becomes
+        // active again. No members are added here.
+        http.post(
+            `${API_ENDPOINTS.TEAMS}:teamId/sprints/`,
+            async ({ params, request }) => {
+                const teamId = Number(params.teamId);
+                const payload = await request.json() as { sprint: number };
+                const team = teams.find((item) => item.id === teamId);
+
+                if (!team) {
+                    return HttpResponse.json({ detail: "Not found." }, { status: 404 });
+                }
+
+                team.is_active = true;
+                teamSprints.add(`${teamId}-${payload.sprint}`);
+
+                return HttpResponse.json(
+                    { team, members_added: 0 },
+                    { status: 201 }
+                );
+            }
+        ),
 
         // Return available users.
         http.get(API_ENDPOINTS.USERS, () => {

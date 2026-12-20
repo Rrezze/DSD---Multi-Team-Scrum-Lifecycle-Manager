@@ -180,18 +180,12 @@ class RefinedCapacitySerializer(serializers.Serializer):
 class AddTeamToSprintSerializer(serializers.Serializer):
     """Body of POST /teams/<id>/sprints/ (S5-U5b).
 
-    with_members: also add the team's members to the sprint.
-    apply_to: only for the members: only this sprint, or also the sprints
-    after it.
+    with_members: also add the members the team had in its last sprint
+    before this one.
     """
 
     sprint = serializers.PrimaryKeyRelatedField(queryset=Sprint.objects.all())
     with_members = serializers.BooleanField(default=True)
-    apply_to = serializers.ChoiceField(
-        choices=["sprint", "following"], default="sprint",
-        help_text="sprint: add the members only to this sprint. following: "
-                  "also to the sprints after it.",
-    )
 
 
 class AddTeamToSprintResponseSerializer(serializers.Serializer):

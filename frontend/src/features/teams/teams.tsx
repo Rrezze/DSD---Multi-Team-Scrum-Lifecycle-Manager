@@ -9,6 +9,7 @@ import { DndContext, DragOverlay, type DragEndEvent, type DragStartEvent } from 
 import TeamList from "./components/teamList/teamList";
 import TeamDetails from "./components/teamDetails/teamDetails";
 import CreateTeam from "./components/createTeam/createTeam";
+import AddTeamToSprint from "./components/addTeamToSprint/addTeamToSprint";
 import EditTeam from "./components/editTeam/editTeam";
 import AddMembers from "./components/addMembers/addMembers";
 import ApplyToDialog from "./components/applyToDialog/applyToDialog";
@@ -23,6 +24,7 @@ import useDelayedFlag from "../../hooks/useDelayedFlag";
 
 import {
     getTeams,
+    addTeamToSprint,
     getMemberships,
     getTeamCapacities,
     getAvailability,
@@ -232,6 +234,10 @@ export default function Teams() {
 
     // Controls whether the Create Team modal is visible.
     const [isCreateTeamOpen, setIsCreateTeamOpen] = useState(false);
+
+    // Teams that can be added to the selected sprint (the ones not in it,
+    // also deleted ones). null while the Add Team to Sprint modal is closed.
+    const [addableTeams, setAddableTeams] = useState<ApiTeam[] | null>(null);
 
     // Stores the team currently being edited.
     const [editingTeam, setEditingTeam] = useState<Team | null>(null);
@@ -444,6 +450,7 @@ export default function Teams() {
     const isEditing =
         activeUser !== null
         || isCreateTeamOpen
+        || addableTeams !== null
         || editingTeam !== null
         || deletingTeam !== null
         || addingMembersTeam !== null
@@ -1151,6 +1158,43 @@ const handleCreateTeam = async (teamData: {
     void reloadFromBackend();
 };
 
+// Open the Add Team to Sprint modal with the teams not in this sprint.
+const openAddTeamToSprint = async () => {
+    try {
+        const allTeams = await getTeams({ includeInactive: true });
+        const inSprint = new Set(teams.map((team) => team.id));
+        setAddableTeams(allTeams.filter((team) => !inSprint.has(team.id)));
+    } catch (error) {
+        setNotification({
+            type: "error",
+            message: error instanceof Error
+                ? error.message
+                : "Failed to load the teams. Please try again.",
+        });
+    }
+};
+
+// Add an existing team (also a deleted one) to the selected sprint.
+const handleAddTeamToSprint = async (team: ApiTeam, withMembers: boolean) => {
+    if (!canManageTeams) throw new Error("You do not have permission to manage teams.");
+    const sprintId = selectedSprintId;
+    if (sprintId === null) throw new Error("Select a sprint before adding a team.");
+
+    // Only this sprint changes, so there is no apply_to question.
+    const result = await addTeamToSprint(team.id, sprintId, withMembers);
+
+    setAddableTeams(null);
+    setSelectedTeamId(team.id);
+    const joined = result.members_added;
+    setNotification({
+        type: "success",
+        message: withMembers
+            ? `${team.name} added to the sprint, ${joined} member${joined === 1 ? "" : "s"} joined.`
+            : `${team.name} added to the sprint.`,
+    });
+    void reloadFromBackend();
+};
+
 // Add selected existing developers from the Team Details modal.
 
 const handleAddMembersToTeam = async (addedMembers: User[]) => {
@@ -1291,6 +1335,26 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                             + New Team
                         </Button>
                     )}
+                    {!isReadOnly && (
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() => void openAddTeamToSprint()}
+                            disabled={
+                                selectedSprintId === null
+                                || isLoading
+                                || isSwitchingSprint
+                                || isSprintsLoading
+                            }
+                            title={
+                                selectedSprintId === null
+                                    ? "Select a sprint to add a team"
+                                    : "Add an existing team to this sprint"
+                            }
+                        >
+                            + Add Team to Sprint
+                        </Button>
+                    )}
                     <div className={styles.sprintPicker} ref={sprintPickerRef}>
                         <button
                             type="button"
@@ -1342,6 +1406,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                                                 setSprintSearch("");
                                                 setNotification(null);
                                                 setIsCreateTeamOpen(false);
+                                                setAddableTeams(null);
                                                 setEditingTeam(null);
                                                 setAddingMembersTeam(null);
                                                 setActiveUser(null);
@@ -1454,6 +1519,17 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                     existingTeams={teams}
                     onClose={() => setIsCreateTeamOpen(false)}
                     onCreate={handleCreateTeam}
+                />
+            )}
+
+            {/* Add Team to Sprint modal */}
+            {!isReadOnly && addableTeams !== null && (
+                <AddTeamToSprint
+                    isOpen={true}
+                    sprintName={selectedSprint?.name ?? "this sprint"}
+                    teams={addableTeams}
+                    onClose={() => setAddableTeams(null)}
+                    onAdd={handleAddTeamToSprint}
                 />
             )}
 

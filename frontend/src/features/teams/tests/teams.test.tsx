@@ -27,17 +27,20 @@ import { saveSessionUser } from "../../authentication/authenticationSession";
 
 import Teams from "../teams";
 import {
+    deletedTeam,
     developerName,
     developerOne,
     developerTwo,
     initialCapacityPoints,
     inactiveDeveloper,
+    otherTeam,
     TEST_SPRINT_ID,
     teamOne,
     teamTwo,
     testSprints
 } from "./teams.fixtures";
 import {
+    addTeamForTest,
     createTeamsHandlers,
     resetTeamsApiState,
     setRefinedCapacityForTest,
@@ -1690,6 +1693,214 @@ describe("Teams", () => {
             expect(
                 screen.queryByRole("button", { name: "Refine team capacity" })
             ).not.toBeInTheDocument();
+        });
+    });
+
+    /* ---------------------------------------------------------------------- */
+    /* Add Team to Sprint                                                     */
+    /* ---------------------------------------------------------------------- */
+
+    describe("add team to sprint", () => {
+        /**
+         * Records the body of every Add Team to Sprint request.
+         */
+        function recordAddTeamRequests() {
+            const requests: unknown[] = [];
+
+            server.events.on("request:start", async ({ request }) => {
+                if (request.method === "POST" && request.url.endsWith("/sprints/")) {
+                    requests.push(await request.clone().json());
+                }
+            });
+
+            return requests;
+        }
+
+        async function openAddTeamToSprint() {
+            fireEvent.click(
+                screen.getByRole("button", { name: "+ Add Team to Sprint" })
+            );
+
+            return screen.findByRole("dialog", { name: "Add Team to Sprint" });
+        }
+
+        beforeEach(() => {
+            // otherTeam was removed from Sprint 1 but is still in Sprint 2,
+            // deletedTeam is in no sprint.
+            addTeamForTest(otherTeam, [TEST_SPRINT_ID + 1]);
+            addTeamForTest(deletedTeam);
+        });
+
+        it("shows the button to the EM only, and not in finished sprints", async () => {
+            server.use(...createTeamsHandlers([
+                { ...testSprints[0], status: "Finished" },
+                { ...testSprints[1], status: "Active" },
+            ]));
+            await renderTeams();
+
+            expect(
+                screen.getByRole("button", { name: "+ Add Team to Sprint" })
+            ).toBeEnabled();
+
+            fireEvent.click(screen.getByRole("combobox", { name: "Select sprint" }));
+            fireEvent.click(screen.getByRole("option", { name: /Sprint 1/ }));
+            await screen.findByText("This sprint has ended, so its teams can't be changed.");
+
+            expect(
+                screen.queryByRole("button", { name: "+ Add Team to Sprint" })
+            ).not.toBeInTheDocument();
+        });
+
+        it.each(["DEVELOPER", "PRODUCT_OWNER"] as const)(
+            "hides the button from a %s",
+            async (role) => {
+                saveSessionUser({
+                    id: 2,
+                    username: "teams-viewer",
+                    first_name: "Team",
+                    last_name: "Viewer",
+                    role,
+                });
+                await renderTeams();
+
+                expect(
+                    screen.queryByRole("button", { name: "+ Add Team to Sprint" })
+                ).not.toBeInTheDocument();
+            }
+        );
+
+        it("lists only the teams not in the sprint and labels deleted ones", async () => {
+            await renderTeams();
+            const dialog = await openAddTeamToSprint();
+            const list = within(dialog).getByRole("group", {
+                name: "Teams not in this sprint",
+            });
+
+            const otherOption = within(list).getByRole("button", {
+                name: otherTeam.name,
+            });
+            const deletedOption = within(list).getByRole("button", {
+                name: new RegExp(deletedTeam.name),
+            });
+            expect(within(otherOption).queryByText("Deleted")).not.toBeInTheDocument();
+            expect(within(deletedOption).getByText("Deleted")).toBeInTheDocument();
+            expect(
+                within(list).queryByRole("button", { name: new RegExp(teamOne.name) })
+            ).not.toBeInTheDocument();
+            expect(
+                within(list).queryByRole("button", { name: new RegExp(teamTwo.name) })
+            ).not.toBeInTheDocument();
+
+            // Nothing selected yet, and members come along by default.
+            expect(
+                within(dialog).getByRole("button", { name: "Add to Sprint" })
+            ).toBeDisabled();
+            expect(
+                within(dialog).getByRole("checkbox", { name: "Restore user memberships" })
+            ).toBeChecked();
+        });
+
+        it("shows an empty state when every team is already in the sprint", async () => {
+            resetTeamsApiState();
+            await renderTeams();
+            const dialog = await openAddTeamToSprint();
+
+            expect(
+                within(dialog).getByText("Every team is already in this sprint.")
+            ).toBeInTheDocument();
+        });
+
+        it("adds a deleted team without its members", async () => {
+            const requests = recordAddTeamRequests();
+            await renderTeams();
+            const dialog = await openAddTeamToSprint();
+
+            fireEvent.click(
+                within(dialog).getByRole("button", { name: new RegExp(deletedTeam.name) })
+            );
+            fireEvent.click(
+                within(dialog).getByRole("checkbox", { name: "Restore user memberships" })
+            );
+            fireEvent.click(within(dialog).getByRole("button", { name: "Add to Sprint" }));
+
+            expect(
+                await screen.findByText(`${deletedTeam.name} added to the sprint.`)
+            ).toBeInTheDocument();
+            expect(requests).toEqual([
+                { sprint: TEST_SPRINT_ID, with_members: false },
+            ]);
+            expect(
+                screen.queryByRole("dialog", { name: "Add Team to Sprint" })
+            ).not.toBeInTheDocument();
+            expect(
+                await screen.findByRole("heading", { name: deletedTeam.name })
+            ).toBeInTheDocument();
+        });
+
+        it("adds a team with its members in one step", async () => {
+            server.use(
+                http.post(`${API_ENDPOINTS.TEAMS}:teamId/sprints/`, () =>
+                    HttpResponse.json(
+                        { team: otherTeam, members_added: 2 },
+                        { status: 201 }
+                    )
+                )
+            );
+            const requests = recordAddTeamRequests();
+            await renderTeams();
+            const dialog = await openAddTeamToSprint();
+
+            fireEvent.click(
+                within(dialog).getByRole("button", { name: otherTeam.name })
+            );
+            fireEvent.click(within(dialog).getByRole("button", { name: "Add to Sprint" }));
+
+            expect(
+                await screen.findByText(
+                    `${otherTeam.name} added to the sprint, 2 members joined.`
+                )
+            ).toBeInTheDocument();
+            // Only this sprint changes, so there is no apply_to question.
+            expect(
+                screen.queryByRole("button", { name: "Only this sprint" })
+            ).not.toBeInTheDocument();
+            expect(requests).toEqual([
+                { sprint: TEST_SPRINT_ID, with_members: true },
+            ]);
+        });
+
+        it("shows a backend error inside the modal", async () => {
+            server.use(
+                http.post(`${API_ENDPOINTS.TEAMS}:teamId/sprints/`, () =>
+                    HttpResponse.json(
+                        {
+                            name: [
+                                `There is already an active team called ${deletedTeam.name}. Rename one of them first.`,
+                            ],
+                        },
+                        { status: 400 }
+                    )
+                )
+            );
+            await renderTeams();
+            const dialog = await openAddTeamToSprint();
+
+            fireEvent.click(
+                within(dialog).getByRole("button", { name: new RegExp(deletedTeam.name) })
+            );
+            fireEvent.click(
+                within(dialog).getByRole("checkbox", { name: "Restore user memberships" })
+            );
+            fireEvent.click(within(dialog).getByRole("button", { name: "Add to Sprint" }));
+
+            expect(
+                await within(dialog).findByRole("alert")
+            ).toHaveTextContent(
+                `There is already an active team called ${deletedTeam.name}. Rename one of them first.`
+            );
+            expect(
+                screen.getByRole("dialog", { name: "Add Team to Sprint" })
+            ).toBeInTheDocument();
         });
     });
 });

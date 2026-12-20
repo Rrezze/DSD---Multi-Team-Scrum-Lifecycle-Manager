@@ -147,8 +147,11 @@ class TeamDetailView(generics.RetrieveUpdateDestroyAPIView):
             for model in (TeamMembership, TeamSprintCapacity, TeamSprint):
                 model.objects.filter(team=instance, sprint__in=sprints).delete()
             if sprint_id is None or apply_to == "following":
-                # New sprints don't put its members back in it.
+                # New sprints don't put its members back in it, nor start
+                # with its refined capacity if it's added back later.
                 User.objects.filter(default_team=instance).update(default_team=None)
+                instance.default_refined_points = None
+                instance.save(update_fields=["default_refined_points"])
             still_planned = TeamSprint.objects.filter(
                 team=instance, sprint__end_date__gte=date.today()
             ).exists()
@@ -512,17 +515,14 @@ class TeamRefinedCapacityView(APIView):
 class AddTeamToSprintView(APIView):
     """Add an existing team to a sprint (S5-U5b).
 
-    POST {"sprint": <id>} adds the team to that sprint and to every sprint
-    after it, like creating a team. A deleted team is made active again
-    (its name must not be taken by another active team). With
-    "with_members" (default true), its members are added to the sprint as
-    Developers too: the active Developers whose default team it is, or if
-    there are none, the ones it had in its last sprint before this one.
-    With "apply_to": "following", they are also added to the sprints after
-    it, and it becomes the default team of the ones added to this sprint.
-    Someone who is already in a team in a sprint is skipped there. Sprints
-    that have ended can't be changed. Returns the team and the number of
-    people added to this sprint.
+    POST {"sprint": <id>} adds the team to that sprint only; the other
+    sprints don't change. A deleted team is made active again (its name
+    must not be taken by another active team). With "with_members"
+    (default true), the members it had in its last sprint before this one
+    are added to this sprint as Developers: only active Developers who are
+    not in a team in this sprint yet. It becomes the default team of the
+    ones added who have no default team. Sprints that have ended can't be
+    changed. Returns the team and the number of people added.
     """
 
     @extend_schema(
@@ -535,7 +535,6 @@ class AddTeamToSprintView(APIView):
         serializer.is_valid(raise_exception=True)
         sprint = serializer.validated_data["sprint"]
         with_members = serializer.validated_data["with_members"]
-        apply_to = serializer.validated_data["apply_to"]
 
         if sprint.end_date < date.today():
             raise ValidationError(
@@ -557,10 +556,10 @@ class AddTeamToSprintView(APIView):
                 if not team.is_active:
                     team.is_active = True
                     team.save(update_fields=["is_active"])
-                add_team_to_sprints(team, sprints_from(sprint, "following"))
+                add_team_to_sprints(team, [sprint])
                 members_added = 0
                 if with_members:
-                    members_added = self.add_members(team, sprint, apply_to)
+                    members_added = self.add_members(team, sprint)
         except IntegrityError:
             # Another team with this name became active at the same time.
             raise ValidationError(name_taken)
@@ -570,44 +569,35 @@ class AddTeamToSprintView(APIView):
             status=status.HTTP_201_CREATED,
         )
 
-    def add_members(self, team, sprint, apply_to):
-        developers = User.objects.filter(is_active=True, role=User.Role.DEVELOPER)
-        members = developers.filter(default_team=team)
-        if not members.exists():
-            # No defaults yet: the members of its last sprint before this one.
-            last = (
-                Sprint.objects.filter(
-                    start_date__lt=sprint.start_date, team_memberships__team=team
-                )
-                .order_by("-start_date")
-                .first()
+    def add_members(self, team, sprint):
+        # The last sprint before this one that the team was part of.
+        last = (
+            Sprint.objects.filter(
+                start_date__lt=sprint.start_date, team_sprints__team=team
             )
-            members = developers.filter(
-                team_memberships__team=team, team_memberships__sprint=last
+            .order_by("-start_date")
+            .first()
+        )
+        if last is None:
+            return 0
+        # One team per user per sprint: whoever has a team here is skipped.
+        members = list(
+            User.objects.filter(
+                is_active=True,
+                role=User.Role.DEVELOPER,
+                team_memberships__team=team,
+                team_memberships__sprint=last,
+            ).exclude(team_memberships__sprint=sprint)
+        )
+        TeamMembership.objects.bulk_create([
+            TeamMembership(
+                user=user, team=team, sprint=sprint,
+                role=TeamMembership.Role.DEVELOPER,
             )
-        members = list(members)
-        added = []
-        for each_sprint in sprints_from(sprint, apply_to):
-            # One team per user per sprint: whoever has a team there is skipped.
-            taken = set(
-                TeamMembership.objects.filter(sprint=each_sprint).values_list(
-                    "user_id", flat=True
-                )
-            )
-            new = [user for user in members if user.pk not in taken]
-            TeamMembership.objects.bulk_create([
-                TeamMembership(
-                    user=user, team=team, sprint=each_sprint,
-                    role=TeamMembership.Role.DEVELOPER,
-                )
-                for user in new
-            ])
-            if each_sprint == sprint:
-                added = new
-        if apply_to == "following":
-            # Only the ones added to this sprint: someone skipped here keeps
-            # their default team.
-            User.objects.filter(pk__in=[user.pk for user in added]).update(
-                default_team=team
-            )
-        return len(added)
+            for user in members
+        ])
+        # Someone whose default team is another team keeps it.
+        User.objects.filter(
+            pk__in=[user.pk for user in members], default_team__isnull=True
+        ).update(default_team=team)
+        return len(members)
