@@ -177,6 +177,28 @@ class RefinedCapacitySerializer(serializers.Serializer):
                   "the sprints after it.",
     )
 
+class AddTeamToSprintSerializer(serializers.Serializer):
+    """Body of POST /teams/<id>/sprints/ (S5-U5b).
+
+    with_members: also add the team's members to the sprint.
+    apply_to: only for the members: only this sprint, or also the sprints
+    after it.
+    """
+
+    sprint = serializers.PrimaryKeyRelatedField(queryset=Sprint.objects.all())
+    with_members = serializers.BooleanField(default=True)
+    apply_to = serializers.ChoiceField(
+        choices=["sprint", "following"], default="sprint",
+        help_text="sprint: add the members only to this sprint. following: "
+                  "also to the sprints after it.",
+    )
+
+
+class AddTeamToSprintResponseSerializer(serializers.Serializer):
+    team = TeamSerializer()
+    members_added = serializers.IntegerField()
+
+
 class MemberAvailabilitySerializer(serializers.Serializer):
     """Read-only: how much of a sprint a Developer is available (TEAM-8)."""
     user = serializers.IntegerField()

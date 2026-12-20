@@ -6,17 +6,20 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
-from rest_framework import generics
+from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from sprints.models import Sprint
+from tickets.models import Ticket
 from users.models import User
 
 from .capacity import availability_percent, team_capacity_points
 from .models import Team, TeamMembership, TeamSprint, TeamSprintCapacity
 from .serializers import (
+    AddTeamToSprintResponseSerializer,
+    AddTeamToSprintSerializer,
     RefinedCapacitySerializer,
     TeamCapacitySerializer,
     TeamMembershipSerializer,
@@ -108,8 +111,10 @@ class TeamDetailView(generics.RetrieveUpdateDestroyAPIView):
     after it: its members go to "Not in a team" there and its refined
     capacity is removed. Without sprint, it's removed from every current
     and future sprint. Sprints that have ended can't be changed. A team
-    left in no current or future sprint is deactivated: it stays in past
-    sprints, and its name can be used again.
+    left in no current or future sprint is deleted completely if it was
+    never in an ended sprint (no TeamSprint or membership there) and has no
+    Done tickets. Otherwise it is
+    deactivated: it stays in past sprints, and its name can be used again.
     """
 
     queryset = Team.objects.all()
@@ -148,8 +153,21 @@ class TeamDetailView(generics.RetrieveUpdateDestroyAPIView):
                 team=instance, sprint__end_date__gte=date.today()
             ).exists()
             if not still_planned:
-                instance.is_active = False
-                instance.save(update_fields=["is_active"])
+                ended = Q(sprint__end_date__lt=date.today())
+                in_ended_sprint = (
+                    TeamSprint.objects.filter(ended, team=instance).exists()
+                    or TeamMembership.objects.filter(ended, team=instance).exists()
+                )
+                has_done_tickets = instance.tickets.filter(
+                    status=Ticket.Status.DONE
+                ).exists()
+                if in_ended_sprint or has_done_tickets:
+                    # Kept for the history of past sprints and Done tickets.
+                    instance.is_active = False
+                    instance.save(update_fields=["is_active"])
+                else:
+                    # Nothing to keep, so it's gone completely.
+                    instance.delete()
 
 def later_memberships(membership):
     """The same user's memberships in the sprints after this one."""
@@ -489,3 +507,107 @@ class TeamRefinedCapacityView(APIView):
             "refined_points": refined_points,
             "apply_to": apply_to,
         })
+
+
+class AddTeamToSprintView(APIView):
+    """Add an existing team to a sprint (S5-U5b).
+
+    POST {"sprint": <id>} adds the team to that sprint and to every sprint
+    after it, like creating a team. A deleted team is made active again
+    (its name must not be taken by another active team). With
+    "with_members" (default true), its members are added to the sprint as
+    Developers too: the active Developers whose default team it is, or if
+    there are none, the ones it had in its last sprint before this one.
+    With "apply_to": "following", they are also added to the sprints after
+    it, and it becomes the default team of the ones added to this sprint.
+    Someone who is already in a team in a sprint is skipped there. Sprints
+    that have ended can't be changed. Returns the team and the number of
+    people added to this sprint.
+    """
+
+    @extend_schema(
+        request=AddTeamToSprintSerializer,
+        responses={201: AddTeamToSprintResponseSerializer},
+    )
+    def post(self, request, pk):
+        team = get_object_or_404(Team, pk=pk)
+        serializer = AddTeamToSprintSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        sprint = serializer.validated_data["sprint"]
+        with_members = serializer.validated_data["with_members"]
+        apply_to = serializer.validated_data["apply_to"]
+
+        if sprint.end_date < date.today():
+            raise ValidationError(
+                {"sprint": "This sprint has already ended, so its teams can't be changed."}
+            )
+        if TeamSprint.objects.filter(team=team, sprint=sprint).exists():
+            raise ValidationError({"sprint": "This team is already in this sprint."})
+        name_taken = {
+            "name": f"There is already an active team called {team.name}. "
+                    "Rename one of them first."
+        }
+        if not team.is_active and Team.objects.filter(
+            is_active=True, name__iexact=team.name
+        ).exists():
+            raise ValidationError(name_taken)
+
+        try:
+            with transaction.atomic():
+                if not team.is_active:
+                    team.is_active = True
+                    team.save(update_fields=["is_active"])
+                add_team_to_sprints(team, sprints_from(sprint, "following"))
+                members_added = 0
+                if with_members:
+                    members_added = self.add_members(team, sprint, apply_to)
+        except IntegrityError:
+            # Another team with this name became active at the same time.
+            raise ValidationError(name_taken)
+
+        return Response(
+            {"team": TeamSerializer(team).data, "members_added": members_added},
+            status=status.HTTP_201_CREATED,
+        )
+
+    def add_members(self, team, sprint, apply_to):
+        developers = User.objects.filter(is_active=True, role=User.Role.DEVELOPER)
+        members = developers.filter(default_team=team)
+        if not members.exists():
+            # No defaults yet: the members of its last sprint before this one.
+            last = (
+                Sprint.objects.filter(
+                    start_date__lt=sprint.start_date, team_memberships__team=team
+                )
+                .order_by("-start_date")
+                .first()
+            )
+            members = developers.filter(
+                team_memberships__team=team, team_memberships__sprint=last
+            )
+        members = list(members)
+        added = []
+        for each_sprint in sprints_from(sprint, apply_to):
+            # One team per user per sprint: whoever has a team there is skipped.
+            taken = set(
+                TeamMembership.objects.filter(sprint=each_sprint).values_list(
+                    "user_id", flat=True
+                )
+            )
+            new = [user for user in members if user.pk not in taken]
+            TeamMembership.objects.bulk_create([
+                TeamMembership(
+                    user=user, team=team, sprint=each_sprint,
+                    role=TeamMembership.Role.DEVELOPER,
+                )
+                for user in new
+            ])
+            if each_sprint == sprint:
+                added = new
+        if apply_to == "following":
+            # Only the ones added to this sprint: someone skipped here keeps
+            # their default team.
+            User.objects.filter(pk__in=[user.pk for user in added]).update(
+                default_team=team
+            )
+        return len(added)
