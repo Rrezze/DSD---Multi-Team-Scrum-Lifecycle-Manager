@@ -8,6 +8,9 @@ class Team(models.Model):
     name = models.CharField(max_length=100)
     description = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
+    # Set by refining the capacity with "following". Empty: new sprints use
+    # the calculated capacity.
+    default_refined_points = models.PositiveIntegerField(null=True, blank=True)
 
     class Meta:
         constraints = [

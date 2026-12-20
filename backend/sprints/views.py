@@ -4,7 +4,8 @@ from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from teams.models import TeamMembership, TeamSprint, TeamSprintCapacity
+from teams.models import Team, TeamMembership, TeamSprint, TeamSprintCapacity
+from users.models import User
 
 from .models import Sprint
 from .serializers import SprintSerializer
@@ -13,12 +14,13 @@ from .serializers import SprintSerializer
 class SprintListCreateView(generics.ListCreateAPIView):
     """List sprints in start-date order or create a sprint.
 
-    A new sprint starts with the same teams as the sprint before it:
-    every active team of that sprint is copied (also the ones without
-    members), and every membership of that sprint is copied (only active Developers in
-    active teams), so stable teams don't have to be set up again. A team's
-    refined capacity (set by the EM) is copied too; teams without one keep
-    using the calculated capacity.
+    A new sprint starts with the active teams of the sprint before it (also
+    the ones without members). Its members are not copied from that sprint:
+    every active Developer is put in their default team (User.default_team),
+    and a team with a default refined capacity (Team.default_refined_points)
+    starts with it; the others use the calculated capacity. Both defaults
+    are set only by changes made with apply_to=following, so a change made
+    for one sprint only doesn't carry over into new sprints.
     """
 
     serializer_class = SprintSerializer
@@ -38,40 +40,40 @@ class SprintListCreateView(generics.ListCreateAPIView):
             )
             if previous is None:
                 return
+            # The active teams of the sprint before it go on in the new one.
+            teams = Team.objects.filter(team_sprints__sprint=previous, is_active=True)
             TeamSprint.objects.bulk_create([
-                TeamSprint(team_id=team_sprint.team_id, sprint=sprint)
-                for team_sprint in TeamSprint.objects.filter(
-                    sprint=previous, team__is_active=True
-                )
+                TeamSprint(team=team, sprint=sprint) for team in teams
             ])
-            memberships = TeamMembership.objects.filter(
-                sprint=previous,
-                user__is_active=True,
-                user__role="DEVELOPER",
-                team__is_active=True,
+            # Each active Developer goes in their default team.
+            members = User.objects.filter(
+                is_active=True,
+                role=User.Role.DEVELOPER,
+                default_team__in=teams,
             )
             TeamMembership.objects.bulk_create([
                 TeamMembership(
-                    user_id=membership.user_id,
-                    team_id=membership.team_id,
+                    user=user,
+                    team_id=user.default_team_id,
                     sprint=sprint,
                     # Scrum Master is self-assigned again each sprint.
                     role=TeamMembership.Role.DEVELOPER,
                 )
-                for membership in memberships
+                for user in members
             ])
-            # A team the EM refined keeps that capacity in the new sprint;
-            # the others go on with the calculated one.
+            # A team with a default refined capacity starts with it; the
+            # others use the calculated one. Only teams with members can
+            # have a refined capacity.
             TeamSprintCapacity.objects.bulk_create([
                 TeamSprintCapacity(
-                    team_id=capacity.team_id,
+                    team=team,
                     sprint=sprint,
-                    refined_points=capacity.refined_points,
+                    refined_points=team.default_refined_points,
                 )
-                for capacity in TeamSprintCapacity.objects.filter(
-                    sprint=previous,
-                    team__in=memberships.values("team"),
-                )
+                for team in teams.filter(
+                    default_refined_points__isnull=False,
+                    default_members__in=members,
+                ).distinct()
             ])
 
 

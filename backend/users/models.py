@@ -44,6 +44,16 @@ class User(AbstractUser):
 
     # The team of a user is stored per sprint in teams.TeamMembership.
 
+    # The team new sprints put the user in. Set by "following" changes,
+    # not by "only this sprint" ones.
+    default_team = models.ForeignKey(
+        "teams.Team",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="default_members",
+    )
+
     class Meta(AbstractUser.Meta):
         constraints = [
             # Login ignores upper/lower case, so "Ana" and "ana" can't both

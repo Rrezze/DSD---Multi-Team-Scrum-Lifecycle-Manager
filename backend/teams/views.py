@@ -141,6 +141,9 @@ class TeamDetailView(generics.RetrieveUpdateDestroyAPIView):
         with transaction.atomic():
             for model in (TeamMembership, TeamSprintCapacity, TeamSprint):
                 model.objects.filter(team=instance, sprint__in=sprints).delete()
+            if sprint_id is None or apply_to == "following":
+                # New sprints don't put its members back in it.
+                User.objects.filter(default_team=instance).update(default_team=None)
             still_planned = TeamSprint.objects.filter(
                 team=instance, sprint__end_date__gte=date.today()
             ).exists()
@@ -211,6 +214,10 @@ class TeamMembershipListCreateView(generics.ListCreateAPIView):
                 membership.team, sprints_from(membership.sprint, apply_to)
             )
             if apply_to == "following":
+                # New sprints put the Developer in this team too.
+                User.objects.filter(pk=membership.user_id).update(
+                    default_team=membership.team
+                )
                 # Later sprints where the Developer is in another team:
                 # move them to this team.
                 later = later_memberships(membership)
@@ -284,6 +291,11 @@ class TeamMembershipDetailView(generics.RetrieveUpdateDestroyAPIView):
                     later = later_memberships(membership).filter(team=old_team)
                     sprints += list(Sprint.objects.filter(pk__in=later.values("sprint")))
                     later.update(team=membership.team, role=membership.role)
+                    if membership.team != old_team:
+                        # New sprints put the Developer in the new team too.
+                        User.objects.filter(pk=membership.user_id).update(
+                            default_team=membership.team
+                        )
                 # The team is part of every sprint it has members in.
                 add_team_to_sprints(membership.team, sprints)
                 if old_team != membership.team:
@@ -310,6 +322,11 @@ class TeamMembershipDetailView(generics.RetrieveUpdateDestroyAPIView):
                 later = later_memberships(instance).filter(team=team)
                 sprint_ids += list(later.values_list("sprint_id", flat=True))
                 later.delete()
+                # New sprints don't put them back in this team (a default
+                # team set elsewhere is kept).
+                User.objects.filter(
+                    pk=instance.user_id, default_team=team
+                ).update(default_team=None)
             instance.delete()
             drop_capacity_of_empty_teams(team, sprint_ids)
 
@@ -463,6 +480,10 @@ class TeamRefinedCapacityView(APIView):
                         team=team, sprint=each_sprint,
                         defaults={"refined_points": refined_points},
                     )
+            if apply_to == "following":
+                # New sprints start with this capacity (null: the calculated one).
+                team.default_refined_points = refined_points
+                team.save(update_fields=["default_refined_points"])
         return Response({
             "sprint": sprint.pk,
             "refined_points": refined_points,
