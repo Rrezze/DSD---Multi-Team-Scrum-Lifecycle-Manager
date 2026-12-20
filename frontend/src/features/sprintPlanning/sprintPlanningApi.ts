@@ -247,22 +247,17 @@ export async function getSprintPlanningData(sprintId: number): Promise<SprintPla
 }
 
 export async function getSprintOverviewData(activeSprintId: number | null) {
-    const [allTickets, apiTeams, capacities] = await Promise.all([
+    const [allTickets, apiTeams] = await Promise.all([
         getBacklogTickets(),
         activeSprintId !== null ? getTeams({ sprint: activeSprintId }) : Promise.resolve([]),
-        activeSprintId !== null ? getTeamCapacities(activeSprintId) : Promise.resolve([]),
     ]);
-
-    const capacityByTeamId = new Map(
-        capacities.map((c) => [c.team, c.capacity_points])
-    );
 
     const teams: PlanningTeam[] = apiTeams.map((team) => ({
         id: team.id,
         name: team.name,
         description: team.description,
         is_active: team.is_active,
-        capacity_points: capacityByTeamId.get(team.id) ?? null,
+        capacity_points: null,
     }));
 
     const backlogTickets = allTickets.filter(

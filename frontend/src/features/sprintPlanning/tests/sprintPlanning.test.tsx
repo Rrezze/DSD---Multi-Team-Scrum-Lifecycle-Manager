@@ -1218,7 +1218,7 @@ describe("Sprint Planning", () => {
         });
         fireEvent.click(within(sprintColumn).getByRole("button", { name: /Sprint 5/ }));
         const teamsPanel = await screen.findByRole("region", { name: "Teams" });
-        expect(within(teamsPanel).getByText("5/30 pts")).toBeInTheDocument();
+        expect(await within(teamsPanel).findByText("5/30 pts")).toBeInTheDocument();
         expect(await screen.findByRole("status")).toHaveTextContent("Ticket added to sprint.");
 
         await openOverview();
