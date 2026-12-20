@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
 
 import { server } from "../../../tests/mocks/server";
-import type { CreateTicketPayload, UpdateTicketPayload,} from "../productBacklogTypes";
+import type { CreateTicketPayload, UpdateTicketPayload, } from "../productBacklogTypes";
 import {
     createTicket,
     deleteTicket,
@@ -184,7 +184,7 @@ describe("createTicket", () => {
         await expect(getBacklogTickets()).resolves.toEqual(expectedTickets);
     });
 
-    it("requests unfinished tickets that are assigned to sprints", async () => {
+    it("requests unfinished tickets when done is false", async () => {
         let receivedQuery = "";
         server.use(
             http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
@@ -193,9 +193,9 @@ describe("createTicket", () => {
             })
         );
 
-        await getBacklogTickets({ includeSprintTickets: true });
+        await getBacklogTickets({ done: false });
 
-        expect(receivedQuery).toBe("?include_sprint_tickets=true");
+        expect(receivedQuery).toBe("?done=false");
     });
 
     it("sends multiple ticket types in a single type filter", async () => {
@@ -261,7 +261,7 @@ describe("createTicket", () => {
             team: "3",
             priority_level: "MEDIUM",
             sprint: 4,
-            includeSprintTickets: true,
+            done: false,
         });
 
         expect(Object.fromEntries(receivedParams ?? [])).toEqual({
@@ -271,7 +271,7 @@ describe("createTicket", () => {
             priority_level: "MEDIUM",
             team: "3",
             sprint: "4",
-            include_sprint_tickets: "true",
+            done: "false",
         });
     });
 

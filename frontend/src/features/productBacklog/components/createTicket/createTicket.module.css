@@ -60,6 +60,12 @@
     line-height: 1.5;
 }
 
+.formGroup textarea.titleTextarea {
+    min-height: 43px;
+    overflow-y: hidden;
+    resize: none;
+}
+
 .formGroup input::placeholder,
 .formGroup textarea::placeholder {
     color: var(--color-text-subtle);

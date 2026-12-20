@@ -120,6 +120,7 @@
 }
 
 @media (max-width: 600px) {
+
     .formGrid,
     .additionalFields {
         grid-template-columns: 1fr;

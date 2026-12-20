@@ -71,6 +71,7 @@ export function createSprintPlanningHandlers({
         http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
             const params = new URL(request.url).searchParams;
             const sprintId = params.get("sprint");
+            const done = params.get("done");
             const types = params.get("type")?.split(",");
             const statuses = params.get("status")?.split(",");
             const priorities = params.get("priority_level")?.split(",");
@@ -78,11 +79,19 @@ export function createSprintPlanningHandlers({
             const pointsMin = params.get("points_min");
             const pointsMax = params.get("points_max");
 
-            let result = tickets.filter((ticket) =>
-                sprintId === null
-                    ? ticket.sprint === null
-                    : ticket.sprint === Number(sprintId)
-            );
+            let result = tickets;
+
+            if (sprintId === "none") {
+                result = result.filter((ticket) => ticket.sprint === null);
+            } else if (sprintId !== null) {
+                result = result.filter((ticket) => ticket.sprint === Number(sprintId));
+            }
+
+            if (done === "true") {
+                result = result.filter((ticket) => ticket.status === "DONE");
+            } else if (done === "false") {
+                result = result.filter((ticket) => ticket.status !== "DONE");
+            }
 
             if (types?.length) {
                 result = result.filter((ticket) => types.includes(ticket.type));

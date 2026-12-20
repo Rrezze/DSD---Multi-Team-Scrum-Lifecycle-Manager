@@ -153,7 +153,7 @@ describe("Sprint Planning", () => {
             .not.toBeInTheDocument();
     });
 
-    it("limits developers to their sprint team while showing shared tickets", async () => {
+    it("shows the full overview to developers while restricting moves and sprint details to their team", async () => {
         const sprintTickets = [
             { ...backlogTickets[0], id: 11, title: "Own sprint ticket", sprint: 5, teams: [1] },
             { ...backlogTickets[0], id: 12, title: "Shared sprint ticket", sprint: 5, teams: [1, 2] },
@@ -202,13 +202,13 @@ describe("Sprint Planning", () => {
         expect(await screen.findByText("Own backlog ticket")).toBeInTheDocument();
         expect(screen.getByText("Shared backlog ticket")).toBeInTheDocument();
         expect(screen.getByText("Future team backlog ticket")).toBeInTheDocument();
-        expect(screen.queryByText("Unassigned backlog ticket")).not.toBeInTheDocument();
+        expect(screen.queryByText("Unassigned backlog ticket")).toBeInTheDocument();
         expect(screen.getByText("Own sprint ticket")).toBeInTheDocument();
         expect(screen.getByText("Shared sprint ticket")).toBeInTheDocument();
-        expect(screen.queryByText("Other sprint ticket")).not.toBeInTheDocument();
-        expect(screen.queryByText("Unassigned sprint ticket")).not.toBeInTheDocument();
+        expect(screen.queryByText("Other sprint ticket")).toBeInTheDocument();
+        expect(screen.queryByText("Unassigned sprint ticket")).toBeInTheDocument();
         expect(await screen.findByText("Future team sprint ticket")).toBeInTheDocument();
-        expect(screen.queryByText("Other future sprint ticket")).not.toBeInTheDocument();
+        expect(screen.queryByText("Other future sprint ticket")).toBeInTheDocument();
         expect(screen.getByText("Shared future sprint ticket")).toBeInTheDocument();
         expect(screen.queryByRole("button", {
             name: "Add teams to Own backlog ticket",
@@ -1218,7 +1218,7 @@ describe("Sprint Planning", () => {
         });
         fireEvent.click(within(sprintColumn).getByRole("button", { name: /Sprint 5/ }));
         const teamsPanel = await screen.findByRole("region", { name: "Teams" });
-        expect(within(teamsPanel).getByText("5/30 pts")).toBeInTheDocument();
+        expect(await within(teamsPanel).findByText("5/30 pts")).toBeInTheDocument();
         expect(await screen.findByRole("status")).toHaveTextContent("Ticket added to sprint.");
 
         await openOverview();

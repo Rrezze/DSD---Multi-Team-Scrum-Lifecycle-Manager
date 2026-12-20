@@ -29,7 +29,7 @@ class TicketDeleteApiTests(APITestCase):
         return self.client.delete(f"/api/tickets/{ticket_id}/")
 
     def titles(self):
-        return [t["title"] for t in self.client.get("/api/tickets/").data]
+        return [t["title"] for t in self.client.get("/api/tickets/?sprint=none").data]
 
     def test_delete_a_ticket(self):
         response = self.delete(self.lonely.pk)

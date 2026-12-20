@@ -201,7 +201,7 @@ export default function SprintPlanningFilters({
                         label="Team"
                         placeholder="All teams"
                         options={[
-                            { value: "unassigned", label: "Unassigned" },
+                            { value: "none", label: "Unassigned" },
                             ...teams.map((team) => ({
                                 value: String(team.id),
                                 label: team.name,

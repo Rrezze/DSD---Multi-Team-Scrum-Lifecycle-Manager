@@ -61,21 +61,23 @@ export default function ProductBacklog({
                 ticketFetchError={backlog.ticketFetchError}
                 allTicketsFetchError={backlog.allTicketsFetchError}
                 teamFetchError={backlog.teamFetchError}
-                onRetryTickets={() => void backlog.retryTickets()}
+                onRetryTickets={backlog.retryTickets}
                 onTicketClick={(ticket) => void backlog.openTicketDetails(ticket)}
                 onDelete={backlog.canDeleteTickets ? backlog.openDeleteTicket : undefined}
             />
 
-            {backlog.canDeleteTickets && backlog.ticketToDelete && (
-                <DeleteTicket
-                    ticket={backlog.ticketToDelete}
-                    onClose={backlog.closeDeleteTicket}
-                    onSuccess={() => {
+            <DeleteTicket
+                isOpen={backlog.canDeleteTickets && backlog.ticketToDelete !== null}
+                ticket={backlog.ticketToDelete}
+                isDeleting={backlog.isDeletingTicket}
+                error={backlog.deleteTicketError}
+                onClose={backlog.closeDeleteTicket}
+                onDelete={() => {
+                    void backlog.handleDeleteTicket(() => {
                         heading.current?.focus();
-                        backlog.handleTicketDeleted();
-                    }}
-                />
-            )}
+                    });
+                }}
+            />
 
             <CreateTicket
                 isOpen={backlog.isCreateTicketModalOpen}
@@ -89,18 +91,18 @@ export default function ProductBacklog({
                     ticket={backlog.selectedTicket}
                     teams={backlog.teams}
                     canEdit={backlog.canEditTickets}
-                    isLoading={backlog.isLoadingTicketDetails}
+                    isLoading={backlog.showTicketDetailsLoading}
                     error={backlog.ticketDetailsError}
                     onClose={backlog.closeTicketDetails}
                     onEdit={(ticket) => void backlog.openTicketEdit(ticket)}
                 />
             )}
 
-            {backlog.detailMode === "edit" && backlog.canEditTickets && (
+            {backlog.detailMode === "edit" && (
                 <EditTicket
                     ticket={backlog.ticketToEdit}
                     tickets={backlog.allTickets}
-                    isLoading={backlog.isLoadingTicketDetails}
+                    isLoading={backlog.showTicketDetailsLoading}
                     error={backlog.ticketDetailsError}
                     onClose={backlog.closeTicketDetails}
                     onSuccess={backlog.handleTicketUpdated}

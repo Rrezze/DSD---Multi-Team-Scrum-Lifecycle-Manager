@@ -1,5 +1,5 @@
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
     fireEvent,
     render,
@@ -240,12 +240,38 @@ describe("ProductBacklog", () => {
 
     describe("Backlog loading", () => {
 
-        it("should render fetched tickets in the backlog table", async () => {
+        it("should render fetched not done tickets in the backlog table", async () => {
+            const doneTicket = {
+                ...backlogTickets[0],
+                id: 99,
+                title: "Already completed ticket",
+                status: "DONE",
+            };
+            let receivedQuery = "";
+
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                    const url = new URL(request.url);
+                    receivedQuery = url.search;
+                    const tickets = [...backlogTickets, doneTicket];
+
+                    return HttpResponse.json(
+                        url.searchParams.get("done") === "false"
+                            ? tickets.filter((ticket) => ticket.status !== "DONE")
+                            : tickets
+                    );
+                })
+            );
+
             render(<ProductBacklog />, { wrapper: AuthProvider });
 
             expect(
                 await screen.findByText("Implement login")
             ).toBeInTheDocument();
+            expect(receivedQuery).toBe("?done=false");
+            expect(
+                screen.queryByText("Already completed ticket")
+            ).not.toBeInTheDocument();
             expect(
                 screen.getByText("Set up CI pipeline")
             ).toBeInTheDocument();
@@ -280,6 +306,64 @@ describe("ProductBacklog", () => {
             expect(firstTicketCells[3]).toHaveTextContent("High");
             expect(screen.getByText("TODO")).toBeInTheDocument();
             expect(screen.getByText("IN PROGRESS")).toBeInTheDocument();
+
+            fireEvent.click(screen.getByRole("button", { name: "Status" }));
+            expect(
+                screen.queryByRole("checkbox", { name: "Done" })
+            ).not.toBeInTheDocument();
+        });
+
+        it("does not fire duplicate GET /tickets requests on initial load without filters", async () => {
+            let ticketRequests = 0;
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, () => {
+                    ticketRequests += 1;
+                    return HttpResponse.json(backlogTickets);
+                })
+            );
+
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            await screen.findByText("Implement login");
+            expect(ticketRequests).toBe(1);
+        });
+
+        it("debounces searchTerm by 300ms before fetching filtered tickets", async () => {
+            const searchQueries: string[] = [];
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                    const search = new URL(request.url).searchParams.get("search");
+                    if (search) {
+                        searchQueries.push(search);
+                    }
+                    return HttpResponse.json(backlogTickets);
+                })
+            );
+
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+            await screen.findByText("Implement login");
+
+            const searchInput = screen.getByRole("textbox", {
+                name: "Search tickets by title or description",
+            });
+
+            vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+            try {
+                fireEvent.change(searchInput, { target: { value: "I" } });
+                fireEvent.change(searchInput, { target: { value: "Im" } });
+                fireEvent.change(searchInput, { target: { value: "Imp" } });
+
+                await vi.advanceTimersByTimeAsync(299);
+                expect(searchQueries).toEqual([]);
+
+                await vi.advanceTimersByTimeAsync(1);
+            } finally {
+                vi.useRealTimers();
+            }
+
+            await waitFor(() => {
+                expect(searchQueries).toEqual(["Imp"]);
+            });
         });
 
         it("renders all ticket rows beyond the initial viewport-sized set", async () => {
@@ -316,9 +400,9 @@ describe("ProductBacklog", () => {
 
             fireEvent.click(screen.getByRole("button", { name: "Priority" }));
             for (const [label, expectedQuery] of [
-                ["High", "?priority_level=HIGH&include_sprint_tickets=true"],
-                ["Medium", "?priority_level=HIGH%2CMEDIUM&include_sprint_tickets=true"],
-                ["Low", "?priority_level=HIGH%2CMEDIUM%2CLOW&include_sprint_tickets=true"],
+                ["High", "?priority_level=HIGH&done=false"],
+                ["Medium", "?priority_level=HIGH%2CMEDIUM&done=false"],
+                ["Low", "?priority_level=HIGH%2CMEDIUM%2CLOW&done=false"],
             ] as const) {
                 fireEvent.click(screen.getByRole("checkbox", { name: label }));
                 await waitFor(() => {
@@ -326,7 +410,7 @@ describe("ProductBacklog", () => {
                 });
             }
 
-            const allQuery = "?include_sprint_tickets=true";
+            const allQuery = "?done=false";
             const previousAllQueryCount = receivedQueries.filter(
                 (query) => query === allQuery
             ).length;
@@ -359,9 +443,7 @@ describe("ProductBacklog", () => {
             fireEvent.click(screen.getByRole("checkbox", { name: "Story" }));
 
             await waitFor(() => {
-                expect(receivedQueries).toContain(
-                    "?type=BUG%2CSTORY&include_sprint_tickets=true"
-                );
+                expect(receivedQueries).toContain("?type=BUG%2CSTORY&done=false");
             });
         });
 
@@ -630,7 +712,7 @@ describe("ProductBacklog", () => {
                 http.get(API_ENDPOINTS.TICKETS, () => {
                     requestCount += 1;
 
-                    if (requestCount === 2) {
+                    if (requestCount === 1) {
                         return HttpResponse.json(
                             { detail: "Unable to load tickets." },
                             { status: 500 }
@@ -653,7 +735,7 @@ describe("ProductBacklog", () => {
             expect(
                 await screen.findByText("Implement login")
             ).toBeInTheDocument();
-            expect(requestCount).toBe(4);
+            expect(requestCount).toBe(2);
         });
 
         it("allows retrying when parent-ticket information fails", async () => {
@@ -681,7 +763,7 @@ describe("ProductBacklog", () => {
             expect(
                 await screen.findByText("Implement login")
             ).toBeInTheDocument();
-            await waitFor(() => expect(requestCount).toBe(4));
+            await waitFor(() => expect(requestCount).toBe(2));
         });
 
         it("should align ticket and team fetch errors in the same section", async () => {
@@ -711,21 +793,169 @@ describe("ProductBacklog", () => {
 
     });
 
-    describe("Ticket deletion", () => {
+    describe("Backlog table reordering", () => {
         beforeEach(() => {
             saveSessionUser({ ...loginUser, role: "PRODUCT_OWNER" });
         });
 
-        // it.each(["DEVELOPER", "ENGINEERING_MANAGER"] as const)(
-        //     "hides deletion for %s",
-        //     async (role) => {
-        //         saveSessionUser({ ...loginUser, role });
-        //         render(<ProductBacklog />, { wrapper: AuthProvider });
-        //         await screen.findByText(backlogTickets[0].title);
-        //         expect(screen.queryByRole("button", { name: /Delete ticket/ })).toBeNull();
-        //         expect(screen.queryByRole("columnheader", { name: "ACTIONS" })).toBeNull();
-        //     }
-        // );
+        it("falls back to #id when a ticket parent is missing from parentTickets", async () => {
+            const orphanChildTicket = {
+                ...backlogTickets[1],
+                parent: 999,
+            };
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, () =>
+                    HttpResponse.json([backlogTickets[0], orphanChildTicket])
+                )
+            );
+
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            expect(await screen.findByText("#999")).toBeInTheDocument();
+        });
+    });
+
+    describe("Ticket creation", () => {
+
+        it("should send the correct ticket payload", async () => {
+            let receivedPayload: unknown;
+
+            server.use(
+                http.post("/api/tickets/", async ({ request }) => {
+                    receivedPayload = await request.json();
+
+                    return HttpResponse.json(
+                        { id: 1, title: "Implement login" },
+                        { status: 201 }
+                    );
+                })
+            );
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            openModal();
+            fillValidForm();
+
+            fireEvent.click(
+                screen.getByRole("button", { name: "Create ticket" })
+            );
+
+            await waitFor(() => {
+                expect(receivedPayload).toEqual({
+                    type: "STORY",
+                    title: "Implement login",
+                    description: "Implement user authentication",
+                    estimate_points: 5,
+                    parent: null,
+                    priority_level: "HIGH",
+                });
+            });
+        });
+
+        it("prevents submission when Priority has not been selected", () => {
+            let postCount = 0;
+
+            server.use(
+                http.post("/api/tickets/", () => {
+                    postCount += 1;
+                    return HttpResponse.json(
+                        { id: 1, title: "Implement login" },
+                        { status: 201 }
+                    );
+                })
+            );
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            openModal();
+            fireEvent.change(screen.getByLabelText(/Ticket title/i), {
+                target: { value: "Implement login" },
+            });
+            fireEvent.click(
+                screen.getByRole("button", { name: "Create ticket" })
+            );
+
+            expect(screen.getByText("Priority level is required."))
+                .toBeInTheDocument();
+            expect(postCount).toBe(0);
+        });
+
+        it.each(["HIGH", "MEDIUM", "LOW"] as const)(
+            "sends the selected %s priority in the create request",
+            async (priorityLevel) => {
+                let receivedPayload: unknown;
+                server.use(
+                    http.post("/api/tickets/", async ({ request }) => {
+                        receivedPayload = await request.json();
+                        return HttpResponse.json(
+                            { id: 1, title: "Implement login" },
+                            { status: 201 }
+                        );
+                    })
+                );
+                render(<ProductBacklog />, { wrapper: AuthProvider });
+
+                openModal();
+                fireEvent.change(screen.getByLabelText(/Ticket title/i), {
+                    target: { value: "Implement login" },
+                });
+                fireEvent.change(
+                    within(screen.getByRole("dialog")).getByLabelText(/^Priority/),
+                    { target: { value: priorityLevel } }
+                );
+                fireEvent.click(
+                    screen.getByRole("button", { name: "Create ticket" })
+                );
+
+                await waitFor(() => {
+                    expect(receivedPayload).toMatchObject({
+                        title: "Implement login",
+                        priority_level: priorityLevel,
+                    });
+                });
+            }
+        );
+
+        it("should display a success notification after successful creation", async () => {
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            openModal();
+            fillValidForm();
+
+            fireEvent.click(
+                screen.getByRole("button", { name: "Create ticket" })
+            );
+
+            expect(
+                await screen.findByText("Ticket created successfully!")
+            ).toBeInTheDocument();
+
+            expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        });
+
+        it("should reset the form after successful creation", async () => {
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            openModal();
+            fillValidForm();
+
+            fireEvent.click(
+                screen.getByRole("button", { name: "Create ticket" })
+            );
+
+            await screen.findByText("Ticket created successfully!");
+
+            openModal();
+
+            expect(
+                screen.getByLabelText(/Ticket title/i)
+            ).toHaveValue("");
+        });
+
+    });
+
+    describe("Ticket deletion", () => {
+        beforeEach(() => {
+            saveSessionUser({ ...loginUser, role: "PRODUCT_OWNER" });
+        });
 
         it("confirms the selected row and allows cancellation without deleting", async () => {
             let requests = 0;
@@ -765,7 +995,7 @@ describe("ProductBacklog", () => {
             expect(deleted).toBe(false);
             fireEvent.click(screen.getByRole("button", { name: "Delete ticket" }));
             expect(await screen.findByText("Ticket deleted successfully!")).toBeVisible();
-            await waitFor(() => expect(refreshes).toBe(2));
+            await waitFor(() => expect(refreshes).toBe(1));
             expect(await screen.findByText(backlogTickets[0].title)).toBeVisible();
             expect(screen.queryByText(backlogTickets[1].title)).toBeNull();
             expect(screen.queryByRole("dialog")).toBeNull();
@@ -789,12 +1019,12 @@ describe("ProductBacklog", () => {
 
     describe("Ticket details", () => {
 
-        it("shows loading before stale ticket details are rendered", async () => {
+        it("shows a loading overlay while fetching fresh ticket details", async () => {
             server.use(
                 http.get(
                     API_ENDPOINTS.TICKET_DETAIL(backlogTickets[0].id),
                     async () => {
-                        await delay(100);
+                        await delay(600);
                         return HttpResponse.json(backlogTickets[0]);
                     }
                 )
@@ -804,10 +1034,71 @@ describe("ProductBacklog", () => {
             fireEvent.click(await screen.findByText("Implement login"));
 
             const dialog = screen.getByRole("dialog");
-            expect(dialog).toHaveTextContent("Loading ticket details...");
-            expect(dialog).not.toHaveTextContent(
-                "Implement user authentication"
+            expect(dialog).toBeInTheDocument();
+            expect(await screen.findByText("Loading ticket details...")).toBeInTheDocument();
+
+            await waitFor(() => {
+                expect(
+                    screen.queryByText("Loading ticket details...")
+                ).not.toBeInTheDocument();
+            });
+        });
+
+        it("displays an error message when loading ticket details fails", async () => {
+            server.use(
+                http.get(
+                    API_ENDPOINTS.TICKET_DETAIL(backlogTickets[0].id),
+                    () =>
+                        HttpResponse.json(
+                            { detail: "Unable to load ticket details." },
+                            { status: 500 }
+                        )
+                )
             );
+
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+            fireEvent.click(await screen.findByText("Implement login"));
+
+            expect(await screen.findByRole("alert")).toHaveTextContent(
+                "Unable to load ticket details."
+            );
+        });
+
+        it("ignores a stale ticket detail response when another ticket is opened right after", async () => {
+            server.use(
+                http.get(
+                    API_ENDPOINTS.TICKET_DETAIL(backlogTickets[0].id),
+                    async () => {
+                        await delay(100);
+                        return HttpResponse.json({
+                            ...backlogTickets[0],
+                            description: "Stale first ticket description",
+                        });
+                    }
+                ),
+                http.get(
+                    API_ENDPOINTS.TICKET_DETAIL(backlogTickets[1].id),
+                    () =>
+                        HttpResponse.json({
+                            ...backlogTickets[1],
+                            description: "Fresh second ticket description",
+                        })
+                )
+            );
+
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+            fireEvent.click(await screen.findByText("Implement login"));
+            fireEvent.click(screen.getByText("Set up CI pipeline"));
+
+            await screen.findByRole("heading", { name: "View Ticket #2" });
+            expect(
+                await screen.findByText("Fresh second ticket description")
+            ).toBeInTheDocument();
+
+            await delay(120);
+            expect(
+                screen.queryByText("Stale first ticket description")
+            ).not.toBeInTheDocument();
         });
 
         it("fetches ticket details when opening view and edit", async () => {
@@ -832,9 +1123,7 @@ describe("ProductBacklog", () => {
 
             fireEvent.click(await screen.findByText("Implement login"));
             await waitFor(() => expect(detailRequestCount).toBe(1));
-            await waitFor(() =>
-                expect(teamsRequestCount).toBeGreaterThanOrEqual(2)
-            );
+            expect(teamsRequestCount).toBe(1);
 
             fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
             await waitFor(() => expect(detailRequestCount).toBe(2));
@@ -877,7 +1166,7 @@ describe("ProductBacklog", () => {
             expect(dialog).toHaveTextContent("High");
             expect(
                 screen.queryByRole("button", { name: "Edit Ticket" })
-            ).not.toBeInTheDocument();
+            ).toBeInTheDocument();
 
             fireEvent.click(dialog.parentElement!);
             expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -1126,6 +1415,36 @@ describe("ProductBacklog", () => {
             expect(receivedPayload).not.toHaveProperty("status");
         });
 
+        it("shows a success notification and refreshes tickets after saving edits", async () => {
+            server.use(
+                http.patch("/api/tickets/:ticketId/", () =>
+                    HttpResponse.json({
+                        ...backlogTickets[0],
+                        title: "Implement SSO login",
+                    })
+                )
+            );
+
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+            fireEvent.click(await screen.findByText("Implement login"));
+            fireEvent.click(
+                await screen.findByRole("button", { name: "Edit Ticket" })
+            );
+
+            const titleField = await screen.findByRole("textbox", {
+                name: "Title *",
+            });
+            await waitFor(() => expect(titleField).toHaveValue("Implement login"));
+            fireEvent.change(titleField, {
+                target: { value: "Implement SSO login" },
+            });
+            fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+            expect(
+                await screen.findByText("Ticket updated successfully!")
+            ).toBeVisible();
+        });
+
     });
 
     describe("Modal behaviour", () => {
@@ -1237,6 +1556,55 @@ describe("ProductBacklog", () => {
             ).not.toBeInTheDocument();
         });
 
+        it("refreshes parent ticket options when opening Create Ticket without resetting active table filters", async () => {
+            let currentTickets = [...backlogTickets];
+            const newlyAddedParent = {
+                ...backlogTickets[0],
+                id: 99,
+                type: "EPIC" as const,
+                title: "New Parent Epic",
+            };
+
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                    const status = new URL(request.url).searchParams.get("status");
+                    return HttpResponse.json(
+                        status === "TODO"
+                            ? currentTickets.filter((t) => t.status === "TODO")
+                            : currentTickets
+                    );
+                })
+            );
+
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+            await screen.findByText("Implement login");
+
+            fireEvent.click(screen.getByRole("button", { name: "Status" }));
+            fireEvent.click(screen.getByRole("checkbox", { name: "To Do" }));
+            await waitFor(() => {
+                expect(
+                    screen.queryByText("Set up CI pipeline")
+                ).not.toBeInTheDocument();
+            });
+
+            currentTickets = [...backlogTickets, newlyAddedParent];
+
+            openModal();
+
+            const parentSelect = await screen.findByLabelText("Parent ticket");
+            await waitFor(() => {
+                expect(
+                    within(parentSelect).getByRole("option", {
+                        name: /New Parent Epic/,
+                    })
+                ).toBeInTheDocument();
+            });
+
+            expect(
+                screen.queryByText("Set up CI pipeline")
+            ).not.toBeInTheDocument();
+        });
+
     });
 
     describe("Form validation", () => {
@@ -1251,7 +1619,7 @@ describe("ProductBacklog", () => {
             );
 
             expect(
-                screen.getByText("Ticket title is required.")
+                screen.getByText("Title is required.")
             ).toBeInTheDocument();
             expect(
                 screen.getByText("Priority level is required.")
@@ -1287,143 +1655,6 @@ describe("ProductBacklog", () => {
                     "Estimate must be a positive whole number."
                 )
             ).toBeInTheDocument();
-        });
-
-    });
-
-    describe("Ticket creation", () => {
-
-        it("should send the correct ticket payload", async () => {
-            let receivedPayload: unknown;
-
-            server.use(
-                http.post("/api/tickets/", async ({ request }) => {
-                    receivedPayload = await request.json();
-
-                    return HttpResponse.json(
-                        { id: 1, title: "Implement login" },
-                        { status: 201 }
-                    );
-                })
-            );
-            render(<ProductBacklog />, { wrapper: AuthProvider });
-
-            openModal();
-            fillValidForm();
-
-            fireEvent.click(
-                screen.getByRole("button", { name: "Create ticket" })
-            );
-
-            await waitFor(() => {
-                expect(receivedPayload).toEqual({
-                    type: "STORY",
-                    title: "Implement login",
-                    description: "Implement user authentication",
-                    estimate_points: 5,
-                    parent: null,
-                    priority_level: "HIGH",
-                });
-            });
-        });
-
-        it("prevents submission when Priority has not been selected", () => {
-            let postCount = 0;
-
-            server.use(
-                http.post("/api/tickets/", () => {
-                    postCount += 1;
-                    return HttpResponse.json(
-                        { id: 1, title: "Implement login" },
-                        { status: 201 }
-                    );
-                })
-            );
-            render(<ProductBacklog />, { wrapper: AuthProvider });
-
-            openModal();
-            fireEvent.change(screen.getByLabelText(/Ticket title/i), {
-                target: { value: "Implement login" },
-            });
-            fireEvent.click(
-                screen.getByRole("button", { name: "Create ticket" })
-            );
-
-            expect(screen.getByText("Priority level is required."))
-                .toBeInTheDocument();
-            expect(postCount).toBe(0);
-        });
-
-        it.each(["HIGH", "MEDIUM", "LOW"] as const)(
-            "sends the selected %s priority in the create request",
-            async (priorityLevel) => {
-                let receivedPayload: unknown;
-                server.use(
-                    http.post("/api/tickets/", async ({ request }) => {
-                        receivedPayload = await request.json();
-                        return HttpResponse.json(
-                            { id: 1, title: "Implement login" },
-                            { status: 201 }
-                        );
-                    })
-                );
-                render(<ProductBacklog />, { wrapper: AuthProvider });
-
-                openModal();
-                fireEvent.change(screen.getByLabelText(/Ticket title/i), {
-                    target: { value: "Implement login" },
-                });
-                fireEvent.change(
-                    within(screen.getByRole("dialog")).getByLabelText(/^Priority/),
-                    { target: { value: priorityLevel } }
-                );
-                fireEvent.click(
-                    screen.getByRole("button", { name: "Create ticket" })
-                );
-
-                await waitFor(() => {
-                    expect(receivedPayload).toMatchObject({
-                        title: "Implement login",
-                        priority_level: priorityLevel,
-                    });
-                });
-            }
-        );
-
-        it("should display a success notification after successful creation", async () => {
-            render(<ProductBacklog />, { wrapper: AuthProvider });
-
-            openModal();
-            fillValidForm();
-
-            fireEvent.click(
-                screen.getByRole("button", { name: "Create ticket" })
-            );
-
-            expect(
-                await screen.findByText("Ticket created successfully!")
-            ).toBeInTheDocument();
-
-            expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-        });
-
-        it("should reset the form after successful creation", async () => {
-            render(<ProductBacklog />, { wrapper: AuthProvider });
-
-            openModal();
-            fillValidForm();
-
-            fireEvent.click(
-                screen.getByRole("button", { name: "Create ticket" })
-            );
-
-            await screen.findByText("Ticket created successfully!");
-
-            openModal();
-
-            expect(
-                screen.getByLabelText(/Ticket title/i)
-            ).toHaveValue("");
         });
 
     });
