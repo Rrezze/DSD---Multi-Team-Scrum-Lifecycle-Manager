@@ -369,17 +369,7 @@ export default function useSprintPlanning() {
         )
         .slice()
         .sort((a, b) => a.ticket.priority - b.ticket.priority || a.ticket.id - b.ticket.id);
-    const overviewPlannedBySprint = isDeveloper
-        ? Object.fromEntries(Object.entries(plannedBySprint).map(([sprintId, planned]) => {
-            const teamId = developerTeamBySprint[Number(sprintId)] ?? null;
-            return [
-                Number(sprintId),
-                teamId === null
-                    ? []
-                    : planned.filter(({ teamIds }) => teamIds.includes(teamId)),
-            ];
-        }))
-        : plannedBySprint;
+    const overviewPlannedBySprint = plannedBySprint;
     const availableTeams = teams;
     const activeTeams = availableTeams.filter((team) =>
         team.is_active && (
@@ -396,9 +386,6 @@ export default function useSprintPlanning() {
     );
     const overviewBacklogTickets = overviewTickets
         .filter((ticket) => !plannedTicketIds.has(ticket.id))
-        .filter((ticket) =>
-            !isDeveloper || ticket.teams.some((teamId) => backlogTeamIds.has(teamId))
-        )
         .sort((a, b) => a.priority - b.priority || a.id - b.id);
     const editingTickets = Array.from(new Map(
         [
