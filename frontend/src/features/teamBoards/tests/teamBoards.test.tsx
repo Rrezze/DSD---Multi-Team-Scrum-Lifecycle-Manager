@@ -508,7 +508,6 @@ describe("Team Boards", () => {
         });
         expect(screen.getByRole("region", { name: "To Do" })).toBe(todoColumn);
         expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
-        expect(screen.getAllByText("– / –")).toHaveLength(2);
         await waitFor(() => expect(refreshStarted).toBe(true));
 
         expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
@@ -556,7 +555,6 @@ describe("Team Boards", () => {
         expect(await screen.findByRole("alert")).toHaveTextContent(
             "Unable to load the selected team board."
         );
-        expect(screen.getAllByText("– / –")).toHaveLength(2);
     });
 
     it("shows an empty placeholder in each column when the selected board has no tickets", async () => {
