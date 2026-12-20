@@ -55,6 +55,11 @@ export default function TeamBoards() {
     const [isLoading, setIsLoading] = useState(true);
     const [hasLoadedBoard, setHasLoadedBoard] = useState(false);
     const [hasRenderedBoard, setHasRenderedBoard] = useState(false);
+    const [lastLoadedMetrics, setLastLoadedMetrics] = useState<{
+        plannedPoints: number;
+        donePoints: number;
+        capacityPoints: number;
+    } | null>(null);
     const showBoardLoading = useDelayedFlag(isLoading && !hasRenderedBoard);
     const [loadError, setLoadError] = useState("");
     const [statusError, setStatusError] = useState("");
@@ -156,6 +161,7 @@ export default function TeamBoards() {
                 if (apiSprints.length === 0) setIsLoading(false);
             } catch (loadError) {
                 if (cancelled) return;
+                setLastLoadedMetrics(null);
                 setLoadError(
                     loadError instanceof Error
                         ? loadError.message
@@ -212,6 +218,7 @@ export default function TeamBoards() {
                 setTeamsSprintId(sprintId);
             } catch (loadError) {
                 if (cancelled) return;
+                setLastLoadedMetrics(null);
                 setLoadError(
                     loadError instanceof Error
                         ? loadError.message
@@ -262,6 +269,7 @@ export default function TeamBoards() {
             } catch (loadError) {
                 if (cancelled) return;
 
+                setLastLoadedMetrics(null);
                 setLoadError(
                     loadError instanceof Error
                         ? loadError.message
@@ -358,6 +366,7 @@ export default function TeamBoards() {
                 setHasRenderedBoard(true);
             } catch (loadError) {
                 if (cancelled) return;
+                setLastLoadedMetrics(null);
                 setLoadError(
                     loadError instanceof Error
                         ? loadError.message
@@ -652,6 +661,25 @@ export default function TeamBoards() {
                 : 0),
         0
     );
+    const capacityPoints = selectedTeam?.availablePoints ?? 0;
+    const displayedMetrics = hasLoadedBoard
+        ? { plannedPoints, donePoints: donePointsByNow, capacityPoints }
+        : lastLoadedMetrics;
+
+    useEffect(() => {
+        if (!hasLoadedBoard || isLoading) return;
+        setLastLoadedMetrics({
+            plannedPoints,
+            donePoints: donePointsByNow,
+            capacityPoints,
+        });
+    }, [
+        capacityPoints,
+        donePointsByNow,
+        hasLoadedBoard,
+        isLoading,
+        plannedPoints,
+    ]);
 
     const truncate = (text: string, max = 22) =>
         text.length > max ? `${text.slice(0, max - 1)}…` : text;
@@ -749,38 +777,38 @@ export default function TeamBoards() {
                                 )}
                             </div>
                         </div>
-                        <div className={styles.capacity}>
+                        <div className={styles.capacity} aria-busy={isLoading}>
                             <div className={styles.capacityHeader}>
                                 <span className={styles.capacityTitle}>Planned/Capacity</span>
                                 <span className={styles.capacityValue}>
                                     <span>
-                                        {hasLoadedBoard
-                                            ? `${plannedPoints} / ${selectedTeam?.availablePoints || 0}`
+                                        {displayedMetrics
+                                            ? `${displayedMetrics.plannedPoints} / ${displayedMetrics.capacityPoints}`
                                             : ""}
                                     </span>{" "}
                                     <span>pts</span>
                                 </span>
                             </div>
                             <CapacityBar
-                                first={plannedPoints}
-                                second={selectedTeam?.availablePoints || 0}
+                                first={displayedMetrics?.plannedPoints ?? 0}
+                                second={displayedMetrics?.capacityPoints ?? 0}
                             />
                         </div>
-                        <div className={styles.capacity}>
+                        <div className={styles.capacity} aria-busy={isLoading}>
                             <div className={styles.capacityHeader}>
                                 <span className={styles.capacityTitle}>Done/Planned</span>
                                 <span className={styles.capacityValue}>
                                     <span>
-                                        {hasLoadedBoard
-                                            ? `${donePointsByNow} / ${plannedPoints ?? 0}`
+                                        {displayedMetrics
+                                            ? `${displayedMetrics.donePoints} / ${displayedMetrics.plannedPoints}`
                                             : ""}
                                     </span>{" "}
                                     <span>pts</span>
                                 </span>
                             </div>
                             <CapacityBar
-                                first={donePointsByNow}
-                                second={plannedPoints ?? 0}
+                                first={displayedMetrics?.donePoints ?? 0}
+                                second={displayedMetrics?.plannedPoints ?? 0}
                             />
                         </div>
                     </div>

@@ -522,11 +522,14 @@ describe("Team Boards", () => {
         expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
         await waitFor(() => expect(refreshStarted).toBe(true));
 
+        expect(screen.getByText("21 / 37")).toBeInTheDocument();
+        expect(screen.getByText("0 / 21")).toBeInTheDocument();
         expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
 
         await screen.findByRole("button", {
             name: "#201 Add service health dashboard, 8 points",
         });
+        expect(screen.getAllByText("13 / 13")).toHaveLength(2);
         expect(
             within(screen.getByRole("region", { name: "Done" })).getByRole("button", {
                 name: "#201 Add service health dashboard, 8 points",
