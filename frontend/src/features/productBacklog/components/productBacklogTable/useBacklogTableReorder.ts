@@ -56,7 +56,8 @@ export default function useBacklogTableReorder({
     new Map<number, HTMLTableRowElement>()
   );
 
-  const [isSavingOrder, setIsSavingOrder] = useState(false);
+  const isSavingOrderRef = useRef(false);
+  const reorderRequestIdRef = useRef(0);
   const [reorderNotification, setReorderNotification] =
     useState<ReorderNotification | null>(null);
 
@@ -123,7 +124,7 @@ export default function useBacklogTableReorder({
 
       const { active, over } = event;
 
-      if (!canReorder || !over || active.id === over.id || isSavingOrder) {
+      if (!canReorder || !over || active.id === over.id || isSavingOrderRef.current) {
         return;
       }
 
@@ -151,8 +152,9 @@ export default function useBacklogTableReorder({
       const { tickets: reorderedTickets, placement } = reorder;
 
       // Optimistic UI update
+      const requestId = ++reorderRequestIdRef.current;
+      isSavingOrderRef.current = true;
       setOrderedTickets(reorderedTickets);
-      setIsSavingOrder(true);
 
       try {
         const savedTickets = await reorderBacklogTicket(
@@ -187,10 +189,12 @@ export default function useBacklogTableReorder({
               : "Failed to save the new ticket order.",
         });
       } finally {
-        setIsSavingOrder(false);
+        if (reorderRequestIdRef.current === requestId) {
+          isSavingOrderRef.current = false;
+        }
       }
     },
-    [canReorder, clearActiveDrag, isSavingOrder, orderedTickets]
+    [canReorder, clearActiveDrag, orderedTickets]
   );
 
   return {
