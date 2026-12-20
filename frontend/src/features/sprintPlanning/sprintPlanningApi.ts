@@ -121,6 +121,9 @@ export async function getSprintPlanningBacklog(
     if (filters.priorityLevel?.length) {
         baseParams.set("priority_level", filters.priorityLevel.join(","));
     }
+    if (filters.team?.length) {
+        baseParams.set("team", filters.team.join(","));
+    }
     if (filters.sprint !== undefined) {
         baseParams.set("sprint", String(filters.sprint));
     }
