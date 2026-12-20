@@ -73,6 +73,34 @@ describe("Team Boards", () => {
         expect(screen.queryByRole("group", { name: "Team members" })).not.toBeInTheDocument();
     });
 
+    it("renders the board layout and keeps capacity units stable during the first load", async () => {
+        let ticketsLoaded = false;
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, async ({ request }) => {
+                await delay(500);
+                ticketsLoaded = true;
+                const url = new URL(request.url);
+                const teamId = Number(url.searchParams.get("team"));
+                const sprintId = Number(url.searchParams.get("sprint"));
+                return HttpResponse.json(
+                    ticketsFixture.filter((ticket) =>
+                        ticket.sprint === sprintId && ticket.teams.includes(teamId)
+                    )
+                );
+            })
+        );
+        renderTeamBoards("ENGINEERING_MANAGER");
+
+        const capacityUnits = screen.getAllByText("pts", { exact: true });
+        expect(capacityUnits).toHaveLength(2);
+        const todoColumn = await screen.findByRole("region", { name: "To Do" });
+        expect(ticketsLoaded).toBe(false);
+
+        expect(await screen.findByText("Fix token refresh error")).toBeInTheDocument();
+        expect(screen.getByRole("region", { name: "To Do" })).toBe(todoColumn);
+        expect(screen.getAllByText("pts", { exact: true })).toEqual(capacityUnits);
+    });
+
     it("refreshes users, sprints, and teams when the page regains focus", async () => {
         let refreshed = false;
         const refreshedTeams = teamsFixture.map((team) =>
@@ -474,11 +502,13 @@ describe("Team Boards", () => {
         renderTeamBoards();
 
         expect(await screen.findByText("Fix token refresh error")).toBeInTheDocument();
+        const todoColumn = screen.getByRole("region", { name: "To Do" });
         fireEvent.change(screen.getByLabelText("Sprint"), {
             target: { value: "4" },
         });
+        expect(screen.getByRole("region", { name: "To Do" })).toBe(todoColumn);
         expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
-        expect(screen.getAllByText("–")).toHaveLength(2);
+        expect(screen.getAllByText("– / –")).toHaveLength(2);
         await waitFor(() => expect(refreshStarted).toBe(true));
 
         expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
@@ -516,15 +546,17 @@ describe("Team Boards", () => {
         renderTeamBoards("ENGINEERING_MANAGER");
 
         expect(await screen.findByText("Fix token refresh error")).toBeInTheDocument();
+        const todoColumn = screen.getByRole("region", { name: "To Do" });
         fireEvent.change(await screen.findByLabelText("Team"), {
             target: { value: "20" },
         });
 
+        expect(screen.getByRole("region", { name: "To Do" })).toBe(todoColumn);
         expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
         expect(await screen.findByRole("alert")).toHaveTextContent(
             "Unable to load the selected team board."
         );
-        expect(screen.getAllByText("–")).toHaveLength(2);
+        expect(screen.getAllByText("– / –")).toHaveLength(2);
     });
 
     it("shows an empty placeholder in each column when the selected board has no tickets", async () => {

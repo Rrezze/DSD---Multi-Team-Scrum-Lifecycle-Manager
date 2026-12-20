@@ -53,7 +53,8 @@ export default function TeamBoards() {
     const [isBaseDataLoaded, setIsBaseDataLoaded] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [hasLoadedBoard, setHasLoadedBoard] = useState(false);
-    const showBoardLoading = useDelayedFlag(isLoading && !hasLoadedBoard);
+    const [hasRenderedBoard, setHasRenderedBoard] = useState(false);
+    const showBoardLoading = useDelayedFlag(isLoading && !hasRenderedBoard);
     const [loadError, setLoadError] = useState("");
     const [statusError, setStatusError] = useState("");
     const [parentError, setParentError] = useState("");
@@ -281,6 +282,7 @@ export default function TeamBoards() {
             setTickets([]);
             setIsLoading(false);
             setHasLoadedBoard(true);
+            setHasRenderedBoard(true);
             return;
         }
         const teamId = selectedTeam.id;
@@ -314,6 +316,7 @@ export default function TeamBoards() {
                     )
                 );
                 setHasLoadedBoard(true);
+                setHasRenderedBoard(true);
             } catch (loadError) {
                 if (cancelled) return;
                 setLoadError(
@@ -521,7 +524,6 @@ export default function TeamBoards() {
         selectedSprintIdRef.current = sprintId;
         selectedTeamIdRef.current = null;
         setSelectedSprintId(sprintId);
-        setApiTeams([]);
         setTeamsSprintId(null);
         setTeamLookupSprintId(null);
         setUserSprintTeam(null);
@@ -677,9 +679,12 @@ export default function TeamBoards() {
                             <div className={styles.capacityHeader}>
                                 <span className={styles.capacityTitle}>Planned/Capacity</span>
                                 <span className={styles.capacityValue}>
-                                    {hasLoadedBoard
-                                        ? `${plannedPoints} / ${selectedTeam?.availablePoints || 0} pts`
-                                        : "–"}
+                                    <span>
+                                        {hasLoadedBoard
+                                            ? `${plannedPoints} / ${selectedTeam?.availablePoints || 0}`
+                                            : ""}
+                                    </span>{" "}
+                                    <span>pts</span>
                                 </span>
                             </div>
                             <CapacityBar
@@ -691,9 +696,12 @@ export default function TeamBoards() {
                             <div className={styles.capacityHeader}>
                                 <span className={styles.capacityTitle}>Done/Planned</span>
                                 <span className={styles.capacityValue}>
-                                    {hasLoadedBoard
-                                        ? `${donePointsByNow} / ${plannedPoints ?? 0} pts`
-                                        : "–"}
+                                    <span>
+                                        {hasLoadedBoard
+                                            ? `${donePointsByNow} / ${plannedPoints ?? 0}`
+                                            : ""}
+                                    </span>{" "}
+                                    <span>pts</span>
                                 </span>
                             </div>
                             <CapacityBar
@@ -706,7 +714,9 @@ export default function TeamBoards() {
 
                 {error && <p className={styles.error} role="alert">{error}</p>}
                 {showBoardLoading && (
-                    <p className={styles.message} role="status">Loading team board...</p>
+                    <p className={styles.loadingOverlay} role="status">
+                        Loading team board...
+                    </p>
                 )}
                 {/* {!isLoading && !loadError && isDeveloper && selectedSprint && teamLookupSprintId === selectedSprintId && !selectedTeam && (
                     <p className={styles.message} role="status">
@@ -720,7 +730,7 @@ export default function TeamBoards() {
                     <p className={styles.message} role="status">No sprints are available.</p>
                 )} */}
 
-                {selectedSprint && (hasLoadedBoard || (!isLoading && !loadError)) && (
+                {selectedSprint && (
                     <ColumnGrid
                         ariaLabel={`${selectedTeam ? selectedTeam.name : 'No'} sprint board`}
                         ariaBusy={isLoading}
