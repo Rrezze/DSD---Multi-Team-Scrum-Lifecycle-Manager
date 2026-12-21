@@ -159,6 +159,85 @@ describe("ProductBacklog", () => {
             expect(screen.queryByText("Priority")).not.toBeInTheDocument();
         });
 
+        it("shows a completed version using the version details returned by the API", async () => {
+            server.use(
+                http.get(API_ENDPOINTS.VERSION_DETAIL(12), () =>
+                    HttpResponse.json({
+                        id: 12,
+                        version_string: "2.3.1",
+                        name: "Spring Release",
+                        is_current: false,
+                        start_date: "2026-03-01",
+                        end_date: "2026-03-31",
+                        created_at: "2026-03-01T10:00:00Z",
+                    })
+                )
+            );
+            render(
+                <ViewTicket
+                    ticket={{
+                        ...backlogTickets[0],
+                        status: "DONE",
+                        completed_in_version: 12,
+                    }}
+                    teams={[]}
+                    onClose={() => { }}
+                    onEdit={() => { }}
+                />
+            );
+
+            expect(screen.getByText("Done in Version")).toBeVisible();
+            expect(await screen.findByText("2.3.1 · Spring Release")).toBeVisible();
+        });
+
+        it("shows a dash for a completed ticket without a version", () => {
+            render(
+                <ViewTicket
+                    ticket={{
+                        ...backlogTickets[0],
+                        status: "DONE",
+                        completed_in_version: null,
+                    }}
+                    teams={[]}
+                    onClose={() => { }}
+                    onEdit={() => { }}
+                />
+            );
+
+            const doneVersionField = screen.getByText("Done in Version").parentElement;
+            expect(within(doneVersionField as HTMLElement).getByText("-")).toBeVisible();
+        });
+
+        it("does not show Done in Version for tickets that are not done", () => {
+            render(
+                <ViewTicket
+                    ticket={{
+                        ...backlogTickets[0],
+                        completed_in_version: 12,
+                    }}
+                    teams={[]}
+                    onClose={() => { }}
+                    onEdit={() => { }}
+                />
+            );
+
+            expect(screen.queryByText("Done in Version")).not.toBeInTheDocument();
+        });
+
+        it("continues rendering tickets when completed_in_version is absent", () => {
+            render(
+                <ViewTicket
+                    ticket={backlogTickets[0]}
+                    teams={[]}
+                    onClose={() => { }}
+                    onEdit={() => { }}
+                />
+            );
+
+            expect(screen.getByText("Implement login")).toBeVisible();
+            expect(screen.queryByText("Done in Version")).not.toBeInTheDocument();
+        });
+
         it("omits priority_level from the shared edit PATCH by default", async () => {
             let receivedPayload: unknown;
             server.use(

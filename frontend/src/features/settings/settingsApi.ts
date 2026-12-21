@@ -1,109 +1,160 @@
+import API_ENDPOINTS from "../../constants/apiEndPoints";
+import apiClient from "../../services/apiClient";
+import type { ApiErrorResponse } from "../../types/apiTypes";
+import { getApiErrorMessage } from "../../utils/apiErrorHandler";
 import type { ProductVersion, ProductVersionInput } from "./settingsTypes";
 
-const mockVersions: ProductVersion[] = [
-    {
-        id: 1,
-        name: "MVP",
-        startDate: "2026-11-02",
-        endDate: "2026-11-15",
-        status: "not active",
-        description: "Minimum viable product release.",
-    },
-    {
-        id: 2,
-        name: "Alpha",
-        startDate: "2026-11-16",
-        endDate: "2026-11-29",
-        status: "not active",
-        description: "Alpha product version.",
-    },
-    {
-        id: 3,
-        name: "Beta",
-        startDate: "2026-11-30",
-        endDate: "2026-12-13",
-        status: "not active",
-        description: "Beta product version.",
-    },
-    {
-        id: 4,
-        name: "Final",
-        startDate: "2026-12-14",
-        endDate: "2026-12-27",
-        status: "active",
-        description: "Final product version.",
-    },
-];
+interface ApiProductVersion {
+    id: number;
+    version_string: string | null;
+    name: string;
+    is_current: boolean;
+    start_date: string;
+    end_date: string;
+    created_at: string;
+}
 
-let versions = mockVersions.map((version) => ({ ...version }));
-let nextId = 5;
+interface ProductVersionPayload {
+    name: string;
+    is_current: boolean;
+    start_date: string;
+    end_date: string;
+}
 
-const wait = () => new Promise<void>((resolve) => window.setTimeout(resolve, 150));
+function isApiProductVersion(value: unknown): value is ApiProductVersion {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+        return false;
+    }
+
+    const version = value as Record<string, unknown>;
+    return (
+        typeof version.id === "number" &&
+        (typeof version.version_string === "string" || version.version_string === null) &&
+        typeof version.name === "string" &&
+        typeof version.is_current === "boolean" &&
+        typeof version.start_date === "string" &&
+        typeof version.end_date === "string" &&
+        typeof version.created_at === "string"
+    );
+}
+
+function toProductVersion(version: ApiProductVersion): ProductVersion {
+    return {
+        id: version.id,
+        versionString: version.version_string,
+        name: version.name,
+        isCurrent: version.is_current,
+        startDate: version.start_date,
+        endDate: version.end_date,
+        createdAt: version.created_at,
+    };
+}
+
+function toPayload(input: ProductVersionInput): ProductVersionPayload {
+    return {
+        name: input.name,
+        is_current: input.isCurrent,
+        start_date: input.startDate,
+        end_date: input.endDate,
+    };
+}
+
+async function readResponseData(response: Response): Promise<unknown> {
+    const responseText = await response.text();
+
+    try {
+        return responseText ? JSON.parse(responseText) as unknown : null;
+    } catch {
+        if (response.ok) {
+            throw new Error("Invalid response received from the server.");
+        }
+        return null;
+    }
+}
+
+async function readSuccessfulVersion(
+    response: Response,
+    invalidMessage: string
+): Promise<ProductVersion> {
+    const data = await readResponseData(response);
+
+    if (!response.ok) {
+        throw new Error(
+            getApiErrorMessage((data ?? {}) as ApiErrorResponse, response.status)
+        );
+    }
+
+    if (!isApiProductVersion(data)) {
+        throw new Error(invalidMessage);
+    }
+
+    return toProductVersion(data);
+}
 
 export async function getProductVersions(): Promise<ProductVersion[]> {
-    await wait();
-    return versions.map((version) => ({ ...version }));
+    const response = await apiClient.request(API_ENDPOINTS.VERSIONS, {
+        method: "GET",
+    });
+    const data = await readResponseData(response);
+
+    if (!response.ok) {
+        throw new Error(
+            getApiErrorMessage((data ?? {}) as ApiErrorResponse, response.status)
+        );
+    }
+
+    if (!Array.isArray(data) || !data.every(isApiProductVersion)) {
+        throw new Error("Invalid product versions response.");
+    }
+
+    return data.map(toProductVersion);
+}
+
+export async function getProductVersion(versionId: number): Promise<ProductVersion> {
+    const response = await apiClient.request(
+        API_ENDPOINTS.VERSION_DETAIL(versionId),
+        { method: "GET" }
+    );
+
+    return readSuccessfulVersion(response, "Invalid product version response.");
 }
 
 export async function createProductVersion(
     input: ProductVersionInput
 ): Promise<ProductVersion> {
-    await wait();
-    const created: ProductVersion = {
-        id: nextId++,
-        name: input.name,
-        startDate: input.startDate,
-        endDate: input.endDate,
-        status: input.isActive ? "active" : "not active",
-        description: input.description,
-    };
+    const response = await apiClient.request(API_ENDPOINTS.VERSIONS, {
+        method: "POST",
+        body: JSON.stringify(toPayload(input)),
+    });
 
-    if (created.status === "active") {
-        versions = versions.map((version) => ({
-            ...version,
-            status: "not active",
-        }));
-    }
-
-    versions = [...versions, created];
-    return { ...created };
+    return readSuccessfulVersion(response, "Invalid created product version response.");
 }
 
 export async function updateProductVersion(
-    id: number,
+    versionId: number,
     input: ProductVersionInput
 ): Promise<ProductVersion> {
-    await wait();
-    const existing = versions.find((version) => version.id === id);
-    if (!existing) {
-        throw new Error("Product version not found.");
-    }
-
-    if (input.isActive) {
-        versions = versions.map((version) => ({
-            ...version,
-            status: "not active",
-        }));
-    }
-
-    const updated: ProductVersion = {
-        id,
-        name: input.name,
-        startDate: input.startDate,
-        endDate: input.endDate,
-        status: input.isActive ? "active" : "not active",
-        description: input.description,
-    };
-    versions = versions.map((version) =>
-        version.id === id ? updated : version
+    const response = await apiClient.request(
+        API_ENDPOINTS.VERSION_DETAIL(versionId),
+        {
+            method: "PATCH",
+            body: JSON.stringify(toPayload(input)),
+        }
     );
-    return { ...updated };
+
+    return readSuccessfulVersion(response, "Invalid updated product version response.");
 }
 
-export async function deleteProductVersion(id: number): Promise<void> {
-    await wait();
-    if (!versions.some((version) => version.id === id)) {
-        throw new Error("Product version not found.");
+export async function deleteProductVersion(versionId: number): Promise<void> {
+    const response = await apiClient.request(
+        API_ENDPOINTS.VERSION_DETAIL(versionId),
+        { method: "DELETE" }
+    );
+
+    if (!response.ok) {
+        const data = await readResponseData(response);
+        throw new Error(
+            getApiErrorMessage((data ?? {}) as ApiErrorResponse, response.status)
+        );
     }
-    versions = versions.filter((version) => version.id !== id);
 }

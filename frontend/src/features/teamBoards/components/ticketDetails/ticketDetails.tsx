@@ -27,6 +27,7 @@ export default function TicketDetails({
             estimate_points: ticket.estimatePoints,
             status: ticket.status,
             teams: ticket.teamIds,
+            completed_in_version: ticket.completedInVersion,
             teamNames: ticket.teamNames,
             priority_level: ticket.priority_level,
             parent: ticket.parent,

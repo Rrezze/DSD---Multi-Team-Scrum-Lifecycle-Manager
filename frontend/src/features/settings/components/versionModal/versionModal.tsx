@@ -12,9 +12,10 @@ interface VersionModalProps {
     onClose: () => void;
     onSave: (input: ProductVersionInput) => Promise<void>;
     onEdit: () => void;
+    loadError?: string;
 }
 
-type FieldErrors = Partial<Record<"name" | "startDate" | "endDate" | "description", string>>;
+type FieldErrors = Partial<Record<"name" | "startDate" | "endDate", string>>;
 
 function formatDate(date: string) {
     const [year, month, day] = date.split("-");
@@ -28,12 +29,12 @@ export default function VersionModal({
     onClose,
     onSave,
     onEdit,
+    loadError = "",
 }: VersionModalProps) {
     const [name, setName] = useState("");
     const [startDate, setStartDate] = useState("");
     const [endDate, setEndDate] = useState("");
-    const [description, setDescription] = useState("");
-    const [isActive, setIsActive] = useState(false);
+    const [isCurrent, setIsCurrent] = useState(false);
     const [errors, setErrors] = useState<FieldErrors>({});
     const [actionError, setActionError] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -43,8 +44,7 @@ export default function VersionModal({
         setName(version?.name ?? "");
         setStartDate(version?.startDate ?? "");
         setEndDate(version?.endDate ?? "");
-        setDescription(version?.description ?? "");
-        setIsActive(version?.status === "active");
+        setIsCurrent(version?.isCurrent ?? false);
         setErrors({});
         setActionError("");
     }, [isOpen, mode, version]);
@@ -70,8 +70,7 @@ export default function VersionModal({
                 name: name.trim(),
                 startDate,
                 endDate,
-                description: description.trim(),
-                isActive,
+                isCurrent,
             });
         } catch (error) {
             setActionError(error instanceof Error ? error.message : "Failed to save product version.");
@@ -94,14 +93,15 @@ export default function VersionModal({
                 <div className={styles.header}>
                     <h2 id={titleId}>{title}</h2>
                     {isReadOnly && (
-                        <span className={`${styles.statusBadge} ${isActive ? styles.active : ""}`}>
-                            {isActive ? "Active" : "Inactive"}
+                        <span className={`${styles.statusBadge} ${isCurrent ? styles.active : ""}`}>
+                            {isCurrent ? "Active" : "Inactive"}
                         </span>
                     )}
                 </div>
 
                 {isReadOnly ? (
                     <div className={styles.viewBody}>
+                        {loadError && <small className={styles.error} role="alert">{loadError}</small>}
                         <div className={styles.field}>
                             <span>Name</span>
                             <strong>{name}</strong>
@@ -115,10 +115,6 @@ export default function VersionModal({
                                 <span>End date</span>
                                 <strong>{formatDate(endDate)}</strong>
                             </div>
-                        </div>
-                        <div className={styles.field}>
-                            <span>Description</span>
-                            <p>{description || "No description"}</p>
                         </div>
                         <div className={styles.footer}>
                             <Button type="button" variant="secondary" onClick={onClose}>
@@ -135,10 +131,10 @@ export default function VersionModal({
                             <label className={styles.checkboxField}>
                                 <input
                                     type="checkbox"
-                                    checked={isActive}
-                                    onChange={(event) => setIsActive(event.target.checked)}
+                                    checked={isCurrent}
+                                    onChange={(event) => setIsCurrent(event.target.checked)}
                                 />
-                                <span>set as active</span>
+                                <span>set as current</span>
                             </label>
 
                             <div className={styles.field}>
@@ -177,16 +173,6 @@ export default function VersionModal({
                                     />
                                     {errors.endDate && <small className={styles.error}>{errors.endDate}</small>}
                                 </div>
-                            </div>
-
-                            <div className={styles.field}>
-                                <label htmlFor="version-description">Description</label>
-                                <textarea
-                                    id="version-description"
-                                    value={description}
-                                    maxLength={500}
-                                    onChange={(event) => setDescription(event.target.value)}
-                                />
                             </div>
 
                             {actionError && <small className={styles.error} role="alert">{actionError}</small>}

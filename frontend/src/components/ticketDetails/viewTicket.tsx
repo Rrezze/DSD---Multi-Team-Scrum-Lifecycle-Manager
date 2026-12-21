@@ -1,7 +1,9 @@
 
+import { useEffect, useState } from "react";
 import Modal from "../modal/Modal";
 import modalStyles from "../modal/Modal.module.css";
 import Button from "../button/Button";
+import { getProductVersion } from "../../features/settings/settingsApi";
 import type {
     PriorityLevel,
     TicketType,
@@ -19,6 +21,7 @@ export interface TicketDetailsData {
     description: string | null;
     estimate_points: number | null;
     status: string;
+    completed_in_version?: number | null;
     teams: number[];
     priority_level?: PriorityLevel | null;
     parent?: number | null;
@@ -60,10 +63,46 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
     onClose,
     onEdit
 }: TicketDetailsProps<TTicket>) {
+    const [doneVersionLabel, setDoneVersionLabel] = useState("-");
+    const completedVersionId = ticket?.status === "DONE"
+        ? ticket.completed_in_version ?? null
+        : null;
+
+    useEffect(() => {
+        let cancelled = false;
+        if (completedVersionId === null) {
+            setDoneVersionLabel("-");
+            return;
+        }
+
+        setDoneVersionLabel("Loading version...");
+        void getProductVersion(completedVersionId)
+            .then((version) => {
+                if (cancelled) return;
+                const versionDetails = [version.versionString, version.name]
+                    .filter((value): value is string => Boolean(value))
+                    .join(" · ");
+                setDoneVersionLabel(versionDetails || `Version #${version.id}`);
+            })
+            .catch((error: unknown) => {
+                if (cancelled) return;
+                setDoneVersionLabel(
+                    error instanceof Error
+                        ? `Version unavailable: ${error.message}`
+                        : "Version unavailable."
+                );
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [completedVersionId]);
+
     const trailingFieldCount =
         Number(showPriority) +
         1 +
         1 +
+        Number(ticket?.status === "DONE") +
         Number(ticket?.parent !== undefined) +
         Number(ticket?.assigneeNames !== undefined) +
         1;
@@ -148,6 +187,13 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
                                 {formatLabel(ticket.status.replace(/_/g, " "))}
                             </p>
                         </div>
+
+                        {ticket.status === "DONE" && (
+                            <div className={styles.field}>
+                                <label>Done in Version</label>
+                                <p className={styles.fieldValue}>{doneVersionLabel}</p>
+                            </div>
+                        )}
 
                         {ticket.parent !== undefined && (
                             <div className={styles.field}>

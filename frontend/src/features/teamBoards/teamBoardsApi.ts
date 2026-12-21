@@ -80,6 +80,9 @@ function isApiBoardTicket(value: unknown): value is ApiBoardTicket {
             || isOneOf(ticket.priority_level, priorityLevels))
         && isOneOf(ticket.status, ticketStatuses)
         && (typeof ticket.sprint === "number" || ticket.sprint === null)
+        && (ticket.completed_in_version === undefined
+            || typeof ticket.completed_in_version === "number"
+            || ticket.completed_in_version === null)
         && isNumberArray(ticket.assignees)
         && isNumberArray(ticket.teams)
         && typeof ticket.created_by === "number"

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { mapApiSprintToBoardSprint } from "../teamBoardsData";
-import { sprintsFixture } from "./teamBoards.fixtures";
+import { mapApiSprintToBoardSprint, mapApiTicketToBoardTicket } from "../teamBoardsData";
+import {
+    sprintsFixture,
+    teamsFixture,
+    ticketsFixture,
+    usersFixture,
+} from "./teamBoards.fixtures";
 
 describe("teamBoardsData", () => {
     it("formats the sprint date range and maps the backend status to the board state", () => {
@@ -19,5 +24,15 @@ describe("teamBoardsData", () => {
         expect(
             mapApiSprintToBoardSprint({ ...sprintsFixture[0], status: "Finished" }).state
         ).toBe("Finished");
+    });
+
+    it("maps the completed version ID into the board ticket model", () => {
+        const ticket = mapApiTicketToBoardTicket(
+            { ...ticketsFixture[8], completed_in_version: 12 },
+            teamsFixture,
+            usersFixture
+        );
+
+        expect(ticket.completedInVersion).toBe(12);
     });
 });

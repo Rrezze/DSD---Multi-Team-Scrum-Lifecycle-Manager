@@ -1,11 +1,13 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
 
 import Button from "../../components/button/Button";
+import Dropdown from "../../components/dropdown/dropdown";
 import Modal from "../../components/modal/Modal";
 import { CloseIcon, SearchIcon, TrashIcon } from "../../components/icons/Icons";
 import {
     createProductVersion,
     deleteProductVersion,
+    getProductVersion,
     getProductVersions,
     updateProductVersion,
 } from "./settingsApi";
@@ -15,6 +17,11 @@ import styles from "./settings.module.css";
 
 type ModalMode = "create" | "edit" | "view";
 
+const statusFilterOptions = [
+    { value: "active", label: "Active" },
+    { value: "not active", label: "Inactive" },
+];
+
 function formatDate(date: string) {
     const [year, month, day] = date.split("-");
     return year && month && day ? `${day}/${month}/${year}` : date;
@@ -23,22 +30,27 @@ function formatDate(date: string) {
 export default function Settings() {
     const [versions, setVersions] = useState<ProductVersion[]>([]);
     const [searchTerm, setSearchTerm] = useState("");
-    const [statusFilter, setStatusFilter] = useState("");
-    const [dateFilter, setDateFilter] = useState("");
+    const [statusFilters, setStatusFilters] = useState<string[]>([]);
+    const [filterStartDate, setFilterStartDate] = useState("");
+    const [filterEndDate, setFilterEndDate] = useState("");
     const [selectedVersion, setSelectedVersion] = useState<ProductVersion | null>(null);
     const [modalMode, setModalMode] = useState<ModalMode>("view");
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [deleteVersion, setDeleteVersion] = useState<ProductVersion | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [isLoading, setIsLoading] = useState(true);
     const [actionError, setActionError] = useState("");
     const [loadError, setLoadError] = useState("");
 
     const loadVersions = async () => {
+        setIsLoading(true);
         setLoadError("");
         try {
             setVersions(await getProductVersions());
         } catch (error) {
             setLoadError(error instanceof Error ? error.message : "Failed to load product versions.");
+        } finally {
+            setIsLoading(false);
         }
     };
 
@@ -50,18 +62,30 @@ export default function Settings() {
         setSelectedVersion(null);
         setModalMode("create");
         setIsModalOpen(true);
+        setLoadError("");
     };
 
     const openView = (version: ProductVersion) => {
         setSelectedVersion(version);
         setModalMode("view");
         setIsModalOpen(true);
+        setLoadError("");
+        void getProductVersion(version.id)
+            .then((details) => {
+                setSelectedVersion((current) =>
+                    current?.id === version.id ? details : current
+                );
+            })
+            .catch((error: unknown) => {
+                setLoadError(error instanceof Error ? error.message : "Failed to load product version.");
+            });
     };
 
     const openEdit = (version: ProductVersion) => {
         setSelectedVersion(version);
         setModalMode("edit");
         setIsModalOpen(true);
+        setLoadError("");
     };
 
     const handleSave = async (input: ProductVersionInput) => {
@@ -83,7 +107,12 @@ export default function Settings() {
             setDeleteVersion(null);
             await loadVersions();
         } catch (error) {
-            setActionError(error instanceof Error ? error.message : "Failed to delete product version.");
+            const message = error instanceof Error ? error.message : "";
+            setActionError(
+                message && message !== "Unable to complete the request."
+                    ? message
+                    : "This product version cannot be deleted while it is current or used by a ticket."
+            );
         } finally {
             setIsDeleting(false);
         }
@@ -100,13 +129,22 @@ export default function Settings() {
         }
     };
 
+    const hasCompleteDateRange = Boolean(filterStartDate && filterEndDate);
+    const dateRangeIsInvalid = Boolean(
+        hasCompleteDateRange && filterEndDate < filterStartDate
+    );
+    const hasDateRange = Boolean(filterStartDate || filterEndDate);
+    const searchQuery = searchTerm.trim().toLowerCase();
+
     const filteredVersions = versions.filter((version) => {
-        const matchesSearch = version.name.toLowerCase().includes(searchTerm.trim().toLowerCase());
-        const matchesStatus = !statusFilter || version.status === statusFilter;
-        const matchesDate = !dateFilter
-            || (dateFilter === "upcoming"
-                ? version.startDate >= new Date().toISOString().slice(0, 10)
-                : version.endDate < new Date().toISOString().slice(0, 10));
+        const matchesSearch = version.name.toLowerCase().includes(searchQuery);
+        const status = version.isCurrent ? "active" : "not active";
+        const matchesStatus = statusFilters.length === 0 || statusFilters.includes(status);
+        const matchesDate = !hasCompleteDateRange || (
+            !dateRangeIsInvalid &&
+            version.startDate <= filterEndDate &&
+            version.endDate >= filterStartDate
+        );
         return matchesSearch && matchesStatus && matchesDate;
     });
 
@@ -150,31 +188,63 @@ export default function Settings() {
                         )}
                     </div>
 
-                    <div className={styles.filterGroup}>
-                        <label htmlFor="status-filter">Status</label>
-                        <select
-                            id="status-filter"
-                            value={statusFilter}
-                            onChange={(event) => setStatusFilter(event.target.value)}
-                        >
-                            <option value="">All statuses</option>
-                            <option value="active">Active</option>
-                            <option value="not active">Inactive</option>
-                        </select>
-                    </div>
+                    <Dropdown
+                        multiple={true}
+                        label="Status"
+                        placeholder="All statuses"
+                        options={statusFilterOptions}
+                        value={statusFilters}
+                        onChange={setStatusFilters}
+                        className={styles.filterGroup}
+                    />
 
-                    <div className={styles.filterGroup}>
-                        <label htmlFor="date-filter">Date</label>
-                        <select
-                            id="date-filter"
-                            value={dateFilter}
-                            onChange={(event) => setDateFilter(event.target.value)}
-                        >
-                            <option value="">All dates</option>
-                            <option value="upcoming">Upcoming</option>
-                            <option value="past">Past</option>
-                        </select>
+                    <div className={styles.dateField}>
+                        <label htmlFor="version-filter-start-date">Start date</label>
+                        <input
+                            id="version-filter-start-date"
+                            type="date"
+                            value={filterStartDate}
+                            onChange={(event) => setFilterStartDate(event.target.value)}
+                        />
                     </div>
+                    <div className={styles.dateField}>
+                        <label htmlFor="version-filter-end-date">End date</label>
+                        <input
+                            id="version-filter-end-date"
+                            type="date"
+                            value={filterEndDate}
+                            min={filterStartDate || undefined}
+                            onChange={(event) => setFilterEndDate(event.target.value)}
+                            aria-invalid={dateRangeIsInvalid}
+                            aria-describedby={dateRangeIsInvalid ? "version-filter-date-error" : undefined}
+                        />
+                    </div>
+                    {hasDateRange && (
+                        <div className={styles.dateRangeFooter}>
+                            {dateRangeIsInvalid
+                                ? (
+                                    <small
+                                        id="version-filter-date-error"
+                                        className={styles.error}
+                                        role="alert"
+                                    >
+                                        End date must be on or after the start date.
+                                    </small>
+                                )
+                                : <span />}
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                className={styles.clearDateRangeButton}
+                                onClick={() => {
+                                    setFilterStartDate("");
+                                    setFilterEndDate("");
+                                }}
+                            >
+                                Clear date range
+                            </Button>
+                        </div>
+                    )}
                 </div>
 
                 {loadError && <small className={styles.error} role="alert">{loadError}</small>}
@@ -203,8 +273,8 @@ export default function Settings() {
                                     <td>{formatDate(version.startDate)}</td>
                                     <td>{formatDate(version.endDate)}</td>
                                     <td className={styles.statusCell}>
-                                        <span className={`${styles.status} ${version.status === "active" ? styles.active : ""}`}>
-                                            {version.status === "active" ? "Active" : "Inactive"}
+                                        <span className={`${styles.status} ${version.isCurrent ? styles.active : ""}`}>
+                                            {version.isCurrent ? "Active" : "Inactive"}
                                         </span>
                                     </td>
                                     <td className={styles.actionsCell}>
@@ -227,7 +297,10 @@ export default function Settings() {
                             ))}
                         </tbody>
                     </table>
-                    {filteredVersions.length === 0 && (
+                    {isLoading && (
+                        <div className={styles.emptyState}>Loading product versions...</div>
+                    )}
+                    {!isLoading && filteredVersions.length === 0 && (
                         <div className={styles.emptyState}>No product versions match these filters.</div>
                     )}
                 </div>
@@ -240,6 +313,7 @@ export default function Settings() {
                 onClose={() => setIsModalOpen(false)}
                 onSave={handleSave}
                 onEdit={() => selectedVersion && openEdit(selectedVersion)}
+                loadError={modalMode === "view" ? loadError : ""}
             />
 
             <Modal
