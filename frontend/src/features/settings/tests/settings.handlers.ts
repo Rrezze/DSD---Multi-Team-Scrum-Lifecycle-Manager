@@ -1,0 +1,100 @@
+import { http, HttpResponse } from "msw";
+
+import API_ENDPOINTS from "../../../constants/apiEndPoints";
+import { initialVersions, type ApiVersionFixture } from "./settings.fixtures";
+
+interface ApiVersionPayload {
+    name?: string;
+    is_current?: boolean;
+    start_date?: string;
+    end_date?: string;
+}
+
+export function createSettingsHandlers() {
+    let versions = initialVersions.map((version) => ({ ...version }));
+    let nextId = Math.max(...versions.map((version) => version.id)) + 1;
+
+    return [
+        http.get(API_ENDPOINTS.VERSIONS, () => HttpResponse.json(versions)),
+
+        http.get("/api/versions/:versionId/", ({ params }) => {
+            const version = versions.find(
+                (item) => item.id === Number(params.versionId)
+            );
+            return version
+                ? HttpResponse.json(version)
+                : HttpResponse.json({ detail: "Not found." }, { status: 404 });
+        }),
+
+        http.post(API_ENDPOINTS.VERSIONS, async ({ request }) => {
+            const payload = await request.json() as ApiVersionPayload;
+            if (payload.is_current) {
+                versions = versions.map((version) => ({
+                    ...version,
+                    is_current: false,
+                }));
+            }
+
+            const created: ApiVersionFixture = {
+                id: nextId++,
+                version_string: null,
+                name: payload.name ?? "",
+                is_current: payload.is_current ?? false,
+                start_date: payload.start_date ?? "",
+                end_date: payload.end_date ?? "",
+                created_at: "2026-12-01T10:00:00Z",
+            };
+            versions = [...versions, created];
+            return HttpResponse.json(created, { status: 201 });
+        }),
+
+        http.patch("/api/versions/:versionId/", async ({ params, request }) => {
+            const versionId = Number(params.versionId);
+            const payload = await request.json() as ApiVersionPayload;
+            const existing = versions.find((version) => version.id === versionId);
+            if (!existing) {
+                return HttpResponse.json({ detail: "Not found." }, { status: 404 });
+            }
+
+            if (payload.is_current) {
+                versions = versions.map((version) => ({
+                    ...version,
+                    ...(version.id === versionId
+                        ? {
+                            name: payload.name ?? version.name,
+                            start_date: payload.start_date ?? version.start_date,
+                            end_date: payload.end_date ?? version.end_date,
+                        }
+                        : {}),
+                    is_current: version.id === versionId,
+                }));
+            } else {
+                versions = versions.map((version) =>
+                    version.id === versionId
+                        ? { ...version, ...payload }
+                        : version
+                );
+            }
+
+            const updated = versions.find((version) => version.id === versionId);
+            return HttpResponse.json(updated);
+        }),
+
+        http.delete("/api/versions/:versionId/", ({ params }) => {
+            const versionId = Number(params.versionId);
+            const version = versions.find((item) => item.id === versionId);
+            if (!version) {
+                return HttpResponse.json({ detail: "Not found." }, { status: 404 });
+            }
+            if (version.is_current) {
+                return HttpResponse.json(
+                    { detail: "The current product version cannot be deleted." },
+                    { status: 400 }
+                );
+            }
+
+            versions = versions.filter((item) => item.id !== versionId);
+            return new HttpResponse(null, { status: 204 });
+        }),
+    ];
+}
