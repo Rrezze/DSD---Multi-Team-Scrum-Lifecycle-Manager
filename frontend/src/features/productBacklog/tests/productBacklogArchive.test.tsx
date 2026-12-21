@@ -106,8 +106,8 @@ describe("Product backlog archive", () => {
             await screen.findByRole("heading", { name: "View Ticket #3" })
         ).toBeVisible();
         expect(
-            screen.queryByRole("button", { name: "Edit Ticket" })
-        ).not.toBeInTheDocument();
+            screen.getByRole("button", { name: "Edit Ticket" })
+        ).toBeVisible();
         fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
         const search = screen.getByRole("textbox", {

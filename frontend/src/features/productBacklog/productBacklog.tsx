@@ -104,19 +104,15 @@ function ProductBacklogView({
                 <TicketDetails
                     ticket={backlog.selectedTicket}
                     teams={backlog.teams}
-                    canEdit={!archiveMode && backlog.canEditTickets}
+                    canEdit={backlog.canEditTickets}
                     isLoading={backlog.showTicketDetailsLoading}
                     error={backlog.ticketDetailsError}
                     onClose={backlog.closeTicketDetails}
-                    onEdit={(ticket) => {
-                        if (!archiveMode) {
-                            void backlog.openTicketEdit(ticket);
-                        }
-                    }}
+                    onEdit={(ticket) => void backlog.openTicketEdit(ticket)}
                 />
             )}
 
-            {backlog.detailMode === "edit" && !archiveMode && (
+            {backlog.detailMode === "edit" && (
                 <EditTicket
                     ticket={backlog.ticketToEdit}
                     tickets={backlog.allTickets}
