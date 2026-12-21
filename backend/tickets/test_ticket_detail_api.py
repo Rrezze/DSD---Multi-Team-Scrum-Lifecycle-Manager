@@ -3,6 +3,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from sprints.models import Sprint
+from versions.models import Version
 
 from .models import Ticket
 
@@ -69,6 +70,70 @@ class TicketDetailApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.story.refresh_from_db()
         self.assertEqual(self.story.status, Ticket.Status.IN_PROGRESS)
+
+    def test_completing_ticket_records_current_version(self):
+        version = Version.objects.create(
+            version_string="1.0.0",
+            is_current=True,
+            start_date="2026-01-01",
+        )
+
+        response = self.patch(self.story, status="DONE")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data["completed_in_version"], version.pk)
+        self.story.refresh_from_db()
+        self.assertEqual(self.story.completed_in_version, version)
+
+    def test_completing_without_current_version_leaves_version_empty(self):
+        response = self.patch(self.story, status="DONE")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.story.refresh_from_db()
+        self.assertIsNone(self.story.completed_in_version)
+
+    def test_recompletion_records_the_new_current_version(self):
+        first = Version.objects.create(
+            version_string="1.0.0",
+            is_current=True,
+            start_date="2026-01-01",
+            end_date="2026-02-01",
+        )
+        second = Version.objects.create(
+            version_string="2.0.0",
+            start_date="2026-02-01",
+        )
+        self.patch(self.story, status="DONE")
+        self.story.refresh_from_db()
+        self.assertEqual(self.story.completed_in_version, first)
+
+        switch = self.client.patch(
+            f"/api/versions/{second.pk}/",
+            {"is_current": True},
+            format="json",
+        )
+        self.assertEqual(switch.status_code, status.HTTP_200_OK, switch.data)
+        self.patch(self.story, status="IN_PROGRESS")
+        response = self.patch(self.story, status="DONE")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.story.refresh_from_db()
+        self.assertEqual(self.story.completed_in_version, second)
+
+    def test_completed_version_is_read_only(self):
+        version = Version.objects.create(
+            version_string="1.0.0",
+            start_date="2026-01-01",
+        )
+
+        response = self.patch(
+            self.story,
+            status="DONE",
+            completed_in_version=version.pk,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertIsNone(response.data["completed_in_version"])
 
     def test_unknown_status_is_rejected(self):
         response = self.patch(self.story, status="FINISHED")

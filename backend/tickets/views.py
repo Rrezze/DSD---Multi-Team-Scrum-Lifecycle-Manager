@@ -9,6 +9,7 @@ from rest_framework.response import Response
 
 from sprints.models import Sprint
 from teams.models import Team
+from versions.models import Version
 
 from .models import Ticket
 from .serializers import ReorderBacklogSerializer, TicketSerializer, TicketUpdateSerializer
@@ -204,7 +205,15 @@ class TicketDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def perform_update(self, serializer):
         with transaction.atomic():
-            serializer.save()
+            was_done = serializer.instance.status == Ticket.Status.DONE
+            ticket = serializer.save()
+            if not was_done and ticket.status == Ticket.Status.DONE:
+                ticket.completed_in_version = (
+                    Version.objects.select_for_update()
+                    .filter(is_current=True)
+                    .first()
+                )
+                ticket.save(update_fields=["completed_in_version"])
 
 
 class BacklogReorderView(generics.GenericAPIView):
