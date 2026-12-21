@@ -6,6 +6,7 @@ import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
 
 import {
+    addTeamToSprint,
     createTeam,
     createMembership,
     deleteTeam,
@@ -145,6 +146,51 @@ describe("teamsApi", () => {
         );
 
         expect(receivedPayload).toEqual(createTeamPayload);
+    });
+
+    it("adds an existing team to a sprint", async () => {
+        let receivedUrl = "";
+        let receivedPayload: unknown;
+
+        server.use(
+            http.post(
+                `${API_ENDPOINTS.TEAMS}:teamId/sprints/`,
+                async ({ request }) => {
+                    receivedUrl = new URL(request.url).pathname;
+                    receivedPayload = await request.json();
+
+                    return HttpResponse.json(
+                        { team, members_added: 3 },
+                        { status: 201 }
+                    );
+                }
+            )
+        );
+
+        await expect(
+            addTeamToSprint(team.id, 1, true)
+        ).resolves.toEqual({ team, members_added: 3 });
+
+        expect(receivedUrl).toBe(`${API_ENDPOINTS.TEAMS}${team.id}/sprints/`);
+        expect(receivedPayload).toEqual({
+            sprint: 1,
+            with_members: true,
+        });
+    });
+
+    it("throws the backend message when adding a team to a sprint fails", async () => {
+        server.use(
+            http.post(`${API_ENDPOINTS.TEAMS}:teamId/sprints/`, () =>
+                HttpResponse.json(
+                    { sprint: ["This team is already in this sprint."] },
+                    { status: 400 }
+                )
+            )
+        );
+
+        await expect(addTeamToSprint(team.id, 1, false)).rejects.toThrow(
+            "This team is already in this sprint."
+        );
     });
 
     it("updates a team using PATCH", async () => {

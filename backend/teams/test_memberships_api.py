@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import Team, TeamMembership
+from .models import Team, TeamMembership, TeamSprint
 from .test_sprint_fixtures import create_lifecycle_sprints
 
 User = get_user_model()
@@ -285,6 +285,7 @@ class MembershipApplyToApiTests(MembershipApiTestBase):
         self.assertNotIn("apply_to", response.data)
 
     def test_create_for_following_sprints(self):
+        TeamSprint.objects.create(team=self.team_a, sprint=self.future_sprint)
         response = self.create(apply_to="following", role="SCRUM_MASTER")
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         future = self.membership_in(self.future_sprint)
@@ -295,6 +296,7 @@ class MembershipApplyToApiTests(MembershipApiTestBase):
     def test_create_following_moves_later_sprints_to_this_team(self):
         # In Team B in the future sprint (e.g. copied from an older plan):
         # "this and following sprints" puts them in Team A there too.
+        TeamSprint.objects.create(team=self.team_a, sprint=self.future_sprint)
         TeamMembership.objects.create(sprint=self.future_sprint, team=self.team_b, user=self.dev)
         response = self.create(apply_to="following")
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
@@ -322,6 +324,7 @@ class MembershipApplyToApiTests(MembershipApiTestBase):
         self.assertEqual(self.membership_in(self.future_sprint).team, self.team_a)
 
     def test_move_team_for_following_sprints(self):
+        TeamSprint.objects.create(team=self.team_b, sprint=self.future_sprint)
         TeamMembership.objects.create(sprint=self.past_sprint, team=self.team_a, user=self.dev)
         current = TeamMembership.objects.create(
             sprint=self.current_sprint, team=self.team_a, user=self.dev)
@@ -334,6 +337,7 @@ class MembershipApplyToApiTests(MembershipApiTestBase):
         self.assertEqual(self.membership_in(self.past_sprint).team, self.team_a)
 
     def test_move_makes_the_scrum_master_a_developer(self):
+        TeamSprint.objects.create(team=self.team_b, sprint=self.future_sprint)
         current = TeamMembership.objects.create(
             sprint=self.current_sprint, team=self.team_a, user=self.dev,
             role=TeamMembership.Role.SCRUM_MASTER)

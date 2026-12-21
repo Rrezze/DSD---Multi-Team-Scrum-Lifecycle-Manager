@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import Team, TeamMembership, TeamSprintCapacity
+from .models import Team, TeamMembership, TeamSprint, TeamSprintCapacity
 from .test_sprint_fixtures import create_lifecycle_sprints
 
 User = get_user_model()
@@ -251,6 +251,7 @@ class RefinedCapacityApiTests(APITestCase):
     def test_moving_the_last_member_in_later_sprints_removes_their_refined_capacity(self):
         # luka is Team B's only member. Adding him to Team A from the current
         # sprint on moves him out of Team B in the future sprint.
+        TeamSprint.objects.create(team=self.team_a, sprint=self.future)
         self.refine(self.team_b, self.future, 9)
         luka = User.objects.get(username="luka")
         TeamMembership.objects.filter(user=luka, sprint=self.current).delete()

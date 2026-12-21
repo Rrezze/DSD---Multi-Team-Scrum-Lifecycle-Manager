@@ -7,6 +7,7 @@
  * Teams (stored per sprint):
  * - Fetch the teams of a sprint, and a user's team in each sprint
  * - Create, update and delete a team (only this sprint or also the following ones)
+ * - Add an existing (also a deleted) team to a sprint
  * - Team capacities, developer availability and refined capacity
  *
  * Memberships:
@@ -22,6 +23,7 @@ import type { ApiErrorResponse } from "../../types/apiTypes";
 import { getApiErrorMessage } from "../../utils/apiErrorHandler";
 
 import type {
+    AddTeamToSprintResponse,
     ApiTeam,
     CreateTeamPayload,
 } from "./teamsTypes";
@@ -250,6 +252,49 @@ export async function createTeam(
     }
 
     return data as ApiTeam;
+}
+
+/**
+ * Adds an existing team to a sprint through the backend API.
+ *
+ * The team is added to this sprint only. A deleted team is made active
+ * again. With withMembers, the members it had in its last sprint before
+ * this one join it in this sprint too.
+ *
+ * @param teamId - ID of the team to add.
+ * @param sprintId - The sprint to add it to.
+ * @param withMembers - Whether its members are added too.
+ * @returns The team and the number of people added to the sprint.
+ */
+export async function addTeamToSprint(
+    teamId: number,
+    sprintId: number,
+    withMembers: boolean
+): Promise<AddTeamToSprintResponse> {
+    const response = await apiClient.request(
+        `${API_ENDPOINTS.TEAMS}${teamId}/sprints/`,
+        {
+            method: "POST",
+            body: JSON.stringify({
+                sprint: sprintId,
+                with_members: withMembers,
+            }),
+        }
+    );
+
+    const data = await parseResponse<unknown>(response);
+
+    if (
+        !data ||
+        typeof data !== "object" ||
+        Array.isArray(data) ||
+        !("team" in data) ||
+        !("members_added" in data)
+    ) {
+        throw new Error("Invalid added team response.");
+    }
+
+    return data as AddTeamToSprintResponse;
 }
 
 /**
@@ -528,6 +573,7 @@ export async function deleteMembership(
 }
 // Re-export API types for consumers that import them from teamsApi.
 export type {
+  AddTeamToSprintResponse,
   ApiTeam,
   CreateTeamPayload,
 } from "./teamsTypes";

@@ -8,8 +8,13 @@ import type { BacklogTicket } from "./productBacklogTypes";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
-// Run every time the view is re-rendered
-export default function useBacklogData() {
+interface UseBacklogDataOptions {
+  archiveMode?: boolean;
+}
+
+export default function useBacklogData({
+  archiveMode = false,
+}: UseBacklogDataOptions = {}) {
 
   const [tickets, setTickets] = useState<BacklogTicket[]>([]);
   const [allTickets, setAllTickets] = useState<BacklogTicket[]>([]);
@@ -84,10 +89,10 @@ export default function useBacklogData() {
       const data = await getBacklogTickets({
         search: debouncedSearchTerm,
         type: selectedType.join(",") || undefined,
-        status: selectedStatus.join(",") || undefined,
+        status: archiveMode ? undefined : selectedStatus.join(",") || undefined,
         priority_level: selectedPriorityLevel.join(",") || undefined,
         team: selectedTeam.join(",") || undefined,
-        done: false,
+        done: archiveMode,
       });
 
       if (ticketRequest.current === requestId) {
@@ -100,7 +105,9 @@ export default function useBacklogData() {
         setTicketFetchError(
           error instanceof Error
             ? error.message
-            : "Failed to load backlog tickets."
+            : archiveMode
+              ? "Failed to load archived tickets."
+              : "Failed to load backlog tickets."
         );
       }
     } finally {
@@ -115,6 +122,7 @@ export default function useBacklogData() {
     selectedStatus,
     selectedPriorityLevel,
     selectedTeam,
+    archiveMode,
   ]);
 
   /**
@@ -140,9 +148,9 @@ export default function useBacklogData() {
         // Empties all ticket error
         setAllTicketsFetchError("");
 
-        // Retrieves allTickets not in done state
+        // Retrieves tickets for the active view mode.
         const data = await getBacklogTickets({
-          done: false,
+          done: archiveMode,
         });
 
         if (allTicketsRequest.current === allRequestId) {
@@ -166,7 +174,9 @@ export default function useBacklogData() {
           setTicketFetchError(
             error instanceof Error
               ? error.message
-              : "Failed to load backlog tickets."
+              : archiveMode
+                ? "Failed to load archived tickets."
+                : "Failed to load backlog tickets."
           );
         }
       } finally {
@@ -176,7 +186,7 @@ export default function useBacklogData() {
         }
       }
     },
-    []
+    [archiveMode]
   );
 
   /**
