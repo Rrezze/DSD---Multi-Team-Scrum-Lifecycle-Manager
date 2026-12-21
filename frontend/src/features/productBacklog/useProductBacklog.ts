@@ -2,14 +2,20 @@ import { useAuth } from "../authentication/authContext";
 import useBacklogData from "./useBacklogData";
 import useBacklogModals from "./useBacklogModals";
 
-export default function useProductBacklog() {
+interface UseProductBacklogOptions {
+    archiveMode?: boolean;
+}
+
+export default function useProductBacklog({
+    archiveMode = false,
+}: UseProductBacklogOptions = {}) {
     const { permissions, user } = useAuth();
 
     const {
         refreshTickets,         // Populates tickets and allTickets
         refreshParentTickets,   // Populates allTickets
         ...backlogData
-    } = useBacklogData();
+    } = useBacklogData({ archiveMode });
 
     // Links useBacklogData and useBacklogModals
     const modals = useBacklogModals({

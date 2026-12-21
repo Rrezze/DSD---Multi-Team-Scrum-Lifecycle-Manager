@@ -41,7 +41,11 @@ async function openTicketEditor() {
         name: "#233 Fix token refresh error, 3 points",
     }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit Ticket" }));
-    return screen.findByRole("dialog");
+    await waitFor(() => {
+        expect(screen.getByLabelText("Title *"))
+            .toHaveValue("Fix token refresh error");
+    });
+    return screen.getByRole("dialog");
 }
 
 describe("Team Boards", () => {
@@ -73,6 +77,34 @@ describe("Team Boards", () => {
         expect(screen.queryByRole("group", { name: "Team members" })).not.toBeInTheDocument();
     });
 
+    it("renders the board layout and keeps capacity units stable during the first load", async () => {
+        let ticketsLoaded = false;
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, async ({ request }) => {
+                await delay(500);
+                ticketsLoaded = true;
+                const url = new URL(request.url);
+                const teamId = Number(url.searchParams.get("team"));
+                const sprintId = Number(url.searchParams.get("sprint"));
+                return HttpResponse.json(
+                    ticketsFixture.filter((ticket) =>
+                        ticket.sprint === sprintId && ticket.teams.includes(teamId)
+                    )
+                );
+            })
+        );
+        renderTeamBoards("ENGINEERING_MANAGER");
+
+        const capacityUnits = screen.getAllByText("pts", { exact: true });
+        expect(capacityUnits).toHaveLength(2);
+        const todoColumn = await screen.findByRole("region", { name: "To Do" });
+        expect(ticketsLoaded).toBe(false);
+
+        expect(await screen.findByText("Fix token refresh error")).toBeInTheDocument();
+        expect(screen.getByRole("region", { name: "To Do" })).toBe(todoColumn);
+        expect(screen.getAllByText("pts", { exact: true })).toEqual(capacityUnits);
+    });
+
     it("refreshes users, sprints, and teams when the page regains focus", async () => {
         let refreshed = false;
         const refreshedTeams = teamsFixture.map((team) =>
@@ -98,9 +130,10 @@ describe("Team Boards", () => {
                         : teams
                 );
             }),
-            http.get(API_ENDPOINTS.USERS, () =>
-                HttpResponse.json(refreshed ? refreshedUsers : usersFixture)
-            ),
+            http.get(API_ENDPOINTS.USERS, async () => {
+                if (refreshed) await delay(100);
+                return HttpResponse.json(refreshed ? refreshedUsers : usersFixture);
+            }),
             http.get(API_ENDPOINTS.SPRINTS, () =>
                 HttpResponse.json(refreshed ? refreshedSprints : sprintsFixture)
             )
@@ -150,7 +183,10 @@ describe("Team Boards", () => {
                                 : ticket
                         )
                 );
-            })
+            }),
+            http.get(API_ENDPOINTS.TICKET_DETAIL(233), () =>
+                HttpResponse.json({ ...ticketsFixture[0], teams: [10, 30] })
+            )
         );
         renderTeamBoards();
 
@@ -166,7 +202,11 @@ describe("Team Boards", () => {
         expect(within(details).getByText("Archived")).toBeInTheDocument();
         fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
 
-        const editor = await screen.findByRole("dialog");
+        await waitFor(() => {
+            expect(screen.getByLabelText("Title *"))
+                .toHaveValue("Fix token refresh error");
+        });
+        const editor = screen.getByRole("dialog");
         expect(within(editor).getByText("Archived")).toBeInTheDocument();
         expect(
             within(editor).getByLabelText("Add team")
@@ -474,18 +514,22 @@ describe("Team Boards", () => {
         renderTeamBoards();
 
         expect(await screen.findByText("Fix token refresh error")).toBeInTheDocument();
+        const todoColumn = screen.getByRole("region", { name: "To Do" });
         fireEvent.change(screen.getByLabelText("Sprint"), {
             target: { value: "4" },
         });
+        expect(screen.getByRole("region", { name: "To Do" })).toBe(todoColumn);
         expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
-        expect(screen.getAllByText("–")).toHaveLength(2);
         await waitFor(() => expect(refreshStarted).toBe(true));
 
+        expect(screen.getByText("21 / 37")).toBeInTheDocument();
+        expect(screen.getByText("0 / 21")).toBeInTheDocument();
         expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
 
         await screen.findByRole("button", {
             name: "#201 Add service health dashboard, 8 points",
         });
+        expect(screen.getAllByText("13 / 13")).toHaveLength(2);
         expect(
             within(screen.getByRole("region", { name: "Done" })).getByRole("button", {
                 name: "#201 Add service health dashboard, 8 points",
@@ -516,15 +560,16 @@ describe("Team Boards", () => {
         renderTeamBoards("ENGINEERING_MANAGER");
 
         expect(await screen.findByText("Fix token refresh error")).toBeInTheDocument();
+        const todoColumn = screen.getByRole("region", { name: "To Do" });
         fireEvent.change(await screen.findByLabelText("Team"), {
             target: { value: "20" },
         });
 
+        expect(screen.getByRole("region", { name: "To Do" })).toBe(todoColumn);
         expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
         expect(await screen.findByRole("alert")).toHaveTextContent(
             "Unable to load the selected team board."
         );
-        expect(screen.getAllByText("–")).toHaveLength(2);
     });
 
     it("shows an empty placeholder in each column when the selected board has no tickets", async () => {
@@ -906,7 +951,10 @@ describe("Team Boards", () => {
                                 : ticket
                         )
                 );
-            })
+            }),
+            http.get(API_ENDPOINTS.TICKET_DETAIL(233), () =>
+                HttpResponse.json({ ...ticketsFixture[0], parent: 201 })
+            )
         );
         renderTeamBoards();
 
@@ -921,7 +969,12 @@ describe("Team Boards", () => {
         ).toBeInTheDocument();
         fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
 
-        const editor = await screen.findByRole("dialog");
+        await waitFor(() => {
+            expect(screen.getByLabelText("Title *"))
+                .toHaveValue("Fix token refresh error");
+            expect(screen.getByLabelText("Parent ticket")).toHaveValue("201");
+        });
+        const editor = screen.getByRole("dialog");
         const parent = within(editor).getByLabelText("Parent ticket");
         expect(parent).toHaveValue("201");
         expect(
@@ -954,7 +1007,11 @@ describe("Team Boards", () => {
         const details = await screen.findByRole("dialog");
         fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
 
-        const reopenedDialog = await screen.findByRole("dialog");
+        await waitFor(() => {
+            expect(screen.getByLabelText("Title *"))
+                .toHaveValue("Fix token refresh error");
+        });
+        const reopenedDialog = screen.getByRole("dialog");
         expect(within(reopenedDialog).getByLabelText("Title *"))
             .toHaveValue("Fix token refresh error");
     });
