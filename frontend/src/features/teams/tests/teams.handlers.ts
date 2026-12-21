@@ -348,12 +348,14 @@ export function createTeamsHandlers(sprints: ApiSprint[] = testSprints) {
             return HttpResponse.json(membership);
         }),
 
-        // Create a team membership.
+        // Create a team membership. "following" also moves or adds the
+        // user in the later sprints the team is part of.
         http.post("/api/memberships/", async ({ request }) => {
             const payload = await request.json() as {
                 user: number;
                 team: number;
                 sprint: number;
+                apply_to?: "sprint" | "following";
             };
 
             const createdMembership: ApiMembership = {
@@ -365,6 +367,24 @@ export function createTeamsHandlers(sprints: ApiSprint[] = testSprints) {
             };
 
             memberships.push(createdMembership);
+            if (payload.apply_to === "following") {
+                sprints
+                    .filter((sprint) =>
+                        sprint.id > payload.sprint
+                        && teamSprints.has(`${payload.team}-${sprint.id}`)
+                    )
+                    .forEach((sprint) => {
+                        memberships = memberships.filter((membership) =>
+                            membership.user !== payload.user
+                            || membership.sprint !== sprint.id
+                        );
+                        memberships.push({
+                            ...createdMembership,
+                            id: nextMembershipId++,
+                            sprint: sprint.id,
+                        });
+                    });
+            }
 
             return HttpResponse.json(createdMembership, { status: 201 });
         }),

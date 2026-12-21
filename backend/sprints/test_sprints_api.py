@@ -315,7 +315,8 @@ class SprintDetailApiTests(APITestCase):
         self.assertEqual(response1.status_code, status.HTTP_404_NOT_FOUND)
 
 class SprintCreateCopiesTeamsTests(APITestCase):
-    """A new sprint starts with the teams of the sprint before it."""
+    """A new sprint starts with the active teams that are in new sprints, and
+    puts the Developers in their default team."""
 
     def setUp(self):
         from django.contrib.auth import get_user_model
@@ -433,13 +434,20 @@ class SprintCreateCopiesTeamsTests(APITestCase):
 
         self.assertEqual(self.members(sprint), ["ana", "ben", "cara"])
 
-    def test_first_sprint_starts_without_teams(self):
+    def test_first_sprint_starts_with_the_teams_in_new_sprints(self):
+        from teams.models import Team, TeamSprint
+
+        Team.objects.create(name="One sprint", in_new_sprints=False)
         self.Membership.objects.all().delete()
         Sprint.objects.all().delete()
 
         sprint = self.create_next_sprint()
 
-        self.assertFalse(self.Membership.objects.filter(sprint=sprint).exists())
+        self.assertEqual(
+            list(TeamSprint.objects.filter(sprint=sprint).values_list("team__name", flat=True)),
+            ["Backend"],
+        )
+        self.assertEqual(self.members(sprint), ["ana", "ben"])
 
     def test_default_refined_capacity_is_used(self):
         from teams.models import TeamSprintCapacity

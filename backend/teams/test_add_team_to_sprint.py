@@ -134,22 +134,19 @@ class AddTeamToSprintApiTests(APITestCase):
         self.assertEqual(self.members(self.current), ["ana"])
         self.assertEqual(self.members(self.current, team=other), ["ben"])
 
-    def test_default_team_is_set_only_when_it_was_empty(self):
+    def test_default_team_does_not_change(self):
         other = Team.objects.create(name="Team B")
         ana = User.objects.create_user(username="ana")
         ben = User.objects.create_user(username="ben", default_team=other)
-        cara = User.objects.create_user(username="cara")
-        self.team_in(self.past, ana, ben, cara)
-        # cara is skipped, so her empty default team stays empty.
-        TeamMembership.objects.create(user=cara, team=other, sprint=self.current)
+        self.team_in(self.past, ana, ben)
 
-        self.add(self.current)
+        response = self.add(self.current)
 
-        for user in (ana, ben, cara):
+        self.assertEqual(response.data["members_added"], 2)
+        for user in (ana, ben):
             user.refresh_from_db()
-        self.assertEqual(ana.default_team, self.team)
+        self.assertIsNone(ana.default_team)
         self.assertEqual(ben.default_team, other)
-        self.assertIsNone(cara.default_team)
 
     def test_inactive_team_is_made_active_again(self):
         self.team.is_active = False
@@ -215,7 +212,7 @@ class AddTeamToSprintApiTests(APITestCase):
         self.team.refresh_from_db()
         self.assertIsNone(self.team.default_refined_points)
 
-        # Added back to the last sprint, so a new sprint takes it over.
+        # Added back to the last sprint only: a new sprint doesn't have it.
         response = self.add(self.later)
         self.assertEqual(response.data["members_added"], 1)
 
@@ -228,7 +225,10 @@ class AddTeamToSprintApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         next_sprint = Sprint.objects.get(pk=response.data["id"])
 
-        self.assertEqual(self.members(next_sprint), ["ana"])
+        self.assertEqual(self.members(next_sprint), [])
+        self.assertFalse(
+            TeamSprint.objects.filter(team=self.team, sprint=next_sprint).exists()
+        )
         self.assertFalse(
             TeamSprintCapacity.objects.filter(team=self.team, sprint=next_sprint).exists()
         )

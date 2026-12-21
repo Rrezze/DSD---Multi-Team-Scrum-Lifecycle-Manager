@@ -12,7 +12,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from sprints.models import Sprint
-from tickets.models import Ticket
 from users.models import User
 
 from .capacity import availability_percent, team_capacity_points
@@ -74,6 +73,7 @@ class TeamListCreateView(generics.ListCreateAPIView):
     POST creates a team: name is required and must be unique, description
     is optional. With sprint (and apply_to=following), the team is part of
     that sprint (and of the sprints after it); other sprints don't change.
+    Only a team created with apply_to=following is also in new sprints.
     """
 
     serializer_class = TeamSerializer
@@ -97,7 +97,9 @@ class TeamListCreateView(generics.ListCreateAPIView):
         sprint = serializer.validated_data.pop("sprint", None)
         apply_to = serializer.validated_data.pop("apply_to", "sprint")
         with transaction.atomic():
-            team = serializer.save()
+            team = serializer.save(
+                in_new_sprints=sprint is not None and apply_to == "following"
+            )
             if sprint is not None:
                 add_team_to_sprints(team, sprints_from(sprint, apply_to))
 
@@ -113,8 +115,9 @@ class TeamDetailView(generics.RetrieveUpdateDestroyAPIView):
     and future sprint. Sprints that have ended can't be changed. A team
     left in no current or future sprint is deleted completely if it was
     never in an ended sprint (no TeamSprint or membership there) and has no
-    Done tickets. Otherwise it is
-    deactivated: it stays in past sprints, and its name can be used again.
+    tickets. Otherwise it is deactivated: it stays in past sprints and on
+    its tickets, and its name can be used again. With apply_to=following or
+    without sprint, new sprints don't start with the team anymore.
     """
 
     queryset = Team.objects.all()
@@ -147,11 +150,14 @@ class TeamDetailView(generics.RetrieveUpdateDestroyAPIView):
             for model in (TeamMembership, TeamSprintCapacity, TeamSprint):
                 model.objects.filter(team=instance, sprint__in=sprints).delete()
             if sprint_id is None or apply_to == "following":
-                # New sprints don't put its members back in it, nor start
-                # with its refined capacity if it's added back later.
+                # New sprints don't start with it or put its members back in
+                # it, nor use its refined capacity if it's added back later.
                 User.objects.filter(default_team=instance).update(default_team=None)
                 instance.default_refined_points = None
-                instance.save(update_fields=["default_refined_points"])
+                instance.in_new_sprints = False
+                instance.save(
+                    update_fields=["default_refined_points", "in_new_sprints"]
+                )
             still_planned = TeamSprint.objects.filter(
                 team=instance, sprint__end_date__gte=date.today()
             ).exists()
@@ -161,11 +167,9 @@ class TeamDetailView(generics.RetrieveUpdateDestroyAPIView):
                     TeamSprint.objects.filter(ended, team=instance).exists()
                     or TeamMembership.objects.filter(ended, team=instance).exists()
                 )
-                has_done_tickets = instance.tickets.filter(
-                    status=Ticket.Status.DONE
-                ).exists()
-                if in_ended_sprint or has_done_tickets:
-                    # Kept for the history of past sprints and Done tickets.
+                if in_ended_sprint or instance.tickets.exists():
+                    # Kept for the history of past sprints and for its
+                    # tickets (see delete_teams_if_unused).
                     instance.is_active = False
                     instance.save(update_fields=["is_active"])
                 else:
@@ -178,6 +182,13 @@ def later_memberships(membership):
         user=membership.user,
         sprint__start_date__gt=membership.sprint.start_date,
     )
+
+def set_default_team(membership):
+    """New sprints put the user in this team too, if they start with it."""
+    if membership.team.in_new_sprints:
+        User.objects.filter(pk=membership.user_id).update(
+            default_team=membership.team
+        )
 
 @extend_schema_view(
     get=extend_schema(
@@ -202,9 +213,10 @@ class TeamMembershipListCreateView(generics.ListCreateAPIView):
     (a sprint id). POST adds a Developer to a team for a sprint: user, team
     and sprint are required, role (DEVELOPER or SCRUM_MASTER, default
     DEVELOPER) is optional. A Developer can be in only one team per sprint,
-    and sprints that have ended can't be changed. With apply_to=following, 
-    the Developer is in this team in every later sprint too: added where
-    they have no team yet, and moved here where they are in another team.
+    and sprints that have ended can't be changed. With apply_to=following,
+    the Developer is also in this team in the later sprints the team is part
+    of: added where they have no team yet, and moved here where they are in
+    another team. The other later sprints don't change.
     """
 
     serializer_class = TeamMembershipSerializer
@@ -231,17 +243,16 @@ class TeamMembershipListCreateView(generics.ListCreateAPIView):
         with transaction.atomic():
             membership = serializer.save()
             # The team is part of every sprint it has members in.
-            add_team_to_sprints(
-                membership.team, sprints_from(membership.sprint, apply_to)
-            )
+            add_team_to_sprints(membership.team, [membership.sprint])
             if apply_to == "following":
-                # New sprints put the Developer in this team too.
-                User.objects.filter(pk=membership.user_id).update(
-                    default_team=membership.team
-                )
+                set_default_team(membership)
+                # Only the later sprints the team is part of change.
+                team_sprints = TeamSprint.objects.filter(
+                    team=membership.team
+                ).values("sprint")
                 # Later sprints where the Developer is in another team:
                 # move them to this team.
-                later = later_memberships(membership)
+                later = later_memberships(membership).filter(sprint__in=team_sprints)
                 # Teams they leave there may be left without members.
                 left_teams = list(
                     later.exclude(team=membership.team).values_list("team_id", "sprint_id")
@@ -254,7 +265,8 @@ class TeamMembershipListCreateView(generics.ListCreateAPIView):
                     user=membership.user
                 ).values("sprint")
                 later_sprints = Sprint.objects.filter(
-                    start_date__gt=membership.sprint.start_date
+                    start_date__gt=membership.sprint.start_date,
+                    pk__in=team_sprints,
                 ).exclude(pk__in=taken)
                 TeamMembership.objects.bulk_create([
                     TeamMembership(
@@ -285,7 +297,8 @@ class TeamMembershipDetailView(generics.RetrieveUpdateDestroyAPIView):
     Developer from the team for that sprint ("Not in a team"). Memberships
     of sprints that have ended can't be changed or deleted. 
     PATCH and DELETE take apply_to (sprint or following; for DELETE as ?apply_to=): 
-    with following, the same change is made in the sprints after this one.
+    with following, the same change is made in the sprints after this one
+    (moving to another team: only in the sprints that team is part of).
     """
 
     queryset = TeamMembership.objects.select_related(
@@ -308,17 +321,20 @@ class TeamMembershipDetailView(generics.RetrieveUpdateDestroyAPIView):
             with transaction.atomic():
                 membership = serializer.save()
                 sprints = [membership.sprint]
-                if apply_to == "following":
-                    later = later_memberships(membership).filter(team=old_team)
-                    sprints += list(Sprint.objects.filter(pk__in=later.values("sprint")))
-                    later.update(team=membership.team, role=membership.role)
-                    if membership.team != old_team:
-                        # New sprints put the Developer in the new team too.
-                        User.objects.filter(pk=membership.user_id).update(
-                            default_team=membership.team
-                        )
                 # The team is part of every sprint it has members in.
                 add_team_to_sprints(membership.team, sprints)
+                if apply_to == "following":
+                    later = later_memberships(membership).filter(team=old_team)
+                    if membership.team != old_team:
+                        set_default_team(membership)
+                        # They stay in the old team where the new one isn't.
+                        later = later.filter(
+                            sprint__in=TeamSprint.objects.filter(
+                                team=membership.team
+                            ).values("sprint")
+                        )
+                    sprints += list(Sprint.objects.filter(pk__in=later.values("sprint")))
+                    later.update(team=membership.team, role=membership.role)
                 if old_team != membership.team:
                     drop_capacity_of_empty_teams(old_team, sprints)
         except IntegrityError:
@@ -520,9 +536,10 @@ class AddTeamToSprintView(APIView):
     must not be taken by another active team). With "with_members"
     (default true), the members it had in its last sprint before this one
     are added to this sprint as Developers: only active Developers who are
-    not in a team in this sprint yet. It becomes the default team of the
-    ones added who have no default team. Sprints that have ended can't be
-    changed. Returns the team and the number of people added.
+    not in a team in this sprint yet. New sprints aren't affected: neither
+    the team nor its members are added to them because of this. Sprints that
+    have ended can't be changed. Returns the team and the number of people
+    added.
     """
 
     @extend_schema(
@@ -596,8 +613,4 @@ class AddTeamToSprintView(APIView):
             )
             for user in members
         ])
-        # Someone whose default team is another team keeps it.
-        User.objects.filter(
-            pk__in=[user.pk for user in members], default_team__isnull=True
-        ).update(default_team=team)
         return len(members)

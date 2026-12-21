@@ -11,6 +11,9 @@ class Team(models.Model):
     # Set by refining the capacity with "following". Empty: new sprints use
     # the calculated capacity.
     default_refined_points = models.PositiveIntegerField(null=True, blank=True)
+    # Whether new sprints start with this team. True for a team created with
+    # "following", turned off by deleting it with "following".
+    in_new_sprints = models.BooleanField(default=True)
 
     class Meta:
         constraints = [
@@ -116,3 +119,16 @@ class TeamSprint(models.Model):
 
     def __str__(self):
         return f"{self.team} in {self.sprint}"
+
+
+def delete_teams_if_unused(team_ids):
+    """Delete these teams for good if nothing uses them anymore: already
+    deleted (inactive), in no sprint, without members and without tickets.
+    The other ones don't change."""
+    Team.objects.filter(
+        pk__in=team_ids,
+        is_active=False,
+        team_sprints__isnull=True,
+        team_memberships__isnull=True,
+        tickets__isnull=True,
+    ).delete()

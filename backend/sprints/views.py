@@ -14,13 +14,14 @@ from .serializers import SprintSerializer
 class SprintListCreateView(generics.ListCreateAPIView):
     """List sprints in start-date order or create a sprint.
 
-    A new sprint starts with the active teams of the sprint before it (also
-    the ones without members). Its members are not copied from that sprint:
-    every active Developer is put in their default team (User.default_team),
-    and a team with a default refined capacity (Team.default_refined_points)
-    starts with it; the others use the calculated capacity. Both defaults
-    are set only by changes made with apply_to=following, so a change made
-    for one sprint only doesn't carry over into new sprints.
+    A new sprint starts with every active team that is in new sprints
+    (Team.in_new_sprints), also the ones without members. Nothing is copied
+    from the sprint before it: every active Developer is put in their
+    default team (User.default_team) if it's one of these teams, and a team
+    with a default refined capacity (Team.default_refined_points) starts
+    with it; the others use the calculated capacity. These are changed only
+    with apply_to=following, so a change made for one sprint only doesn't
+    carry over into new sprints.
     """
 
     serializer_class = SprintSerializer
@@ -33,15 +34,7 @@ class SprintListCreateView(generics.ListCreateAPIView):
     def perform_create(self, serializer):
         with transaction.atomic():
             sprint = serializer.save()
-            previous = (
-                Sprint.objects.filter(start_date__lt=sprint.start_date)
-                .order_by("-start_date")
-                .first()
-            )
-            if previous is None:
-                return
-            # The active teams of the sprint before it go on in the new one.
-            teams = Team.objects.filter(team_sprints__sprint=previous, is_active=True)
+            teams = Team.objects.filter(is_active=True, in_new_sprints=True)
             TeamSprint.objects.bulk_create([
                 TeamSprint(team=team, sprint=sprint) for team in teams
             ])

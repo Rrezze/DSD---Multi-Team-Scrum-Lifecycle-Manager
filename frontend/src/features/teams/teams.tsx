@@ -255,13 +255,15 @@ export default function Teams() {
     const [applyToQuestion, setApplyToQuestion] = useState<{
         title: ReactNode;
         warning?: ReactNode;
+        question?: ReactNode;
         resolve: (applyTo: ApplyTo | null) => void;
     } | null>(null);
 
-    // Ask the user and wait for the answer. warning is shown under the question.
-    const askApplyTo = (title: ReactNode, warning?: ReactNode) =>
+    // Ask the user and wait for the answer. warning is shown under the question,
+    // question replaces the default question text.
+    const askApplyTo = (title: ReactNode, warning?: ReactNode, question?: ReactNode) =>
         new Promise<ApplyTo | null>((resolve) => {
-            setApplyToQuestion({ title, warning, resolve });
+            setApplyToQuestion({ title, warning, question, resolve });
         });
 
     const answerApplyTo = (applyTo: ApplyTo | null) => {
@@ -985,25 +987,27 @@ const handleCreateTeam = async (teamData: {
     const sprintId = selectedSprintId;
     if (sprintId === null) throw new Error("Select a sprint before creating a team.");
 
-    // A team can be created without members. Only when developers are
-    // added, ask whether they join only this sprint or also the next ones.
-    let applyTo: ApplyTo = "sprint";
-    if (teamData.members.length > 0) {
-        const answer = await askApplyTo(
-            <>Add <strong>{formatNames(teamData.members)}</strong> to <strong>{teamData.name}</strong></>
-        );
-        // Cancelled: nothing is saved and the Create Team modal stays open.
-        if (answer === null) return;
-        applyTo = answer;
-    }
+    // Ask whether the team is only in this sprint or also in the next ones.
+    // The developers added with it get the same answer.
+    const applyTo = await askApplyTo(
+        teamData.members.length > 0
+            ? <>Create <strong>{teamData.name}</strong> with <strong>{formatNames(teamData.members)}</strong></>
+            : <>Create <strong>{teamData.name}</strong></>,
+        undefined,
+        <>
+            Should <strong>{teamData.name}</strong> be only in <strong>{selectedSprint?.name ?? "this sprint"}</strong>,
+            or also in all the sprints after it?
+        </>
+    );
+    // Cancelled: nothing is saved and the Create Team modal stays open.
+    if (applyTo === null) return;
+
     // First, save the team in the backend.
-    // The team is added to this sprint and the following ones, never to
-    // earlier ones. applyTo only decides where the developers are added.
     const createdApiTeam = await createTeam({
         name: teamData.name,
         description: teamData.description,
         sprint: sprintId,
-        apply_to: "following",
+        apply_to: applyTo,
     });
 
     // Next, create a membership for each selected developer.
@@ -1517,6 +1521,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                 <ApplyToDialog
                     title={applyToQuestion.title}
                     warning={applyToQuestion.warning}
+                    question={applyToQuestion.question}
                     sprintName={selectedSprint?.name ?? "this sprint"}
                     onChoose={answerApplyTo}
                     onCancel={() => answerApplyTo(null)}
