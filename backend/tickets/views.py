@@ -8,7 +8,6 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from sprints.models import Sprint
-from teams.models import Team
 from versions.models import Version
 from teams.models import Team, delete_teams_if_unused
 
@@ -215,6 +214,7 @@ class TicketDetailView(generics.RetrieveUpdateDestroyAPIView):
     def perform_update(self, serializer):
         with transaction.atomic():
             was_done = serializer.instance.status == Ticket.Status.DONE
+            before = set(serializer.instance.teams.values_list("pk", flat=True))
             ticket = serializer.save()
             if not was_done and ticket.status == Ticket.Status.DONE:
                 ticket.completed_in_version = (
@@ -226,8 +226,6 @@ class TicketDetailView(generics.RetrieveUpdateDestroyAPIView):
             elif ticket.status != Ticket.Status.DONE and ticket.completed_in_version_id:
                 ticket.completed_in_version = None
                 ticket.save(update_fields=["completed_in_version"])
-            before = set(serializer.instance.teams.values_list("pk", flat=True))
-            ticket = serializer.save()
             after = set(ticket.teams.values_list("pk", flat=True))
             delete_teams_if_unused(before - after)
 
