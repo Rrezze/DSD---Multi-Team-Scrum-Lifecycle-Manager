@@ -214,6 +214,9 @@ class TicketDetailView(generics.RetrieveUpdateDestroyAPIView):
                     .first()
                 )
                 ticket.save(update_fields=["completed_in_version"])
+            elif ticket.status != Ticket.Status.DONE and ticket.completed_in_version_id:
+                ticket.completed_in_version = None
+                ticket.save(update_fields=["completed_in_version"])
 
 
 class BacklogReorderView(generics.GenericAPIView):

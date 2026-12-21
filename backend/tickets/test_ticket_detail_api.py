@@ -113,7 +113,12 @@ class TicketDetailApiTests(APITestCase):
             format="json",
         )
         self.assertEqual(switch.status_code, status.HTTP_200_OK, switch.data)
-        self.patch(self.story, status="IN_PROGRESS")
+        reopened = self.patch(self.story, status="IN_PROGRESS")
+        self.assertEqual(reopened.status_code, status.HTTP_200_OK, reopened.data)
+        self.assertIsNone(reopened.data["completed_in_version"])
+        self.story.refresh_from_db()
+        self.assertIsNone(self.story.completed_in_version)
+
         response = self.patch(self.story, status="DONE")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
