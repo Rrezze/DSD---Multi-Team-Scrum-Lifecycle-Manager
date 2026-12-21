@@ -82,7 +82,7 @@ describe("Product backlog archive", () => {
         expect(
             await screen.findByRole("heading", { name: "Archive" })
         ).toBeVisible();
-        const archiveTable = screen.getByRole("table");
+        const archiveTable = await screen.findByRole("table");
         expect(within(archiveTable).getByText("Completed ticket")).toBeVisible();
         expect(
             within(archiveTable).getByText("Completed sprint ticket")
