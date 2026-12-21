@@ -1,54 +1,22 @@
 import * as React from "react";
-
-import {
-    DndContext,
-    DragOverlay,
-    closestCenter,
-    pointerWithin,
-    KeyboardSensor,
-    PointerSensor,
-    useSensor,
-    useSensors,
-    type CollisionDetection,
-    type DragEndEvent,
-    type DragStartEvent,
-} from "@dnd-kit/core";
-
+import { DndContext, DragOverlay } from "@dnd-kit/core";
 import {
     SortableContext,
     useSortable,
     verticalListSortingStrategy,
-    sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
-
 import { CSS } from "@dnd-kit/utilities";
 
 import type { BacklogTicket } from "../../productBacklogTypes";
-import { reorderBacklogTicket } from "../../productBacklogApi";
-import {
-    reorderBacklogTicketsToDropIndex,
-    truncateBacklogTitle,
-} from "../../productBacklogUtils";
+import { truncateBacklogTitle } from "../../productBacklogUtils";
 
 import Notification from "../../../../components/notification/notification";
 import { GripVerticalIcon, TrashIcon } from "../../../../components/icons/Icons";
 import type { ApiTeam } from "../../../teams/teamsTypes";
 import { formatLabel } from "../../../../utils/stringUtils";
 
+import useBacklogTableReorder from "./useBacklogTableReorder";
 import styles from "./productBacklogTable.module.css";
-
-const pointerAwareCollisionDetection: CollisionDetection = (args) => {
-    const pointerCollisions = pointerWithin(args).filter(
-        (collision) => collision.id !== args.active.id
-    );
-    if (pointerCollisions.length > 0) {
-        return pointerCollisions;
-    }
-
-    return closestCenter(args).filter(
-        (collision) => collision.id !== args.active.id
-    );
-};
 
 interface ProductBacklogTableProps {
     tickets: BacklogTicket[];
@@ -62,7 +30,7 @@ interface ProductBacklogTableProps {
 interface SortableTicketRowProps {
     ticket: BacklogTicket;
     canReorder: boolean;
-    parentTickets: BacklogTicket[];
+    parentTicketsById: ReadonlyMap<number, BacklogTicket>;
     teams: ApiTeam[];
     onTicketClick: (ticket: BacklogTicket) => void;
     onDelete?: (ticket: BacklogTicket) => void;
@@ -86,7 +54,30 @@ function renderTeamNames(ticket: BacklogTicket, teams: ApiTeam[]) {
             title={teamNames}
             aria-label={teamNames}
         >
-            {truncateBacklogTitle(teamNames, 40)}
+            {truncateBacklogTitle(teamNames)}
+        </span>
+    );
+}
+
+function renderParentTicket(
+    parentId: number | null,
+    parentTicketsById: ReadonlyMap<number, BacklogTicket>
+) {
+    if (parentId === null) {
+        return "-";
+    }
+
+    const parentTicket = parentTicketsById.get(parentId);
+    if (!parentTicket) {
+        return `#${parentId}`;
+    }
+
+    return (
+        <span
+            title={parentTicket.title}
+            aria-label={`${parentTicket.id} — ${parentTicket.title}`}
+        >
+            #{parentTicket.id} — {truncateBacklogTitle(parentTicket.title)}
         </span>
     );
 }
@@ -97,7 +88,7 @@ function renderTeamNames(ticket: BacklogTicket, teams: ApiTeam[]) {
 function SortableTicketRow({
     ticket,
     canReorder,
-    parentTickets,
+    parentTicketsById,
     teams,
     onTicketClick,
     onDelete,
@@ -187,26 +178,7 @@ function SortableTicketRow({
             </td>
 
             {/* Parent ticket */}
-            <td>
-                {ticket.parent !== null
-                    ? (() => {
-                        const parentTicket = parentTickets.find(
-                            (item) => item.id === ticket.parent
-                        );
-
-                        return parentTicket
-                            ? (
-                                <span
-                                    title={parentTicket.title}
-                                    aria-label={`${parentTicket.id} — ${parentTicket.title}`}
-                                >
-                                    #{parentTicket.id} — {truncateBacklogTitle(parentTicket.title, 40)}
-                                </span>
-                            )
-                            : `#${ticket.parent}`;
-                    })()
-                    : "-"}
-            </td>
+            <td>{renderParentTicket(ticket.parent, parentTicketsById)}</td>
 
             {/* Assigned team names */}
             <td>
@@ -224,6 +196,7 @@ function SortableTicketRow({
                     {ticket.status.replace(/_/g, " ")}
                 </span>
             </td>
+
             {onDelete && (
                 <td className={styles.actionsCell}>
                     <button
@@ -252,154 +225,27 @@ export default function ProductBacklogTable({
     onTicketClick,
     onDelete,
 }: ProductBacklogTableProps) {
-    const [orderedTickets, setOrderedTickets] =
-        React.useState<BacklogTicket[]>(tickets);
-    const latestTickets = React.useRef(tickets);
+    const {
+        orderedTickets,
+        activeTicket,
+        activeColumnWidths,
+        reorderNotification,
+        sensors,
+        collisionDetection,
+        registerTicketRow,
+        handleDragStart,
+        handleDragEnd,
+        handleDragCancel,
+    } = useBacklogTableReorder({ tickets, canReorder });
 
-    const [activeTicket, setActiveTicket] =
-        React.useState<BacklogTicket | null>(null);
-    const [activeColumnWidths, setActiveColumnWidths] =
-        React.useState<number[]>([]);
-    const ticketRows = React.useRef(
-        new Map<number, HTMLTableRowElement>()
+    // Creates a hashmap with parents for direct O(1) access 
+    const parentTicketsById = React.useMemo(
+        () =>
+            new Map(
+                parentTickets.map((ticket) => [ticket.id, ticket] as const)
+            ),
+        [parentTickets]
     );
-
-    const [isSavingOrder, setIsSavingOrder] =
-        React.useState(false);
-
-    const [reorderNotification, setReorderNotification] =
-        React.useState<{
-            type: "success" | "error";
-            message: string;
-        } | null>(null);
-
-    // Synchronize local state with tickets fetched from the backend.
-    React.useEffect(() => {
-        latestTickets.current = tickets;
-        setOrderedTickets(tickets);
-    }, [tickets]);
-
-    // Configure mouse and keyboard dragging.
-    const sensors = useSensors(
-        useSensor(PointerSensor, {
-            activationConstraint: {
-                distance: 5,
-            },
-        }),
-        useSensor(KeyboardSensor, {
-            coordinateGetter: sortableKeyboardCoordinates,
-        })
-    );
-
-    const handleDragStart = (event: DragStartEvent) => {
-        const current =
-            orderedTickets.find((ticket) => ticket.id === event.active.id) ??
-            null;
-        setActiveTicket(current);
-
-        const activeRow =
-            typeof event.active.id === "number"
-                ? ticketRows.current.get(event.active.id)
-                : undefined;
-        setActiveColumnWidths(
-            activeRow
-                ? Array.from(activeRow.cells, (cell) =>
-                    cell.getBoundingClientRect().width
-                )
-                : []
-        );
-    };
-
-    const registerTicketRow = (
-        ticketId: number,
-        row: HTMLTableRowElement | null
-    ) => {
-        if (row) {
-            ticketRows.current.set(ticketId, row);
-        } else {
-            ticketRows.current.delete(ticketId);
-        }
-    };
-
-    /**
-     * Persist the new ticket order after dragging.
-     */
-    const handleDragEnd = async (event: DragEndEvent) => {
-        setReorderNotification(null);
-
-        const { active, over } = event;
-
-        if (!canReorder || !over || active.id === over.id || isSavingOrder) {
-            return;
-        }
-
-        const oldIndex = orderedTickets.findIndex(
-            (ticket) => ticket.id === active.id
-        );
-
-        const newIndex = orderedTickets.findIndex(
-            (ticket) => ticket.id === over.id
-        );
-
-        if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) {
-            return;
-        }
-
-        const movedTicket = orderedTickets[oldIndex];
-        const targetTicket = orderedTickets[newIndex];
-        if (!movedTicket || !targetTicket) return;
-
-        const reorder = reorderBacklogTicketsToDropIndex(
-            orderedTickets,
-            oldIndex,
-            newIndex
-        );
-        if (!reorder) return;
-        const { tickets: reorderedTickets, placement } = reorder;
-
-        // Update the UI immediately.
-        setOrderedTickets(reorderedTickets);
-        setIsSavingOrder(true);
-
-        try {
-            const savedTickets = await reorderBacklogTicket(
-                movedTicket.id,
-                targetTicket.id,
-                placement
-            );
-
-            const savedTicketsById = new Map(
-                savedTickets.map((ticket) => [ticket.id, ticket] as const)
-            );
-            setOrderedTickets(
-                latestTickets.current
-                    .map((ticket) => savedTicketsById.get(ticket.id) ?? ticket)
-                    .sort((a, b) => a.priority - b.priority)
-            );
-            setReorderNotification({
-                type: "success",
-                message: `"${movedTicket.title}" moved ${
-                    placement === "before" ? "above" : "below"
-                } "${targetTicket.title}".`,
-            });
-        } catch (error) {
-            setOrderedTickets(latestTickets.current);
-            setReorderNotification({
-                type: "error",
-                message:
-                    error instanceof Error
-                        ? error.message
-                        : "Failed to save the new ticket order.",
-            });
-        } finally {
-            setIsSavingOrder(false);
-        }
-    };
-
-    const activeParentTicket =
-        activeTicket?.parent !== null && activeTicket?.parent !== undefined
-            ? parentTickets.find((ticket) => ticket.id === activeTicket.parent)
-            : undefined;
 
     if (orderedTickets.length === 0) {
         return (
@@ -420,22 +266,15 @@ export default function ProductBacklogTable({
             )}
 
             <DndContext
-                sensors={canReorder ? sensors : []}
-                collisionDetection={pointerAwareCollisionDetection}
+                sensors={sensors}
+                collisionDetection={collisionDetection}
                 autoScroll={{
                     threshold: { x: 0, y: 0.12 },
                     acceleration: 8,
                 }}
                 onDragStart={handleDragStart}
-                onDragEnd={(event) => {
-                    setActiveTicket(null);
-                    setActiveColumnWidths([]);
-                    void handleDragEnd(event);
-                }}
-                onDragCancel={() => {
-                    setActiveTicket(null);
-                    setActiveColumnWidths([]);
-                }}
+                onDragEnd={handleDragEnd}
+                onDragCancel={handleDragCancel}
             >
                 <table className={styles.table}>
                     <thead>
@@ -464,7 +303,7 @@ export default function ProductBacklogTable({
                                     key={ticket.id}
                                     canReorder={canReorder}
                                     ticket={ticket}
-                                    parentTickets={parentTickets}
+                                    parentTicketsById={parentTicketsById}
                                     teams={teams}
                                     onTicketClick={onTicketClick}
                                     onDelete={onDelete}
@@ -529,22 +368,10 @@ export default function ProductBacklogTable({
                                 ) : "-"}
                             </div>
                             <div className={styles.dragOverlayCell}>
-                                {activeTicket.parent !== null
-                                    ? activeParentTicket
-                                        ? (
-                                            <span
-                                                title={activeParentTicket.title}
-                                                aria-label={`${activeParentTicket.id} — ${activeParentTicket.title}`}
-                                            >
-                                                #{activeParentTicket.id} —{" "}
-                                                {truncateBacklogTitle(
-                                                    activeParentTicket.title,
-                                                    40
-                                                )}
-                                            </span>
-                                        )
-                                        : `#${activeTicket.parent}`
-                                    : "-"}
+                                {renderParentTicket(
+                                    activeTicket.parent,
+                                    parentTicketsById
+                                )}
                             </div>
                             <div className={styles.dragOverlayCell}>
                                 {renderTeamNames(activeTicket, teams)}

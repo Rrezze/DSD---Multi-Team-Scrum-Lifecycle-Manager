@@ -26,7 +26,7 @@ class TicketSprintEditApiTests(APITestCase):
         return self.client.patch(f"/api/tickets/{ticket.pk}/", data, format="json")
 
     def backlog_titles(self):
-        return [t["title"] for t in self.client.get("/api/tickets/").data]
+        return [t["title"] for t in self.client.get("/api/tickets/?sprint=none").data]
 
     def test_move_ticket_into_a_sprint(self):
         response = self.patch(self.b, sprint=self.sprint.pk)

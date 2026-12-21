@@ -153,7 +153,7 @@ describe("Sprint Planning", () => {
             .not.toBeInTheDocument();
     });
 
-    it("limits developers to their sprint team while showing shared tickets", async () => {
+    it("shows the full overview to developers while restricting moves and sprint details to their team", async () => {
         const sprintTickets = [
             { ...backlogTickets[0], id: 11, title: "Own sprint ticket", sprint: 5, teams: [1] },
             { ...backlogTickets[0], id: 12, title: "Shared sprint ticket", sprint: 5, teams: [1, 2] },
@@ -202,13 +202,13 @@ describe("Sprint Planning", () => {
         expect(await screen.findByText("Own backlog ticket")).toBeInTheDocument();
         expect(screen.getByText("Shared backlog ticket")).toBeInTheDocument();
         expect(screen.getByText("Future team backlog ticket")).toBeInTheDocument();
-        expect(screen.queryByText("Unassigned backlog ticket")).not.toBeInTheDocument();
+        expect(screen.queryByText("Unassigned backlog ticket")).toBeInTheDocument();
         expect(screen.getByText("Own sprint ticket")).toBeInTheDocument();
         expect(screen.getByText("Shared sprint ticket")).toBeInTheDocument();
-        expect(screen.queryByText("Other sprint ticket")).not.toBeInTheDocument();
-        expect(screen.queryByText("Unassigned sprint ticket")).not.toBeInTheDocument();
+        expect(screen.queryByText("Other sprint ticket")).toBeInTheDocument();
+        expect(screen.queryByText("Unassigned sprint ticket")).toBeInTheDocument();
         expect(await screen.findByText("Future team sprint ticket")).toBeInTheDocument();
-        expect(screen.queryByText("Other future sprint ticket")).not.toBeInTheDocument();
+        expect(screen.queryByText("Other future sprint ticket")).toBeInTheDocument();
         expect(screen.getByText("Shared future sprint ticket")).toBeInTheDocument();
         expect(screen.queryByRole("button", {
             name: "Add teams to Own backlog ticket",
@@ -662,13 +662,17 @@ describe("Sprint Planning", () => {
 
         await openSprintDetails();
 
+        // planning open: the load
         expect(
             await screen.findByText(
                 `${formatPoints.format(assignedPoints)} / ${formatPoints.format(totalCapacity)} pts`
             )
         ).toBeInTheDocument();
+
+        // planning closed: the progress
+        fireEvent.click(await screen.findByRole("button", { name: "Close Planning" }));
         expect(
-            screen.getByText(
+            await screen.findByText(
                 `${formatPoints.format(completedPoints)} / ${formatPoints.format(plannedPoints)} pts`
             )
         ).toBeInTheDocument();
@@ -1218,7 +1222,7 @@ describe("Sprint Planning", () => {
         });
         fireEvent.click(within(sprintColumn).getByRole("button", { name: /Sprint 5/ }));
         const teamsPanel = await screen.findByRole("region", { name: "Teams" });
-        expect(within(teamsPanel).getByText("5/30 pts")).toBeInTheDocument();
+        expect(await within(teamsPanel).findByText("5/30 pts")).toBeInTheDocument();
         expect(await screen.findByRole("status")).toHaveTextContent("Ticket added to sprint.");
 
         await openOverview();
@@ -1630,6 +1634,34 @@ describe("Sprint Planning", () => {
         expect(await screen.findByRole("alert"))
             .toHaveTextContent("Open planning before moving tickets to or from this sprint.");
         expect(within(sprintColumn).getByText("Implement login")).toBeInTheDocument();
+    });
+
+    it("shows the load while planning is open and the progress once it is closed", async () => {
+        server.use(
+            ...createSprintPlanningHandlers({
+                sprints: [sprintFiveFixture],
+                teams: teamFixtures,
+                capacities: capacityFixtures,
+                tickets: [{ ...backlogTickets[0], sprint: sprintFiveFixture.id, teams: [1] }],
+            })
+        );
+        renderSprintPlanning(<SprintPlanning />);
+        await openSprintDetails();
+
+        // planning open: only the load
+        expect(await screen.findByText("Planned/Capacity")).toBeInTheDocument();
+        expect(screen.getAllByText("Assigned Load").length).toBeGreaterThan(0);
+        expect(screen.queryByText("Done/Planned")).not.toBeInTheDocument();
+        expect(screen.queryByText("Progress", { exact: true })).not.toBeInTheDocument();
+
+        fireEvent.click(await screen.findByRole("button", { name: "Close Planning" }));
+        await screen.findByText("Planning Closed");
+
+        // planning closed: only the progress
+        expect(screen.getByText("Done/Planned")).toBeInTheDocument();
+        expect(screen.getAllByText("Progress", { exact: true }).length).toBeGreaterThan(0);
+        expect(screen.queryByText("Planned/Capacity")).not.toBeInTheDocument();
+        expect(screen.queryByText("Assigned Load")).not.toBeInTheDocument();
     });
 
     it("shows a single planning status for sprints that have not started", async () => {

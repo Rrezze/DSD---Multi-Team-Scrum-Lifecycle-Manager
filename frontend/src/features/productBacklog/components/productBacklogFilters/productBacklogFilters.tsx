@@ -1,3 +1,9 @@
+import { useMemo } from "react";
+import {
+    PRIORITY_LEVEL_OPTIONS,
+    TICKET_STATUS_OPTIONS,
+    TICKET_TYPE_OPTIONS,
+} from "../../productBacklogUtils";
 import Dropdown from "../../../../components/dropdown/dropdown";
 import { CloseIcon, SearchIcon } from "../../../../components/icons/Icons";
 import type { ApiTeam } from "../../../teams/teamsTypes";
@@ -34,6 +40,21 @@ export default function ProductBacklogFilters({
     onPriorityLevelChange,
     onTeamChange,
 }: ProductBacklogFiltersProps) {
+
+    // Avoid rebuilding team dropdown options on every component's re-render (e.g for every character of the search bar)
+    const teamOptions = useMemo(
+        () => [
+            { value: "none", label: "Unassigned" },
+            ...teams
+                .filter((team) => team.is_active)
+                .map((team) => ({
+                    value: String(team.id),
+                    label: team.name,
+                })),
+        ],
+        [teams]
+    );
+
     return (
         <div className={styles.toolbarContainer}>
             <div className={styles.searchContainer}>
@@ -65,12 +86,7 @@ export default function ProductBacklogFilters({
                     multiple
                     label="Ticket Type"
                     placeholder="All types"
-                    options={[
-                        { value: "EPIC", label: "Epic" },
-                        { value: "STORY", label: "Story" },
-                        { value: "TASK", label: "Task" },
-                        { value: "BUG", label: "Bug" },
-                    ]}
+                    options={TICKET_TYPE_OPTIONS}
                     value={selectedType}
                     onChange={onTypeChange}
                     className={styles.filterGroup}
@@ -79,13 +95,7 @@ export default function ProductBacklogFilters({
                     multiple
                     label="Status"
                     placeholder="All statuses"
-                    options={[
-                        { value: "TODO", label: "To Do" },
-                        { value: "IN_PROGRESS", label: "In Progress" },
-                        { value: "WAITING_FOR_QA", label: "Waiting for QA" },
-                        { value: "IN_QA", label: "In QA" },
-                        { value: "DONE", label: "Done" },
-                    ]}
+                    options={TICKET_STATUS_OPTIONS}
                     value={selectedStatus}
                     onChange={onStatusChange}
                     className={styles.filterGroup}
@@ -94,11 +104,7 @@ export default function ProductBacklogFilters({
                     multiple
                     label="Priority"
                     placeholder="All priorities"
-                    options={[
-                        { value: "HIGH", label: "High" },
-                        { value: "MEDIUM", label: "Medium" },
-                        { value: "LOW", label: "Low" },
-                    ]}
+                    options={PRIORITY_LEVEL_OPTIONS}
                     value={selectedPriorityLevel}
                     onChange={onPriorityLevelChange}
                     className={styles.filterGroup}
@@ -107,15 +113,7 @@ export default function ProductBacklogFilters({
                     multiple
                     label="Team"
                     placeholder="All teams"
-                    options={[
-                        { value: "none", label: "Unassigned" },
-                        ...teams
-                            .filter((team) => team.is_active)
-                            .map((team) => ({
-                                value: String(team.id),
-                                label: team.name,
-                            })),
-                    ]}
+                    options={teamOptions}
                     value={selectedTeam}
                     onChange={onTeamChange}
                     disabled={isLoadingTeams || Boolean(teamFetchError)}

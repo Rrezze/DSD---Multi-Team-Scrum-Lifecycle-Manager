@@ -1,4 +1,5 @@
 .page {
+    position: relative;
     min-height: 0;
     height: 100%;
     width: 100%;
@@ -17,17 +18,6 @@
     gap: 16px;
     height: 100%;
 }
-
-/* .pageHeader {
-    display: grid;
-    width: max-content;
-    min-width: 100%;
-    box-sizing: border-box;
-    grid-template-columns: max-content max-content;
-    align-items: center;
-    gap: 24px;
-    justify-content: space-between;
-} */
 
 .pageHeader {
     display: grid;
@@ -92,6 +82,20 @@
 }
 
 .message {
+    color: var(--color-text-muted);
+    text-align: center;
+}
+
+.loadingOverlay {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 1;
+    transform: translate(-50%, -50%);
+    margin: 0;
+    padding: 14px 16px;
+    border-radius: 9px;
+    background: var(--color-surface);
     color: var(--color-text-muted);
     text-align: center;
 }
@@ -209,55 +213,3 @@
     gap: 12px;
     align-items: stretch;
 }
-
-/* @media (max-width: 700px) {
-    .pageHeader {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 16px;
-    }
-
-    .teamHeader {
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
-    }
-
-    .sprintHeader{
-        gap: 30px;
-    }
-
-    .teamSelector {
-        width: 100%;
-    }
-
-    .selectors {
-        width: 100%;
-    }
-
-    .selectors select {
-        flex: 1;
-        width: 100%;
-        min-width: 0;
-    }
-} */
-
-/* @media (max-width: 500px) {
-    .teamHeader {
-        align-items: stretch;
-        flex-direction: column;
-    }
-
-    .sprintHeader {
-        gap: 10px;
-        padding: 14px;
-    }
-
-    .sprintInfo {
-        align-items: flex-start;
-    }
-
-    .sprintDates {
-        text-align: left;
-        white-space: nowrap;
-    }
-} */

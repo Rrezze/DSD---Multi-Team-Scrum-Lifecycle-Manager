@@ -1,4 +1,32 @@
+import type { PriorityLevel, TicketType } from "./productBacklogTypes";
+
 export const MAX_BACKLOG_TITLE_CHARACTERS = 40;
+
+export const TICKET_TYPE_OPTIONS: { value: TicketType; label: string }[] = [
+    { value: "EPIC", label: "Epic" },
+    { value: "STORY", label: "Story" },
+    { value: "TASK", label: "Task" },
+    { value: "BUG", label: "Bug" },
+];
+
+export const TICKET_STATUS_OPTIONS: { value: string; label: string }[] = [
+    { value: "TODO", label: "To Do" },
+    { value: "IN_PROGRESS", label: "In Progress" },
+    { value: "WAITING_FOR_QA", label: "Waiting for QA" },
+    { value: "IN_QA", label: "In QA" },
+];
+
+export const PRIORITY_LEVEL_OPTIONS: { value: PriorityLevel; label: string }[] = [
+    { value: "HIGH", label: "High" },
+    { value: "MEDIUM", label: "Medium" },
+    { value: "LOW", label: "Low" },
+];
+
+export function getAllowedParentTypes(type: TicketType): TicketType[] {
+    if (type === "STORY") return ["EPIC"];
+    if (type === "TASK" || type === "BUG") return ["EPIC", "STORY"];
+    return [];
+}
 
 export function truncateBacklogTitle(
     title: string,
