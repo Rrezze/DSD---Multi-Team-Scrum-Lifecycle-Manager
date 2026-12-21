@@ -122,7 +122,9 @@ export default function SprintPlanningHeader({
                     )}
                 </div>
             </div>
+            {/* While planning is open the load matters, once it is closed the progress does. */}
             <div className={styles.progressSummary}>
+                {!planningLocked && (
                 <div>
                     <div className={styles.progressMetric}>
                         <span>Planned/Capacity</span>
@@ -136,6 +138,8 @@ export default function SprintPlanningHeader({
                         <span style={{ width: totalCapacity ? `${Math.min(planned / totalCapacity * 100, 100)}%` : "0%" }} />
                     </div>
                 </div>
+                )}
+                {planningLocked && (
                 <div>
                     <div className={styles.progressMetric}>
                         <span>Done/Planned</span>
@@ -149,6 +153,7 @@ export default function SprintPlanningHeader({
                         <span style={{ width: planned ? `${Math.min(completed / planned * 100, 100)}%` : "0%" }} />
                     </div>
                 </div>
+                )}
             </div>
         </header>
     );
