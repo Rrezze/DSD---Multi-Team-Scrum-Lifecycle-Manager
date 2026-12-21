@@ -1278,6 +1278,32 @@ describe("Team Boards", () => {
                 .not.toBeInTheDocument();
         });
 
+        it("shows a moved ticket as it was, not as it is now", async () => {
+            useFinishedSprintTickets();
+            const detailRequested = vi.fn();
+            server.use(
+                // now the ticket is in sprint 5 and already done
+                http.get(API_ENDPOINTS.TICKET_DETAIL(302), () => {
+                    detailRequested();
+                    return HttpResponse.json({
+                        ...ticketsFixture[0], id: 302, title: "Moved on to sprint 5",
+                        status: "DONE", sprint: 5,
+                    });
+                })
+            );
+            renderTeamBoards();
+            await openSprintFour();
+
+            fireEvent.click(screen.getByRole("button", { name: /#302 Moved on/ }));
+            expect(await screen.findByRole("dialog")).toBeInTheDocument();
+            await new Promise((resolve) => setTimeout(resolve, 50));
+
+            expect(detailRequested).not.toHaveBeenCalled();
+            expect(screen.getByRole("dialog")).toBeInTheDocument();
+            expect(within(screen.getByRole("region", { name: "In Progress" }))
+                .getByRole("button", { name: /#302 Moved on/ })).toBeInTheDocument();
+        });
+
         it("has no sprint report for a sprint that is still running", async () => {
             renderTeamBoards();
             await screen.findByText("Fix token refresh error");

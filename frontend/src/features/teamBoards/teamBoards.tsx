@@ -441,8 +441,12 @@ export default function TeamBoards() {
         };
     }, [unresolvedParentId]);
 
+    // A ticket moved on from a finished sprint is shown as it was there, so
+    // it isn't refreshed from its current state.
+    const selectedIsHistory = selectedTicket?.fromHistory ?? false;
+
     useEffect(() => {
-        if (selectedTicketId === null || isEditingTicket) return;
+        if (selectedTicketId === null || isEditingTicket || selectedIsHistory) return;
         let cancelled = false;
 
         getTeamBoardTicket(selectedTicketId)
@@ -454,7 +458,7 @@ export default function TeamBoards() {
         return () => {
             cancelled = true;
         };
-    }, [selectedTicketId, isEditingTicket, applyFreshTicket]);
+    }, [selectedTicketId, isEditingTicket, selectedIsHistory, applyFreshTicket]);
 
     const ticketWithParentTitle = useMemo(
         () => {
