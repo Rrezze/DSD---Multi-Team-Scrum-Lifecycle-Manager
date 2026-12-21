@@ -116,8 +116,9 @@ class TeamDetailView(generics.RetrieveUpdateDestroyAPIView):
     left in no current or future sprint is deleted completely if it was
     never in an ended sprint (no TeamSprint or membership there) and has no
     tickets. Otherwise it is deactivated: it stays in past sprints and on
-    its tickets, and its name can be used again. With apply_to=following or
-    without sprint, new sprints don't start with the team anymore.
+    its tickets, and its name can be used again. New sprints don't start
+    with the team anymore when it's deactivated, or deleted with
+    apply_to=following or without sprint.
     """
 
     queryset = Team.objects.all()
@@ -171,7 +172,9 @@ class TeamDetailView(generics.RetrieveUpdateDestroyAPIView):
                     # Kept for the history of past sprints and for its
                     # tickets (see delete_teams_if_unused).
                     instance.is_active = False
-                    instance.save(update_fields=["is_active"])
+                    # If it's added back later, it's only in that sprint.
+                    instance.in_new_sprints = False
+                    instance.save(update_fields=["is_active", "in_new_sprints"])
                 else:
                     # Nothing to keep, so it's gone completely.
                     instance.delete()

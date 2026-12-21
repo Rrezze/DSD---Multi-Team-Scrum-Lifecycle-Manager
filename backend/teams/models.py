@@ -12,7 +12,8 @@ class Team(models.Model):
     # the calculated capacity.
     default_refined_points = models.PositiveIntegerField(null=True, blank=True)
     # Whether new sprints start with this team. True for a team created with
-    # "following", turned off by deleting it with "following".
+    # "following", turned off by deleting it with "following" or when it's
+    # deactivated.
     in_new_sprints = models.BooleanField(default=True)
 
     class Meta:

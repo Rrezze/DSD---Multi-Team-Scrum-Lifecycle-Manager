@@ -5,6 +5,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from sprints.models import Sprint
+from tickets.models import Ticket
 
 from .models import Team, TeamMembership, TeamSprint, TeamSprintCapacity
 from .test_sprint_fixtures import create_lifecycle_sprints
@@ -234,6 +235,24 @@ class TeamInNewSprintsTests(TeamSprintEdgeCaseBase):
         self.add_to_sprint(team, self.last)
         self.assertInNewSprints(team, False)
         self.assertTrue(team.is_active)
+        self.assertEqual(self.teams(self.new_sprint()), [])
+
+    def test_team_deactivated_with_only_this_sprint_and_added_back(self):
+        team = self.team_in(self.future)
+        # Its ticket keeps it, so it's deactivated and not deleted for good.
+        ticket = Ticket.objects.create(
+            type=Ticket.Type.STORY, title="A ticket", priority=1, created_by=self.ana
+        )
+        ticket.teams.add(team)
+
+        self.delete_team(team, f"?sprint={self.future.pk}&apply_to=sprint")
+        self.assertInNewSprints(team, False)
+        self.assertFalse(team.is_active)
+
+        self.add_to_sprint(team, self.last)
+        self.assertInNewSprints(team, False)
+        self.assertTrue(team.is_active)
+        self.assertEqual(self.teams(self.last), ["Team A"])
         self.assertEqual(self.teams(self.new_sprint()), [])
 
     # Members in new sprints
