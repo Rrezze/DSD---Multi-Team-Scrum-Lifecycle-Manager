@@ -2,6 +2,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from sprints.models import Sprint
+from teams.models import TeamSprint
 
 from .models import SprintHistory, Ticket
 
@@ -11,8 +12,10 @@ def close_ended_sprints(today=None):
 
     For every sprint that has ended, its tickets that are not DONE go to the
     next sprint that hasn't ended yet, or back to the product backlog when
-    there is none. Before moving, a SprintHistory row saves the ticket's
-    status and teams in the ended sprint. DONE tickets stay in their sprint.
+    there is none. A ticket with teams also goes back to the backlog when
+    none of its teams is in the next sprint (one of them is enough to stay
+    in it). Before moving, a SprintHistory row saves the ticket's status and
+    teams in the ended sprint. DONE tickets stay in their sprint.
     Running it again does nothing new. Returns how many tickets were moved.
     """
     today = today or timezone.localdate()
@@ -29,6 +32,9 @@ def close_ended_sprints(today=None):
             .order_by("start_date")
             .first()
         )
+        next_sprint_teams = set(
+            TeamSprint.objects.filter(sprint=next_sprint).values_list("team_id", flat=True)
+        ) if next_sprint else set()
         with transaction.atomic():
             tickets = (
                 Ticket.objects.select_for_update()
@@ -39,9 +45,13 @@ def close_ended_sprints(today=None):
                 history, created = SprintHistory.objects.get_or_create(
                     ticket=ticket, sprint=sprint, defaults={"status": ticket.status}
                 )
+                team_ids = set(ticket.teams.values_list("pk", flat=True))
                 if created:
-                    history.teams.set(ticket.teams.all())
-                ticket.sprint = next_sprint
+                    history.teams.set(team_ids)
+                if team_ids and not team_ids & next_sprint_teams:
+                    ticket.sprint = None
+                else:
+                    ticket.sprint = next_sprint
                 ticket.save(update_fields=["sprint", "updated_at"])
                 moved += 1
     return moved

@@ -7,7 +7,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from sprints.models import Sprint
-from teams.models import Team
+from teams.models import Team, TeamSprint
 
 from .models import SprintHistory, Ticket
 from .sprint_end import close_ended_sprints
@@ -31,6 +31,10 @@ class CloseEndedSprintsTests(APITestCase):
         self.sprint_c = Sprint.objects.create(name="C", start_date=SPRINT_C[0], end_date=SPRINT_C[1])
         self.team_a = Team.objects.create(name="Team A")
         self.team_b = Team.objects.create(name="Team B")
+        # both teams are in every sprint unless a test says otherwise
+        for sprint in (self.sprint_a, self.sprint_b, self.sprint_c):
+            for team in (self.team_a, self.team_b):
+                TeamSprint.objects.create(team=team, sprint=sprint)
 
         self.todo = self.make_ticket("todo", 1, self.sprint_a, Ticket.Status.TODO, [self.team_a])
         self.in_progress = self.make_ticket(
@@ -61,6 +65,33 @@ class CloseEndedSprintsTests(APITestCase):
         # only the sprint changes
         self.assertEqual(self.in_progress.status, Ticket.Status.IN_PROGRESS)
         self.assertEqual(set(self.in_progress.teams.all()), {self.team_a, self.team_b})
+
+    def test_ticket_goes_to_the_backlog_when_none_of_its_teams_is_in_the_next_sprint(self):
+        TeamSprint.objects.filter(sprint=self.sprint_b).delete()
+        close_ended_sprints(today=DURING_B)
+        self.refresh()
+        self.assertIsNone(self.todo.sprint)
+        self.assertIsNone(self.in_progress.sprint)
+        # the history still says where they were and with which teams
+        history = SprintHistory.objects.get(ticket=self.in_progress)
+        self.assertEqual(history.sprint, self.sprint_a)
+        self.assertEqual(set(history.teams.all()), {self.team_a, self.team_b})
+
+    def test_one_of_its_teams_in_the_next_sprint_is_enough(self):
+        TeamSprint.objects.filter(sprint=self.sprint_b, team=self.team_a).delete()
+        close_ended_sprints(today=DURING_B)
+        self.refresh()
+        # only team A: gone from B, so back to the backlog
+        self.assertIsNone(self.todo.sprint)
+        # teams A and B: team B is still in sprint B
+        self.assertEqual(self.in_progress.sprint, self.sprint_b)
+
+    def test_ticket_without_teams_moves_to_the_next_sprint(self):
+        no_team = self.make_ticket("no team", 4, self.sprint_a, Ticket.Status.TODO)
+        TeamSprint.objects.filter(sprint=self.sprint_b).delete()
+        close_ended_sprints(today=DURING_B)
+        no_team.refresh_from_db()
+        self.assertEqual(no_team.sprint, self.sprint_b)
 
     def test_done_tickets_stay_in_their_sprint(self):
         close_ended_sprints(today=DURING_B)
