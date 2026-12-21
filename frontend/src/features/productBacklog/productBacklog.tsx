@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import Notification from "../../components/notification/notification";
 import CreateTicket from "./components/createTicket/createTicket";
@@ -15,18 +15,26 @@ interface ProductBacklogProps {
     focusHeading?: boolean;
 }
 
-export default function ProductBacklog({
-    focusHeading = false,
-}: ProductBacklogProps) {
-    const backlog = useProductBacklog();
-    const heading = useRef<HTMLHeadingElement>(null);
+interface ProductBacklogViewProps extends ProductBacklogProps {
+    archiveMode: boolean;
+    onToggleArchive: () => void;
+}
 
+function ProductBacklogView({
+    focusHeading = false,
+    archiveMode,
+    onToggleArchive,
+}: ProductBacklogViewProps) {
+    const backlog = useProductBacklog({ archiveMode });
+    const heading = useRef<HTMLHeadingElement>(null);
 
     return (
         <main className={styles.page}>
             <ProductBacklogHeader
                 headingRef={heading}
                 focusHeading={focusHeading}
+                archiveMode={archiveMode}
+                onToggleArchive={onToggleArchive}
                 onCreateTicket={backlog.openCreateTicket}
             />
 
@@ -36,6 +44,7 @@ export default function ProductBacklog({
             />
 
             <ProductBacklogFilters
+                archiveMode={archiveMode}
                 searchTerm={backlog.searchTerm}
                 selectedType={backlog.selectedType}
                 selectedStatus={backlog.selectedStatus}
@@ -55,7 +64,8 @@ export default function ProductBacklog({
                 tickets={backlog.tickets}
                 allTickets={backlog.allTickets}
                 teams={backlog.teams}
-                canReorder={backlog.canReorder}
+                archiveMode={archiveMode}
+                canReorder={!archiveMode && backlog.canReorder}
                 isLoadingTickets={backlog.isLoadingTickets}
                 showTicketsLoading={backlog.showTicketsLoading}
                 ticketFetchError={backlog.ticketFetchError}
@@ -63,7 +73,11 @@ export default function ProductBacklog({
                 teamFetchError={backlog.teamFetchError}
                 onRetryTickets={backlog.retryTickets}
                 onTicketClick={(ticket) => void backlog.openTicketDetails(ticket)}
-                onDelete={backlog.canDeleteTickets ? backlog.openDeleteTicket : undefined}
+                onDelete={
+                    backlog.canDeleteTickets
+                        ? backlog.openDeleteTicket
+                        : undefined
+                }
             />
 
             <DeleteTicket
@@ -90,15 +104,19 @@ export default function ProductBacklog({
                 <TicketDetails
                     ticket={backlog.selectedTicket}
                     teams={backlog.teams}
-                    canEdit={backlog.canEditTickets}
+                    canEdit={!archiveMode && backlog.canEditTickets}
                     isLoading={backlog.showTicketDetailsLoading}
                     error={backlog.ticketDetailsError}
                     onClose={backlog.closeTicketDetails}
-                    onEdit={(ticket) => void backlog.openTicketEdit(ticket)}
+                    onEdit={(ticket) => {
+                        if (!archiveMode) {
+                            void backlog.openTicketEdit(ticket);
+                        }
+                    }}
                 />
             )}
 
-            {backlog.detailMode === "edit" && (
+            {backlog.detailMode === "edit" && !archiveMode && (
                 <EditTicket
                     ticket={backlog.ticketToEdit}
                     tickets={backlog.allTickets}
@@ -109,5 +127,22 @@ export default function ProductBacklog({
                 />
             )}
         </main>
+    );
+}
+
+export default function ProductBacklog({
+    focusHeading = false,
+}: ProductBacklogProps) {
+    const [archiveMode, setArchiveMode] = useState(false);
+
+    return (
+        <ProductBacklogView
+            key={archiveMode ? "archive" : "backlog"}
+            focusHeading={focusHeading && !archiveMode}
+            archiveMode={archiveMode}
+            onToggleArchive={() =>
+                setArchiveMode((currentMode) => !currentMode)
+            }
+        />
     );
 }

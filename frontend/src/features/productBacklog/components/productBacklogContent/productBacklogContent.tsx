@@ -9,6 +9,7 @@ interface ProductBacklogContentProps {
     tickets: BacklogTicket[];
     allTickets: BacklogTicket[];
     teams: ApiTeam[];
+    archiveMode: boolean;
     canReorder: boolean;
     isLoadingTickets: boolean;
     showTicketsLoading: boolean;
@@ -24,6 +25,7 @@ export default function ProductBacklogContent({
     tickets,
     allTickets,
     teams,
+    archiveMode,
     canReorder,
     isLoadingTickets,
     showTicketsLoading,
@@ -52,7 +54,14 @@ export default function ProductBacklogContent({
     const renderContent = () => {
         if (isLoadingTickets) {
             return showTicketsLoading ? (
-                <LoadingSpinner label="Loading backlog tickets..." showLabel />
+                <LoadingSpinner
+                    label={
+                        archiveMode
+                            ? "Loading archived tickets..."
+                            : "Loading backlog tickets..."
+                    }
+                    showLabel
+                />
             ) : null;
         }
 
@@ -66,6 +75,11 @@ export default function ProductBacklogContent({
                 tickets={tickets}
                 parentTickets={allTickets}
                 teams={teams}
+                emptyMessage={
+                    archiveMode
+                        ? "No completed tickets found in the archive."
+                        : undefined
+                }
                 onDelete={onDelete}
                 onTicketClick={onTicketClick}
             />
