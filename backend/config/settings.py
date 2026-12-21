@@ -22,6 +22,7 @@ INSTALLED_APPS = [
     "sprints",
     "teams",
     "tickets",
+    "versions",
 ]
 
 # Use our own User model (users.User) instead of Django's built-in one.
