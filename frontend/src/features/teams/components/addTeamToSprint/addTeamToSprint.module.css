@@ -1,0 +1,206 @@
+/**
+ * Add Team to Sprint Modal Styles
+ *
+ * Same visual structure as the Create Team modal:
+ * padded header, padded form body and full-width footer.
+ *
+ * All styles in this file belong exclusively to Add Team to Sprint.
+ */
+
+/* Main modal content */
+
+.addTeamPage {
+    width: 100%;
+    min-width: 0;
+    color: var(--color-text-primary);
+    box-sizing: border-box;
+}
+
+/* Form body */
+
+.form {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 0;
+}
+
+.formBody {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 0;
+    box-sizing: border-box;
+}
+
+.formGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.formGroup label {
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* Team search */
+
+.searchWrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.searchWrapper input {
+    width: 100%;
+    min-width: 0;
+    height: 43px;
+    padding: 11px 12px 11px 42px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 8px;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    font-family: inherit;
+    font-size: 13px;
+    box-sizing: border-box;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.searchWrapper input::placeholder {
+    color: var(--color-text-subtle);
+}
+
+.searchWrapper input:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+.searchIcon {
+    position: absolute;
+    left: 13px;
+    z-index: 1;
+    width: 16px;
+    height: 16px;
+    color: var(--color-text-secondary);
+    pointer-events: none;
+}
+
+/* Team list */
+
+.teamList {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 240px;
+    overflow-y: auto;
+    padding: 5px;
+    border: 1px solid var(--color-border);
+    border-radius: 9px;
+    background: var(--color-surface);
+}
+
+.teamOption,
+.teamOptionSelected {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    padding: 10px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--color-text-primary);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.teamOption:hover {
+    background: var(--color-surface-hover);
+}
+
+.teamOptionSelected {
+    background: var(--color-primary-surface);
+    color: var(--color-primary);
+    font-weight: 600;
+}
+
+.teamName {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.deletedLabel {
+    flex-shrink: 0;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--color-surface-hover);
+    color: var(--color-text-secondary);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.noResults,
+.emptyState {
+    margin: 0;
+    padding: 12px;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    text-align: center;
+}
+
+/* Bring their members */
+
+.checkboxLabel {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--color-text-primary);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+/* API error feedback */
+
+.errorMessage {
+    margin: -5px 0 0;
+    color: var(--color-danger);
+    font-size: 12px;
+}
+
+/* Full-width modal footer */
+
+.formActions {
+    justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+/* Keyboard accessibility */
+
+.teamOption:focus-visible,
+.teamOptionSelected:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 3px;
+}
+
+/* Responsive layout */
+
+@media (max-width: 600px) {
+    .formActions {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+
+    .formActions button {
+        width: 100%;
+    }
+}

@@ -12,7 +12,6 @@ import Modal from "../../../../components/modal/Modal";
 import modalStyles from "../../../../components/modal/Modal.module.css";
 import Button from "../../../../components/button/Button";
 
-import type { User } from "../../../../types/userTypes";
 import type { Team } from "../../teamsTypes";
 
 import styles from "./editTeam.module.css";
@@ -21,7 +20,7 @@ interface EditTeamProps {
     isOpen: boolean;
     team: Team;
     onClose: () => void;
-    onSave: (updatedTeam: Team, newUsers: User[]) => Promise<void>;
+    onSave: (updatedTeam: Team) => Promise<void>;
 }
 
 export default function EditTeam({
@@ -65,7 +64,7 @@ export default function EditTeam({
             setIsSaving(true);
             setError("");
 
-            await onSave(updatedTeam, []);
+            await onSave(updatedTeam);
         } catch (saveError) {
             setError(
                 saveError instanceof Error

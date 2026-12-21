@@ -26,18 +26,22 @@ import { AuthProvider } from "../../authentication/authContext";
 import { saveSessionUser } from "../../authentication/authenticationSession";
 
 import Teams from "../teams";
+import { createMembership } from "../teamsApi";
 import {
+    deletedTeam,
     developerName,
     developerOne,
     developerTwo,
     initialCapacityPoints,
     inactiveDeveloper,
+    otherTeam,
     TEST_SPRINT_ID,
     teamOne,
     teamTwo,
     testSprints
 } from "./teams.fixtures";
 import {
+    addTeamForTest,
     createTeamsHandlers,
     resetTeamsApiState,
     setRefinedCapacityForTest,
@@ -136,7 +140,10 @@ function recordRefineRequests() {
 /**
  * Creates a team through the user interface.
  */
-async function createTeamThroughUI(name: string) {
+async function createTeamThroughUI(
+    name: string,
+    answer?: Parameters<typeof chooseApplyTo>[0]
+) {
     await openCreateTeamModal();
 
     fireEvent.change(
@@ -153,7 +160,39 @@ async function createTeamThroughUI(name: string) {
             name: "Create Team",
         })
     );
-    await chooseApplyTo();
+    await chooseApplyTo(answer);
+}
+
+/**
+ * Fills in only the name in Create Team and submits it, so the
+ * "only this sprint or also the following ones?" question opens.
+ */
+async function submitTeamWithoutMembers(name: string) {
+    await openCreateTeamModal();
+    fireEvent.change(screen.getByLabelText(/Team Name/i), {
+        target: { value: name },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create Team" }));
+
+    return screen.findByRole("dialog", { name: `Create ${name}` });
+}
+
+/**
+ * Records the body of every request that creates a team or a membership.
+ */
+function recordCreateRequests() {
+    const teams: unknown[] = [];
+    const memberships: unknown[] = [];
+
+    server.events.on("request:start", async ({ request }) => {
+        if (request.method !== "POST") return;
+        const path = new URL(request.url).pathname;
+        const body = await request.clone().json();
+        if (path === API_ENDPOINTS.TEAMS) teams.push(body);
+        if (path === "/api/memberships/") memberships.push(body);
+    });
+
+    return { teams, memberships };
 }
 
 /**
@@ -815,25 +854,122 @@ describe("Teams", () => {
         await renderTeams();
         const newTeamName = `Empty-${crypto.randomUUID()}`;
 
-        await openCreateTeamModal();
-        fireEvent.change(
-            screen.getByLabelText(/Team Name/i),
-            { target: { value: newTeamName } }
-        );
-        fireEvent.click(
-            screen.getByRole("button", { name: "Create Team" })
-        );
+        const requests = recordCreateRequests();
 
-        // No "only this sprint" question, since nobody is added.
+        await submitTeamWithoutMembers(newTeamName);
+        await chooseApplyTo("Only this sprint");
+
         expect(
             await screen.findByText("Team created successfully!")
         ).toBeInTheDocument();
         expect(
-            screen.queryByRole("button", { name: "Only this sprint" })
-        ).not.toBeInTheDocument();
-        expect(
             screen.getByRole("heading", { name: newTeamName })
         ).toBeInTheDocument();
+        expect(requests.teams).toEqual([{
+            name: newTeamName,
+            description: "",
+            sprint: TEST_SPRINT_ID,
+            apply_to: "sprint",
+        }]);
+        expect(requests.memberships).toEqual([]);
+    });
+
+    it("asks which sprints the new team should be in", async () => {
+        await renderTeams();
+        const newTeamName = `Question-${crypto.randomUUID()}`;
+
+        const question = await submitTeamWithoutMembers(newTeamName);
+
+        expect(question).toHaveTextContent(
+            `Should ${newTeamName} be only in Sprint 1, or also in all the sprints after it?`
+        );
+        expect(question).not.toHaveTextContent("Should this change apply");
+    });
+
+    it("keeps the default question when members are added to a team", async () => {
+        await renderTeams();
+
+        fireEvent.click(screen.getByRole("button", { name: "+ Add Members" }));
+        fireEvent.click(
+            screen.getByRole("checkbox", {
+                name: new RegExp(developerName(developerTwo), "i"),
+            })
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Confirm Assignment" }));
+
+        expect(
+            await screen.findByRole("dialog", {
+                name: `Add ${developerName(developerTwo)} to ${teamOne.name}`,
+            })
+        ).toHaveTextContent(
+            "Should this change apply only to Sprint 1, or also to all the sprints after it?"
+        );
+    });
+
+    it.each([
+        ["Only this sprint", "sprint"],
+        ["This and following sprints", "following"],
+    ] as const)(
+        "sends the answer \"%s\" for the team and all its members",
+        async (answer, applyTo) => {
+            // Nobody is in a team yet, so both developers can be selected.
+            server.use(
+                http.get("/api/memberships/", () => HttpResponse.json([]))
+            );
+            await renderTeams();
+            const requests = recordCreateRequests();
+            const newTeamName = `Members-${crypto.randomUUID()}`;
+
+            await openCreateTeamModal();
+            fireEvent.change(screen.getByLabelText(/Team Name/i), {
+                target: { value: newTeamName },
+            });
+            await selectDeveloper(developerOne);
+            await selectDeveloper(developerTwo);
+            fireEvent.click(screen.getByRole("button", { name: "Create Team" }));
+
+            const title = await screen.findByRole("heading", {
+                name: new RegExp(`^Create ${newTeamName} with `),
+            });
+            expect(title).toHaveTextContent(developerName(developerOne));
+            expect(title).toHaveTextContent(developerName(developerTwo));
+            await chooseApplyTo(answer);
+
+            await screen.findByText("Team created and developers assigned successfully!");
+            expect(requests.teams).toEqual([
+                expect.objectContaining({ name: newTeamName, apply_to: applyTo }),
+            ]);
+            expect(requests.memberships).toHaveLength(2);
+            expect(requests.memberships).toEqual(expect.arrayContaining(
+                [developerOne, developerTwo].map((developer) =>
+                    expect.objectContaining({
+                        user: developer.id,
+                        sprint: TEST_SPRINT_ID,
+                        apply_to: applyTo,
+                    })
+                )
+            ));
+        }
+    );
+
+    it("creates nothing and keeps Create Team open when the question is cancelled", async () => {
+        await renderTeams();
+        const requests = recordCreateRequests();
+        const newTeamName = `Cancelled-${crypto.randomUUID()}`;
+
+        const question = await submitTeamWithoutMembers(newTeamName);
+        fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+
+        await waitFor(() => expect(question).not.toBeInTheDocument());
+        expect(
+            screen.getByRole("dialog", { name: "Create Team" })
+        ).toBeInTheDocument();
+        expect(screen.getByLabelText(/Team Name/i)).toHaveValue(newTeamName);
+        // It can be submitted again.
+        await waitFor(() =>
+            expect(screen.getByRole("button", { name: "Create Team" })).toBeEnabled()
+        );
+        expect(requests).toEqual({ teams: [], memberships: [] });
     });
 
     it("rejects duplicate team names regardless of letter casing", async () => {
@@ -1038,6 +1174,49 @@ describe("Teams", () => {
 
         expect(
             screen.getByText(updatedDescription)
+        ).toBeInTheDocument();
+    });
+
+    it("saves Edit Team without deleting or creating memberships", async () => {
+        await renderTeams();
+
+        fireEvent.click(screen.getByRole("button", { name: "Team actions" }));
+        fireEvent.click(screen.getByRole("button", { name: "Edit team" }));
+
+        // Someone else adds a member while the modal is open, so the
+        // page's member list is out of date.
+        await createMembership({
+            user: developerTwo.id,
+            team: teamOne.id,
+            sprint: TEST_SPRINT_ID,
+        });
+        const membershipChanges: string[] = [];
+        server.events.on("request:start", ({ request }) => {
+            if (
+                request.url.includes("/api/memberships/")
+                && (request.method === "DELETE" || request.method === "POST")
+            ) {
+                membershipChanges.push(`${request.method} ${request.url}`);
+            }
+        });
+        const updatedName = `Updated-${crypto.randomUUID()}`;
+        fireEvent.change(screen.getByLabelText(/Team Name/i), {
+            target: { value: updatedName },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+        expect(
+            await screen.findByText("Team updated successfully!")
+        ).toBeInTheDocument();
+        expect(
+            screen.getByRole("heading", { name: updatedName })
+        ).toBeInTheDocument();
+        // The member added meanwhile is not removed, nothing else changes.
+        expect(membershipChanges).toEqual([]);
+        expect(
+            await screen.findByRole("button", {
+                name: `Remove ${developerName(developerTwo)} from ${updatedName}`,
+            })
         ).toBeInTheDocument();
     });
 
@@ -1416,23 +1595,43 @@ describe("Teams", () => {
         ).not.toBeInTheDocument();
     });
 
-    it("keeps a new team in the next sprint without the members added only to this one", async () => {
+    it("does not show a team created only for this sprint in the next sprint", async () => {
         await renderTeams();
-        const newTeamName = `Next-sprint-${crypto.randomUUID()}`;
+        const newTeamName = `One-sprint-${crypto.randomUUID()}`;
 
-        // createTeamThroughUI adds the developer with "Only this sprint".
-        await createTeamThroughUI(newTeamName);
+        await createTeamThroughUI(newTeamName, "Only this sprint");
         await screen.findByRole("heading", { name: newTeamName });
 
         await switchToSprint("Sprint 2");
+        // The new team was selected, so another one is selected instead.
         expect(
-            await screen.findByRole("heading", { name: newTeamName })
+            await screen.findByRole("heading", { name: teamOne.name })
+        ).toBeInTheDocument();
+        expect(screen.queryByText(newTeamName)).not.toBeInTheDocument();
+    });
+
+    it("shows a team created for the following sprints and its members in the next sprint", async () => {
+        await renderTeams();
+        const newTeamName = `Following-${crypto.randomUUID()}`;
+
+        await createTeamThroughUI(newTeamName, "This and following sprints");
+        await screen.findByRole("heading", { name: newTeamName });
+
+        await switchToSprint("Sprint 2");
+        // The members of Sprint 2 are loaded: developerTwo left teamOne there.
+        await waitFor(() =>
+            expect(
+                screen.getByRole("button", { name: new RegExp(teamOne.name) })
+            ).toHaveTextContent("0 members")
+        );
+        expect(
+            screen.getByRole("heading", { name: newTeamName })
         ).toBeInTheDocument();
         expect(
-            screen.queryByRole("button", {
+            screen.getByRole("button", {
                 name: `Remove ${developerName(developerTwo)} from ${newTeamName}`,
             })
-        ).not.toBeInTheDocument();
+        ).toBeInTheDocument();
     });
 
     it("does not delete a team when deletion is cancelled", async () => {
@@ -1690,6 +1889,214 @@ describe("Teams", () => {
             expect(
                 screen.queryByRole("button", { name: "Refine team capacity" })
             ).not.toBeInTheDocument();
+        });
+    });
+
+    /* ---------------------------------------------------------------------- */
+    /* Add Team to Sprint                                                     */
+    /* ---------------------------------------------------------------------- */
+
+    describe("add team to sprint", () => {
+        /**
+         * Records the body of every Add Team to Sprint request.
+         */
+        function recordAddTeamRequests() {
+            const requests: unknown[] = [];
+
+            server.events.on("request:start", async ({ request }) => {
+                if (request.method === "POST" && request.url.endsWith("/sprints/")) {
+                    requests.push(await request.clone().json());
+                }
+            });
+
+            return requests;
+        }
+
+        async function openAddTeamToSprint() {
+            fireEvent.click(
+                screen.getByRole("button", { name: "+ Add Team to Sprint" })
+            );
+
+            return screen.findByRole("dialog", { name: "Add Team to Sprint" });
+        }
+
+        beforeEach(() => {
+            // otherTeam was removed from Sprint 1 but is still in Sprint 2,
+            // deletedTeam is in no sprint.
+            addTeamForTest(otherTeam, [TEST_SPRINT_ID + 1]);
+            addTeamForTest(deletedTeam);
+        });
+
+        it("shows the button to the EM only, and not in finished sprints", async () => {
+            server.use(...createTeamsHandlers([
+                { ...testSprints[0], status: "Finished" },
+                { ...testSprints[1], status: "Active" },
+            ]));
+            await renderTeams();
+
+            expect(
+                screen.getByRole("button", { name: "+ Add Team to Sprint" })
+            ).toBeEnabled();
+
+            fireEvent.click(screen.getByRole("combobox", { name: "Select sprint" }));
+            fireEvent.click(screen.getByRole("option", { name: /Sprint 1/ }));
+            await screen.findByText("This sprint has ended, so its teams can't be changed.");
+
+            expect(
+                screen.queryByRole("button", { name: "+ Add Team to Sprint" })
+            ).not.toBeInTheDocument();
+        });
+
+        it.each(["DEVELOPER", "PRODUCT_OWNER"] as const)(
+            "hides the button from a %s",
+            async (role) => {
+                saveSessionUser({
+                    id: 2,
+                    username: "teams-viewer",
+                    first_name: "Team",
+                    last_name: "Viewer",
+                    role,
+                });
+                await renderTeams();
+
+                expect(
+                    screen.queryByRole("button", { name: "+ Add Team to Sprint" })
+                ).not.toBeInTheDocument();
+            }
+        );
+
+        it("lists only the teams not in the sprint and labels deleted ones", async () => {
+            await renderTeams();
+            const dialog = await openAddTeamToSprint();
+            const list = within(dialog).getByRole("group", {
+                name: "Teams not in this sprint",
+            });
+
+            const otherOption = within(list).getByRole("button", {
+                name: otherTeam.name,
+            });
+            const deletedOption = within(list).getByRole("button", {
+                name: new RegExp(deletedTeam.name),
+            });
+            expect(within(otherOption).queryByText("Deleted")).not.toBeInTheDocument();
+            expect(within(deletedOption).getByText("Deleted")).toBeInTheDocument();
+            expect(
+                within(list).queryByRole("button", { name: new RegExp(teamOne.name) })
+            ).not.toBeInTheDocument();
+            expect(
+                within(list).queryByRole("button", { name: new RegExp(teamTwo.name) })
+            ).not.toBeInTheDocument();
+
+            // Nothing selected yet, and members come along by default.
+            expect(
+                within(dialog).getByRole("button", { name: "Add to Sprint" })
+            ).toBeDisabled();
+            expect(
+                within(dialog).getByRole("checkbox", { name: "Restore user memberships" })
+            ).toBeChecked();
+        });
+
+        it("shows an empty state when every team is already in the sprint", async () => {
+            resetTeamsApiState();
+            await renderTeams();
+            const dialog = await openAddTeamToSprint();
+
+            expect(
+                within(dialog).getByText("Every team is already in this sprint.")
+            ).toBeInTheDocument();
+        });
+
+        it("adds a deleted team without its members", async () => {
+            const requests = recordAddTeamRequests();
+            await renderTeams();
+            const dialog = await openAddTeamToSprint();
+
+            fireEvent.click(
+                within(dialog).getByRole("button", { name: new RegExp(deletedTeam.name) })
+            );
+            fireEvent.click(
+                within(dialog).getByRole("checkbox", { name: "Restore user memberships" })
+            );
+            fireEvent.click(within(dialog).getByRole("button", { name: "Add to Sprint" }));
+
+            expect(
+                await screen.findByText(`${deletedTeam.name} added to the sprint.`)
+            ).toBeInTheDocument();
+            expect(requests).toEqual([
+                { sprint: TEST_SPRINT_ID, with_members: false },
+            ]);
+            expect(
+                screen.queryByRole("dialog", { name: "Add Team to Sprint" })
+            ).not.toBeInTheDocument();
+            expect(
+                await screen.findByRole("heading", { name: deletedTeam.name })
+            ).toBeInTheDocument();
+        });
+
+        it("adds a team with its members in one step", async () => {
+            server.use(
+                http.post(`${API_ENDPOINTS.TEAMS}:teamId/sprints/`, () =>
+                    HttpResponse.json(
+                        { team: otherTeam, members_added: 2 },
+                        { status: 201 }
+                    )
+                )
+            );
+            const requests = recordAddTeamRequests();
+            await renderTeams();
+            const dialog = await openAddTeamToSprint();
+
+            fireEvent.click(
+                within(dialog).getByRole("button", { name: otherTeam.name })
+            );
+            fireEvent.click(within(dialog).getByRole("button", { name: "Add to Sprint" }));
+
+            expect(
+                await screen.findByText(
+                    `${otherTeam.name} added to the sprint, 2 members joined.`
+                )
+            ).toBeInTheDocument();
+            // Only this sprint changes, so there is no apply_to question.
+            expect(
+                screen.queryByRole("button", { name: "Only this sprint" })
+            ).not.toBeInTheDocument();
+            expect(requests).toEqual([
+                { sprint: TEST_SPRINT_ID, with_members: true },
+            ]);
+        });
+
+        it("shows a backend error inside the modal", async () => {
+            server.use(
+                http.post(`${API_ENDPOINTS.TEAMS}:teamId/sprints/`, () =>
+                    HttpResponse.json(
+                        {
+                            name: [
+                                `There is already an active team called ${deletedTeam.name}. Rename one of them first.`,
+                            ],
+                        },
+                        { status: 400 }
+                    )
+                )
+            );
+            await renderTeams();
+            const dialog = await openAddTeamToSprint();
+
+            fireEvent.click(
+                within(dialog).getByRole("button", { name: new RegExp(deletedTeam.name) })
+            );
+            fireEvent.click(
+                within(dialog).getByRole("checkbox", { name: "Restore user memberships" })
+            );
+            fireEvent.click(within(dialog).getByRole("button", { name: "Add to Sprint" }));
+
+            expect(
+                await within(dialog).findByRole("alert")
+            ).toHaveTextContent(
+                `There is already an active team called ${deletedTeam.name}. Rename one of them first.`
+            );
+            expect(
+                screen.getByRole("dialog", { name: "Add Team to Sprint" })
+            ).toBeInTheDocument();
         });
     });
 });

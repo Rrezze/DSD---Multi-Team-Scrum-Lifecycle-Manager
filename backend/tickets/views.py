@@ -8,7 +8,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from sprints.models import Sprint
-from teams.models import Team
+from teams.models import Team, delete_teams_if_unused
 
 from .models import Ticket
 from .serializers import ReorderBacklogSerializer, TicketSerializer, TicketUpdateSerializer
@@ -179,6 +179,8 @@ class TicketDetailView(generics.RetrieveUpdateDestroyAPIView):
     reordering and preserved when tickets return from a sprint.
     DELETE removes the ticket and all its children (e.g. an epic with its
     stories and their tasks) and returns 204.
+    A deleted team is kept while tickets use it: when a PATCH or DELETE takes
+    it off its last ticket, and it's in no sprint, it's deleted for good.
     """
 
     queryset = Ticket.objects.all()
@@ -199,12 +201,21 @@ class TicketDetailView(generics.RetrieveUpdateDestroyAPIView):
                 if not children:
                     break
                 levels.append(children)
+            team_ids = list(
+                Team.objects.filter(
+                    tickets__in=[pk for ids in levels for pk in ids]
+                ).values_list("pk", flat=True)
+            )
             for ids in reversed(levels):
                 Ticket.objects.filter(pk__in=ids).delete()
+            delete_teams_if_unused(team_ids)
 
     def perform_update(self, serializer):
         with transaction.atomic():
-            serializer.save()
+            before = set(serializer.instance.teams.values_list("pk", flat=True))
+            ticket = serializer.save()
+            after = set(ticket.teams.values_list("pk", flat=True))
+            delete_teams_if_unused(before - after)
 
 
 class BacklogReorderView(generics.GenericAPIView):
