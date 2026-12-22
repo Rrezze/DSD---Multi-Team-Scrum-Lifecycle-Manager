@@ -31,7 +31,7 @@ describe("settingsApi", () => {
                 name: "MVP",
                 isCurrent: true,
                 startDate: "2026-12-01",
-                endDate: "2026-12-31",
+                releaseDate: "2026-12-31",
                 createdAt: "2026-12-01T10:00:00Z",
             },
         ]);
@@ -69,6 +69,25 @@ describe("settingsApi", () => {
             is_current: true,
             start_date: "2026-12-01",
             end_date: "2026-12-31",
+        });
+    });
+
+    it("sends an unset release date as null", async () => {
+        let receivedPayload: unknown;
+        server.use(
+            http.post(API_ENDPOINTS.VERSIONS, async ({ request }) => {
+                receivedPayload = await request.json();
+                return HttpResponse.json({ ...apiVersion, end_date: null }, { status: 201 });
+            })
+        );
+
+        await createProductVersion({ ...versionInput, releaseDate: "" });
+
+        expect(receivedPayload).toEqual({
+            name: "MVP",
+            is_current: true,
+            start_date: "2026-12-01",
+            end_date: null,
         });
     });
 

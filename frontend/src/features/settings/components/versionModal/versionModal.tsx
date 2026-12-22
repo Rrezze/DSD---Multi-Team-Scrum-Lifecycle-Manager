@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import Button from "../../../../components/button/Button";
 import Modal from "../../../../components/modal/Modal";
+import modalStyles from "../../../../components/modal/Modal.module.css";
 import type { ProductVersion, ProductVersionInput } from "../../settingsTypes";
 import styles from "./versionModal.module.css";
 
@@ -15,7 +16,7 @@ interface VersionModalProps {
     loadError?: string;
 }
 
-type FieldErrors = Partial<Record<"name" | "startDate" | "endDate", string>>;
+type FieldErrors = Partial<Record<"name" | "startDate" | "releaseDate", string>>;
 
 function formatDate(date: string) {
     const [year, month, day] = date.split("-");
@@ -33,7 +34,8 @@ export default function VersionModal({
 }: VersionModalProps) {
     const [name, setName] = useState("");
     const [startDate, setStartDate] = useState("");
-    const [endDate, setEndDate] = useState("");
+    const [releaseDate, setReleaseDate] = useState("");
+    const [description, setDescription] = useState("");
     const [isCurrent, setIsCurrent] = useState(false);
     const [errors, setErrors] = useState<FieldErrors>({});
     const [actionError, setActionError] = useState("");
@@ -43,7 +45,8 @@ export default function VersionModal({
         if (!isOpen) return;
         setName(version?.name ?? "");
         setStartDate(version?.startDate ?? "");
-        setEndDate(version?.endDate ?? "");
+        setReleaseDate(version?.releaseDate ?? "");
+        setDescription(version?.description ?? "");
         setIsCurrent(version?.isCurrent ?? false);
         setErrors({});
         setActionError("");
@@ -56,9 +59,8 @@ export default function VersionModal({
         const nextErrors: FieldErrors = {};
         if (!name.trim()) nextErrors.name = "Name is required.";
         if (!startDate) nextErrors.startDate = "Start date is required.";
-        if (!endDate) nextErrors.endDate = "End date is required.";
-        if (startDate && endDate && endDate < startDate) {
-            nextErrors.endDate = "End date must be on or after the start date.";
+        if (startDate && releaseDate && releaseDate < startDate) {
+            nextErrors.releaseDate = "Release date must be on or after the start date.";
         }
         setErrors(nextErrors);
         if (Object.keys(nextErrors).length > 0) return;
@@ -69,7 +71,7 @@ export default function VersionModal({
             await onSave({
                 name: name.trim(),
                 startDate,
-                endDate,
+                releaseDate,
                 isCurrent,
             });
         } catch (error) {
@@ -86,109 +88,138 @@ export default function VersionModal({
             : "View Version";
     const titleId = `version-modal-title-${mode}`;
     const isReadOnly = mode === "view";
+    const modalHeader = (
+        <header className={`${modalStyles.header} ${styles.header}`}>
+            <h2 id={titleId}>{title}</h2>
+            {isReadOnly && (
+                <span className={`${styles.statusBadge} ${isCurrent ? styles.active : ""}`}>
+                    {isCurrent ? "Active" : "Inactive"}
+                </span>
+            )}
+        </header>
+    );
 
     return (
-        <Modal isOpen={isOpen} onClose={onClose} labelledBy={titleId}>
-            <div className={styles.container}>
-                <div className={styles.header}>
-                    <h2 id={titleId}>{title}</h2>
-                    {isReadOnly && (
-                        <span className={`${styles.statusBadge} ${isCurrent ? styles.active : ""}`}>
-                            {isCurrent ? "Active" : "Inactive"}
-                        </span>
-                    )}
-                </div>
-
-                {isReadOnly ? (
-                    <div className={styles.viewBody}>
+        <Modal
+            isOpen={isOpen}
+            onClose={onClose}
+            labelledBy={titleId}
+            fixedLayout
+            showCloseButton={false}
+        >
+            {isReadOnly ? (
+                <div className={`${styles.container} ${modalStyles.content}`}>
+                    {modalHeader}
+                    <div className={`${styles.viewBody} ${modalStyles.scrollArea}`}>
                         {loadError && <small className={styles.error} role="alert">{loadError}</small>}
                         <div className={styles.field}>
                             <span>Name</span>
-                            <strong>{name}</strong>
+                            <span className={styles.readOnlyValue}>{name}</span>
                         </div>
                         <div className={styles.dateGrid}>
                             <div className={styles.field}>
                                 <span>Start date</span>
-                                <strong>{formatDate(startDate)}</strong>
+                                <span className={styles.readOnlyValue}>{formatDate(startDate)}</span>
                             </div>
                             <div className={styles.field}>
-                                <span>End date</span>
-                                <strong>{formatDate(endDate)}</strong>
+                                <span>Release date</span>
+                                <span className={styles.readOnlyValue}>
+                                    {releaseDate ? formatDate(releaseDate) : "Not set"}
+                                </span>
                             </div>
                         </div>
-                        <div className={styles.footer}>
-                            <Button type="button" variant="secondary" onClick={onClose}>
-                                Close
-                            </Button>
-                            <Button type="button" onClick={onEdit}>
-                                Edit Version
-                            </Button>
+                        <div className={styles.field}>
+                            <span>Description</span>
+                            <p className={styles.descriptionValue}>{description}</p>
                         </div>
                     </div>
-                ) : (
-                    <form noValidate onSubmit={handleSubmit}>
-                        <div className={styles.formBody}>
-                            <label className={styles.checkboxField}>
-                                <input
-                                    type="checkbox"
-                                    checked={isCurrent}
-                                    onChange={(event) => setIsCurrent(event.target.checked)}
-                                />
-                                <span>set as current</span>
-                            </label>
+                    <footer className={modalStyles.footer}>
+                        <Button type="button" variant="secondary" onClick={onClose}>
+                            Close
+                        </Button>
+                        <Button type="button" onClick={onEdit}>
+                            Edit Version
+                        </Button>
+                    </footer>
+                </div>
+            ) : (
+                <form
+                    className={`${styles.container} ${modalStyles.content}`}
+                    noValidate
+                    onSubmit={handleSubmit}
+                >
+                    {modalHeader}
+                    <div className={`${styles.formBody} ${modalStyles.scrollArea}`}>
+                        <label className={styles.checkboxField}>
+                            <input
+                                type="checkbox"
+                                checked={isCurrent}
+                                onChange={(event) => setIsCurrent(event.target.checked)}
+                            />
+                            <span>set as current</span>
+                        </label>
 
+                        <div className={styles.field}>
+                            <label htmlFor="version-name">Name</label>
+                            <input
+                                id="version-name"
+                                type="text"
+                                value={name}
+                                maxLength={80}
+                                onChange={(event) => setName(event.target.value)}
+                                aria-invalid={Boolean(errors.name)}
+                            />
+                            {errors.name && <small className={styles.error}>{errors.name}</small>}
+                        </div>
+
+                        <div className={styles.dateGrid}>
                             <div className={styles.field}>
-                                <label htmlFor="version-name">Name</label>
+                                <label htmlFor="version-start-date">Start date</label>
                                 <input
-                                    id="version-name"
-                                    type="text"
-                                    value={name}
-                                    maxLength={80}
-                                    onChange={(event) => setName(event.target.value)}
-                                    aria-invalid={Boolean(errors.name)}
+                                    id="version-start-date"
+                                    type="date"
+                                    value={startDate}
+                                    onChange={(event) => setStartDate(event.target.value)}
+                                    aria-invalid={Boolean(errors.startDate)}
                                 />
-                                {errors.name && <small className={styles.error}>{errors.name}</small>}
+                                {errors.startDate && <small className={styles.error}>{errors.startDate}</small>}
                             </div>
-
-                            <div className={styles.dateGrid}>
-                                <div className={styles.field}>
-                                    <label htmlFor="version-start-date">Start date</label>
-                                    <input
-                                        id="version-start-date"
-                                        type="date"
-                                        value={startDate}
-                                        onChange={(event) => setStartDate(event.target.value)}
-                                        aria-invalid={Boolean(errors.startDate)}
-                                    />
-                                    {errors.startDate && <small className={styles.error}>{errors.startDate}</small>}
-                                </div>
-                                <div className={styles.field}>
-                                    <label htmlFor="version-end-date">End date</label>
-                                    <input
-                                        id="version-end-date"
-                                        type="date"
-                                        value={endDate}
-                                        onChange={(event) => setEndDate(event.target.value)}
-                                        aria-invalid={Boolean(errors.endDate)}
-                                    />
-                                    {errors.endDate && <small className={styles.error}>{errors.endDate}</small>}
-                                </div>
+                            <div className={styles.field}>
+                                <label htmlFor="version-release-date">Release date</label>
+                                <input
+                                    id="version-release-date"
+                                    type="date"
+                                    value={releaseDate}
+                                    min={startDate || undefined}
+                                    onChange={(event) => setReleaseDate(event.target.value)}
+                                    aria-invalid={Boolean(errors.releaseDate)}
+                                />
+                                {errors.releaseDate && <small className={styles.error}>{errors.releaseDate}</small>}
                             </div>
-
-                            {actionError && <small className={styles.error} role="alert">{actionError}</small>}
                         </div>
 
-                        <div className={styles.footer}>
-                            <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
-                                Cancel
-                            </Button>
-                            <Button type="submit" disabled={isSubmitting}>
-                                {isSubmitting ? "Saving..." : "Save"}
-                            </Button>
+                        <div className={styles.field}>
+                            <label htmlFor="version-description">Description</label>
+                            <textarea
+                                id="version-description"
+                                value={description}
+                                onChange={(event) => setDescription(event.target.value)}
+                                rows={4}
+                            />
                         </div>
-                    </form>
-                )}
-            </div>
+
+                        {actionError && <small className={styles.error} role="alert">{actionError}</small>}
+                    </div>
+                    <footer className={modalStyles.footer}>
+                        <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
+                            Cancel
+                        </Button>
+                        <Button type="submit" disabled={isSubmitting}>
+                            {isSubmitting ? "Saving..." : "Save"}
+                        </Button>
+                    </footer>
+                </form>
+            )}
         </Modal>
     );
 }

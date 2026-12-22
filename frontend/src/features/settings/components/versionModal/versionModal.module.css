@@ -2,17 +2,14 @@
     width: 100%;
     max-width: 760px;
     margin: 0 auto;
-    padding: 28px;
     box-sizing: border-box;
 }
 
 .header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 16px;
-    margin-bottom: 18px;
-    padding-right: 28px;
 }
 
 .header h2 {
@@ -87,8 +84,8 @@
 
 .field input,
 .field textarea,
-.field strong,
-.field p {
+.readOnlyValue,
+.descriptionValue {
     width: 100%;
     min-width: 0;
     margin: 0;
@@ -101,24 +98,32 @@
 }
 
 .field input,
-.field strong {
+.readOnlyValue {
     height: 42px;
     padding: 10px 12px;
 }
 
-.field strong {
+.readOnlyValue {
     display: flex;
     align-items: center;
+    font-weight: 400;
 }
 
 .field textarea,
-.field p {
+.descriptionValue {
     min-height: 110px;
     padding: 12px;
 }
 
-.field p {
+.field textarea {
+    resize: vertical;
+}
+
+.descriptionValue {
+    color: var(--color-text-primary);
+    font-size: 14px;
     line-height: 1.5;
+    white-space: pre-wrap;
 }
 
 .dateGrid {
@@ -127,26 +132,12 @@
     gap: 12px;
 }
 
-.footer {
-    display: flex;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 5px;
-    padding-top: 28px;
-    border-top: 1px solid var(--color-border-subtle);
-}
-
 .error {
     color: var(--color-danger);
     font-size: 12px;
 }
 
 @media (max-width: 600px) {
-    .container {
-        padding: 20px;
-    }
-
     .dateGrid {
         grid-template-columns: 1fr;
     }

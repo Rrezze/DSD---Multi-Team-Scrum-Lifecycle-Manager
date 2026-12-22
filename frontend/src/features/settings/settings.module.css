@@ -49,9 +49,8 @@
 .searchContainer {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     min-width: 0;
-    height: 42px;
     box-sizing: border-box;
     padding: 11px 14px;
     border: 1px solid #cbd5e1;
@@ -104,8 +103,7 @@
 }
 
 .filterGroup > button {
-    height: 42px;
-    box-sizing: border-box;
+    padding: 11px 13px;
 }
 
 .dateField {
@@ -124,15 +122,14 @@
 .dateField input {
     width: 100%;
     min-width: 0;
-    height: 42px;
     box-sizing: border-box;
-    padding: 0 8px;
+    padding: 11px 13px;
     border: 1px solid #cbd5e1;
     border-radius: 8px;
     background: var(--color-surface);
     color: var(--color-text-secondary);
     font-family: inherit;
-    font-size: 12px;
+    font-size: 14px;
 }
 
 .dateField input:focus {
@@ -374,4 +371,9 @@
     .sectionHeader {
         align-items: flex-start;
     }
+}
+.searchContainer,
+.filterGroup {
+    align-self: end;
+    margin: 0;
 }

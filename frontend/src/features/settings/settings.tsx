@@ -32,7 +32,7 @@ export default function Settings() {
     const [searchTerm, setSearchTerm] = useState("");
     const [statusFilters, setStatusFilters] = useState<string[]>([]);
     const [filterStartDate, setFilterStartDate] = useState("");
-    const [filterEndDate, setFilterEndDate] = useState("");
+    const [filterReleaseDate, setFilterReleaseDate] = useState("");
     const [selectedVersion, setSelectedVersion] = useState<ProductVersion | null>(null);
     const [modalMode, setModalMode] = useState<ModalMode>("view");
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -129,11 +129,11 @@ export default function Settings() {
         }
     };
 
-    const hasCompleteDateRange = Boolean(filterStartDate && filterEndDate);
+    const hasCompleteDateRange = Boolean(filterStartDate && filterReleaseDate);
     const dateRangeIsInvalid = Boolean(
-        hasCompleteDateRange && filterEndDate < filterStartDate
+        hasCompleteDateRange && filterReleaseDate < filterStartDate
     );
-    const hasDateRange = Boolean(filterStartDate || filterEndDate);
+    const hasDateRange = Boolean(filterStartDate || filterReleaseDate);
     const searchQuery = searchTerm.trim().toLowerCase();
 
     const filteredVersions = versions.filter((version) => {
@@ -142,11 +142,14 @@ export default function Settings() {
         const matchesStatus = statusFilters.length === 0 || statusFilters.includes(status);
         const matchesDate = !hasCompleteDateRange || (
             !dateRangeIsInvalid &&
-            version.startDate <= filterEndDate &&
-            version.endDate >= filterStartDate
+            version.startDate <= filterReleaseDate &&
+            (!version.releaseDate || version.releaseDate >= filterStartDate)
         );
         return matchesSearch && matchesStatus && matchesDate;
     });
+    const sortedVersions = [...filteredVersions].sort((first, second) =>
+        first.startDate.localeCompare(second.startDate)
+    );
 
     return (
         <main className={styles.page}>
@@ -208,13 +211,13 @@ export default function Settings() {
                         />
                     </div>
                     <div className={styles.dateField}>
-                        <label htmlFor="version-filter-end-date">End date</label>
+                        <label htmlFor="version-filter-release-date">Release date</label>
                         <input
-                            id="version-filter-end-date"
+                            id="version-filter-release-date"
                             type="date"
-                            value={filterEndDate}
+                            value={filterReleaseDate}
                             min={filterStartDate || undefined}
-                            onChange={(event) => setFilterEndDate(event.target.value)}
+                            onChange={(event) => setFilterReleaseDate(event.target.value)}
                             aria-invalid={dateRangeIsInvalid}
                             aria-describedby={dateRangeIsInvalid ? "version-filter-date-error" : undefined}
                         />
@@ -228,7 +231,7 @@ export default function Settings() {
                                         className={styles.error}
                                         role="alert"
                                     >
-                                        End date must be on or after the start date.
+                                        Release date must be on or after the start date.
                                     </small>
                                 )
                                 : <span />}
@@ -238,7 +241,7 @@ export default function Settings() {
                                 className={styles.clearDateRangeButton}
                                 onClick={() => {
                                     setFilterStartDate("");
-                                    setFilterEndDate("");
+                                    setFilterReleaseDate("");
                                 }}
                             >
                                 Clear date range
@@ -255,13 +258,13 @@ export default function Settings() {
                             <tr>
                                 <th scope="col">NAME</th>
                                 <th scope="col">START DATE</th>
-                                <th scope="col">END DATE</th>
+                                <th scope="col">RELEASE DATE</th>
                                 <th scope="col">STATUS</th>
                                 <th scope="col" className={styles.actionsCell}>ACTIONS</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {filteredVersions.map((version) => (
+                            {sortedVersions.map((version) => (
                                 <tr
                                     key={version.id}
                                     tabIndex={0}
@@ -271,7 +274,7 @@ export default function Settings() {
                                 >
                                     <td>{version.name}</td>
                                     <td>{formatDate(version.startDate)}</td>
-                                    <td>{formatDate(version.endDate)}</td>
+                                    <td>{version.releaseDate ? formatDate(version.releaseDate) : "-"}</td>
                                     <td className={styles.statusCell}>
                                         <span className={`${styles.status} ${version.isCurrent ? styles.active : ""}`}>
                                             {version.isCurrent ? "Active" : "Inactive"}

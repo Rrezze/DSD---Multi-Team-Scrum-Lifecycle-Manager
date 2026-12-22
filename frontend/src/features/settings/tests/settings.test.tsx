@@ -8,12 +8,12 @@ import { server } from "../../../tests/mocks/server";
 import { createSettingsHandlers } from "./settings.handlers";
 import Settings from "../settings";
 
-function changeDateRange(startDate: string, endDate: string) {
+function changeDateRange(startDate: string, releaseDate: string) {
     fireEvent.change(screen.getByLabelText("Start date"), {
         target: { value: startDate },
     });
-    fireEvent.change(screen.getByLabelText("End date"), {
-        target: { value: endDate },
+    fireEvent.change(screen.getByLabelText("Release date"), {
+        target: { value: releaseDate },
     });
 }
 
@@ -30,7 +30,7 @@ describe("Settings", () => {
         expect(screen.getByRole("heading", { name: "Settings" })).toBeVisible();
         expect(screen.getByRole("columnheader", { name: "NAME" })).toBeVisible();
         expect(screen.getByRole("columnheader", { name: "START DATE" })).toBeVisible();
-        expect(screen.getByRole("columnheader", { name: "END DATE" })).toBeVisible();
+        expect(screen.getByRole("columnheader", { name: "RELEASE DATE" })).toBeVisible();
         expect(screen.getByRole("columnheader", { name: "STATUS" })).toBeVisible();
         expect(screen.getByRole("columnheader", { name: "ACTIONS" })).toBeVisible();
         const table = screen.getByRole("table");
@@ -38,7 +38,7 @@ describe("Settings", () => {
         expect(within(table).getAllByText("Active").length).toBe(1);
         expect(screen.getByRole("button", { name: "Status" })).toBeVisible();
         expect(screen.getByLabelText("Start date")).toBeVisible();
-        expect(screen.getByLabelText("End date")).toBeVisible();
+        expect(screen.getByLabelText("Release date")).toBeVisible();
 
         fireEvent.click(screen.getByRole("button", { name: "Status" }));
         fireEvent.click(screen.getByRole("checkbox", { name: "Active" }));
@@ -66,12 +66,47 @@ describe("Settings", () => {
         fireEvent.change(within(screen.getByRole("dialog")).getByLabelText("Start date"), {
             target: { value: "2027-01-01" },
         });
-        fireEvent.change(within(screen.getByRole("dialog")).getByLabelText("End date"), {
-            target: { value: "2027-01-14" },
-        });
         fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
         expect(await screen.findByText("Release 1")).toBeVisible();
+        expect(within(screen.getByRole("table")).getByText("-")).toBeVisible();
+    });
+
+    it("orders versions by start date rather than name or API order", async () => {
+        server.use(
+            http.get(API_ENDPOINTS.VERSIONS, () =>
+                HttpResponse.json([
+                    {
+                        id: 21,
+                        version_string: null,
+                        name: "Alpha",
+                        is_current: false,
+                        start_date: "2026-12-01",
+                        end_date: null,
+                        created_at: "2026-11-01T10:00:00Z",
+                    },
+                    {
+                        id: 22,
+                        version_string: null,
+                        name: "Zulu",
+                        is_current: false,
+                        start_date: "2026-11-01",
+                        end_date: null,
+                        created_at: "2026-11-01T10:00:00Z",
+                    },
+                ])
+            )
+        );
+        render(<Settings />);
+
+        const table = screen.getByRole("table");
+        await within(table).findByText("Zulu");
+        await within(table).findByText("Alpha");
+        const rows = within(table).getAllByRole("row");
+        expect(rows.slice(1).map((row) => row.textContent)).toEqual([
+            expect.stringContaining("Zulu"),
+            expect.stringContaining("Alpha"),
+        ]);
     });
 
     it("filters by overlapping date ranges and excludes versions outside the range", async () => {
@@ -105,9 +140,9 @@ describe("Settings", () => {
 
         changeDateRange("2026-11-20", "2026-11-19");
 
-        expect(screen.getByLabelText("End date")).toHaveAttribute("aria-invalid", "true");
+        expect(screen.getByLabelText("Release date")).toHaveAttribute("aria-invalid", "true");
         expect(screen.getByRole("alert")).toHaveTextContent(
-            "End date must be on or after the start date."
+            "Release date must be on or after the start date."
         );
         expect(screen.getByText("No product versions match these filters.")).toBeVisible();
     });
@@ -122,7 +157,7 @@ describe("Settings", () => {
         fireEvent.click(screen.getByRole("button", { name: "Clear date range" }));
 
         expect(screen.getByLabelText("Start date")).toHaveValue("");
-        expect(screen.getByLabelText("End date")).toHaveValue("");
+        expect(screen.getByLabelText("Release date")).toHaveValue("");
         expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(5);
     });
 
@@ -151,11 +186,17 @@ describe("Settings", () => {
         fireEvent.click(name.closest("tr") as HTMLTableRowElement);
 
         expect(await screen.findByRole("heading", { name: "View Version" })).toBeVisible();
-        expect(screen.queryByText("Description")).not.toBeInTheDocument();
+        const dialog = screen.getByRole("dialog");
+        expect(within(dialog).getByText("Description")).toBeVisible();
+        expect(within(dialog).queryByRole("button", { name: "Close modal" })).not.toBeInTheDocument();
+        expect(within(dialog).getByRole("button", { name: "Close" })).toBeVisible();
+        expect(within(dialog).getByText("MVP").tagName).not.toBe("STRONG");
 
         fireEvent.click(screen.getByRole("button", { name: "Edit Version" }));
         expect(await screen.findByRole("heading", { name: "Edit Version" })).toBeVisible();
         expect(screen.getByLabelText("Name")).toHaveValue("MVP");
+        expect(screen.getByLabelText("Description")).toBeVisible();
+        expect(screen.queryByRole("button", { name: "Close modal" })).not.toBeInTheDocument();
     });
 
     it("updates a version and reflects the backend current-version status", async () => {

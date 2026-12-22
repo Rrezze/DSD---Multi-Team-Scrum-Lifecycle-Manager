@@ -6,7 +6,7 @@ export interface ApiVersionFixture {
     name: string;
     is_current: boolean;
     start_date: string;
-    end_date: string;
+    end_date: string | null;
     created_at: string;
 }
 
@@ -62,6 +62,6 @@ export const apiVersion: ApiVersionFixture = {
 export const versionInput: ProductVersionInput = {
     name: "MVP",
     startDate: "2026-12-01",
-    endDate: "2026-12-31",
+    releaseDate: "2026-12-31",
     isCurrent: true,
 };

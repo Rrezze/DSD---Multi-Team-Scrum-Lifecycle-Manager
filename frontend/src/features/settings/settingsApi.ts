@@ -10,7 +10,8 @@ interface ApiProductVersion {
     name: string;
     is_current: boolean;
     start_date: string;
-    end_date: string;
+    end_date: string | null;
+    description?: string;
     created_at: string;
 }
 
@@ -18,7 +19,7 @@ interface ProductVersionPayload {
     name: string;
     is_current: boolean;
     start_date: string;
-    end_date: string;
+    end_date: string | null;
 }
 
 function isApiProductVersion(value: unknown): value is ApiProductVersion {
@@ -33,7 +34,7 @@ function isApiProductVersion(value: unknown): value is ApiProductVersion {
         typeof version.name === "string" &&
         typeof version.is_current === "boolean" &&
         typeof version.start_date === "string" &&
-        typeof version.end_date === "string" &&
+        (typeof version.end_date === "string" || version.end_date === null) &&
         typeof version.created_at === "string"
     );
 }
@@ -45,7 +46,7 @@ function toProductVersion(version: ApiProductVersion): ProductVersion {
         name: version.name,
         isCurrent: version.is_current,
         startDate: version.start_date,
-        endDate: version.end_date,
+        releaseDate: version.end_date,
         createdAt: version.created_at,
     };
 }
@@ -55,7 +56,7 @@ function toPayload(input: ProductVersionInput): ProductVersionPayload {
         name: input.name,
         is_current: input.isCurrent,
         start_date: input.startDate,
-        end_date: input.endDate,
+        end_date: input.releaseDate || null,
     };
 }
 

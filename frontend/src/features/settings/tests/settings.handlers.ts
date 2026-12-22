@@ -7,7 +7,7 @@ interface ApiVersionPayload {
     name?: string;
     is_current?: boolean;
     start_date?: string;
-    end_date?: string;
+    end_date?: string | null;
 }
 
 export function createSettingsHandlers() {
@@ -41,7 +41,7 @@ export function createSettingsHandlers() {
                 name: payload.name ?? "",
                 is_current: payload.is_current ?? false,
                 start_date: payload.start_date ?? "",
-                end_date: payload.end_date ?? "",
+                end_date: payload.end_date ?? null,
                 created_at: "2026-12-01T10:00:00Z",
             };
             versions = [...versions, created];

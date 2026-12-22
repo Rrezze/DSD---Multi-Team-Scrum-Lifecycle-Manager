@@ -4,13 +4,14 @@ export interface ProductVersion {
     name: string;
     isCurrent: boolean;
     startDate: string;
-    endDate: string;
+    releaseDate: string | null;
+    description?: string;
     createdAt: string;
 }
 
 export interface ProductVersionInput {
     name: string;
     startDate: string;
-    endDate: string;
+    releaseDate: string;
     isCurrent: boolean;
 }
