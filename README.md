@@ -89,6 +89,24 @@ Run it again after pulling changes that include new migrations, or after resetti
 | View logs | `docker compose logs -f` |
 | Reset the database (**deletes local data**) | `docker compose down -v` |
 
+## Example data
+
+To get the same example data as everyone else (users, teams, sprints and tickets), run:
+
+```bash
+docker compose exec backend python manage.py seed_demo_data
+```
+
+It creates about 20 users with every role, four teams, three finished sprints, the active one and two planned ones (placed around today), and around 140 tickets in every status, in the sprints and in the product backlog. The finished sprints already have moved and carried-over tickets.
+
+It only adds data and never changes your own. Running it again does nothing; to create it again from scratch:
+
+```bash
+docker compose exec backend python manage.py seed_demo_data --reset
+```
+
+`--reset` deletes only the example data (users ending in `@demo.scrum.test`, their tickets and the example teams). Log in with any of the example usernames, e.g. `lena.berg` (Product Owner), `marco.rossi` (Engineering Manager) or `sofia.lindqvist` (Developer, Scrum Master of Aurora).
+
 ## Login
 
 `POST /api/auth/login/` with `{"username": "..."}` returns the user (name and role), or 400 if the user doesn't exist. There is no password or token for now: the frontend saves the user and shows or hides actions based on the role, and every API endpoint works without logging in.
