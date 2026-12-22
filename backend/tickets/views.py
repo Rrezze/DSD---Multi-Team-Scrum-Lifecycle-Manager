@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Max, Q
+from django.db.models import Count, Max, Q
+from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import filters, generics
@@ -11,7 +12,7 @@ from sprints.models import Sprint
 from versions.models import Version
 from teams.models import Team, delete_teams_if_unused
 
-from .models import Ticket
+from .models import SprintHistory, Ticket
 from .serializers import ReorderBacklogSerializer, TicketSerializer, TicketUpdateSerializer
 
 # Created by the users.0002_create_default_po migration.
@@ -89,6 +90,11 @@ class TicketListCreateView(generics.ListCreateAPIView):
     ?sprint= (a sprint id) for the tickets of that sprint, e.g. ?sprint=3&team=1
     for a team board and ?sprint=3&team=none for sprint tickets no team has taken yet,
     ?done=true for only DONE tickets and ?done=false for the ones not DONE yet.
+    For a sprint that has ended, ?sprint= also returns the tickets that were
+    not done at its end and moved on (S5-01): they come with the status and
+    teams they had in that sprint, "from_history": true and "moved_to_sprint"
+    (the sprint they are in now, null for the backlog). The status, done and
+    team filters use those saved values for them.
     Other optional filters: ?type=, ?status=, ?priority_level=, ?team= (a team id,
     or "none" for tickets without a team), ?points_min= and ?points_max=
     (estimate in story points) and ?search= (title and description,
@@ -118,6 +124,11 @@ class TicketListCreateView(generics.ListCreateAPIView):
             raise ValidationError(
                 {"sprint": [f"Unknown sprint '{sprint}'. Use a sprint id or 'none'."]}
             )
+        queryset = self.filter_by_ticket_state(queryset, params)
+        return self.filter_by_details(queryset, params)
+
+    def filter_by_ticket_state(self, queryset, params):
+        """Filters on what can change from sprint to sprint: done, status and team."""
         done = params.get("done")
         if done == "true":
             queryset = queryset.filter(status=Ticket.Status.DONE)
@@ -125,8 +136,21 @@ class TicketListCreateView(generics.ListCreateAPIView):
             queryset = queryset.exclude(status=Ticket.Status.DONE)
         elif done is not None:
             raise ValidationError({"done": "Use 'true' or 'false'."})
-        queryset = queryset.prefetch_related("assignees", "teams")
-        for name, choices in (("type", Ticket.Type), ("status", Ticket.Status), ("priority_level", Ticket.PriorityLevel)):
+        statuses = self.choice_values(params, "status", Ticket.Status)
+        if statuses is not None:
+            queryset = queryset.filter(status__in=statuses)
+        team_condition = self.team_condition(params, "teams")
+        if team_condition is not None:
+            # a ticket of two of the chosen teams must be listed only once
+            queryset = queryset.filter(team_condition).distinct()
+        return queryset
+
+    def filter_by_details(self, queryset, params):
+        """Filters on the ticket itself: type, priority level and points."""
+        queryset = queryset.prefetch_related("assignees", "teams").annotate(
+            carried_over_count=Count("sprint_history", distinct=True)
+        )
+        for name, choices in (("type", Ticket.Type), ("priority_level", Ticket.PriorityLevel)):
             values = split_values(params, name)
             if values is None:
                 continue
@@ -145,21 +169,81 @@ class TicketListCreateView(generics.ListCreateAPIView):
             if not value.isdigit():
                 raise ValidationError({name: "Use a whole number, e.g. ?points_max=3."})
             queryset = queryset.filter(**{f"estimate_points__{lookup}": int(value)})
-        teams = split_values(params, "team")
-        if teams is not None:
-            condition = Q()
-            for team in teams:
-                if team == "none":
-                    condition |= Q(teams__isnull=True)
-                elif team.isdigit() and Team.objects.filter(pk=int(team)).exists():
-                    condition |= Q(teams__id=int(team))
-                else:
-                    raise ValidationError(
-                        {"team": f"Unknown team '{team}'. Use a team id or 'none'."}
-                    )
-            # a ticket of two of the chosen teams must be listed only once
-            queryset = queryset.filter(condition).distinct()
         return queryset.order_by("priority", "id")
+
+    @staticmethod
+    def choice_values(params, name, choices):
+        values = split_values(params, name)
+        if values is None:
+            return None
+        for value in values:
+            if value not in choices.values:
+                raise ValidationError(
+                    {name: f"Unknown {name} '{value}'. Use one of: {', '.join(choices.values)}."}
+                )
+        return values
+
+    @staticmethod
+    def team_condition(params, field):
+        """?team= as a Q on `field` (the ticket's teams or the history's teams)."""
+        teams = split_values(params, "team")
+        if teams is None:
+            return None
+        condition = Q()
+        for team in teams:
+            if team == "none":
+                condition |= Q(**{f"{field}__isnull": True})
+            elif team.isdigit() and Team.objects.filter(pk=int(team)).exists():
+                condition |= Q(**{f"{field}__id": int(team)})
+            else:
+                raise ValidationError(
+                    {"team": f"Unknown team '{team}'. Use a team id or 'none'."}
+                )
+        return condition
+
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        sprint = request.query_params.get("sprint", "")
+        if sprint.isdigit():
+            ended = Sprint.objects.filter(
+                pk=int(sprint), end_date__lt=timezone.localdate()
+            ).first()
+            if ended is not None:
+                history = self.history_tickets(ended, request.query_params)
+                response.data = sorted(
+                    list(response.data) + history,
+                    key=lambda ticket: (ticket["priority"], ticket["id"]),
+                )
+        return response
+
+    def history_tickets(self, sprint, params):
+        """Tickets that left `sprint` unfinished, as they were at its end."""
+        rows = SprintHistory.objects.filter(sprint=sprint).prefetch_related("teams")
+        done = params.get("done")
+        if done == "true":
+            # history rows are only saved for tickets that were not done
+            return []
+        statuses = self.choice_values(params, "status", Ticket.Status)
+        if statuses is not None:
+            rows = rows.filter(status__in=statuses)
+        team_condition = self.team_condition(params, "teams")
+        if team_condition is not None:
+            rows = rows.filter(team_condition).distinct()
+        rows = {row.ticket_id: row for row in rows}
+        tickets = self.filter_queryset(
+            self.filter_by_details(Ticket.objects.filter(pk__in=rows), params)
+        )
+        result = []
+        for ticket in tickets:
+            row = rows[ticket.pk]
+            data = dict(self.get_serializer(ticket).data)
+            data["status"] = row.status
+            data["teams"] = [team.pk for team in row.teams.all()]
+            data["sprint"] = sprint.pk
+            data["from_history"] = True
+            data["moved_to_sprint"] = ticket.sprint_id
+            result.append(data)
+        return result
 
     def perform_create(self, serializer):
         creator = get_user_model().objects.get(username=DEFAULT_PO_USERNAME)

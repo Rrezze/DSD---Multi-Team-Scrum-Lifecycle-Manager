@@ -22,6 +22,9 @@ class TicketSerializer(serializers.ModelSerializer):
     completed_in_version, are set by the backend.
     """
 
+    # in how many ended sprints the ticket was left unfinished (S5-01)
+    carried_over_count = serializers.SerializerMethodField()
+
     class Meta:
         model = Ticket
         fields = [
@@ -41,6 +44,7 @@ class TicketSerializer(serializers.ModelSerializer):
             "created_by",
             "created_at",
             "updated_at",
+            "carried_over_count",
         ]
         read_only_fields = [
             "id",
@@ -54,6 +58,11 @@ class TicketSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+
+    def get_carried_over_count(self, ticket):
+        # the list view counts it in the query, other views ask for it here
+        count = getattr(ticket, "carried_over_count", None)
+        return count if count is not None else ticket.sprint_history.count()
 
     def validate(self, attrs):
         # On edit (PATCH) only the changed fields are sent, so missing ones

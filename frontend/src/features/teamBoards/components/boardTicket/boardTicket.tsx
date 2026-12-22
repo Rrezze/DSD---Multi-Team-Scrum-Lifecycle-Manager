@@ -3,7 +3,7 @@ import TicketCard, {
     TicketCardTitle,
     ticketCardStyles,
 } from "../../../../components/ticketCard/ticketCard";
-import { GripVerticalIcon } from "../../../../components/icons/Icons";
+import { ArrowForwardIcon, GripVerticalIcon, RepeatIcon } from "../../../../components/icons/Icons";
 import type { BoardTicket } from "../../teamBoardsTypes";
 import { truncateBacklogTitle } from "../../../productBacklog/productBacklogUtils";
 import { formatLabel } from "../../../../utils/stringUtils";
@@ -15,6 +15,8 @@ interface BoardTicketProps {
     onSelect: (ticket: BoardTicket) => void;
     onDragStart: (ticketId: number) => void;
     canMove: boolean;
+    // set for a ticket that left a finished sprint unfinished
+    movedToLabel?: string | null;
 }
 
 function getAssignmentTooltip(ticket: BoardTicket): string | undefined {
@@ -40,6 +42,7 @@ export default function BoardTicketCard({
     onSelect,
     onDragStart,
     canMove,
+    movedToLabel = null,
 }: BoardTicketProps) {
     const isUnassigned = ticket.assigneeIds.length === 0;
     const hasMultipleAssignments =
@@ -73,7 +76,10 @@ export default function BoardTicketCard({
     return (
         <TicketCard
             as="button"
-            className={!canMove ? styles.cannotMove : undefined}
+            className={[
+                !canMove ? styles.cannotMove : "",
+                movedToLabel ? styles.fromHistory : "",
+            ].filter(Boolean).join(" ") || undefined}
             assignmentState={assignmentState}
             draggable={canMove}
             onClick={() => onSelect(ticket)}
@@ -82,7 +88,7 @@ export default function BoardTicketCard({
                 ticket.estimatePoints === null
                     ? "not estimated"
                     : `${ticket.estimatePoints} points`
-            }`}
+            }${movedToLabel ? `, ${movedToLabel.toLowerCase()}` : ""}`}
         >
             <span className={ticketCardStyles.cardTop}>
                 <span className={`${ticketCardStyles.typeBadge} ${styles[ticket.type.toLowerCase()]}`}>
@@ -103,7 +109,27 @@ export default function BoardTicketCard({
                 )}
             </span>
 
-            <TicketCardTitle title={ticket.title} />
+            <TicketCardTitle
+                title={ticket.title}
+                className={movedToLabel ? styles.historyTitle : undefined}
+            />
+
+            {movedToLabel ? (
+                <span className={styles.movedTo}>
+                    <ArrowForwardIcon size={13} />
+                    {movedToLabel}
+                </span>
+            ) : ticket.carriedOverCount > 0 && (
+                <span
+                    className={styles.carriedOver}
+                    title={`Not finished in ${ticket.carriedOverCount} earlier ${ticket.carriedOverCount === 1 ? "sprint" : "sprints"}`}
+                >
+                    <RepeatIcon size={12} />
+                    {ticket.carriedOverCount === 1
+                        ? "Carried over"
+                        : `Carried over ×${ticket.carriedOverCount}`}
+                </span>
+            )}
 
             <span className={ticketCardStyles.cardFooter}>
                 <span className={styles.assignee}>

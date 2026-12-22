@@ -91,5 +91,8 @@ export function mapApiTicketToBoardTicket(
             teams.find((team) => team.id === id)?.name ?? `Team #${id}`
         ),
         status: ticket.status,
+        carriedOverCount: ticket.carried_over_count ?? 0,
+        fromHistory: ticket.from_history === true,
+        movedToSprintId: ticket.moved_to_sprint ?? null,
     };
 }

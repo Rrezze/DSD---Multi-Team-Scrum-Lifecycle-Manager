@@ -6,11 +6,16 @@ from .models import Sprint
 
 class SprintSerializer(serializers.ModelSerializer):
     status = serializers.SerializerMethodField()
+    unfinished_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Sprint
-        fields = ["id", "name", "start_date", "end_date", "goal", "status"]
+        fields = ["id", "name", "start_date", "end_date", "goal", "status", "unfinished_count"]
         read_only_fields = ["id"]
+
+    def get_unfinished_count(self, sprint):
+        """How many tickets were not done when the sprint ended and moved on."""
+        return sprint.history.count()
     
     def get_status(self, sprint):
         """Calculated from the dates, never stored: Planning, Active or Finished."""
