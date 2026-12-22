@@ -90,7 +90,7 @@ class TicketDetailApiTests(APITestCase):
     def test_recompletion_records_the_new_current_version(self):
         first = self.current_version
         second = Version.objects.create(
-            version_string="2.0.0",
+            name="2.0.0",
             start_date="2026-02-01",
         )
         self.patch(self.story, status="DONE")
@@ -117,7 +117,7 @@ class TicketDetailApiTests(APITestCase):
 
     def test_completed_version_is_read_only(self):
         version = Version.objects.create(
-            version_string="1.0.0",
+            name="1.0.0",
             start_date="2026-01-01",
         )
 

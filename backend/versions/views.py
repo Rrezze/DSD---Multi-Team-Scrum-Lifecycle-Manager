@@ -44,11 +44,6 @@ from .serializers import VersionSerializer
                 OpenApiTypes.STR,
                 description="Case-insensitive partial match on version name.",
             ),
-            OpenApiParameter(
-                "version_string",
-                OpenApiTypes.STR,
-                description="Case-insensitive partial match on version string.",
-            ),
         ]
     )
 )
@@ -68,14 +63,12 @@ class VersionListCreateView(generics.ListCreateAPIView):
                 )
             queryset = queryset.filter(is_current=status_filter == "active")
 
-        for field in ("name", "version_string"):
-            value = self.request.query_params.get(field)
-            if value is None:
-                continue
-            value = value.strip()
-            if not value:
-                raise ValidationError({field: "Give a non-empty search value."})
-            queryset = queryset.filter(**{f"{field}__icontains": value})
+        name_filter = self.request.query_params.get("name")
+        if name_filter is not None:
+            name_filter = name_filter.strip()
+            if not name_filter:
+                raise ValidationError({"name": "Give a non-empty search value."})
+            queryset = queryset.filter(name__icontains=name_filter)
 
         start_filter = self.request.query_params.get("start_date")
         end_filter = self.request.query_params.get("end_date")

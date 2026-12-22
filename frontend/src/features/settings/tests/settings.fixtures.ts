@@ -2,8 +2,8 @@ import type { ProductVersionInput } from "../settingsTypes";
 
 export interface ApiVersionFixture {
     id: number;
-    version_string: string | null;
     name: string;
+    description: string;
     is_current: boolean;
     start_date: string;
     end_date: string | null;
@@ -13,8 +13,8 @@ export interface ApiVersionFixture {
 export const initialVersions: ApiVersionFixture[] = [
     {
         id: 1,
-        version_string: "1.0.0",
         name: "MVP",
+        description: "",
         is_current: false,
         start_date: "2026-11-02",
         end_date: "2026-11-15",
@@ -22,8 +22,8 @@ export const initialVersions: ApiVersionFixture[] = [
     },
     {
         id: 2,
-        version_string: "1.0.1",
         name: "Alpha",
+        description: "",
         is_current: false,
         start_date: "2026-11-16",
         end_date: "2026-11-29",
@@ -31,8 +31,8 @@ export const initialVersions: ApiVersionFixture[] = [
     },
     {
         id: 3,
-        version_string: "1.0.2",
         name: "Beta",
+        description: "",
         is_current: false,
         start_date: "2026-11-30",
         end_date: "2026-12-13",
@@ -40,8 +40,8 @@ export const initialVersions: ApiVersionFixture[] = [
     },
     {
         id: 4,
-        version_string: "1.0.3",
         name: "Final",
+        description: "",
         is_current: true,
         start_date: "2026-12-14",
         end_date: "2026-12-27",
@@ -51,8 +51,8 @@ export const initialVersions: ApiVersionFixture[] = [
 
 export const apiVersion: ApiVersionFixture = {
     id: 12,
-    version_string: "1.0.10",
     name: "MVP",
+    description: "Initial MVP release notes.",
     is_current: true,
     start_date: "2026-12-01",
     end_date: "2026-12-31",
@@ -61,6 +61,7 @@ export const apiVersion: ApiVersionFixture = {
 
 export const versionInput: ProductVersionInput = {
     name: "MVP",
+    description: "Initial MVP release notes.",
     startDate: "2026-12-01",
     releaseDate: "2026-12-31",
     isCurrent: true,

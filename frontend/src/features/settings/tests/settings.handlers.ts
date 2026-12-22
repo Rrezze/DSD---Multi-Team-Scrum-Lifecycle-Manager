@@ -5,6 +5,7 @@ import { initialVersions, type ApiVersionFixture } from "./settings.fixtures";
 
 interface ApiVersionPayload {
     name?: string;
+    description?: string;
     is_current?: boolean;
     start_date?: string;
     end_date?: string | null;
@@ -57,8 +58,8 @@ export function createSettingsHandlers() {
 
             const created: ApiVersionFixture = {
                 id: nextId++,
-                version_string: null,
                 name: payload.name ?? "",
+                description: payload.description ?? "",
                 is_current: payload.is_current ?? false,
                 start_date: payload.start_date ?? "",
                 end_date: payload.end_date ?? null,
@@ -82,6 +83,7 @@ export function createSettingsHandlers() {
                     ...(version.id === versionId
                         ? {
                             name: payload.name ?? version.name,
+                            description: payload.description ?? version.description,
                             start_date: payload.start_date ?? version.start_date,
                             end_date: payload.end_date ?? version.end_date,
                         }

@@ -79,10 +79,7 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
         void getProductVersion(completedVersionId)
             .then((version) => {
                 if (cancelled) return;
-                const versionDetails = [version.versionString, version.name]
-                    .filter((value): value is string => Boolean(value))
-                    .join(" · ");
-                setDoneVersionLabel(versionDetails || `Version #${version.id}`);
+                setDoneVersionLabel(version.name || `Version #${version.id}`);
             })
             .catch((error: unknown) => {
                 if (cancelled) return;

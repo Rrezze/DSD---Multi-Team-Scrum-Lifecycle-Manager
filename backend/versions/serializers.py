@@ -6,19 +6,13 @@ from .models import Version
 
 class VersionSerializer(serializers.ModelSerializer):
     is_current = serializers.BooleanField(required=False)
-    version_string = serializers.CharField(
-        required=False,
-        allow_null=True,
-        allow_blank=False,
-        max_length=16,
-    )
 
     class Meta:
         model = Version
         fields = [
             "id",
-            "version_string",
             "name",
+            "description",
             "is_current",
             "is_default",
             "start_date",
@@ -26,19 +20,6 @@ class VersionSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = ["id", "created_at", "is_default"]
-
-    def validate_version_string(self, value):
-        if value is None:
-            return None
-        value = value.strip()
-        if not value:
-            raise serializers.ValidationError("This field may not be blank.")
-        versions = Version.objects.filter(version_string=value)
-        if self.instance is not None:
-            versions = versions.exclude(pk=self.instance.pk)
-        if versions.exists():
-            raise serializers.ValidationError("A version with this string already exists.")
-        return value
 
     def validate_name(self, value):
         return value.strip()

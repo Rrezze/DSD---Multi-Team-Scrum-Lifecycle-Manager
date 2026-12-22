@@ -16,10 +16,10 @@ class VersionApiTests(APITestCase):
         self.default.end_date = self.default.start_date
         self.default.save(update_fields=["start_date", "end_date"])
 
-    def create_version(self, version_string, start_date, **extra):
+    def create_version(self, name, start_date, **extra):
         is_current = extra.pop("is_current", False)
         version = Version.objects.create(
-            version_string=version_string,
+            name=name,
             start_date=date.fromisoformat(start_date),
             is_current=False,
             **extra,
@@ -38,8 +38,8 @@ class VersionApiTests(APITestCase):
         response = self.client.post(
             self.url,
             {
-                "version_string": " 1.0.0 ",
                 "name": " First release ",
+                "description": "First release notes.",
                 "start_date": "2026-01-01",
                 "end_date": "2026-02-01",
             },
@@ -48,8 +48,9 @@ class VersionApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         version = Version.objects.get(pk=response.data["id"])
-        self.assertEqual(version.version_string, "1.0.0")
         self.assertEqual(version.name, "First release")
+        self.assertEqual(version.description, "First release notes.")
+        self.assertEqual(response.data["description"], "First release notes.")
         self.assertEqual(response.data["start_date"], "2026-01-01")
         self.assertEqual(response.data["end_date"], "2026-02-01")
         self.assertTrue(response.data["created_at"])
@@ -57,11 +58,12 @@ class VersionApiTests(APITestCase):
         detail = self.client.get(f"{self.url}{version.pk}/")
         self.assertEqual(detail.status_code, status.HTTP_200_OK)
         self.assertEqual(detail.data["id"], version.pk)
+        self.assertEqual(detail.data["description"], "First release notes.")
 
     def test_create_without_active_flag_keeps_existing_active_version(self):
         response = self.client.post(
             self.url,
-            {"version_string": "1.0.0", "start_date": "2026-01-01"},
+            {"name": "First release", "start_date": "2026-01-01"},
             format="json",
         )
 
@@ -71,48 +73,15 @@ class VersionApiTests(APITestCase):
         self.assertTrue(self.default.is_current)
         self.assertEqual(Version.objects.filter(is_current=True).count(), 1)
 
-    def test_create_rejects_duplicate_version_string(self):
-        self.create_version("1.0.0", "2026-01-01")
-
-        response = self.client.post(
-            self.url,
-            {"version_string": "1.0.0", "start_date": "2026-02-01"},
-            format="json",
-        )
-
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("version_string", response.data)
-
-    def test_create_allows_missing_version_string(self):
-        first = self.client.post(
-            self.url,
-            {
-                "name": "First",
-                "start_date": "2026-01-01",
-                "end_date": "2026-02-01",
-            },
-            format="json",
-        )
-        second = self.client.post(
-            self.url,
-            {"name": "Second", "start_date": "2026-02-01"},
-            format="json",
-        )
-
-        self.assertEqual(first.status_code, status.HTTP_201_CREATED, first.data)
-        self.assertEqual(second.status_code, status.HTTP_201_CREATED, second.data)
-        self.assertIsNone(first.data["version_string"])
-        self.assertIsNone(second.data["version_string"])
-
     def test_create_current_version_replaces_existing_current(self):
         old = self.create_version(
-            "1.0.0", "2026-01-01", end_date=date(2026, 2, 1), is_current=True
+            "First release", "2026-01-01", end_date=date(2026, 2, 1), is_current=True
         )
 
         response = self.client.post(
             self.url,
             {
-                "version_string": "2.0.0",
+                "name": "Second release",
                 "start_date": "2026-02-01",
                 "is_current": True,
             },
@@ -134,7 +103,7 @@ class VersionApiTests(APITestCase):
         response = self.client.post(
             self.url,
             {
-                "version_string": "1.1",
+                "name": "1.1",
                 "start_date": "2026-12-17",
                 "end_date": "2026-12-21",
             },
@@ -153,7 +122,7 @@ class VersionApiTests(APITestCase):
         response = self.client.post(
             self.url,
             {
-                "version_string": "next",
+                "name": "next",
                 "start_date": "2026-12-23",
                 "end_date": "2026-12-28",
             },
@@ -178,35 +147,29 @@ class VersionApiTests(APITestCase):
             [self.default.pk, inactive.pk],
         )
 
-    def test_get_all_can_filter_by_name_and_version_string(self):
+    def test_get_all_can_filter_by_name(self):
         matching = self.create_version(
-            "2.1.0",
+            "Spring release",
             "2026-01-01",
             end_date=date(2026, 2, 1),
-            name="Spring release",
         )
-        self.create_version(
-            None,
+        second = self.create_version(
+            "Spring beta",
             "2026-02-01",
             end_date=date(2026, 3, 1),
-            name="Spring beta",
         )
         self.create_version(
-            "3.0.0",
+            "Summer release",
             "2026-03-01",
-            name="Summer release",
         )
 
         by_name = self.client.get(self.url, {"name": "SPRING"})
-        by_version = self.client.get(self.url, {"version_string": "2.1"})
-        combined = self.client.get(
-            self.url,
-            {"name": "release", "version_string": "2.1"},
-        )
 
         self.assertEqual(len(by_name.data), 2)
-        self.assertEqual([item["id"] for item in by_version.data], [matching.pk])
-        self.assertEqual([item["id"] for item in combined.data], [matching.pk])
+        self.assertEqual(
+            [item["id"] for item in by_name.data],
+            [matching.pk, second.pk],
+        )
 
     def test_get_all_rejects_unknown_status(self):
         response = self.client.get(self.url, {"status": "past"})
@@ -289,7 +252,11 @@ class VersionApiTests(APITestCase):
 
         response = self.client.patch(
             f"{self.url}{new.pk}/",
-            {"name": "Second release", "is_current": True},
+            {
+                "name": "Second release",
+                "description": "Updated release notes.",
+                "is_current": True,
+            },
             format="json",
         )
 
@@ -299,6 +266,8 @@ class VersionApiTests(APITestCase):
         self.assertFalse(old.is_current)
         self.assertTrue(new.is_current)
         self.assertEqual(new.name, "Second release")
+        self.assertEqual(new.description, "Updated release notes.")
+        self.assertEqual(response.data["description"], "Updated release notes.")
 
     def test_patch_rejects_overlaps_beyond_shared_boundary(self):
         self.create_version(
@@ -340,7 +309,7 @@ class VersionApiTests(APITestCase):
 
         response = self.client.put(
             f"{self.url}{version.pk}/",
-            {"version_string": "1.0.0", "start_date": "2026-01-01"},
+            {"name": "1.0.0", "start_date": "2026-01-01"},
             format="json",
         )
 
@@ -354,7 +323,6 @@ class DefaultVersionApiTests(APITestCase):
         self.default = Version.objects.get(is_default=True)
 
     def test_initial_version_is_seeded_active_on_setup_date(self):
-        self.assertEqual(self.default.version_string, "INITIAL")
         self.assertEqual(self.default.name, "Default version")
         self.assertEqual(self.default.start_date, timezone.localdate())
         self.assertIsNone(self.default.end_date)
@@ -398,7 +366,7 @@ class DefaultVersionApiTests(APITestCase):
         new_version = self.client.post(
             self.url,
             {
-                "version_string": "1.0.0",
+                "name": "1.0.0",
                 "start_date": setup_date.isoformat(),
                 "is_current": True,
             },

@@ -81,6 +81,9 @@ describe("Settings", () => {
         fireEvent.change(screen.getByLabelText("Name"), {
             target: { value: "Release 1" },
         });
+        fireEvent.change(screen.getByLabelText("Description"), {
+            target: { value: "Release 1 notes" },
+        });
         fireEvent.change(within(screen.getByRole("dialog")).getByLabelText("Start date"), {
             target: { value: "2027-01-01" },
         });
@@ -88,6 +91,8 @@ describe("Settings", () => {
 
         expect(await screen.findByText("Release 1")).toBeVisible();
         expect(within(screen.getByRole("table")).getByText("-")).toBeVisible();
+        fireEvent.click(screen.getByText("Release 1").closest("tr") as HTMLTableRowElement);
+        expect(await screen.findByText("Release 1 notes")).toBeVisible();
     });
 
     it.each(["DEVELOPER", "ENGINEERING_MANAGER"] as const)(
@@ -117,8 +122,8 @@ describe("Settings", () => {
                 HttpResponse.json([
                     {
                         id: 21,
-                        version_string: null,
                         name: "Alpha",
+                        description: "",
                         is_current: false,
                         start_date: "2026-12-01",
                         end_date: null,
@@ -126,8 +131,8 @@ describe("Settings", () => {
                     },
                     {
                         id: 22,
-                        version_string: null,
                         name: "Zulu",
+                        description: "",
                         is_current: false,
                         start_date: "2026-11-01",
                         end_date: null,
@@ -265,6 +270,9 @@ describe("Settings", () => {
         const name = await screen.findByText("MVP");
         fireEvent.click(name.closest("tr") as HTMLTableRowElement);
         fireEvent.click(await screen.findByRole("button", { name: "Edit Version" }));
+        fireEvent.change(screen.getByLabelText("Description"), {
+            target: { value: "Updated MVP notes" },
+        });
         fireEvent.click(screen.getByLabelText("set as current"));
         fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -274,6 +282,9 @@ describe("Settings", () => {
         });
         const finalRow = screen.getByText("Final").closest("tr") as HTMLTableRowElement;
         expect(within(finalRow).getByText("Inactive")).toBeVisible();
+
+        fireEvent.click(screen.getByText("MVP").closest("tr") as HTMLTableRowElement);
+        expect(await screen.findByText("Updated MVP notes")).toBeVisible();
     });
 
     it("locks the active checkbox and displays backend field errors", async () => {

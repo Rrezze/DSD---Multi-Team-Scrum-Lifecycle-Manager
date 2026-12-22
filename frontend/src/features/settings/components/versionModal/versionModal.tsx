@@ -70,6 +70,7 @@ export default function VersionModal({
         try {
             await onSave({
                 name: name.trim(),
+                description,
                 startDate,
                 releaseDate,
                 isCurrent,

@@ -164,8 +164,8 @@ describe("ProductBacklog", () => {
                 http.get(API_ENDPOINTS.VERSION_DETAIL(12), () =>
                     HttpResponse.json({
                         id: 12,
-                        version_string: "2.3.1",
                         name: "Spring Release",
+                        description: "",
                         is_current: false,
                         start_date: "2026-03-01",
                         end_date: "2026-03-31",
@@ -187,7 +187,7 @@ describe("ProductBacklog", () => {
             );
 
             expect(screen.getByText("Done in Version")).toBeVisible();
-            expect(await screen.findByText("2.3.1 · Spring Release")).toBeVisible();
+            expect(await screen.findByText("Spring Release")).toBeVisible();
         });
 
         it("shows a dash for a completed ticket without a version", () => {

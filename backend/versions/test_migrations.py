@@ -16,12 +16,12 @@ class VersionDefaultMigrationTests(TestCase):
         setup_version.save(update_fields=["is_default", "start_date", "end_date"])
 
         earliest = Version.objects.create(
-            version_string="EARLY",
+            name="EARLY",
             start_date=date(2020, 1, 1),
             end_date=date(2020, 1, 1),
         )
         Version.objects.create(
-            version_string="LATE",
+            name="LATE",
             start_date=date(2021, 1, 1),
             end_date=date(2021, 1, 1),
         )

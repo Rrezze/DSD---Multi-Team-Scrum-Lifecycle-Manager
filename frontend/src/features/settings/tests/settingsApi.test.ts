@@ -27,8 +27,8 @@ describe("settingsApi", () => {
         await expect(getProductVersions()).resolves.toEqual([
             {
                 id: 12,
-                versionString: "1.0.10",
                 name: "MVP",
+                description: "Initial MVP release notes.",
                 isCurrent: true,
                 startDate: "2026-12-01",
                 releaseDate: "2026-12-31",
@@ -85,7 +85,8 @@ describe("settingsApi", () => {
 
         await expect(getProductVersion(apiVersion.id)).resolves.toMatchObject({
             id: apiVersion.id,
-            versionString: apiVersion.version_string,
+            name: apiVersion.name,
+            description: apiVersion.description,
             isCurrent: true,
         });
     });
@@ -105,6 +106,7 @@ describe("settingsApi", () => {
         });
         expect(receivedPayload).toEqual({
             name: "MVP",
+            description: "Initial MVP release notes.",
             is_current: true,
             start_date: "2026-12-01",
             end_date: "2026-12-31",
@@ -124,6 +126,7 @@ describe("settingsApi", () => {
 
         expect(receivedPayload).toEqual({
             name: "MVP",
+            description: "Initial MVP release notes.",
             is_current: true,
             start_date: "2026-12-01",
             end_date: null,
@@ -147,6 +150,7 @@ describe("settingsApi", () => {
         ).resolves.toMatchObject({ isCurrent: true });
         expect(receivedPayload).toEqual({
             name: "MVP",
+            description: "Initial MVP release notes.",
             is_current: true,
             start_date: "2026-12-01",
             end_date: "2026-12-31",

@@ -6,17 +6,17 @@ import type { ProductVersion, ProductVersionInput } from "./settingsTypes";
 
 interface ApiProductVersion {
     id: number;
-    version_string: string | null;
     name: string;
     is_current: boolean;
     start_date: string;
     end_date: string | null;
-    description?: string;
+    description: string;
     created_at: string;
 }
 
 interface ProductVersionPayload {
     name: string;
+    description: string;
     is_current: boolean;
     start_date: string;
     end_date: string | null;
@@ -37,11 +37,11 @@ function isApiProductVersion(value: unknown): value is ApiProductVersion {
     const version = value as Record<string, unknown>;
     return (
         typeof version.id === "number" &&
-        (typeof version.version_string === "string" || version.version_string === null) &&
         typeof version.name === "string" &&
         typeof version.is_current === "boolean" &&
         typeof version.start_date === "string" &&
         (typeof version.end_date === "string" || version.end_date === null) &&
+        typeof version.description === "string" &&
         typeof version.created_at === "string"
     );
 }
@@ -49,11 +49,11 @@ function isApiProductVersion(value: unknown): value is ApiProductVersion {
 function toProductVersion(version: ApiProductVersion): ProductVersion {
     return {
         id: version.id,
-        versionString: version.version_string,
         name: version.name,
         isCurrent: version.is_current,
         startDate: version.start_date,
         releaseDate: version.end_date,
+        description: version.description,
         createdAt: version.created_at,
     };
 }
@@ -61,6 +61,7 @@ function toProductVersion(version: ApiProductVersion): ProductVersion {
 function toPayload(input: ProductVersionInput): ProductVersionPayload {
     return {
         name: input.name,
+        description: input.description,
         is_current: input.isCurrent,
         start_date: input.startDate,
         end_date: input.releaseDate || null,
