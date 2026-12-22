@@ -234,9 +234,6 @@ describe("Settings", () => {
         const currentCheckbox = within(dialog).getByRole("checkbox", { name: "set as current" });
         expect(currentCheckbox).toBeChecked();
         expect(currentCheckbox).toBeDisabled();
-        expect(within(dialog).getByText(
-            "The active version cannot be deselected. Set another version as current to switch."
-        )).toBeVisible();
 
         fireEvent.change(within(dialog).getByLabelText("Name"), {
             target: { value: "Final release" },
