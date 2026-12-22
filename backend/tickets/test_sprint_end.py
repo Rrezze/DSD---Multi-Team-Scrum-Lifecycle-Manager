@@ -1,5 +1,6 @@
-from datetime import date
+from datetime import date, timedelta
 from io import StringIO
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -42,10 +43,11 @@ class CloseEndedSprintsTests(APITestCase):
         )
         self.done = self.make_ticket("done", 3, self.sprint_a, Ticket.Status.DONE, [self.team_a])
 
-    def make_ticket(self, title, priority, sprint, ticket_status, teams=()):
+    def make_ticket(self, title, priority, sprint, ticket_status, teams=(),
+                    ticket_type=Ticket.Type.TASK, parent=None):
         ticket = Ticket.objects.create(
-            type=Ticket.Type.TASK, title=title, priority=priority, created_by=self.po,
-            sprint=sprint, status=ticket_status,
+            type=ticket_type, title=title, priority=priority, created_by=self.po,
+            sprint=sprint, status=ticket_status, parent=parent,
         )
         ticket.teams.set(teams)
         return ticket
@@ -133,6 +135,87 @@ class CloseEndedSprintsTests(APITestCase):
             ["A", "B"],
         )
 
+    # --- date boundaries ------------------------------------------------------
+
+    def test_sprint_is_still_open_on_its_last_day(self):
+        moved = close_ended_sprints(today=self.sprint_a.end_date)
+        self.refresh()
+        self.assertEqual(moved, 0)
+        self.assertEqual(self.todo.sprint, self.sprint_a)
+        self.assertFalse(SprintHistory.objects.exists())
+
+    def test_sprint_closes_the_day_after_its_last_day(self):
+        moved = close_ended_sprints(today=self.sprint_a.end_date + timedelta(days=1))
+        self.refresh()
+        self.assertEqual(moved, 2)
+        self.assertEqual(self.todo.sprint, self.sprint_b)
+
+    def test_next_sprint_on_its_last_day_still_takes_the_tickets(self):
+        # sprint A ended long ago, B is on its last day: B is still the destination
+        moved = close_ended_sprints(today=self.sprint_b.end_date)
+        self.refresh()
+        self.assertEqual(moved, 2)
+        self.assertEqual(self.todo.sprint, self.sprint_b)
+        self.assertEqual(self.in_progress.sprint, self.sprint_b)
+
+    # --- statuses, backlog, parents and children ------------------------------
+
+    def test_qa_tickets_move_and_keep_their_status(self):
+        waiting = self.make_ticket(
+            "waiting for qa", 4, self.sprint_a, Ticket.Status.WAITING_FOR_QA, [self.team_a]
+        )
+        in_qa = self.make_ticket("in qa", 5, self.sprint_a, Ticket.Status.IN_QA, [self.team_a])
+        close_ended_sprints(today=DURING_B)
+        for ticket, ticket_status in (
+            (waiting, Ticket.Status.WAITING_FOR_QA),
+            (in_qa, Ticket.Status.IN_QA),
+        ):
+            ticket.refresh_from_db()
+            self.assertEqual(ticket.sprint, self.sprint_b)
+            self.assertEqual(ticket.status, ticket_status)
+            history = SprintHistory.objects.get(ticket=ticket)
+            self.assertEqual(history.sprint, self.sprint_a)
+            self.assertEqual(history.status, ticket_status)
+
+    def test_backlog_tickets_are_not_touched(self):
+        in_backlog = self.make_ticket("in backlog", 4, None, Ticket.Status.TODO, [self.team_a])
+        moved = close_ended_sprints(today=DURING_B)
+        in_backlog.refresh_from_db()
+        # only the two unfinished tickets of sprint A
+        self.assertEqual(moved, 2)
+        self.assertIsNone(in_backlog.sprint)
+        self.assertFalse(SprintHistory.objects.filter(ticket=in_backlog).exists())
+
+    def test_unfinished_child_moves_even_if_its_parent_is_done(self):
+        story = self.make_ticket(
+            "done story", 4, self.sprint_a, Ticket.Status.DONE, [self.team_a],
+            ticket_type=Ticket.Type.STORY,
+        )
+        task = self.make_ticket(
+            "open task", 5, self.sprint_a, Ticket.Status.TODO, [self.team_a], parent=story
+        )
+        close_ended_sprints(today=DURING_B)
+        story.refresh_from_db()
+        task.refresh_from_db()
+        self.assertEqual(story.sprint, self.sprint_a)
+        self.assertEqual(task.sprint, self.sprint_b)
+        self.assertEqual(task.parent, story)
+
+    def test_unfinished_parent_moves_even_if_its_children_are_done(self):
+        story = self.make_ticket(
+            "open story", 4, self.sprint_a, Ticket.Status.IN_PROGRESS, [self.team_a],
+            ticket_type=Ticket.Type.STORY,
+        )
+        task = self.make_ticket(
+            "done task", 5, self.sprint_a, Ticket.Status.DONE, [self.team_a], parent=story
+        )
+        close_ended_sprints(today=DURING_B)
+        story.refresh_from_db()
+        task.refresh_from_db()
+        self.assertEqual(story.sprint, self.sprint_b)
+        self.assertEqual(task.sprint, self.sprint_a)
+        self.assertEqual(task.parent, story)
+
     def test_running_it_again_does_nothing(self):
         close_ended_sprints(today=DURING_B)
         self.assertEqual(close_ended_sprints(today=DURING_B), 0)
@@ -140,8 +223,13 @@ class CloseEndedSprintsTests(APITestCase):
 
     def test_command(self):
         out = StringIO()
-        call_command("close_ended_sprints", stdout=out)
+        # a fixed "today", so the result doesn't depend on when the test runs
+        with patch("tickets.sprint_end.timezone.localdate", return_value=DURING_B):
+            call_command("close_ended_sprints", stdout=out)
         self.assertIn("Moved 2 unfinished ticket(s).", out.getvalue())
+        self.refresh()
+        self.assertEqual(self.todo.sprint, self.sprint_b)
+        self.assertEqual(self.in_progress.sprint, self.sprint_b)
 
     # --- past sprint in GET /api/tickets/ -----------------------------------
 

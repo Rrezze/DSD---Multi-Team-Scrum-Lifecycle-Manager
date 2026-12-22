@@ -9,6 +9,7 @@ import { server } from "../../../tests/mocks/server";
 import { AuthProvider } from "../../authentication/authContext";
 import { saveSessionUser } from "../../authentication/authenticationSession";
 import TeamBoards from "../teamBoards";
+import { boardColumns } from "../components/boardColumn/boardColumn";
 import { getTeamBoardTickets } from "../teamBoardsApi";
 import {
     membershipsFixture,
@@ -1302,6 +1303,62 @@ describe("Team Boards", () => {
             expect(screen.getByRole("dialog")).toBeInTheDocument();
             expect(within(screen.getByRole("region", { name: "In Progress" }))
                 .getByRole("button", { name: /#302 Moved on/ })).toBeInTheDocument();
+        });
+
+        // Sprint 4 has ended with these tickets instead.
+        function useSprintFourTickets(tickets: object[]) {
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                    const sprint = new URL(request.url).searchParams.get("sprint");
+                    if (sprint !== "4") return undefined;
+                    return HttpResponse.json(tickets);
+                })
+            );
+        }
+
+        it("reports a finished sprint where every ticket was done", async () => {
+            const base = ticketsFixture[0];
+            useSprintFourTickets([
+                { ...base, id: 301, title: "First done", status: "DONE", sprint: 4 },
+                { ...base, id: 302, title: "Second done", status: "DONE", sprint: 4 },
+            ]);
+            renderTeamBoards();
+            const report = await openSprintFour();
+
+            expect(report).toHaveTextContent("Completed2 of 2 tickets");
+            expect(report).toHaveTextContent("Not completed0 tickets");
+            expect(report).not.toHaveTextContent(/ to /);
+            expect(within(screen.getByRole("region", { name: "Done" }))
+                .getAllByRole("button", { name: /#30[12]/ })).toHaveLength(2);
+            expect(screen.queryByText(/Moved to/)).not.toBeInTheDocument();
+        });
+
+        it("reports a finished sprint without any tickets", async () => {
+            useSprintFourTickets([]);
+            renderTeamBoards();
+            const report = await openSprintFour();
+
+            expect(report).toHaveTextContent("Completed0 of 0 tickets");
+            expect(report).toHaveTextContent("Not completed0 tickets");
+            expect(report).toHaveTextContent("Read only");
+            expect(screen.getAllByText("No tickets here")).toHaveLength(boardColumns.length);
+        });
+
+        it("still shows a moved ticket when its new sprint isn't in the list", async () => {
+            const base = ticketsFixture[0];
+            useSprintFourTickets([
+                {
+                    ...base, id: 302, title: "Moved far away", status: "IN_PROGRESS",
+                    sprint: 4, from_history: true, moved_to_sprint: 99,
+                },
+            ]);
+            renderTeamBoards();
+            const report = await openSprintFour();
+
+            expect(report).toHaveTextContent("1 to the next sprint");
+            expect(within(screen.getByRole("region", { name: "In Progress" }))
+                .getByRole("button", { name: /#302 Moved far away/ }))
+                .toHaveTextContent("Moved to the next sprint");
         });
 
         it("has no sprint report for a sprint that is still running", async () => {
