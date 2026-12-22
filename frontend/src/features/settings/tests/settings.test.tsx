@@ -210,22 +210,13 @@ describe("Settings", () => {
         expect(screen.getByText("No product versions match these filters.")).toBeVisible();
     });
 
-    it("clears the selected date range", async () => {
+    it("does not show a clear date range button", async () => {
         renderSettings();
         await screen.findByText("MVP");
 
-        changeDateRange("2026-11-10", "2026-11-20");
-        await waitFor(() =>
-            expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(3)
-        );
-
-        fireEvent.click(screen.getByRole("button", { name: "Clear date range" }));
-
-        expect(screen.getByLabelText("Start date")).toHaveValue("");
-        expect(screen.getByLabelText("Release date")).toHaveValue("");
-        await waitFor(() =>
-            expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(5)
-        );
+        expect(
+            screen.queryByRole("button", { name: "Clear date range" })
+        ).not.toBeInTheDocument();
     });
 
     it("combines search, status, and date filters", async () => {

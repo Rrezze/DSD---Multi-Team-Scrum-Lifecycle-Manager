@@ -60,7 +60,6 @@ export default function Settings() {
     const dateRangeIsInvalid = Boolean(
         hasCompleteDateRange && filters.releaseDate < filters.startDate
     );
-    const hasDateRange = Boolean(filters.startDate || filters.releaseDate);
 
     useEffect(() => {
         let isCurrentRequest = true;
@@ -281,33 +280,15 @@ export default function Settings() {
                             aria-describedby={dateRangeIsInvalid ? "version-filter-date-error" : undefined}
                         />
                     </div>
-                    {hasDateRange && (
+                    {dateRangeIsInvalid && (
                         <div className={styles.dateRangeFooter}>
-                            {dateRangeIsInvalid
-                                ? (
-                                    <small
-                                        id="version-filter-date-error"
-                                        className={styles.error}
-                                        role="alert"
-                                    >
-                                        Release date must be on or after the start date.
-                                    </small>
-                                )
-                                : <span />}
-                            <Button
-                                type="button"
-                                variant="secondary"
-                                className={styles.clearDateRangeButton}
-                                onClick={() => {
-                                    setFilters((current) => ({
-                                        ...current,
-                                        startDate: "",
-                                        releaseDate: "",
-                                    }));
-                                }}
+                            <small
+                                id="version-filter-date-error"
+                                className={styles.error}
+                                role="alert"
                             >
-                                Clear date range
-                            </Button>
+                                Release date must be on or after the start date.
+                            </small>
                         </div>
                     )}
                 </div>
@@ -366,9 +347,6 @@ export default function Settings() {
                             ))}
                         </tbody>
                     </table>
-                    {isLoading && (
-                        <div className={styles.emptyState}>Loading product versions...</div>
-                    )}
                     {!isLoading && displayedVersions.length === 0 && (
                         <div className={styles.emptyState}>No product versions match these filters.</div>
                     )}
