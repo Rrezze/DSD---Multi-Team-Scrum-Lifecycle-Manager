@@ -215,6 +215,9 @@ class VersionApiTests(APITestCase):
         self.assertIn("status", response.data)
 
     def test_get_all_date_interval_includes_versions_on_both_boundaries(self):
+        earlier = self.create_version(
+            "0.9", "2026-12-10", end_date=date(2026, 12, 16)
+        )
         first = self.create_version(
             "1.0", "2026-12-13", end_date=date(2026, 12, 17)
         )
@@ -232,6 +235,14 @@ class VersionApiTests(APITestCase):
             self.url,
             {"start_date": "2026-12-17", "end_date": "2026-12-21"},
         )
+        start_only_response = self.client.get(
+            self.url,
+            {"start_date": "2026-12-17"},
+        )
+        end_only_response = self.client.get(
+            self.url,
+            {"end_date": "2026-12-21"},
+        )
         outside_response = self.client.get(
             self.url,
             {"start_date": "2026-12-29", "end_date": "2026-12-30"},
@@ -243,6 +254,14 @@ class VersionApiTests(APITestCase):
         )
         self.assertNotIn(outside.pk, [item["id"] for item in response.data])
         self.assertEqual(outside_response.data, [])
+        self.assertEqual(
+            [item["id"] for item in start_only_response.data],
+            [first.pk, second.pk, third.pk, outside.pk],
+        )
+        self.assertEqual(
+            [item["id"] for item in end_only_response.data],
+            [self.default.pk, earlier.pk, first.pk, second.pk, third.pk],
+        )
 
     def test_get_all_date_interval_rejects_invalid_date(self):
         response = self.client.get(
@@ -252,12 +271,6 @@ class VersionApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("start_date", response.data)
-
-    def test_get_all_date_interval_requires_both_bounds(self):
-        response = self.client.get(self.url, {"start_date": "2026-02-01"})
-
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("date", response.data)
 
     def test_get_all_date_interval_rejects_end_before_start(self):
         response = self.client.get(

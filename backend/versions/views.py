@@ -24,15 +24,19 @@ from .serializers import VersionSerializer
                 "start_date",
                 OpenApiTypes.DATE,
                 description=(
-                    "Inclusive start of a date interval. Use together with end_date."
+                    "Inclusive lower bound of a date interval. May be used alone; "
+                    "versions ending on or after this date, or with no end date, "
+                    "are included."
                 ),
             ),
             OpenApiParameter(
                 "end_date",
                 OpenApiTypes.DATE,
                 description=(
-                    "Inclusive end of a date interval. Versions touching either "
-                    "interval boundary are included."
+                    "Inclusive upper bound of a date interval. May be used alone; "
+                    "versions starting on or before this date are included. When "
+                    "both bounds are supplied, versions overlapping the interval "
+                    "are included."
                 ),
             ),
             OpenApiParameter(
@@ -75,31 +79,32 @@ class VersionListCreateView(generics.ListCreateAPIView):
 
         start_filter = self.request.query_params.get("start_date")
         end_filter = self.request.query_params.get("end_date")
-        if (start_filter is None) != (end_filter is None):
-            raise ValidationError(
-                {"date": "Provide both start_date and end_date."}
-            )
-        if start_filter is not None and end_filter is not None:
-            interval = {}
-            for name, value in (("start_date", start_filter), ("end_date", end_filter)):
-                try:
-                    parsed_date = date.fromisoformat(value)
-                except ValueError:
-                    raise ValidationError(
-                        {name: "Use a valid date in YYYY-MM-DD format."}
-                    )
-                if parsed_date.isoformat() != value:
-                    raise ValidationError(
-                        {name: "Use a valid date in YYYY-MM-DD format."}
-                    )
-                interval[name] = parsed_date
+        interval = {}
+        for name, value in (("start_date", start_filter), ("end_date", end_filter)):
+            if value is None:
+                continue
+            try:
+                parsed_date = date.fromisoformat(value)
+            except ValueError:
+                raise ValidationError(
+                    {name: "Use a valid date in YYYY-MM-DD format."}
+                )
+            if parsed_date.isoformat() != value:
+                raise ValidationError(
+                    {name: "Use a valid date in YYYY-MM-DD format."}
+                )
+            interval[name] = parsed_date
 
+        if "start_date" in interval and "end_date" in interval:
             if interval["end_date"] < interval["start_date"]:
                 raise ValidationError({"end_date": "Must be on or after start_date."})
 
+        if "end_date" in interval:
             queryset = queryset.filter(
                 start_date__lte=interval["end_date"],
-            ).filter(
+            )
+        if "start_date" in interval:
+            queryset = queryset.filter(
                 Q(end_date__isnull=True)
                 | Q(end_date__gte=interval["start_date"])
             )

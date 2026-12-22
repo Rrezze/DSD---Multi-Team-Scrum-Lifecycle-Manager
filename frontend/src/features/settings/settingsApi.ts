@@ -22,6 +22,13 @@ interface ProductVersionPayload {
     end_date: string | null;
 }
 
+export interface ProductVersionFilters {
+    name?: string;
+    status?: "active" | "inactive";
+    startDate?: string;
+    endDate?: string;
+}
+
 function isApiProductVersion(value: unknown): value is ApiProductVersion {
     if (!value || typeof value !== "object" || Array.isArray(value)) {
         return false;
@@ -92,8 +99,18 @@ async function readSuccessfulVersion(
     return toProductVersion(data);
 }
 
-export async function getProductVersions(): Promise<ProductVersion[]> {
-    const response = await apiClient.request(API_ENDPOINTS.VERSIONS, {
+export async function getProductVersions(
+    filters: ProductVersionFilters = {}
+): Promise<ProductVersion[]> {
+    const params = new URLSearchParams();
+    if (filters.name) params.set("name", filters.name);
+    if (filters.status) params.set("status", filters.status);
+    if (filters.startDate) params.set("start_date", filters.startDate);
+    if (filters.endDate) params.set("end_date", filters.endDate);
+
+    const query = params.toString();
+    const endpoint = query ? `${API_ENDPOINTS.VERSIONS}?${query}` : API_ENDPOINTS.VERSIONS;
+    const response = await apiClient.request(endpoint, {
         method: "GET",
     });
     const data = await readResponseData(response);

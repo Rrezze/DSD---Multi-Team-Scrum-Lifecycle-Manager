@@ -37,6 +37,45 @@ describe("settingsApi", () => {
         ]);
     });
 
+    it("sends name, status, and date filters to the versions endpoint", async () => {
+        let query = "";
+        server.use(
+            http.get(API_ENDPOINTS.VERSIONS, ({ request }) => {
+                query = new URL(request.url).searchParams.toString();
+                return HttpResponse.json([]);
+            })
+        );
+
+        await getProductVersions({
+            name: "Final Release",
+            status: "inactive",
+            startDate: "2026-11-10",
+            endDate: "2026-11-20",
+        });
+
+        expect(query).toBe(
+            "name=Final+Release&status=inactive&start_date=2026-11-10&end_date=2026-11-20"
+        );
+    });
+
+    it("sends a single date bound to the versions endpoint", async () => {
+        const queries: string[] = [];
+        server.use(
+            http.get(API_ENDPOINTS.VERSIONS, ({ request }) => {
+                queries.push(new URL(request.url).searchParams.toString());
+                return HttpResponse.json([]);
+            })
+        );
+
+        await getProductVersions({ startDate: "2026-11-10" });
+        await getProductVersions({ endDate: "2026-11-20" });
+
+        expect(queries).toEqual([
+            "start_date=2026-11-10",
+            "end_date=2026-11-20",
+        ]);
+    });
+
     it("retrieves a version from its detail endpoint", async () => {
         server.use(
             http.get(API_ENDPOINTS.VERSION_DETAIL(apiVersion.id), () =>

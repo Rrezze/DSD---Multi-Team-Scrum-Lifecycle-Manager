@@ -60,19 +60,19 @@ describe("Settings", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "Status" }));
         fireEvent.click(screen.getByRole("checkbox", { name: "Active" }));
-        expect(within(table).getAllByRole("row")).toHaveLength(2);
+        await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(2));
         expect(within(table).getByText("Final")).toBeVisible();
         expect(within(table).queryByText("MVP")).not.toBeInTheDocument();
 
         fireEvent.click(screen.getByRole("checkbox", { name: "Inactive" }));
-        expect(within(table).getAllByRole("row")).toHaveLength(5);
+        await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(5));
 
         fireEvent.click(screen.getByRole("checkbox", { name: "Active" }));
-        expect(within(table).getAllByRole("row")).toHaveLength(4);
+        await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(4));
         expect(within(table).queryByText("Final")).not.toBeInTheDocument();
 
         fireEvent.click(screen.getByRole("checkbox", { name: "Inactive" }));
-        expect(within(table).getAllByRole("row")).toHaveLength(5);
+        await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(5));
         expect(within(table).getByText("MVP")).toBeVisible();
 
         fireEvent.click(screen.getByRole("button", { name: "+ Create Version" }));
@@ -155,13 +155,15 @@ describe("Settings", () => {
         changeDateRange("2026-11-10", "2026-11-20");
 
         const table = screen.getByRole("table");
-        expect(within(table).getByText("MVP")).toBeVisible();
-        expect(within(table).getByText("Alpha")).toBeVisible();
-        expect(within(table).queryByText("Beta")).not.toBeInTheDocument();
-        expect(within(table).queryByText("Final")).not.toBeInTheDocument();
+        await waitFor(() => {
+            expect(within(table).getByText("MVP")).toBeVisible();
+            expect(within(table).getByText("Alpha")).toBeVisible();
+            expect(within(table).queryByText("Beta")).not.toBeInTheDocument();
+            expect(within(table).queryByText("Final")).not.toBeInTheDocument();
+        });
     });
 
-    it("does not filter until both dates are provided", async () => {
+    it("filters by start date without a release date", async () => {
         renderSettings();
         await screen.findByText("MVP");
 
@@ -169,8 +171,30 @@ describe("Settings", () => {
             target: { value: "2026-11-20" },
         });
 
-        expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(5);
-        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        const table = screen.getByRole("table");
+        await waitFor(() => {
+            expect(within(table).queryByText("MVP")).not.toBeInTheDocument();
+            expect(within(table).getByText("Alpha")).toBeVisible();
+            expect(within(table).getByText("Beta")).toBeVisible();
+            expect(within(table).getByText("Final")).toBeVisible();
+        });
+    });
+
+    it("filters by release date without a start date", async () => {
+        renderSettings();
+        await screen.findByText("MVP");
+
+        fireEvent.change(screen.getByLabelText("Release date"), {
+            target: { value: "2026-11-20" },
+        });
+
+        const table = screen.getByRole("table");
+        await waitFor(() => {
+            expect(within(table).getByText("MVP")).toBeVisible();
+            expect(within(table).getByText("Alpha")).toBeVisible();
+            expect(within(table).queryByText("Beta")).not.toBeInTheDocument();
+            expect(within(table).queryByText("Final")).not.toBeInTheDocument();
+        });
     });
 
     it("rejects an end date earlier than the start date", async () => {
@@ -191,13 +215,17 @@ describe("Settings", () => {
         await screen.findByText("MVP");
 
         changeDateRange("2026-11-10", "2026-11-20");
-        expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(3);
+        await waitFor(() =>
+            expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(3)
+        );
 
         fireEvent.click(screen.getByRole("button", { name: "Clear date range" }));
 
         expect(screen.getByLabelText("Start date")).toHaveValue("");
         expect(screen.getByLabelText("Release date")).toHaveValue("");
-        expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(5);
+        await waitFor(() =>
+            expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(5)
+        );
     });
 
     it("combines search, status, and date filters", async () => {
@@ -212,10 +240,12 @@ describe("Settings", () => {
         changeDateRange("2026-11-10", "2026-11-20");
 
         const table = screen.getByRole("table");
-        expect(within(table).getByText("Alpha")).toBeVisible();
-        expect(within(table).queryByText("MVP")).not.toBeInTheDocument();
-        expect(within(table).queryByText("Beta")).not.toBeInTheDocument();
-        expect(within(table).queryByText("Final")).not.toBeInTheDocument();
+        await waitFor(() => {
+            expect(within(table).getByText("Alpha")).toBeVisible();
+            expect(within(table).queryByText("MVP")).not.toBeInTheDocument();
+            expect(within(table).queryByText("Beta")).not.toBeInTheDocument();
+            expect(within(table).queryByText("Final")).not.toBeInTheDocument();
+        });
     });
 
     it("opens a version from a table row", async () => {

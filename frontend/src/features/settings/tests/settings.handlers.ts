@@ -15,7 +15,27 @@ export function createSettingsHandlers() {
     let nextId = Math.max(...versions.map((version) => version.id)) + 1;
 
     return [
-        http.get(API_ENDPOINTS.VERSIONS, () => HttpResponse.json(versions)),
+        http.get(API_ENDPOINTS.VERSIONS, ({ request }) => {
+            const params = new URL(request.url).searchParams;
+            const name = params.get("name")?.trim().toLowerCase();
+            const status = params.get("status");
+            const startDate = params.get("start_date");
+            const endDate = params.get("end_date");
+
+            const filteredVersions = versions.filter((version) => {
+                const matchesName = !name || version.name.toLowerCase().includes(name);
+                const matchesStatus = !status
+                    || version.is_current === (status === "active");
+                const matchesDate = (
+                    !startDate || !version.end_date || version.end_date >= startDate
+                ) && (
+                    !endDate || version.start_date <= endDate
+                );
+                return matchesName && matchesStatus && matchesDate;
+            });
+
+            return HttpResponse.json(filteredVersions);
+        }),
 
         http.get("/api/versions/:versionId/", ({ params }) => {
             const version = versions.find(

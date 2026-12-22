@@ -10,6 +10,7 @@ import {
     getProductVersion,
     getProductVersions,
     updateProductVersion,
+    type ProductVersionFilters,
 } from "./settingsApi";
 import type { ProductVersion, ProductVersionInput } from "./settingsTypes";
 import { useAuth } from "../authentication/authContext";
@@ -20,8 +21,15 @@ type ModalMode = "create" | "edit" | "view";
 
 const statusFilterOptions = [
     { value: "active", label: "Active" },
-    { value: "not active", label: "Inactive" },
+    { value: "inactive", label: "Inactive" },
 ];
+
+interface VersionFilterState {
+    searchTerm: string;
+    statusFilters: string[];
+    startDate: string;
+    releaseDate: string;
+}
 
 function formatDate(date: string) {
     const [year, month, day] = date.split("-");
@@ -32,10 +40,12 @@ export default function Settings() {
     const { user } = useAuth();
     const canManageVersions = user?.role === "PRODUCT_OWNER";
     const [versions, setVersions] = useState<ProductVersion[]>([]);
-    const [searchTerm, setSearchTerm] = useState("");
-    const [statusFilters, setStatusFilters] = useState<string[]>([]);
-    const [filterStartDate, setFilterStartDate] = useState("");
-    const [filterReleaseDate, setFilterReleaseDate] = useState("");
+    const [filters, setFilters] = useState<VersionFilterState>({
+        searchTerm: "",
+        statusFilters: [],
+        startDate: "",
+        releaseDate: "",
+    });
     const [selectedVersion, setSelectedVersion] = useState<ProductVersion | null>(null);
     const [modalMode, setModalMode] = useState<ModalMode>("view");
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -44,22 +54,61 @@ export default function Settings() {
     const [isLoading, setIsLoading] = useState(true);
     const [actionError, setActionError] = useState("");
     const [loadError, setLoadError] = useState("");
+    const [refreshKey, setRefreshKey] = useState(0);
 
-    const loadVersions = async () => {
-        setIsLoading(true);
-        setLoadError("");
-        try {
-            setVersions(await getProductVersions());
-        } catch (error) {
-            setLoadError(error instanceof Error ? error.message : "Failed to load product versions.");
-        } finally {
-            setIsLoading(false);
-        }
-    };
+    const hasCompleteDateRange = Boolean(filters.startDate && filters.releaseDate);
+    const dateRangeIsInvalid = Boolean(
+        hasCompleteDateRange && filters.releaseDate < filters.startDate
+    );
+    const hasDateRange = Boolean(filters.startDate || filters.releaseDate);
 
     useEffect(() => {
-        void loadVersions();
-    }, []);
+        let isCurrentRequest = true;
+        setIsLoading(true);
+        setLoadError("");
+
+        if (dateRangeIsInvalid) {
+            setVersions([]);
+            setIsLoading(false);
+            return () => {
+                isCurrentRequest = false;
+            };
+        }
+
+        const selectedStatus = filters.statusFilters.length === 1
+            ? filters.statusFilters[0]
+            : undefined;
+        const status = selectedStatus === "active" || selectedStatus === "inactive"
+            ? selectedStatus
+            : undefined;
+        const apiFilters: ProductVersionFilters = {
+            name: filters.searchTerm.trim() || undefined,
+            status,
+            startDate: filters.startDate || undefined,
+            endDate: filters.releaseDate || undefined,
+        };
+
+        void getProductVersions(apiFilters)
+            .then((loadedVersions) => {
+                if (isCurrentRequest) setVersions(loadedVersions);
+            })
+            .catch((error: unknown) => {
+                if (isCurrentRequest) {
+                    setLoadError(
+                        error instanceof Error
+                            ? error.message
+                            : "Failed to load product versions."
+                    );
+                }
+            })
+            .finally(() => {
+                if (isCurrentRequest) setIsLoading(false);
+            });
+
+        return () => {
+            isCurrentRequest = false;
+        };
+    }, [dateRangeIsInvalid, filters, hasCompleteDateRange, refreshKey]);
 
     const openCreate = () => {
         setSelectedVersion(null);
@@ -98,7 +147,7 @@ export default function Settings() {
             await updateProductVersion(selectedVersion.id, input);
         }
         setIsModalOpen(false);
-        await loadVersions();
+        setRefreshKey((current) => current + 1);
     };
 
     const handleDelete = async () => {
@@ -108,7 +157,7 @@ export default function Settings() {
         try {
             await deleteProductVersion(deleteVersion.id);
             setDeleteVersion(null);
-            await loadVersions();
+            setRefreshKey((current) => current + 1);
         } catch (error) {
             const message = error instanceof Error ? error.message : "";
             setActionError(
@@ -132,25 +181,8 @@ export default function Settings() {
         }
     };
 
-    const hasCompleteDateRange = Boolean(filterStartDate && filterReleaseDate);
-    const dateRangeIsInvalid = Boolean(
-        hasCompleteDateRange && filterReleaseDate < filterStartDate
-    );
-    const hasDateRange = Boolean(filterStartDate || filterReleaseDate);
-    const searchQuery = searchTerm.trim().toLowerCase();
-
-    const filteredVersions = versions.filter((version) => {
-        const matchesSearch = version.name.toLowerCase().includes(searchQuery);
-        const status = version.isCurrent ? "active" : "not active";
-        const matchesStatus = statusFilters.length === 0 || statusFilters.includes(status);
-        const matchesDate = !hasCompleteDateRange || (
-            !dateRangeIsInvalid &&
-            version.startDate <= filterReleaseDate &&
-            (!version.releaseDate || version.releaseDate >= filterStartDate)
-        );
-        return matchesSearch && matchesStatus && matchesDate;
-    });
-    const sortedVersions = [...filteredVersions].sort((first, second) =>
+    const displayedVersions = dateRangeIsInvalid ? [] : versions;
+    const sortedVersions = [...displayedVersions].sort((first, second) =>
         first.startDate.localeCompare(second.startDate)
     );
 
@@ -180,16 +212,26 @@ export default function Settings() {
                             className={styles.searchInput}
                             placeholder="Search version"
                             aria-label="Search version"
-                            value={searchTerm}
-                            onChange={(event) => setSearchTerm(event.target.value)}
+                            value={filters.searchTerm}
+                            onChange={(event) =>
+                                setFilters((current) => ({
+                                    ...current,
+                                    searchTerm: event.target.value,
+                                }))
+                            }
                         />
-                        {searchTerm && (
+                        {filters.searchTerm && (
                             <Button
                                 type="button"
                                 variant="secondary"
                                 className={styles.clearSearchButton}
                                 aria-label="Clear search"
-                                onClick={() => setSearchTerm("")}
+                                onClick={() =>
+                                    setFilters((current) => ({
+                                        ...current,
+                                        searchTerm: "",
+                                    }))
+                                }
                             >
                                 <CloseIcon size={14} />
                             </Button>
@@ -201,8 +243,10 @@ export default function Settings() {
                         label="Status"
                         placeholder="All statuses"
                         options={statusFilterOptions}
-                        value={statusFilters}
-                        onChange={setStatusFilters}
+                        value={filters.statusFilters}
+                        onChange={(statusFilters) =>
+                            setFilters((current) => ({ ...current, statusFilters }))
+                        }
                         className={styles.filterGroup}
                     />
 
@@ -211,8 +255,13 @@ export default function Settings() {
                         <input
                             id="version-filter-start-date"
                             type="date"
-                            value={filterStartDate}
-                            onChange={(event) => setFilterStartDate(event.target.value)}
+                            value={filters.startDate}
+                            onChange={(event) =>
+                                setFilters((current) => ({
+                                    ...current,
+                                    startDate: event.target.value,
+                                }))
+                            }
                         />
                     </div>
                     <div className={styles.dateField}>
@@ -220,9 +269,14 @@ export default function Settings() {
                         <input
                             id="version-filter-release-date"
                             type="date"
-                            value={filterReleaseDate}
-                            min={filterStartDate || undefined}
-                            onChange={(event) => setFilterReleaseDate(event.target.value)}
+                            value={filters.releaseDate}
+                            min={filters.startDate || undefined}
+                            onChange={(event) =>
+                                setFilters((current) => ({
+                                    ...current,
+                                    releaseDate: event.target.value,
+                                }))
+                            }
                             aria-invalid={dateRangeIsInvalid}
                             aria-describedby={dateRangeIsInvalid ? "version-filter-date-error" : undefined}
                         />
@@ -245,8 +299,11 @@ export default function Settings() {
                                 variant="secondary"
                                 className={styles.clearDateRangeButton}
                                 onClick={() => {
-                                    setFilterStartDate("");
-                                    setFilterReleaseDate("");
+                                    setFilters((current) => ({
+                                        ...current,
+                                        startDate: "",
+                                        releaseDate: "",
+                                    }));
                                 }}
                             >
                                 Clear date range
@@ -312,7 +369,7 @@ export default function Settings() {
                     {isLoading && (
                         <div className={styles.emptyState}>Loading product versions...</div>
                     )}
-                    {!isLoading && filteredVersions.length === 0 && (
+                    {!isLoading && displayedVersions.length === 0 && (
                         <div className={styles.emptyState}>No product versions match these filters.</div>
                     )}
                 </div>
