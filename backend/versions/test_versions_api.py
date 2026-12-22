@@ -216,7 +216,7 @@ class VersionApiTests(APITestCase):
 
     def test_get_all_date_interval_includes_versions_on_both_boundaries(self):
         earlier = self.create_version(
-            "0.9", "2026-12-10", end_date=date(2026, 12, 16)
+            "0.9", "2026-12-10", end_date=date(2026, 12, 13)
         )
         first = self.create_version(
             "1.0", "2026-12-13", end_date=date(2026, 12, 17)
