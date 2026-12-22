@@ -10,6 +10,7 @@ class Version(models.Model):
     version_string = models.CharField(max_length=16, unique=True, null=True, blank=True)
     name = models.CharField(max_length=100, blank=True)
     is_current = models.BooleanField(default=False)
+    is_default = models.BooleanField(default=False, editable=False)
     start_date = models.DateField()
     end_date = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -21,6 +22,11 @@ class Version(models.Model):
                 fields=["is_current"],
                 condition=Q(is_current=True),
                 name="one_current_version",
+            ),
+            models.UniqueConstraint(
+                fields=["is_default"],
+                condition=Q(is_default=True),
+                name="one_default_version",
             ),
             models.CheckConstraint(
                 condition=Q(end_date__isnull=True) | Q(end_date__gte=F("start_date")),

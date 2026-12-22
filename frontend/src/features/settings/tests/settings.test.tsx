@@ -216,6 +216,38 @@ describe("Settings", () => {
         expect(within(finalRow).getByText("Inactive")).toBeVisible();
     });
 
+    it("locks the active checkbox and displays backend field errors", async () => {
+        server.use(
+            http.patch(API_ENDPOINTS.VERSION_DETAIL(4), () =>
+                HttpResponse.json(
+                    { is_current: "At least one version must remain active." },
+                    { status: 400 }
+                )
+            )
+        );
+        render(<Settings />);
+
+        fireEvent.click(await screen.findByText("Final"));
+        fireEvent.click(await screen.findByRole("button", { name: "Edit Version" }));
+
+        const dialog = screen.getByRole("dialog");
+        const currentCheckbox = within(dialog).getByRole("checkbox", { name: "set as current" });
+        expect(currentCheckbox).toBeChecked();
+        expect(currentCheckbox).toBeDisabled();
+        expect(within(dialog).getByText(
+            "The active version cannot be deselected. Set another version as current to switch."
+        )).toBeVisible();
+
+        fireEvent.change(within(dialog).getByLabelText("Name"), {
+            target: { value: "Final release" },
+        });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+        expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+            "At least one version must remain active."
+        );
+    });
+
     it("opens delete confirmation without opening the version modal", async () => {
         render(<Settings />);
 

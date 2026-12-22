@@ -88,6 +88,7 @@ export default function VersionModal({
             : "View Version";
     const titleId = `version-modal-title-${mode}`;
     const isReadOnly = mode === "view";
+    const isCurrentLocked = mode === "edit" && version?.isCurrent === true;
     const modalHeader = (
         <header className={`${modalStyles.header} ${styles.header}`}>
             <h2 id={titleId}>{title}</h2>
@@ -154,11 +155,13 @@ export default function VersionModal({
                             <input
                                 type="checkbox"
                                 checked={isCurrent}
+                                disabled={isSubmitting || isCurrentLocked}
+                                aria-describedby={isCurrentLocked ? "current-version-hint" : undefined}
                                 onChange={(event) => setIsCurrent(event.target.checked)}
+                                title={isCurrentLocked ? "Active versions cannot be set as inactive." : ""}
                             />
                             <span>set as current</span>
                         </label>
-
                         <div className={styles.field}>
                             <label htmlFor="version-name">Name</label>
                             <input

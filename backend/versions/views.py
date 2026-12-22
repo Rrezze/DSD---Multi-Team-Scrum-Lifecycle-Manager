@@ -108,9 +108,16 @@ class VersionListCreateView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         with transaction.atomic():
-            if serializer.validated_data.get("is_current", False):
+            current = (
+                Version.objects.select_for_update()
+                .filter(is_current=True)
+                .first()
+            )
+            if serializer.validated_data.get("is_current", False) or current is None:
                 Version.objects.filter(is_current=True).update(is_current=False)
-            serializer.save()
+                serializer.save(is_current=True)
+            else:
+                serializer.save()
 
 
 class VersionDetailView(generics.RetrieveUpdateDestroyAPIView):
@@ -122,8 +129,37 @@ class VersionDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def perform_update(self, serializer):
         with transaction.atomic():
-            if serializer.validated_data.get("is_current") is True:
+            current = (
+                Version.objects.select_for_update()
+                .filter(is_current=True)
+                .first()
+            )
+            requested_current = serializer.validated_data.get("is_current")
+            if current is None and requested_current is not True:
+                raise ValidationError(
+                    {"is_current": "At least one version must remain active."}
+                )
+            if requested_current is False and serializer.instance.is_current:
+                raise ValidationError(
+                    {"is_current": "At least one version must remain active."}
+                )
+            if requested_current is True:
                 Version.objects.filter(is_current=True).exclude(
                     pk=serializer.instance.pk
                 ).update(is_current=False)
             serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.is_default:
+            raise ValidationError({"detail": "The default version cannot be deleted."})
+        with transaction.atomic():
+            current = (
+                Version.objects.select_for_update()
+                .filter(is_current=True)
+                .first()
+            )
+            if current is None or current.pk == instance.pk:
+                raise ValidationError(
+                    {"is_current": "Cannot delete the active version."}
+                )
+            instance.delete()

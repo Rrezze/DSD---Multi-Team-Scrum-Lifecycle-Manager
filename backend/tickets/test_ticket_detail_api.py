@@ -1,3 +1,5 @@
+from datetime import date
+
 from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -10,6 +12,10 @@ from .models import Ticket
 
 class TicketDetailApiTests(APITestCase):
     def setUp(self):
+        self.current_version = Version.objects.get(is_default=True)
+        self.current_version.start_date = date(2020, 1, 1)
+        self.current_version.end_date = self.current_version.start_date
+        self.current_version.save(update_fields=["start_date", "end_date"])
         self.po = get_user_model().objects.get(username="po")
         self.epic = self.make_ticket("Epic", 1, type=Ticket.Type.EPIC)
         self.story = self.make_ticket("Story", 2, parent=self.epic)
@@ -72,33 +78,17 @@ class TicketDetailApiTests(APITestCase):
         self.assertEqual(self.story.status, Ticket.Status.IN_PROGRESS)
 
     def test_completing_ticket_records_current_version(self):
-        version = Version.objects.create(
-            version_string="1.0.0",
-            is_current=True,
-            start_date="2026-01-01",
+        response = self.patch(self.story, status="DONE")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(
+            response.data["completed_in_version"], self.current_version.pk
         )
-
-        response = self.patch(self.story, status="DONE")
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
-        self.assertEqual(response.data["completed_in_version"], version.pk)
         self.story.refresh_from_db()
-        self.assertEqual(self.story.completed_in_version, version)
-
-    def test_completing_without_current_version_leaves_version_empty(self):
-        response = self.patch(self.story, status="DONE")
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
-        self.story.refresh_from_db()
-        self.assertIsNone(self.story.completed_in_version)
+        self.assertEqual(self.story.completed_in_version, self.current_version)
 
     def test_recompletion_records_the_new_current_version(self):
-        first = Version.objects.create(
-            version_string="1.0.0",
-            is_current=True,
-            start_date="2026-01-01",
-            end_date="2026-02-01",
-        )
+        first = self.current_version
         second = Version.objects.create(
             version_string="2.0.0",
             start_date="2026-02-01",
@@ -138,7 +128,10 @@ class TicketDetailApiTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
-        self.assertIsNone(response.data["completed_in_version"])
+        self.assertEqual(
+            response.data["completed_in_version"], self.current_version.pk
+        )
+        self.assertNotEqual(response.data["completed_in_version"], version.pk)
 
     def test_unknown_status_is_rejected(self):
         response = self.patch(self.story, status="FINISHED")

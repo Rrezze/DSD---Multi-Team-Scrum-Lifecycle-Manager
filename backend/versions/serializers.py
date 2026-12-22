@@ -20,11 +20,12 @@ class VersionSerializer(serializers.ModelSerializer):
             "version_string",
             "name",
             "is_current",
+            "is_default",
             "start_date",
             "end_date",
             "created_at",
         ]
-        read_only_fields = ["id", "created_at"]
+        read_only_fields = ["id", "created_at", "is_default"]
 
     def validate_version_string(self, value):
         if value is None:

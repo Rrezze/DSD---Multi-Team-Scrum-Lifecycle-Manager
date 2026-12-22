@@ -114,6 +114,22 @@ describe("settingsApi", () => {
         });
     });
 
+    it("surfaces field-level version update errors", async () => {
+        server.use(
+            http.patch(
+                API_ENDPOINTS.VERSION_DETAIL(apiVersion.id),
+                () => HttpResponse.json(
+                    { is_current: "At least one version must remain active." },
+                    { status: 400 }
+                )
+            )
+        );
+
+        await expect(
+            updateProductVersion(apiVersion.id, { ...versionInput, isCurrent: false })
+        ).rejects.toThrow("At least one version must remain active.");
+    });
+
     it("deletes a version through its detail endpoint", async () => {
         let receivedMethod = "";
         server.use(

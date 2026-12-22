@@ -1,5 +1,6 @@
 from datetime import date
 
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -9,12 +10,29 @@ from .models import Version
 class VersionApiTests(APITestCase):
     url = "/api/versions/"
 
+    def setUp(self):
+        self.default = Version.objects.get(is_default=True)
+        self.default.start_date = date(2020, 1, 1)
+        self.default.end_date = self.default.start_date
+        self.default.save(update_fields=["start_date", "end_date"])
+
     def create_version(self, version_string, start_date, **extra):
-        return Version.objects.create(
+        is_current = extra.pop("is_current", False)
+        version = Version.objects.create(
             version_string=version_string,
             start_date=date.fromisoformat(start_date),
+            is_current=False,
             **extra,
         )
+        if is_current:
+            response = self.client.patch(
+                f"{self.url}{version.pk}/",
+                {"is_current": True},
+                format="json",
+            )
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+            version.refresh_from_db()
+        return version
 
     def test_create_and_get_single_version(self):
         response = self.client.post(
@@ -39,6 +57,19 @@ class VersionApiTests(APITestCase):
         detail = self.client.get(f"{self.url}{version.pk}/")
         self.assertEqual(detail.status_code, status.HTTP_200_OK)
         self.assertEqual(detail.data["id"], version.pk)
+
+    def test_create_without_active_flag_keeps_existing_active_version(self):
+        response = self.client.post(
+            self.url,
+            {"version_string": "1.0.0", "start_date": "2026-01-01"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertFalse(response.data["is_current"])
+        self.default.refresh_from_db()
+        self.assertTrue(self.default.is_current)
+        self.assertEqual(Version.objects.filter(is_current=True).count(), 1)
 
     def test_create_rejects_duplicate_version_string(self):
         self.create_version("1.0.0", "2026-01-01")
@@ -142,7 +173,10 @@ class VersionApiTests(APITestCase):
         inactive_response = self.client.get(self.url, {"status": "inactive"})
 
         self.assertEqual([item["id"] for item in active_response.data], [active.pk])
-        self.assertEqual([item["id"] for item in inactive_response.data], [inactive.pk])
+        self.assertCountEqual(
+            [item["id"] for item in inactive_response.data],
+            [self.default.pk, inactive.pk],
+        )
 
     def test_get_all_can_filter_by_name_and_version_string(self):
         matching = self.create_version(
@@ -271,6 +305,12 @@ class VersionApiTests(APITestCase):
         self.assertEqual(second.start_date, date(2026, 12, 28))
 
     def test_delete_version(self):
+        self.create_version(
+            "0.9.0",
+            "2025-01-01",
+            end_date=date(2025, 1, 1),
+            is_current=True,
+        )
         version = self.create_version("1.0.0", "2026-01-01")
 
         response = self.client.delete(f"{self.url}{version.pk}/")
@@ -292,3 +332,84 @@ class VersionApiTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+
+
+class DefaultVersionApiTests(APITestCase):
+    url = "/api/versions/"
+
+    def setUp(self):
+        self.default = Version.objects.get(is_default=True)
+
+    def test_initial_version_is_seeded_active_on_setup_date(self):
+        self.assertEqual(self.default.version_string, "INITIAL")
+        self.assertEqual(self.default.name, "Default version")
+        self.assertEqual(self.default.start_date, timezone.localdate())
+        self.assertIsNone(self.default.end_date)
+        self.assertTrue(self.default.is_current)
+        self.assertEqual(Version.objects.filter(is_current=True).count(), 1)
+
+    def test_default_version_is_editable_but_cannot_be_deleted(self):
+        update = self.client.patch(
+            f"{self.url}{self.default.pk}/",
+            {"name": "Initial baseline", "is_default": False},
+            format="json",
+        )
+        deletion = self.client.delete(f"{self.url}{self.default.pk}/")
+
+        self.assertEqual(update.status_code, status.HTTP_200_OK, update.data)
+        self.assertTrue(update.data["is_default"])
+        self.assertEqual(update.data["name"], "Initial baseline")
+        self.assertEqual(deletion.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(Version.objects.filter(pk=self.default.pk).exists())
+
+    def test_only_active_version_cannot_be_deactivated(self):
+        response = self.client.patch(
+            f"{self.url}{self.default.pk}/",
+            {"is_current": False},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.default.refresh_from_db()
+        self.assertTrue(self.default.is_current)
+
+    def test_switching_active_version_preserves_exactly_one_active(self):
+        setup_date = self.default.start_date
+        end_default = self.client.patch(
+            f"{self.url}{self.default.pk}/",
+            {"end_date": setup_date.isoformat()},
+            format="json",
+        )
+        self.assertEqual(end_default.status_code, status.HTTP_200_OK, end_default.data)
+
+        new_version = self.client.post(
+            self.url,
+            {
+                "version_string": "1.0.0",
+                "start_date": setup_date.isoformat(),
+                "is_current": True,
+            },
+            format="json",
+        )
+        self.assertEqual(
+            new_version.status_code, status.HTTP_201_CREATED, new_version.data
+        )
+        self.default.refresh_from_db()
+        self.assertFalse(self.default.is_current)
+        self.assertTrue(self.default.is_default)
+        self.assertEqual(Version.objects.filter(is_current=True).count(), 1)
+
+        deactivate = self.client.patch(
+            f"{self.url}{new_version.data['id']}/",
+            {"is_current": False},
+            format="json",
+        )
+        delete_active = self.client.delete(
+            f"{self.url}{new_version.data['id']}/"
+        )
+        delete_default = self.client.delete(f"{self.url}{self.default.pk}/")
+
+        self.assertEqual(deactivate.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(delete_active.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(delete_default.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Version.objects.filter(is_current=True).count(), 1)
