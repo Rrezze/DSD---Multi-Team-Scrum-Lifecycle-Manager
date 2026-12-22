@@ -48,6 +48,9 @@ export default function SprintPlanningHeader({
         .reduce((total, item) => total + (item.ticket.estimate_points ?? 0), 0);
     const showSprintLifecycleStatus = sprint.status !== "Planning";
 
+    const getProgressWidth = (value: number, total: number) =>
+        isLoaded && total > 0 ? `${Math.min((value / total) * 100, 100)}%` : "0%";
+
     return (
         <header className={styles.individualHeader}>
             <button type="button" className={styles.backButton} onClick={onBack}>
@@ -125,34 +128,49 @@ export default function SprintPlanningHeader({
             {/* While planning is open the load matters, once it is closed the progress does. */}
             <div className={styles.progressSummary}>
                 {!planningLocked && (
-                <div>
-                    <div className={styles.progressMetric}>
-                        <span>Planned/Capacity</span>
-                        <strong>
-                            {isLoaded
-                                ? `${formatPoints.format(assigned)} / ${formatPoints.format(totalCapacity)} pts`
-                                : "–"}
-                        </strong>
-                    </div>
-                    <div className={styles.progressTrack}>
-                        <span style={{ width: totalCapacity ? `${Math.min(planned / totalCapacity * 100, 100)}%` : "0%" }} />
-                    </div>
-                </div>
+                    <>
+                        <div>
+                            <div className={styles.progressMetric}>
+                                <span>Planned/Capacity</span>
+                                <strong>
+                                    {isLoaded
+                                        ? `${formatPoints.format(planned)} / ${formatPoints.format(totalCapacity)} pts`
+                                        : "–"}
+                                </strong>
+                            </div>
+                            <div className={styles.progressTrack}>
+                                <span style={{ width: getProgressWidth(planned, totalCapacity) }} />
+                            </div>
+                        </div>
+                        <div>
+                            <div className={styles.progressMetric}>
+                                <span>Assigned/Planned</span>
+                                <strong>
+                                    {isLoaded
+                                        ? `${formatPoints.format(assigned)} / ${formatPoints.format(planned)} pts`
+                                        : "–"}
+                                </strong>
+                            </div>
+                            <div className={styles.progressTrack}>
+                                <span style={{ width: getProgressWidth(assigned, planned) }} />
+                            </div>
+                        </div>
+                    </>
                 )}
                 {planningLocked && (
-                <div>
-                    <div className={styles.progressMetric}>
-                        <span>Done/Planned</span>
-                        <strong>
-                            {isLoaded
-                                ? `${formatPoints.format(completed)} / ${formatPoints.format(planned)} pts`
-                                : "–"}
-                        </strong>
+                    <div>
+                        <div className={styles.progressMetric}>
+                            <span>Done/Planned</span>
+                            <strong>
+                                {isLoaded
+                                    ? `${formatPoints.format(completed)} / ${formatPoints.format(planned)} pts`
+                                    : "–"}
+                            </strong>
+                        </div>
+                        <div className={styles.progressTrack}>
+                            <span style={{ width: getProgressWidth(completed, planned) }} />
+                        </div>
                     </div>
-                    <div className={styles.progressTrack}>
-                        <span style={{ width: planned ? `${Math.min(completed / planned * 100, 100)}%` : "0%" }} />
-                    </div>
-                </div>
                 )}
             </div>
         </header>

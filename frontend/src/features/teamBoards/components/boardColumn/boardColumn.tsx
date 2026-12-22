@@ -23,6 +23,7 @@ interface BoardColumnProps {
     onTicketDragStart: (ticketId: number) => void;
     onTicketDrop: (status: BoardTicketStatus) => void;
     canMoveTickets: boolean;
+    sprintNames?: Map<number, string>;
 }
 
 export default function BoardColumn({
@@ -34,6 +35,7 @@ export default function BoardColumn({
     onTicketDragStart,
     onTicketDrop,
     canMoveTickets,
+    sprintNames,
 }: BoardColumnProps) {
     const handleDragOver = (event: DragEvent<HTMLElement>) => {
         if (!canMoveTickets) return;
@@ -59,7 +61,12 @@ export default function BoardColumn({
                     currentUserId={currentUserId}
                     onSelect={onTicketSelect}
                     onDragStart={onTicketDragStart}
-                    canMove={canMoveTickets}
+                    canMove={canMoveTickets && !ticket.fromHistory}
+                    movedToLabel={ticket.fromHistory
+                        ? ticket.movedToSprintId === null
+                            ? "Moved to backlog"
+                            : `Moved to ${sprintNames?.get(ticket.movedToSprintId) ?? "the next sprint"}`
+                        : null}
                 />
             ))}
         </Column>

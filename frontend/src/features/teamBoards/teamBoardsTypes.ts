@@ -26,6 +26,12 @@ export interface ApiBoardTicket {
     created_by: number;
     created_at: string;
     updated_at: string;
+    // in how many ended sprints the ticket was left unfinished
+    carried_over_count?: number;
+    // only for a ticket that left a finished sprint unfinished: it comes
+    // with the status and teams it had at the end of that sprint
+    from_history?: boolean;
+    moved_to_sprint?: number | null;
 }
 
 export interface BoardTicket {
@@ -44,6 +50,9 @@ export interface BoardTicket {
     teamIds: number[];
     teamNames: string[];
     status: BoardTicketStatus;
+    carriedOverCount: number;
+    fromHistory: boolean;
+    movedToSprintId: number | null;
 }
 
 export interface BoardTeam {
