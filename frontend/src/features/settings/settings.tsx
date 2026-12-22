@@ -12,6 +12,7 @@ import {
     updateProductVersion,
 } from "./settingsApi";
 import type { ProductVersion, ProductVersionInput } from "./settingsTypes";
+import { useAuth } from "../authentication/authContext";
 import VersionModal from "./components/versionModal/versionModal";
 import styles from "./settings.module.css";
 
@@ -28,6 +29,8 @@ function formatDate(date: string) {
 }
 
 export default function Settings() {
+    const { user } = useAuth();
+    const canManageVersions = user?.role === "PRODUCT_OWNER";
     const [versions, setVersions] = useState<ProductVersion[]>([]);
     const [searchTerm, setSearchTerm] = useState("");
     const [statusFilters, setStatusFilters] = useState<string[]>([]);
@@ -162,9 +165,11 @@ export default function Settings() {
             <section className={styles.section} aria-labelledby="product-version-title">
                 <div className={styles.sectionHeader}>
                     <h2 id="product-version-title">Product Version</h2>
-                    <Button type="button" onClick={openCreate}>
-                        + Create Version
-                    </Button>
+                    {canManageVersions && (
+                        <Button type="button" onClick={openCreate}>
+                            + Create Version
+                        </Button>
+                    )}
                 </div>
 
                 <div className={styles.toolbar}>
@@ -260,7 +265,9 @@ export default function Settings() {
                                 <th scope="col">START DATE</th>
                                 <th scope="col">RELEASE DATE</th>
                                 <th scope="col">STATUS</th>
-                                <th scope="col" className={styles.actionsCell}>ACTIONS</th>
+                                {canManageVersions && (
+                                    <th scope="col" className={styles.actionsCell}>ACTIONS</th>
+                                )}
                             </tr>
                         </thead>
                         <tbody>
@@ -280,22 +287,24 @@ export default function Settings() {
                                             {version.isCurrent ? "Active" : "Inactive"}
                                         </span>
                                     </td>
-                                    <td className={styles.actionsCell}>
-                                        <Button
-                                            type="button"
-                                            variant="secondary"
-                                            className={styles.deleteButton}
-                                            aria-label={`Delete ${version.name}`}
-                                            title={`Delete ${version.name}`}
-                                            onClick={(event) => {
-                                                event.stopPropagation();
-                                                setActionError("");
-                                                setDeleteVersion(version);
-                                            }}
-                                        >
-                                            <TrashIcon size={16} />
-                                        </Button>
-                                    </td>
+                                    {canManageVersions && (
+                                        <td className={styles.actionsCell}>
+                                            <Button
+                                                type="button"
+                                                variant="secondary"
+                                                className={styles.deleteButton}
+                                                aria-label={`Delete ${version.name}`}
+                                                title={`Delete ${version.name}`}
+                                                onClick={(event) => {
+                                                    event.stopPropagation();
+                                                    setActionError("");
+                                                    setDeleteVersion(version);
+                                                }}
+                                            >
+                                                <TrashIcon size={16} />
+                                            </Button>
+                                        </td>
+                                    )}
                                 </tr>
                             ))}
                         </tbody>
@@ -315,7 +324,11 @@ export default function Settings() {
                 version={selectedVersion}
                 onClose={() => setIsModalOpen(false)}
                 onSave={handleSave}
-                onEdit={() => selectedVersion && openEdit(selectedVersion)}
+                onEdit={
+                    canManageVersions && selectedVersion
+                        ? () => openEdit(selectedVersion)
+                        : undefined
+                }
                 loadError={modalMode === "view" ? loadError : ""}
             />
 

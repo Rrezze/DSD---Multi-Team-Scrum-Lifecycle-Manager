@@ -12,7 +12,7 @@ interface VersionModalProps {
     version: ProductVersion | null;
     onClose: () => void;
     onSave: (input: ProductVersionInput) => Promise<void>;
-    onEdit: () => void;
+    onEdit?: () => void;
     loadError?: string;
 }
 
@@ -138,9 +138,11 @@ export default function VersionModal({
                         <Button type="button" variant="secondary" onClick={onClose}>
                             Close
                         </Button>
-                        <Button type="button" onClick={onEdit}>
-                            Edit Version
-                        </Button>
+                        {onEdit && (
+                            <Button type="button" onClick={onEdit}>
+                                Edit Version
+                            </Button>
+                        )}
                     </footer>
                 </div>
             ) : (

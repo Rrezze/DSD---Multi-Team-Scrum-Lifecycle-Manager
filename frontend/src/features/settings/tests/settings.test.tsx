@@ -5,8 +5,25 @@ import { http, HttpResponse } from "msw";
 
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
+import { AuthProvider } from "../../authentication/authContext";
 import { createSettingsHandlers } from "./settings.handlers";
 import Settings from "../settings";
+
+type UserRole = "PRODUCT_OWNER" | "DEVELOPER" | "ENGINEERING_MANAGER";
+
+function renderSettings(role: UserRole = "PRODUCT_OWNER") {
+    sessionStorage.setItem("scrumflow.user", JSON.stringify({
+        id: 1,
+        username: role.toLowerCase(),
+        name: role,
+        role,
+    }));
+    return render(
+        <AuthProvider>
+            <Settings />
+        </AuthProvider>
+    );
+}
 
 function changeDateRange(startDate: string, releaseDate: string) {
     fireEvent.change(screen.getByLabelText("Start date"), {
@@ -19,12 +36,13 @@ function changeDateRange(startDate: string, releaseDate: string) {
 
 describe("Settings", () => {
     beforeEach(() => {
+        sessionStorage.clear();
         server.resetHandlers();
         server.use(...createSettingsHandlers());
     });
 
     it("shows product versions and creates a new version", async () => {
-        render(<Settings />);
+        renderSettings();
 
         expect(await screen.findByText("MVP")).toBeVisible();
         expect(screen.getByRole("heading", { name: "Settings" })).toBeVisible();
@@ -72,6 +90,27 @@ describe("Settings", () => {
         expect(within(screen.getByRole("table")).getByText("-")).toBeVisible();
     });
 
+    it.each(["DEVELOPER", "ENGINEERING_MANAGER"] as const)(
+        "allows %s to view versions but not manage them",
+        async (role) => {
+            renderSettings(role);
+
+            const table = screen.getByRole("table");
+            const versionName = await within(table).findByText("MVP");
+            expect(screen.queryByRole("button", { name: "+ Create Version" })).toBeNull();
+            expect(within(table).queryByRole("button", { name: "Delete MVP" })).toBeNull();
+            expect(within(table).queryByRole("columnheader", { name: "ACTIONS" })).toBeNull();
+
+            fireEvent.click(versionName.closest("tr") as HTMLTableRowElement);
+
+            const dialog = await screen.findByRole("dialog");
+            expect(within(dialog).getByRole("heading", { name: "View Version" })).toBeVisible();
+            expect(within(dialog).getByText("Description")).toBeVisible();
+            expect(within(dialog).getByRole("button", { name: "Close" })).toBeVisible();
+            expect(within(dialog).queryByRole("button", { name: "Edit Version" })).toBeNull();
+        }
+    );
+
     it("orders versions by start date rather than name or API order", async () => {
         server.use(
             http.get(API_ENDPOINTS.VERSIONS, () =>
@@ -97,7 +136,7 @@ describe("Settings", () => {
                 ])
             )
         );
-        render(<Settings />);
+        renderSettings();
 
         const table = screen.getByRole("table");
         await within(table).findByText("Zulu");
@@ -110,7 +149,7 @@ describe("Settings", () => {
     });
 
     it("filters by overlapping date ranges and excludes versions outside the range", async () => {
-        render(<Settings />);
+        renderSettings();
         await screen.findByText("MVP");
 
         changeDateRange("2026-11-10", "2026-11-20");
@@ -123,7 +162,7 @@ describe("Settings", () => {
     });
 
     it("does not filter until both dates are provided", async () => {
-        render(<Settings />);
+        renderSettings();
         await screen.findByText("MVP");
 
         fireEvent.change(screen.getByLabelText("Start date"), {
@@ -135,7 +174,7 @@ describe("Settings", () => {
     });
 
     it("rejects an end date earlier than the start date", async () => {
-        render(<Settings />);
+        renderSettings();
         await screen.findByText("MVP");
 
         changeDateRange("2026-11-20", "2026-11-19");
@@ -148,7 +187,7 @@ describe("Settings", () => {
     });
 
     it("clears the selected date range", async () => {
-        render(<Settings />);
+        renderSettings();
         await screen.findByText("MVP");
 
         changeDateRange("2026-11-10", "2026-11-20");
@@ -162,7 +201,7 @@ describe("Settings", () => {
     });
 
     it("combines search, status, and date filters", async () => {
-        render(<Settings />);
+        renderSettings();
         await screen.findByText("MVP");
 
         fireEvent.change(screen.getByRole("textbox", { name: "Search version" }), {
@@ -180,7 +219,7 @@ describe("Settings", () => {
     });
 
     it("opens a version from a table row", async () => {
-        render(<Settings />);
+        renderSettings();
 
         const name = await screen.findByText("MVP");
         fireEvent.click(name.closest("tr") as HTMLTableRowElement);
@@ -200,7 +239,7 @@ describe("Settings", () => {
     });
 
     it("updates a version and reflects the backend current-version status", async () => {
-        render(<Settings />);
+        renderSettings();
 
         const name = await screen.findByText("MVP");
         fireEvent.click(name.closest("tr") as HTMLTableRowElement);
@@ -225,7 +264,7 @@ describe("Settings", () => {
                 )
             )
         );
-        render(<Settings />);
+        renderSettings();
 
         fireEvent.click(await screen.findByText("Final"));
         fireEvent.click(await screen.findByRole("button", { name: "Edit Version" }));
@@ -246,7 +285,7 @@ describe("Settings", () => {
     });
 
     it("opens delete confirmation without opening the version modal", async () => {
-        render(<Settings />);
+        renderSettings();
 
         fireEvent.click(await screen.findByRole("button", { name: "Delete MVP" }));
 
@@ -266,7 +305,7 @@ describe("Settings", () => {
                 )
             )
         );
-        render(<Settings />);
+        renderSettings();
 
         fireEvent.click(await screen.findByRole("button", { name: "Delete MVP" }));
         fireEvent.click(screen.getByRole("button", { name: "Delete" }));
