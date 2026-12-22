@@ -5,6 +5,7 @@ import PageNotFound from "./components/pageNotFound/pagenotFound";
 import { AuthProvider } from "./features/authentication/authContext";
 import { LoginRoute, ProtectedRoute, RequirePermission } from "./features/authentication/sessionRoutes";
 
+import CrossTeamOverview from "./features/crossTeamOverview/crossTeamOverview";
 import ProductBacklog from "./features/productBacklog/productBacklog";
 import SprintPlanning from "./features/sprintPlanning/sprintPlanning";
 import Teams from "./features/teams/teams";
@@ -69,6 +70,10 @@ export const routes = [
                     {
                         path: "boards",
                         element: <TeamBoards />,
+                    },
+                    {
+                        path: "overview",
+                        element: <CrossTeamOverview />,
                     },
                     {
                         path: "*",
