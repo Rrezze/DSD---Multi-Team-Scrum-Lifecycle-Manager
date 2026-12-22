@@ -13,7 +13,8 @@ overlap another sprint is left out.
 
 Everything created here can be found again (see is_demo_* below), so
 `seed_demo_data --reset` deletes only this data and never anything else.
-Demo users have no password, like the default `po` and `em` users.
+Demo users have no password, like the default `po` and `em` users, who stay
+the Product Owner and the Engineering Manager.
 """
 
 import random
@@ -45,10 +46,9 @@ Status = Ticket.Status
 Type = Ticket.Type
 Level = Ticket.PriorityLevel
 
-# username, first name, last name, role
+# username, first name, last name, role. The Product Owner and the
+# Engineering Manager are the default `po` and `em` users.
 PEOPLE = [
-    ("lena.berg", "Lena", "Berg", Role.PRODUCT_OWNER),
-    ("marco.rossi", "Marco", "Rossi", Role.ENGINEERING_MANAGER),
     # Aurora - web frontend
     ("sofia.lindqvist", "Sofia", "Lindqvist", Role.DEVELOPER),
     ("jonas.weber", "Jonas", "Weber", Role.DEVELOPER),
@@ -370,7 +370,10 @@ def create_demo_data(today):
             role=role,
             password=make_password(None),
         )
-    po = users["lena.berg"]
+    # Tickets are written by the Scrum Master of their team, so they can be
+    # told apart from everyone else's tickets (see demo_tickets).
+    def author_for(team_name):
+        return users[TEAMS[team_name or "Aurora"][1]]
 
     teams = {
         name: Team.objects.create(name=name, description=description)
@@ -487,7 +490,7 @@ def create_demo_data(today):
             status=status,
             parent=parent,
             sprint=where(label),
-            created_by=author or po,
+            created_by=author or author_for(team_name),
         )
         names = ([team_name] if team_name else []) + list(extra_teams)
         ticket.teams.set([teams[n] for n in names])
@@ -623,7 +626,7 @@ def create_demo_data(today):
             status = active_status()
         else:
             status = Status.TODO
-        author = rng.choice(team_devs(None, team_name)) if team_name else po
+        author = rng.choice(team_devs(None, team_name)) if team_name else None
         make(ticket_type, title, team_name, level, label, status, points=points, author=author)
 
     return {

@@ -97,7 +97,7 @@ To get the same example data as everyone else (users, teams, sprints and tickets
 docker compose exec backend python manage.py seed_demo_data
 ```
 
-It creates about 20 users with every role, four teams, three finished sprints, the active one and two planned ones (placed around today), and around 140 tickets in every status, in the sprints and in the product backlog. The finished sprints already have moved and carried-over tickets.
+It creates 19 developers in four teams (the default `po` and `em` stay the Product Owner and the Engineering Manager), three finished sprints, the active one and two planned ones (placed around today), and around 140 tickets in every status, in the sprints and in the product backlog. The finished sprints already have moved and carried-over tickets.
 
 It only adds data and never changes your own. Running it again does nothing; to create it again from scratch:
 
@@ -105,7 +105,7 @@ It only adds data and never changes your own. Running it again does nothing; to 
 docker compose exec backend python manage.py seed_demo_data --reset
 ```
 
-`--reset` deletes only the example data (users ending in `@demo.scrum.test`, their tickets and the example teams). Log in with any of the example usernames, e.g. `lena.berg` (Product Owner), `marco.rossi` (Engineering Manager) or `sofia.lindqvist` (Developer, Scrum Master of Aurora).
+`--reset` deletes only the example data (users ending in `@demo.scrum.test`, their tickets and the example teams). Log in as `po` or `em`, or as one of the example developers, e.g. `sofia.lindqvist` (Scrum Master of Aurora) or `jonas.weber`.
 
 ## Login
 

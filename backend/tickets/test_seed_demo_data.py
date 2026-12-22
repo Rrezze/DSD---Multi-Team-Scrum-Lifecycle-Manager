@@ -28,9 +28,13 @@ class SeedDemoDataTests(APITestCase):
         User = get_user_model()
         demo_users = User.objects.filter(email__endswith=f"@{EMAIL_DOMAIN}")
         self.assertEqual(demo_users.count(), len(PEOPLE))
-        # every role is there, and nobody can log in with a password
+        # all developers: po and em stay the Product Owner and the Engineering
+        # Manager, and nobody can log in with a password
         self.assertEqual(
-            set(demo_users.values_list("role", flat=True)), set(User.Role.values)
+            set(demo_users.values_list("role", flat=True)), {User.Role.DEVELOPER}
+        )
+        self.assertEqual(
+            User.objects.filter(role=User.Role.PRODUCT_OWNER).count(), 1
         )
         self.assertFalse(any(user.has_usable_password() for user in demo_users))
 
