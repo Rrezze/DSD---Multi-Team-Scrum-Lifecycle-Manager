@@ -90,7 +90,7 @@ export default function Login() {
                         </div>
                         {fieldError && <span id="username-error" role="alert" className={styles.error}>{fieldError}</span>}
                         <Button type="submit" className={styles.submit} disabled={isSubmitting}>
-                            {isSubmitting ? "Logging in…" : "Log in"}
+                            Log in
                         </Button>
                     </form>
                     <span role="status" className={styles.srOnly}>{isSubmitting ? "Checking username." : ""}</span>

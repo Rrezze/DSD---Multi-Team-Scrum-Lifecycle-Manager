@@ -86,20 +86,6 @@
     text-align: center;
 }
 
-.loadingOverlay {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    z-index: 1;
-    transform: translate(-50%, -50%);
-    margin: 0;
-    padding: 14px 16px;
-    border-radius: 9px;
-    background: var(--color-surface);
-    color: var(--color-text-muted);
-    text-align: center;
-}
-
 .teamHeader {
     display: flex;
     min-width: 0;

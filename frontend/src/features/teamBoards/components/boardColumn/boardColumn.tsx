@@ -17,6 +17,7 @@ export const boardColumns: {
 interface BoardColumnProps {
     status: BoardTicketStatus;
     label: string;
+    isLoading: boolean;
     tickets: BoardTicket[];
     currentUserId: number | null;
     onTicketSelect: (ticket: BoardTicket) => void;
@@ -29,6 +30,7 @@ interface BoardColumnProps {
 export default function BoardColumn({
     status,
     label,
+    isLoading,
     tickets,
     currentUserId,
     onTicketSelect,
@@ -47,7 +49,7 @@ export default function BoardColumn({
             title={label}
             count={tickets.length}
             countLabel="tickets"
-            emptyMessage={tickets.length === 0 ? "No tickets here" : undefined}
+            emptyMessage={!isLoading && tickets.length === 0 ? "No tickets here" : undefined}
             onDragOver={canMoveTickets ? handleDragOver : undefined}
             onDrop={canMoveTickets ? (event) => {
                 event.preventDefault();

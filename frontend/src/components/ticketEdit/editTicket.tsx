@@ -79,7 +79,6 @@ interface EditTicketProps {
     parentLabel?: string;
     priorityRequiredMessage?: string;
     submitLabel?: string;
-    submittingLabel?: string;
     additionalFields?: ReactNode;
     additionalValidationError?: string;
     onSave?: (ticketId: number, payload: EditTicketFormPayload) => Promise<void>;
@@ -101,7 +100,6 @@ export default function EditTicket({
     parentLabel = "Parent Ticket",
     priorityRequiredMessage = "Priority level is required.",
     submitLabel = "Save Changes",
-    submittingLabel = "Saving...",
     additionalFields,
     additionalValidationError,
     onSave,
@@ -750,9 +748,7 @@ export default function EditTicket({
                                 type="submit"
                                 disabled={isSubmitting || !!additionalValidationError}
                             >
-                                {isSubmitting
-                                    ? submittingLabel
-                                    : submitLabel}
+                                {submitLabel}
                             </Button>
                         </footer>
                 </form>

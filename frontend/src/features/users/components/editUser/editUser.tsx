@@ -183,7 +183,7 @@ export default function EditUser({ user, onClose, onUpdate }: EditUserProps) {
                                     Cancel
                                 </Button>
                                 <Button type="submit" disabled={isSubmitting}>
-                                    {isSubmitting ? "Saving..." : "Save Changes"}
+                                    Save Changes
                                 </Button>
                             </div>
                         </form>

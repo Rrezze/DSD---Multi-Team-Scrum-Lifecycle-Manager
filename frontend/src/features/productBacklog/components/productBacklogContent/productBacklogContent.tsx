@@ -3,7 +3,7 @@ import type { ApiTeam } from "../../../teams/teamsTypes";
 import type { BacklogTicket } from "../../productBacklogTypes";
 import styles from "../../productBacklog.module.css";
 import ProductBacklogTable from "../productBacklogTable/productBacklogTable";
-import LoadingSpinner from "../../components/loadingSpinner/loadingSpinner";
+import LoadingSpinner from "../../../../components/loadingSpinner/loadingSpinner";
 
 interface ProductBacklogContentProps {
     tickets: BacklogTicket[];
@@ -12,7 +12,6 @@ interface ProductBacklogContentProps {
     archiveMode: boolean;
     canReorder: boolean;
     isLoadingTickets: boolean;
-    showTicketsLoading: boolean;
     ticketFetchError: string;
     allTicketsFetchError: string;
     teamFetchError: string;
@@ -28,7 +27,6 @@ export default function ProductBacklogContent({
     archiveMode,
     canReorder,
     isLoadingTickets,
-    showTicketsLoading,
     ticketFetchError,
     allTicketsFetchError,
     teamFetchError,
@@ -53,16 +51,16 @@ export default function ProductBacklogContent({
 
     const renderContent = () => {
         if (isLoadingTickets) {
-            return showTicketsLoading ? (
+            return (
                 <LoadingSpinner
+                    page
                     label={
                         archiveMode
                             ? "Loading archived tickets..."
                             : "Loading backlog tickets..."
                     }
-                    showLabel
                 />
-            ) : null;
+            );
         }
 
         if (ticketFetchError) {

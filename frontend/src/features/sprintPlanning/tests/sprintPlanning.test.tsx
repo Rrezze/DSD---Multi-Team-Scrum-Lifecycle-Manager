@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import type { ReactElement } from "react";
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
@@ -77,6 +77,52 @@ describe("Sprint Planning", () => {
 
     afterEach(() => {
         vi.useRealTimers();
+    });
+
+    it("shows the loading spinner while the sprints load", async () => {
+        // Slow response, then the usual handler answers.
+        server.use(http.get(API_ENDPOINTS.SPRINTS, async () => { await delay(600); }));
+        renderSprintPlanning(<SprintPlanning />);
+
+        expect(await screen.findByText("Loading sprint planning...")).toBeInTheDocument();
+        await waitFor(() =>
+            expect(screen.queryByText("Loading sprint planning...")).not.toBeInTheDocument()
+        );
+        expect(screen.getByRole("region", { name: "Sprint 5" })).toBeInTheDocument();
+    });
+
+    it("doesn't say the backlog is empty while its tickets load", async () => {
+        // Slow response, then the usual handler answers.
+        server.use(http.get(API_ENDPOINTS.TICKETS, async () => { await delay(600); }));
+        renderSprintPlanning(<SprintPlanning />);
+
+        expect(await screen.findByText("Loading sprint planning...")).toBeInTheDocument();
+        expect(screen.queryByText("No tickets left in the backlog.")).not.toBeInTheDocument();
+        expect(screen.queryByText("No tickets here")).not.toBeInTheDocument();
+        await waitFor(() =>
+            expect(screen.queryByText("Loading sprint planning...")).not.toBeInTheDocument()
+        );
+    });
+
+    it("doesn't show full capacity bars while an opened sprint loads", async () => {
+        server.use(
+            ...createSprintPlanningHandlers({
+                sprints: [sprintFiveFixture],
+                teams: teamFixtures,
+                capacities: capacityFixtures,
+                tickets: [{ ...backlogTickets[0], sprint: sprintFiveFixture.id, teams: [1] }],
+            })
+        );
+        renderSprintPlanning(<SprintPlanning />);
+        await screen.findByText("Implement login");
+
+        // Slow response, then the usual handler answers.
+        server.use(http.get(`${API_ENDPOINTS.TEAMS}capacity/`, async () => { await delay(600); }));
+        fireEvent.click(screen.getByRole("button", { name: /Sprint 5/ }));
+
+        expect(await screen.findByText("Loading sprint planning...")).toBeInTheDocument();
+        expect(screen.queryByText("Assigned Load")).not.toBeInTheDocument();
+        expect(await screen.findAllByText("Assigned Load")).not.toHaveLength(0);
     });
 
     it("opens the overview after returning and remounting from Back to Planning Overview", async () => {
@@ -521,7 +567,7 @@ describe("Sprint Planning", () => {
         await openOverview();
 
         const sprintColumn = screen.getByRole("region", { name: "Sprint 5" });
-        expect(within(sprintColumn).getByText("No tickets here")).toBeInTheDocument();
+        expect(await within(sprintColumn).findByText("No tickets here")).toBeInTheDocument();
         expect(within(sprintColumn).queryByText("Drop ticket here")).not.toBeInTheDocument();
     });
 
@@ -1836,7 +1882,7 @@ describe("Sprint Planning", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
         fireEvent.click(screen.getByRole("button", { name: /Sprint 5/ }));
-        fireEvent.click(screen.getByRole("button", { name: "Sprint options" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Sprint options" }));
         fireEvent.click(await screen.findByRole("button", { name: "Edit sprint" }));
         expect(screen.getByLabelText(/^Start date/i)).toHaveAttribute("min", today);
         fireEvent.change(screen.getByLabelText(/^Start date/i), {

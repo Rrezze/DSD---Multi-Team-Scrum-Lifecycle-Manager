@@ -57,6 +57,20 @@ describe("Team Boards", () => {
         sessionStorage.clear();
     });
 
+    it("shows the loading spinner while the board loads", async () => {
+        // Slow response, then the usual handler answers.
+        server.use(http.get(API_ENDPOINTS.SPRINTS, async () => { await delay(600); }));
+        renderTeamBoards();
+
+        expect(await screen.findByText("Loading team board...")).toBeInTheDocument();
+        expect(screen.queryByText("No teams found")).not.toBeInTheDocument();
+        expect(screen.queryByText("No sprints found")).not.toBeInTheDocument();
+        await waitFor(() =>
+            expect(screen.queryByText("Loading team board...")).not.toBeInTheDocument()
+        );
+        expect(screen.getByText("Fix token refresh error")).toBeInTheDocument();
+    });
+
     it("renders the team board columns and sprint summary", async () => {
         renderTeamBoards();
 

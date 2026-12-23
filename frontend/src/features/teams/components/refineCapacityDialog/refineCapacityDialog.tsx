@@ -188,7 +188,7 @@ export default function RefineCapacityDialog({
                             Cancel
                         </Button>
                         <Button type="submit" disabled={isSaving}>
-                            {isSaving ? "Saving..." : "Save Changes"}
+                            Save Changes
                         </Button>
                     </footer>
                 </form>

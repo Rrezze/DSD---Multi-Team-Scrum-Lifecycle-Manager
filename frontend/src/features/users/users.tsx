@@ -17,7 +17,7 @@ import {
 } from "./usersTypes";
 import styles from "./users.module.css";
 import { UsersIcon } from "../../components/icons/Icons";
-import useDelayedFlag from "../../hooks/useDelayedFlag";
+import LoadingSpinner from "../../components/loadingSpinner/loadingSpinner";
 
 // Wait a moment after the last key press before searching.
 const SEARCH_DELAY_MS = 300;
@@ -26,7 +26,6 @@ export default function Users() {
     const { user: sessionUser, permissions } = useAuth();
     const [users, setUsers] = useState<User[]>([]);
     const [isLoadingUsers, setIsLoadingUsers] = useState(true);
-    const showUsersLoading = useDelayedFlag(isLoadingUsers);
     const [userFetchError, setUserFetchError] = useState("");
     const [isLoadingAbsences, setIsLoadingAbsences] = useState(false);
     const [absenceFetchError, setAbsenceFetchError] = useState("");
@@ -171,7 +170,7 @@ export default function Users() {
     };
 
     return (
-        <main className={styles.page}>
+        <main className={`${styles.page} ${isLoadingUsers ? "page-loading" : ""}`}>
             <div className={styles.pageHeader}>
                 <div className="page-title">
                     <h1>Users</h1>
@@ -220,13 +219,13 @@ export default function Users() {
                             )
                         }
                     >
-                        {isLoadingAbsences ? "Retrying..." : "Retry absences"}
+                        Retry absences
                     </Button>
                 </div>
             )}
 
             {isLoadingUsers ? (
-                showUsersLoading ? <p>Loading users...</p> : null
+                <LoadingSpinner page label="Loading users..." />
             ) : userFetchError ? (
                 <div role="alert">
                     <p>{userFetchError}</p>

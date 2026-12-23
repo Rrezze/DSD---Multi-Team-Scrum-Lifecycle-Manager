@@ -5,14 +5,33 @@
   gap: 0.5rem;
 }
 
-.overlay {
+.overlay,
+.page {
   position: fixed;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  z-index: 1050;
+}
+
+.overlay {
   background: rgba(0, 0, 0, 0.35);
-  z-index: 1000;
+}
+
+/* The sidebar can still be used while a page loads. */
+.page {
+  pointer-events: none;
+  visibility: visible;
+}
+
+/* White box, so the spinner is visible on any background. */
+.overlay .wrapper,
+.page .wrapper {
+  padding: 1rem;
+  border-radius: 12px;
+  background: var(--color-surface);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
 }
 
 .spinner {

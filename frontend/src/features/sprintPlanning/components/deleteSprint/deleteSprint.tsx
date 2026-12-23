@@ -72,7 +72,7 @@ export default function DeleteSprint({
                         disabled={isDeleting}
                         onClick={onDelete}
                     >
-                        {isDeleting ? "Deleting..." : "Delete sprint"}
+                        Delete sprint
                     </Button>
                 </footer>
             </div>

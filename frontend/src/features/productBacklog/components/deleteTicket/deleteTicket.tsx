@@ -70,7 +70,7 @@ export default function DeleteTicket({
                         disabled={isDeleting}
                         onClick={onDelete}
                     >
-                        {isDeleting ? "Deleting..." : "Delete ticket"}
+                        Delete ticket
                     </Button>
                 </footer>
             </div>

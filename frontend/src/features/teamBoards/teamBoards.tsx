@@ -31,8 +31,9 @@ import type { ApiTeam } from "../teams/teamsTypes";
 import { useAuth } from "../authentication/authContext";
 import styles from "./teamBoards.module.css";
 import CapacityBar from "./components/capacityBar/capacityBar";
-import useDelayedFlag from "../../hooks/useDelayedFlag";
 import { LockIcon } from "../../components/icons/Icons";
+import LoadingSpinner from "../../components/loadingSpinner/loadingSpinner";
+import { trackAction } from "../../services/pendingActions";
 
 export default function TeamBoards() {
     const { user, permissions } = useAuth();
@@ -55,13 +56,14 @@ export default function TeamBoards() {
     const [isRefreshingBaseData, setIsRefreshingBaseData] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [hasLoadedBoard, setHasLoadedBoard] = useState(false);
-    const [hasRenderedBoard, setHasRenderedBoard] = useState(false);
     const [lastLoadedMetrics, setLastLoadedMetrics] = useState<{
         plannedPoints: number;
         donePoints: number;
         capacityPoints: number;
     } | null>(null);
-    const showBoardLoading = useDelayedFlag(isLoading && !hasRenderedBoard);
+    const isBoardLoading = isLoading && !hasLoadedBoard;
+    // Later loads (another sprint or team) keep the header on the page.
+    const isFirstLoad = isBoardLoading && lastLoadedMetrics === null;
     const [loadError, setLoadError] = useState("");
     const [statusError, setStatusError] = useState("");
     const [parentError, setParentError] = useState("");
@@ -240,7 +242,8 @@ export default function TeamBoards() {
         if (selectedSprintId === null || !isDeveloper || !user) {
             setUserSprintTeam(null);
             setTeamLookupSprintId(null);
-            setIsLoading(false);
+            // With a sprint, the board is still loading its teams and tickets.
+            if (selectedSprintId === null) setIsLoading(false);
             return;
         }
         const sprintId = selectedSprintId;
@@ -339,7 +342,6 @@ export default function TeamBoards() {
             setTickets([]);
             setIsLoading(false);
             setHasLoadedBoard(true);
-            setHasRenderedBoard(true);
             return;
         }
         const teamId = selectedTeam.id;
@@ -373,7 +375,6 @@ export default function TeamBoards() {
                     )
                 );
                 setHasLoadedBoard(true);
-                setHasRenderedBoard(true);
             } catch (loadError) {
                 if (cancelled) return;
                 setLastLoadedMetrics(null);
@@ -650,7 +651,7 @@ export default function TeamBoards() {
         if (selectedTicketId === null || isOpeningEdit) return;
         setIsOpeningEdit(true);
         try {
-            const fresh = await getTeamBoardTicket(selectedTicketId);
+            const fresh = await trackAction(getTeamBoardTicket(selectedTicketId));
             if (!applyFreshTicket(fresh)) {
                 setSelectedTicketId(null);
                 setStatusError("This ticket was moved and is no longer on this board.");
@@ -719,7 +720,7 @@ export default function TeamBoards() {
         text.length > max ? `${text.slice(0, max - 1)}…` : text;
 
     return (
-        <main className={styles.page}>
+        <main className={`${styles.page} ${isFirstLoad ? "page-loading" : ""}`}>
             <div className={styles.pageInner}>
                 <header className={styles.pageHeader}>
                     <div className={styles.teamHeader}>
@@ -745,7 +746,7 @@ export default function TeamBoards() {
                             ) : (
                                 <div className={`${styles.selectorDisplay} ${styles.teamSelector}`}>
                                     <span className={styles.noElementFound}>
-                                        {isDeveloper && !userSprintTeam ? "Not assigned" : "No teams found"}
+                                        {isBoardLoading ? "" : isDeveloper && !userSprintTeam ? "Not assigned" : "No teams found"}
                                     </span>
                                 </div>
                             )}
@@ -772,7 +773,7 @@ export default function TeamBoards() {
                                     </select>
                                 ) : (
                                     <div className={`${styles.selectorDisplay} ${styles.teamSelector}`}>
-                                        <span className={styles.noElementFound}>No sprints found</span>
+                                        <span className={styles.noElementFound}>{isBoardLoading ? "" : "No sprints found"}</span>
                                     </div>
                                 )}
                             </div>
@@ -871,11 +872,7 @@ export default function TeamBoards() {
                 )}
 
                 {error && <p className={styles.error} role="alert">{error}</p>}
-                {showBoardLoading && (
-                    <p className={styles.loadingOverlay} role="status">
-                        Loading team board...
-                    </p>
-                )}
+                {isBoardLoading && <LoadingSpinner page label="Loading team board..." />}
                 {/* {!isLoading && !loadError && isDeveloper && selectedSprint && teamLookupSprintId === selectedSprintId && !selectedTeam && (
                     <p className={styles.message} role="status">
                         You are not assigned to a team in this sprint.
@@ -898,6 +895,7 @@ export default function TeamBoards() {
                                 key={column.status}
                                 status={column.status}
                                 label={column.label}
+                                isLoading={isBoardLoading}
                                 tickets={tickets.filter(
                                     (ticket) => ticket.status === column.status
                                 )}

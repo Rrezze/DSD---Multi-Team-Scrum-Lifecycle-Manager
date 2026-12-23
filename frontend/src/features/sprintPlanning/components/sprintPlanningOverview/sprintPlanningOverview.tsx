@@ -21,6 +21,8 @@ import SprintPlanningFilters from "../sprintPlanningFilters/sprintPlanningFilter
 import styles from "./sprintPlanningOverview.module.css";
 
 interface SprintPlanningOverviewProps {
+    // False until the tickets arrive, so empty messages don't show too early.
+    isLoaded: boolean;
     tickets: BacklogTicket[];
     availableEstimateValues: Array<number | null>;
     sprints: SprintDraft[];
@@ -69,6 +71,7 @@ function readDraggedTicket(event: DragEvent<HTMLElement>) {
 }
 
 export default function SprintPlanningOverview({
+    isLoaded,
     tickets,
     availableEstimateValues,
     sprints,
@@ -322,7 +325,7 @@ export default function SprintPlanningOverview({
                                 </div>
                             </TicketCard>
                         ))}
-                        {!backlogTickets.length && (
+                        {isLoaded && !backlogTickets.length && (
                         <p className={styles.emptyState}>
                             {overviewFilterCount > 0 || search.trim().length > 0
                                 ? "No backlog tickets match these filters."
@@ -410,7 +413,7 @@ export default function SprintPlanningOverview({
                                 title={sprint.name}
                                 className={styles.sprintColumn}
                                 ariaLabel={sprint.name}
-                                emptyMessage={planned.length === 0 ? "No tickets here" : undefined}
+                                emptyMessage={isLoaded && planned.length === 0 ? "No tickets here" : undefined}
                                 headerContent={
                                     <button
                                         type="button"
@@ -528,7 +531,7 @@ export default function SprintPlanningOverview({
                             </Column>
                         );
                         })}
-                        {!currentAndFutureSprints.length && (
+                        {isLoaded && !currentAndFutureSprints.length && (
                             <p className={styles.emptyState}>No current or future sprints.</p>
                         )}
                         {currentAndFutureSprints.length > 0

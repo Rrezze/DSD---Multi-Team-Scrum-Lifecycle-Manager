@@ -198,7 +198,7 @@ export default function AddTeamToSprint({
                             type="submit"
                             disabled={isSubmitting || selectedTeam === null}
                         >
-                            {isSubmitting ? "Adding..." : "Add to Sprint"}
+                            Add to Sprint
                         </Button>
                     </footer>
                 </form>

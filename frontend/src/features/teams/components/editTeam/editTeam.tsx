@@ -153,7 +153,7 @@ export default function EditTeam({
                             type="submit"
                             disabled={isSaving}
                         >
-                            {isSaving ? "Saving..." : "Save Changes"}
+                            Save Changes
                         </Button>
                     </footer>
                 </form>

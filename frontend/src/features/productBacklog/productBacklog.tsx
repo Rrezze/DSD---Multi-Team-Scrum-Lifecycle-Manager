@@ -29,7 +29,7 @@ function ProductBacklogView({
     const heading = useRef<HTMLHeadingElement>(null);
 
     return (
-        <main className={styles.page}>
+        <main className={`${styles.page} ${backlog.isFirstLoad ? "page-loading" : ""}`}>
             <ProductBacklogHeader
                 headingRef={heading}
                 focusHeading={focusHeading}
@@ -66,8 +66,7 @@ function ProductBacklogView({
                 teams={backlog.teams}
                 archiveMode={archiveMode}
                 canReorder={!archiveMode && backlog.canReorder}
-                isLoadingTickets={backlog.isLoadingTickets}
-                showTicketsLoading={backlog.showTicketsLoading}
+                isLoadingTickets={backlog.isLoadingTickets || backlog.isFirstLoad}
                 ticketFetchError={backlog.ticketFetchError}
                 allTicketsFetchError={backlog.allTicketsFetchError}
                 teamFetchError={backlog.teamFetchError}

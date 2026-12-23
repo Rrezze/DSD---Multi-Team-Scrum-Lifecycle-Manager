@@ -1,6 +1,6 @@
 import type { ApiTeam } from "../../../teams/teamsTypes";
 import type { BacklogTicket } from "../../productBacklogTypes";
-import LoadingSpinner from "../loadingSpinner/loadingSpinner";
+import LoadingSpinner from "../../../../components/loadingSpinner/loadingSpinner";
 import Notification from "../../../../components/notification/notification";
 import SharedViewTicket from "../../../../components/ticketDetails/viewTicket";
 

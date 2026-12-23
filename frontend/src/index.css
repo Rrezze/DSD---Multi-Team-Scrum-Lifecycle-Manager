@@ -59,6 +59,17 @@ h3 {
     letter-spacing: -0.02em;
 }
 
+/* While a page loads, only its title and the loading spinner show. The rest
+   is already in place but hidden, so everything appears at the same time. */
+.page-loading {
+    visibility: hidden;
+}
+
+.page-loading h1,
+.page-loading .page-title {
+    visibility: visible;
+}
+
 .page-title {
     display: flex;
     flex-direction: column;

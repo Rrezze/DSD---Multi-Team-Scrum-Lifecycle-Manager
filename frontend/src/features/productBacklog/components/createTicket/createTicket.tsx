@@ -371,7 +371,7 @@ export default function CreateTicket({
                         type="submit"
                         disabled={isSubmitting}
                     >
-                        {isSubmitting ? "Creating..." : "Create ticket"}
+                        Create ticket
                     </Button>
                 </footer>
             </form>

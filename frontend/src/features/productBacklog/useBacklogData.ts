@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import useDelayedFlag from "../../hooks/useDelayedFlag";
 import { getTeams } from "../teams/teamsApi";
 import type { ApiTeam } from "../teams/teamsTypes";
 import { getBacklogTickets } from "./productBacklogApi";
@@ -28,7 +27,7 @@ export default function useBacklogData({
   const [selectedTeam, setSelectedTeam] = useState<string[]>([]);
 
   const [isLoadingTickets, setIsLoadingTickets] = useState(true);
-  const showTicketsLoading = useDelayedFlag(isLoadingTickets);
+  const [hasLoadedTickets, setHasLoadedTickets] = useState(false);
   const [ticketFetchError, setTicketFetchError] = useState("");
   const [allTicketsFetchError, setAllTicketsFetchError] = useState("");
   // Mutable counters shared between all renders
@@ -183,6 +182,7 @@ export default function useBacklogData({
         if (syncFilteredTickets && ticketRequest.current === filteredRequestId) {
           // Stops ticket loading
           setIsLoadingTickets(false);
+          setHasLoadedTickets(true);
         }
       }
     },
@@ -295,7 +295,8 @@ export default function useBacklogData({
     isLoadingTeams,
     teamFetchError,
     isLoadingTickets,
-    showTicketsLoading,
+    // Later loads (search, filters) keep the rest of the page visible
+    isFirstLoad: !hasLoadedTickets || isLoadingTeams,
     ticketFetchError,
     allTicketsFetchError,
     refreshTickets,
