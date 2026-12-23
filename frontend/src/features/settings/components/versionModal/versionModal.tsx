@@ -236,7 +236,7 @@ export default function VersionModal({
                             Cancel
                         </Button>
                         <Button type="submit" disabled={isSubmitting}>
-                            {isSubmitting ? "Saving..." : "Save"}
+                            Save
                         </Button>
                     </footer>
                 </form>

@@ -5,6 +5,8 @@ import Dropdown from "../../components/dropdown/dropdown";
 import Modal from "../../components/modal/Modal";
 import Notification from "../../components/notification/notification";
 import { CloseIcon, SearchIcon, TrashIcon } from "../../components/icons/Icons";
+import LoadingSpinner from "../../components/loadingSpinner/loadingSpinner";
+import { trackAction } from "../../services/pendingActions";
 import {
     createProductVersion,
     deleteProductVersion,
@@ -53,6 +55,8 @@ export default function Settings() {
     const [deleteVersion, setDeleteVersion] = useState<ProductVersion | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
+    // Later loads (search, filters) keep the page visible.
+    const [hasLoaded, setHasLoaded] = useState(false);
     const [errorNotification, setErrorNotification] = useState<{
         id: number;
         message: string;
@@ -114,7 +118,9 @@ export default function Settings() {
                 }
             })
             .finally(() => {
-                if (isCurrentRequest) setIsLoading(false);
+                if (!isCurrentRequest) return;
+                setIsLoading(false);
+                setHasLoaded(true);
             });
 
         return () => {
@@ -134,7 +140,7 @@ export default function Settings() {
         setModalMode("view");
         setIsModalOpen(true);
         notifyError("");
-        void getProductVersion(version.id)
+        void trackAction(getProductVersion(version.id))
             .then((details) => {
                 setSelectedVersion((current) =>
                     current?.id === version.id ? details : current
@@ -203,7 +209,8 @@ export default function Settings() {
     );
 
     return (
-        <main className={styles.page}>
+        <main className={`${styles.page} ${hasLoaded ? "" : "page-loading"}`}>
+            {!hasLoaded && <LoadingSpinner page label="Loading settings..." />}
             <Notification
                 key={dateRangeIsInvalid
                     ? "invalid-date-range"

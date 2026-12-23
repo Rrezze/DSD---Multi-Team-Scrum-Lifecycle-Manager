@@ -4,6 +4,7 @@ import Modal from "../modal/Modal";
 import modalStyles from "../modal/Modal.module.css";
 import Button from "../button/Button";
 import { getProductVersion } from "../../features/settings/settingsApi";
+import { trackAction } from "../../services/pendingActions";
 import type {
     PriorityLevel,
     TicketType,
@@ -75,8 +76,8 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
             return;
         }
 
-        setDoneVersionLabel("Loading version...");
-        void getProductVersion(completedVersionId)
+        setDoneVersionLabel("");
+        void trackAction(getProductVersion(completedVersionId))
             .then((version) => {
                 if (cancelled) return;
                 setDoneVersionLabel(version.name || `Version #${version.id}`);
