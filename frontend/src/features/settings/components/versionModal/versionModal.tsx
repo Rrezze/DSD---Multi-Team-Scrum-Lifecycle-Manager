@@ -172,7 +172,7 @@ export default function VersionModal({
                                 id="version-name"
                                 type="text"
                                 value={name}
-                                maxLength={80}
+                                maxLength={100}
                                 onChange={(event) => setName(event.target.value)}
                                 aria-invalid={Boolean(errors.name)}
                                 aria-describedby={errors.name ? "version-name-error" : undefined}
