@@ -1,14 +1,21 @@
+from datetime import date
+
 from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from sprints.models import Sprint
+from versions.models import Version
 
 from .models import Ticket
 
 
 class TicketDetailApiTests(APITestCase):
     def setUp(self):
+        self.current_version = Version.objects.get(is_default=True)
+        self.current_version.start_date = date(2020, 1, 1)
+        self.current_version.end_date = self.current_version.start_date
+        self.current_version.save(update_fields=["start_date", "end_date"])
         self.po = get_user_model().objects.get(username="po")
         self.epic = self.make_ticket("Epic", 1, type=Ticket.Type.EPIC)
         self.story = self.make_ticket("Story", 2, parent=self.epic)
@@ -69,6 +76,81 @@ class TicketDetailApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.story.refresh_from_db()
         self.assertEqual(self.story.status, Ticket.Status.IN_PROGRESS)
+
+    def test_completing_ticket_records_current_version(self):
+        response = self.patch(self.story, status="DONE")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(
+            response.data["completed_in_version"], self.current_version.pk
+        )
+        self.story.refresh_from_db()
+        self.assertEqual(self.story.completed_in_version, self.current_version)
+
+    def test_recompletion_records_the_new_current_version(self):
+        first = self.current_version
+        second = Version.objects.create(
+            name="2.0.0",
+            start_date="2026-02-01",
+        )
+        self.patch(self.story, status="DONE")
+        self.story.refresh_from_db()
+        self.assertEqual(self.story.completed_in_version, first)
+
+        switch = self.client.patch(
+            f"/api/versions/{second.pk}/",
+            {"is_current": True},
+            format="json",
+        )
+        self.assertEqual(switch.status_code, status.HTTP_200_OK, switch.data)
+        reopened = self.patch(self.story, status="IN_PROGRESS")
+        self.assertEqual(reopened.status_code, status.HTTP_200_OK, reopened.data)
+        self.assertIsNone(reopened.data["completed_in_version"])
+        self.story.refresh_from_db()
+        self.assertIsNone(self.story.completed_in_version)
+
+        response = self.patch(self.story, status="DONE")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.story.refresh_from_db()
+        self.assertEqual(self.story.completed_in_version, second)
+
+    def test_completed_version_is_read_only(self):
+        version = Version.objects.create(
+            name="1.0.0",
+            start_date="2026-01-01",
+        )
+
+        response = self.patch(
+            self.story,
+            status="DONE",
+            completed_in_version=version.pk,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(
+            response.data["completed_in_version"], self.current_version.pk
+        )
+        self.assertNotEqual(response.data["completed_in_version"], version.pk)
+
+    def test_version_used_by_ticket_cannot_be_deleted_with_clear_message(self):
+        version = Version.objects.create(
+            name="Used release",
+            start_date="2021-01-01",
+            end_date="2021-01-01",
+        )
+        self.story.status = Ticket.Status.DONE
+        self.story.completed_in_version = version
+        self.story.save(update_fields=["status", "completed_in_version"])
+
+        response = self.client.delete(f"/api/versions/{version.pk}/")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.data["detail"],
+            "This version is used by a ticket and can't be deleted.",
+        )
+        self.assertTrue(Version.objects.filter(pk=version.pk).exists())
 
     def test_unknown_status_is_rejected(self):
         response = self.patch(self.story, status="FINISHED")

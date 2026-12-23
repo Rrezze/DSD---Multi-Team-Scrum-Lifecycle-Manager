@@ -18,8 +18,8 @@ ALLOWED_PARENT_TYPES = {
 class TicketSerializer(serializers.ModelSerializer):
     """Ticket as sent to and returned by the API.
 
-    The client only sends type, title, description, estimate_points, parent and priority_level.
-    Everything else is set by the backend and is read-only.
+    The client sends editable ticket details. Workflow fields, including
+    completed_in_version, are set by the backend.
     """
 
     # in how many ended sprints the ticket was left unfinished (S5-01)
@@ -40,6 +40,7 @@ class TicketSerializer(serializers.ModelSerializer):
             "sprint",
             "assignees",
             "teams",
+            "completed_in_version",
             "created_by",
             "created_at",
             "updated_at",
@@ -52,6 +53,7 @@ class TicketSerializer(serializers.ModelSerializer):
             "sprint",
             "assignees",
             "teams",
+            "completed_in_version",
             "created_by",
             "created_at",
             "updated_at",

@@ -51,6 +51,7 @@ export interface BacklogTicket {
     description: string;
     estimate_points: number | null;
     parent: number | null;
+    completed_in_version?: number | null;
     priority: number;
     priority_level?: PriorityLevel | null;
     status: string;

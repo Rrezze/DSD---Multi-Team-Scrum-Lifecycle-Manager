@@ -102,6 +102,7 @@ export function Sidebar() {
                         className={styles.footerButton}
                         aria-label="Settings"
                         title="Settings"
+                        onClick={() => navigate("/settings")}
                     >
                         <SettingsIcon size={18} className={styles.footerIcon} />
                         <span className={styles.footerLabel}>Settings</span>

@@ -12,11 +12,14 @@ export function getApiErrorMessage(
         return data.message;
     }
 
-    const errors = Object.values(data).flatMap(value =>
-        Array.isArray(value)
+    const errors = Object.values(data).flatMap(value => {
+        if (typeof value === "string") {
+            return [value];
+        }
+        return Array.isArray(value)
             ? value.filter((item): item is string => typeof item === "string")
-            : []
-    );
+            : [];
+    });
 
     if (errors.length > 0) {
         return errors.join("\n");

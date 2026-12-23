@@ -78,6 +78,7 @@ export function mapApiTicketToBoardTicket(
         priority_level: ticket.priority_level,
         estimatePoints: ticket.estimate_points,
         parent: ticket.parent,
+        completedInVersion: ticket.completed_in_version,
         parentTitle: null,
         parentType: null,
         assigneeIds: ticket.assignees,
