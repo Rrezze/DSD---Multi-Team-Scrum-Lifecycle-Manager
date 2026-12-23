@@ -409,7 +409,7 @@ export default function Settings() {
                             Cancel
                         </Button>
                         <Button type="button" variant="danger" disabled={isDeleting} onClick={() => void handleDelete()}>
-                            "Delete"
+                            Delete
                         </Button>
                     </div>
                 </div>
