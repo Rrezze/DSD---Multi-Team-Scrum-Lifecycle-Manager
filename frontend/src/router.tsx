@@ -25,6 +25,28 @@ function BacklogPage() {
     );
 }
 
+function routeId(params: URLSearchParams, name: string) {
+    const id = Number(params.get(name));
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+function SprintPlanningPage() {
+    const { search } = useLocation();
+    return <SprintPlanning key={search} initialSprintId={routeId(new URLSearchParams(search), "sprint")} />;
+}
+
+function TeamBoardsPage() {
+    const { search } = useLocation();
+    const params = new URLSearchParams(search);
+    return (
+        <TeamBoards
+            key={search}
+            initialSprintId={routeId(params, "sprint")}
+            initialTeamId={routeId(params, "team")}
+        />
+    );
+}
+
 // Application routes with authentication and protected pages.
 export const routes = [
     {
@@ -61,7 +83,7 @@ export const routes = [
                     },
                     {
                         path: "sprints",
-                        element: <SprintPlanning />,
+                        element: <SprintPlanningPage />,
                     },
                     {
                         path: "teams",
@@ -69,7 +91,7 @@ export const routes = [
                     },
                     {
                         path: "boards",
-                        element: <TeamBoards />,
+                        element: <TeamBoardsPage />,
                     },
                     {
                         path: "overview",

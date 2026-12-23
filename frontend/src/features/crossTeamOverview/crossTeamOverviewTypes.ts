@@ -13,6 +13,7 @@ export interface SharedTicket extends TicketDetailsData {
 }
 
 export interface SprintOverview {
+    id: number;
     name: string;
     dates: string;
     duration: string;

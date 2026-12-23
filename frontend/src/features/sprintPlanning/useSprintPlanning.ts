@@ -58,7 +58,7 @@ function getStoredViewMode(role: LoginUser["role"] | undefined): "overview" | "p
     return role === "PRODUCT_OWNER" ? "overview" : "planning";
 }
 
-export default function useSprintPlanning() {
+export default function useSprintPlanning(initialSprintId: number | null = null) {
     const { permissions, user } = useAuth();
     const role = user?.role;
     // Keep permission checks here so UI actions and data updates use the same rules.
@@ -80,7 +80,7 @@ export default function useSprintPlanning() {
     const [teams, setTeams] = useState<PlanningTeam[]>([]);
     const [sprints, setSprints] = useState<SprintDraft[]>([]);
     const [selectedSprintId, setSelectedSprintId] = useState<number | null>(
-        () => getStoredSelectionForRole(role)
+        () => initialSprintId ?? getStoredSelectionForRole(role)
     );
     const [plannedBySprint, setPlannedBySprint] = useState<Record<number, PlannedTicket[]>>({});
     const [developerTeamBySprint, setDeveloperTeamBySprint] = useState<Record<number, number | null>>({});
@@ -101,7 +101,7 @@ export default function useSprintPlanning() {
     const [isDeleting, setIsDeleting] = useState(false);
     const [deleteError, setDeleteError] = useState("");
     const [viewMode, setViewMode] = useState<"overview" | "planning">(
-        () => getStoredViewMode(role)
+        () => initialSprintId !== null ? "planning" : getStoredViewMode(role)
     );
     const [planningLockedBySprint, setPlanningLockedBySprint] = useState<Record<number, boolean>>({});
     const [viewedTicket, setViewedTicket] = useState<BacklogTicket | null>(null);

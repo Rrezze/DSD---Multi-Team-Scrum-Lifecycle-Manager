@@ -9,7 +9,10 @@
     gap: 8px;
 }
 
+.dates:hover strong { text-decoration: underline; }
+
 .dates {
+    text-decoration: none;
     display: flex;
     align-items: center;
     flex-wrap: wrap;

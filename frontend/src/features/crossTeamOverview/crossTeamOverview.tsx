@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
 import Button from "../../components/button/Button";
@@ -7,23 +7,13 @@ import { useAuth } from "../authentication/authContext";
 import SharedTickets from "./components/sharedTickets/sharedTickets";
 import SprintSummary from "./components/sprintSummary/sprintSummary";
 import TeamProgress from "./components/teamProgress/teamProgress";
-import { overviewSprints } from "./crossTeamOverviewData";
-import type { SprintOverview } from "./crossTeamOverviewTypes";
+import useCrossTeamOverview from "./useCrossTeamOverview";
 import styles from "./crossTeamOverview.module.css";
 
-interface CrossTeamOverviewProps {
-    sprints?: SprintOverview[];
-}
-
-export default function CrossTeamOverview({
-    sprints = overviewSprints,
-}: CrossTeamOverviewProps) {
+export default function CrossTeamOverview() {
     const { permissions } = useAuth();
     const navigate = useNavigate();
-    const [selection, setSelection] = useState("");
-    const sprint = sprints.find(item => item.name === selection)
-        ?? sprints.find(item => item.status === "Active")
-        ?? sprints[0];
+    const { sprints, sprint, overview, error, retry, showLoading, selectSprint } = useCrossTeamOverview();
 
     useEffect(() => {
         document.title = "Cross-Team Overview | Multi-Team Scrum";
@@ -33,24 +23,38 @@ export default function CrossTeamOverview({
         <div className={styles.page}>
             <header className={styles.header}>
                 <h1>Cross-Team Overview</h1>
-                {sprint && (
+                {sprints && sprint && (
                     <Dropdown
                         label="Sprint"
                         placeholder="Choose sprint"
                         className={styles.selector}
-                        options={sprints.map(({ name }) => ({ label: name, value: name }))}
-                        value={[sprint.name]}
-                        onChange={values => setSelection(values[0])}
+                        options={sprints.map(({ id, name }) => ({ label: name, value: String(id) }))}
+                        value={[String(sprint.id)]}
+                        onChange={values => selectSprint(values[0])}
                     />
                 )}
             </header>
-            {sprint ? (
+            {error ? (
+                <div className={styles.empty} role="alert">
+                    <p>{error}</p>
+                    <Button variant="secondary" onClick={retry}>Retry</Button>
+                </div>
+            ) : overview ? (
                 <>
-                    <SprintSummary sprint={sprint} />
-                    <TeamProgress teams={sprint.teams} upcoming={sprint.status === "Upcoming"} />
-                    <SharedTickets key={sprint.name} tickets={sprint.tickets} teams={sprint.teams} />
+                    <SprintSummary sprint={overview} />
+                    <TeamProgress
+                        sprintId={overview.id}
+                        teams={overview.teams}
+                        upcoming={overview.status === "Upcoming"}
+                    />
+                    <SharedTickets
+                        key={overview.id}
+                        tickets={overview.tickets}
+                        teams={overview.teams}
+                        finished={overview.status === "Finished"}
+                    />
                 </>
-            ) : (
+            ) : sprints?.length === 0 ? (
                 <section className={styles.empty}>
                     <h2>No sprints yet</h2>
                     <p className="page-description">Team progress will appear here once a sprint is created.</p>
@@ -58,7 +62,7 @@ export default function CrossTeamOverview({
                         <Button onClick={() => navigate("/sprints")}>Create sprint</Button>
                     )}
                 </section>
-            )}
+            ) : showLoading && <p role="status">Loading sprint overview...</p>}
         </div>
     );
 }

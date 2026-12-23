@@ -4,14 +4,19 @@ import type { SprintOverview } from "../../crossTeamOverviewTypes";
 import styles from "./sprintSummary.module.css";
 
 export default function SprintSummary({ sprint }: { sprint: SprintOverview }) {
+    // Sprint Planning only lists current and future sprints.
+    const finished = sprint.status === "Finished";
+    const target = finished ? `/boards?sprint=${sprint.id}` : `/sprints?sprint=${sprint.id}`;
+    const title = finished ? "Open finished sprint boards" : "Open Sprint Planning";
+
     return (
         <section className={styles.summary} aria-label="Sprint workload">
-            <div className={styles.dates}>
+            <Link to={target} title={title} className={styles.dates}>
                 <CalendarIcon size={19} />
                 <strong>{sprint.dates}</strong>
                 <span>· {sprint.duration}</span>
                 <span className={styles[sprint.status]}>{sprint.status}</span>
-            </div>
+            </Link>
             <div className={styles.metric}>
                 Done
                 <strong>{sprint.done} pts</strong>
@@ -20,7 +25,7 @@ export default function SprintSummary({ sprint }: { sprint: SprintOverview }) {
                 In progress
                 <strong>{sprint.inProgress} pts</strong>
             </div>
-            <Link to="/sprints" className={styles.metric} title="Open Sprint Planning">
+            <Link to={target} className={styles.metric} title={title}>
                 Unassigned
                 <strong>{sprint.unassigned} pts</strong>
                 <ArrowDownIcon size={17} />

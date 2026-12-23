@@ -4,11 +4,12 @@ import type { OverviewTeam } from "../../crossTeamOverviewTypes";
 import styles from "./teamProgress.module.css";
 
 interface TeamProgressProps {
+    sprintId: number;
     teams: OverviewTeam[];
     upcoming: boolean;
 }
 
-export default function TeamProgress({ teams, upcoming }: TeamProgressProps) {
+export default function TeamProgress({ teams, upcoming, sprintId }: TeamProgressProps) {
     return (
         <section>
             <h2 className={styles.title}>
@@ -23,7 +24,7 @@ export default function TeamProgress({ teams, upcoming }: TeamProgressProps) {
                     const percent = total ? Math.round(value / total * 100) : 0;
 
                     return (
-                        <Link key={team.id} to="/boards" className={styles.card}
+                        <Link key={team.id} to={`/boards?sprint=${sprintId}&team=${team.id}`} className={styles.card}
                             data-over={over} title="Open Team Boards">
                             <div>
                                 <strong>{team.name}</strong>

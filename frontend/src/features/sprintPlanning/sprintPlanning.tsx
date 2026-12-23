@@ -11,8 +11,8 @@ import useSprintPlanning from "./useSprintPlanning";
 import styles from "./sprintPlanning.module.css";
 import useDelayedFlag from "../../hooks/useDelayedFlag";
 
-export default function SprintPlanning() {
-    const planning = useSprintPlanning();
+export default function SprintPlanning({ initialSprintId = null }: { initialSprintId?: number | null }) {
+    const planning = useSprintPlanning(initialSprintId);
     const { data, view, actions, permissions } = planning;
     const sprint = data.sprint;
     const showSprintsLoading = useDelayedFlag(data.isSprintsLoading);

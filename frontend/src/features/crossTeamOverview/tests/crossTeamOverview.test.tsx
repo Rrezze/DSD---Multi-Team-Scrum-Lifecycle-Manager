@@ -1,16 +1,19 @@
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router-dom";
+import { http, HttpResponse } from "msw";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { routes } from "../../../router";
-import { AuthProvider } from "../../authentication/authContext";
+import { server } from "../../../tests/mocks/server";
 import { saveSessionUser } from "../../authentication/authenticationSession";
 import { loginUser } from "../../authentication/tests/authentication.fixtures";
-import CrossTeamOverview from "../crossTeamOverview";
+import { overviewHandlers } from "./crossTeamOverview.handlers";
+import { sharedTicket } from "./crossTeamOverview.fixtures";
 
-function openOverview() {
-    const router = createMemoryRouter(routes, { initialEntries: ["/overview"] });
+function openOverview(path = "/overview") {
+    const router = createMemoryRouter(routes, { initialEntries: [path] });
     render(<RouterProvider router={router} />);
 }
 
@@ -23,6 +26,7 @@ describe("Cross-Team Overview", () => {
     beforeEach(() => {
         sessionStorage.clear();
         saveSessionUser(loginUser);
+        server.use(...overviewHandlers);
     });
 
     it("requires a signed-in user", async () => {
@@ -31,50 +35,62 @@ describe("Cross-Team Overview", () => {
         expect(await screen.findByRole("textbox", { name: "Username" })).toBeVisible();
     });
 
-    it("opens the active sprint with workload and team progress", () => {
+    it("counts shared estimates once per sprint and on each team", async () => {
         openOverview();
-        expect(screen.getByRole("link", { name: "Cross-Team Overview" })).toHaveAttribute("aria-current", "page");
+        await screen.findByText("1 ticket");
         expect(screen.getByText("Sprint 5")).toBeVisible();
-        expect(screen.getByText("44 pts")).toBeVisible();
-        expect(screen.getByText("31 pts")).toBeVisible();
-        expect(screen.getByRole("link", { name: /Unassigned/i })).toHaveAttribute("href", "/sprints");
-        expect(screen.getByRole("link", { name: /Integration/ })).toHaveAttribute("href", "/boards");
-        expect(screen.getByText("64% done · 8 pts left")).toBeVisible();
-        expect(screen.getAllByRole("progressbar")).toHaveLength(5);
+        const summary = within(screen.getByRole("region", { name: "Sprint workload" }));
+        expect(summary.getByText("5 pts")).toBeVisible();
+        expect(summary.getByText("3 pts")).toBeVisible();
+        expect(summary.getByText("8 pts")).toBeVisible();
+        expect(screen.getByText("3 / 8")).toBeVisible();
+        expect(screen.getByText("0 / 7")).toBeVisible();
+        expect(screen.getByRole("link", { name: /Unassigned/i })).toHaveAttribute("href", "/sprints?sprint=5");
+        expect(screen.getByRole("link", { name: /Integration/ })).toHaveAttribute("href", "/boards?sprint=5&team=2");
     });
 
-    it("opens a read-only ticket and closes it", () => {
+    it("opens current ticket details read-only and closes them", async () => {
         openOverview();
-        fireEvent.click(screen.getByText("Improve API rate limiting"));
-        const dialog = within(screen.getByRole("dialog"));
+        fireEvent.click(await screen.findByText(sharedTicket.title));
+        const dialog = within(await screen.findByRole("dialog"));
+        expect(dialog.getByText("Latest ticket description")).toBeVisible();
         expect(dialog.getByText("Platform")).toBeVisible();
         expect(dialog.queryByText("Edit Ticket")).toBeNull();
         fireEvent.click(dialog.getByText("Cancel"));
         expect(screen.queryByRole("dialog")).toBeNull();
     });
 
-    it("shows future capacity and finished ticket outcomes", () => {
+    it("loads the selected sprint's capacity and retains historical ticket details", async () => {
         openOverview();
+        await screen.findByText("1 ticket");
         selectSprint("Sprint 6");
-        expect(screen.getByText("Over capacity by 4 pts")).toBeVisible();
+        expect(await screen.findByText("Over capacity by 4 pts")).toBeVisible();
         expect(screen.getByText("No shared tickets in this sprint.")).toBeVisible();
+        expect(screen.getByRole("link", { name: /Unassigned/i })).toHaveAttribute("href", "/sprints?sprint=6");
         selectSprint("Sprint 4");
-        expect(screen.getByText("Moved to Sprint 5")).toBeVisible();
+        fireEvent.click(await screen.findByText("Moved to Sprint 5"));
         expect(screen.getByText("Back to backlog")).toBeVisible();
+        expect(within(screen.getByRole("dialog")).getByText(sharedTicket.description)).toBeVisible();
+        expect(screen.getByRole("link", { name: /Finished/ })).toHaveAttribute("href", "/boards?sprint=4");
+    });
+
+    it("retries a failed request and keeps the selected sprint", async () => {
+        server.use(http.get(API_ENDPOINTS.TICKETS, () =>
+            HttpResponse.json({ detail: "Unable to load tickets." }, { status: 503 }), { once: true }
+        ));
+        openOverview("/overview?sprint=6");
+        expect(await screen.findByRole("alert")).toHaveTextContent("Unable to load tickets.");
+        fireEvent.click(screen.getByText("Retry"));
+        expect(await screen.findByText("Over capacity by 4 pts")).toBeVisible();
     });
 
     it.each(["DEVELOPER", "ENGINEERING_MANAGER", "PRODUCT_OWNER"] as const)(
         "uses sprint creation permission in the empty state for %s",
-        role => {
+        async role => {
             saveSessionUser({ ...loginUser, role });
-            render(
-                <MemoryRouter>
-                    <AuthProvider>
-                        <CrossTeamOverview sprints={[]} />
-                    </AuthProvider>
-                </MemoryRouter>
-            );
-            expect(screen.getByText("No sprints yet")).toBeVisible();
+            server.use(http.get(API_ENDPOINTS.SPRINTS, () => HttpResponse.json([])));
+            openOverview();
+            expect(await screen.findByText("No sprints yet")).toBeVisible();
             expect(Boolean(screen.queryByText("Create sprint"))).toBe(role === "PRODUCT_OWNER");
         }
     );
