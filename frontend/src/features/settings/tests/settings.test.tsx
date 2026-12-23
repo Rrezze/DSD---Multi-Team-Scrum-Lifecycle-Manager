@@ -264,6 +264,28 @@ describe("Settings", () => {
         expect(screen.queryByRole("button", { name: "Close modal" })).not.toBeInTheDocument();
     });
 
+    it("resets modal content when opening a different version", async () => {
+        renderSettings();
+
+        const mvp = await screen.findByText("MVP");
+        fireEvent.click(mvp.closest("tr") as HTMLTableRowElement);
+        const viewDialog = await screen.findByRole("dialog");
+        expect(await within(viewDialog).findByText("MVP release notes.")).toBeVisible();
+
+        fireEvent.click(within(viewDialog).getByRole("button", { name: "Edit Version" }));
+        fireEvent.change(screen.getByLabelText("Name"), {
+            target: { value: "Unsaved MVP name" },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+        const alpha = screen.getByText("Alpha");
+        fireEvent.click(alpha.closest("tr") as HTMLTableRowElement);
+        const alphaDialog = await screen.findByRole("dialog");
+        expect(await within(alphaDialog).findByText("Alpha release notes.")).toBeVisible();
+        expect(within(alphaDialog).getByText("Alpha")).toBeVisible();
+        expect(within(alphaDialog).queryByText("Unsaved MVP name")).not.toBeInTheDocument();
+    });
+
     it("updates a version and reflects the backend current-version status", async () => {
         renderSettings();
 

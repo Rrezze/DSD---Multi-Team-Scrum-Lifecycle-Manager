@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useLayoutEffect, useState, type FormEvent } from "react";
 
 import Button from "../../../../components/button/Button";
 import Modal from "../../../../components/modal/Modal";
@@ -41,7 +41,7 @@ export default function VersionModal({
     const [actionError, setActionError] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (!isOpen) return;
         setName(version?.name ?? "");
         setStartDate(version?.startDate ?? "");

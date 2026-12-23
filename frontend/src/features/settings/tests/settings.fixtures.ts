@@ -14,7 +14,7 @@ export const initialVersions: ApiVersionFixture[] = [
     {
         id: 1,
         name: "MVP",
-        description: "",
+        description: "MVP release notes.",
         is_current: false,
         start_date: "2026-11-02",
         end_date: "2026-11-15",
@@ -23,7 +23,7 @@ export const initialVersions: ApiVersionFixture[] = [
     {
         id: 2,
         name: "Alpha",
-        description: "",
+        description: "Alpha release notes.",
         is_current: false,
         start_date: "2026-11-16",
         end_date: "2026-11-29",
