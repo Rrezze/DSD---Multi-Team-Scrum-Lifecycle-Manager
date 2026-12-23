@@ -3,6 +3,7 @@ from datetime import date
 from rest_framework import serializers
 
 from users.models import User
+from versions.models import Version
 
 from .models import Ticket
 
@@ -18,12 +19,17 @@ ALLOWED_PARENT_TYPES = {
 class TicketSerializer(serializers.ModelSerializer):
     """Ticket as sent to and returned by the API.
 
-    The client sends editable ticket details. Workflow fields, including
-    completed_in_version, are set by the backend.
+    Bug tickets may specify the version they were found in; if omitted, the
+    active product version is used. Workflow fields are set by the backend.
     """
 
     # in how many ended sprints the ticket was left unfinished (S5-01)
     carried_over_count = serializers.SerializerMethodField()
+    found_in = serializers.PrimaryKeyRelatedField(
+        queryset=Version.objects.all(),
+        required=False,
+        allow_null=True,
+    )
 
     class Meta:
         model = Ticket
@@ -41,6 +47,7 @@ class TicketSerializer(serializers.ModelSerializer):
             "assignees",
             "teams",
             "completed_in_version",
+            "found_in",
             "created_by",
             "created_at",
             "updated_at",
@@ -70,6 +77,22 @@ class TicketSerializer(serializers.ModelSerializer):
         ticket = self.instance
         ticket_type = attrs.get("type", ticket.type if ticket else None)
         parent = attrs["parent"] if "parent" in attrs else (ticket.parent if ticket else None)
+        found_in = attrs.get("found_in", ticket.found_in if ticket else None)
+
+        if ticket_type == Ticket.Type.BUG:
+            if found_in is None:
+                found_in = Version.objects.filter(is_current=True).first()
+                if found_in is None:
+                    raise serializers.ValidationError(
+                        {"found_in": "No active product version is available."}
+                    )
+                attrs["found_in"] = found_in
+        elif found_in is not None:
+            if "found_in" in attrs:
+                raise serializers.ValidationError(
+                    {"found_in": "Only bug tickets can have a found-in version."}
+                )
+            attrs["found_in"] = None
 
         if parent is not None:
             if ticket is not None and parent.pk == ticket.pk:

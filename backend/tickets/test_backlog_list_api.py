@@ -4,6 +4,7 @@ from rest_framework.test import APITestCase
 
 from sprints.models import Sprint
 from teams.models import Team
+from versions.models import Version
 
 from .models import Ticket
 
@@ -66,7 +67,13 @@ class BacklogListApiTests(APITestCase):
 
     def test_done_works_with_the_other_filters(self):
         sprint = self.make_sprint_tickets()
-        self.make_ticket("done bug", 5, type=Ticket.Type.BUG, status=Ticket.Status.DONE)
+        self.make_ticket(
+            "done bug",
+            5,
+            type=Ticket.Type.BUG,
+            status=Ticket.Status.DONE,
+            found_in=Version.objects.get(is_current=True),
+        )
         self.assertEqual(self.titles("?done=false&sprint=none"), ["in backlog"])
         self.assertEqual(self.titles(f"?done=true&sprint={sprint.pk}"), ["done in sprint"])
         self.assertEqual(self.titles("?done=true&type=BUG"), ["done bug"])
@@ -83,6 +90,7 @@ class BacklogListApiTests(APITestCase):
         self.assertEqual(ticket["status"], "TODO")
         self.assertEqual(ticket["priority"], 1)
         self.assertEqual(ticket["estimate_points"], 3)
+        self.assertIsNone(ticket["found_in"])
         self.assertEqual(ticket["created_by"], self.po.pk)
 
     def test_filter_by_type(self):

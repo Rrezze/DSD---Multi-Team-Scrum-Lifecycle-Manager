@@ -1,8 +1,11 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from sprints.models import Sprint
+from versions.models import Version
 
 from .models import Ticket
 
@@ -95,6 +98,36 @@ class CreateTicketApiTests(APITestCase):
         for ticket_type in ("TASK", "BUG"):
             response = self.post(type=ticket_type, parent=story.id)
             self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+            if ticket_type == "BUG":
+                self.assertEqual(
+                    response.data["found_in"],
+                    Version.objects.get(is_current=True).pk,
+                )
+
+    def test_bug_can_be_created_with_a_selected_found_in_version(self):
+        active = Version.objects.get(is_current=True)
+        selected = Version.objects.create(
+            name="Earlier release",
+            start_date=active.start_date - timedelta(days=2),
+            end_date=active.start_date - timedelta(days=1),
+        )
+
+        response = self.post(type="BUG", found_in=selected.pk)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(response.data["found_in"], selected.pk)
+        self.assertEqual(
+            Ticket.objects.get(pk=response.data["id"]).found_in,
+            selected,
+        )
+
+    def test_non_bug_cannot_be_assigned_a_found_in_version(self):
+        active = Version.objects.get(is_current=True)
+
+        response = self.post(type="STORY", found_in=active.pk)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("found_in", response.data)
 
     def test_read_only_fields_are_ignored(self):
         response = self.post(priority=99, status="DONE", assignees=[self.po.pk])
