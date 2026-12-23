@@ -43,7 +43,7 @@ class SprintListApiTests(APITestCase):
         )
         self.assertEqual(
             set(response.data[0]),
-            {"id", "name", "start_date", "end_date", "goal", "status"},
+            {"id", "name", "start_date", "end_date", "goal", "status", "unfinished_count"},
         )
 
     def test_create_sprint(self):
@@ -315,18 +315,21 @@ class SprintDetailApiTests(APITestCase):
         self.assertEqual(response1.status_code, status.HTTP_404_NOT_FOUND)
 
 class SprintCreateCopiesTeamsTests(APITestCase):
-    """A new sprint starts with the teams of the sprint before it."""
+    """A new sprint starts with the active teams that are in new sprints, and
+    puts the Developers in their default team."""
 
     def setUp(self):
         from django.contrib.auth import get_user_model
-        from teams.models import Team, TeamMembership
+        from teams.models import Team, TeamMembership, TeamSprint
 
         User = get_user_model()
+        self.User = User
         self.Membership = TeamMembership
         self.previous = Sprint.objects.get(name="Sprint 1")
         self.team = Team.objects.create(name="Backend")
-        self.ana = User.objects.create_user(username="ana")
-        self.ben = User.objects.create_user(username="ben")
+        TeamSprint.objects.create(team=self.team, sprint=self.previous)
+        self.ana = User.objects.create_user(username="ana", default_team=self.team)
+        self.ben = User.objects.create_user(username="ben", default_team=self.team)
         TeamMembership.objects.create(
             user=self.ana, team=self.team, sprint=self.previous,
             role=TeamMembership.Role.SCRUM_MASTER,
@@ -346,6 +349,27 @@ class SprintCreateCopiesTeamsTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         return Sprint.objects.get(pk=response.data["id"])
+
+    def members(self, sprint):
+        return sorted(
+            self.Membership.objects.filter(sprint=sprint).values_list(
+                "user__username", flat=True
+            )
+        )
+
+    def remove_ben(self, sprint, apply_to):
+        membership = self.Membership.objects.get(sprint=sprint, user=self.ben)
+        response = self.client.delete(
+            f"/api/memberships/{membership.pk}/?apply_to={apply_to}"
+        )
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+
+    def add_cara(self, sprint, **apply_to):
+        cara = self.User.objects.create_user(username="cara")
+        response = self.client.post("/api/memberships/", {
+            "user": cara.pk, "team": self.team.pk, "sprint": sprint.pk, **apply_to,
+        }, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
     def test_new_sprint_copies_teams_but_not_the_scrum_master(self):
         sprint = self.create_next_sprint()
@@ -376,32 +400,89 @@ class SprintCreateCopiesTeamsTests(APITestCase):
             ["ana"],
         )
 
-    def test_copies_from_the_sprint_right_before(self):
-        # A newer sprint with different teams: the next sprint copies that one.
+    def test_removing_only_for_one_sprint_is_not_carried_over(self):
         middle = self.create_next_sprint()
-        self.Membership.objects.filter(sprint=middle, user=self.ben).delete()
+        self.remove_ben(middle, "sprint")
 
         sprint = self.create_next_sprint()
 
-        self.assertEqual(
-            list(self.Membership.objects.filter(sprint=sprint).values_list("user__username", flat=True)),
-            ["ana"],
-        )
+        self.assertEqual(self.members(middle), ["ana"])
+        self.assertEqual(self.members(sprint), ["ana", "ben"])
 
-    def test_first_sprint_starts_without_teams(self):
+    def test_removing_for_following_sprints_is_carried_over(self):
+        middle = self.create_next_sprint()
+        self.remove_ben(middle, "following")
+
+        sprint = self.create_next_sprint()
+
+        self.assertEqual(self.members(sprint), ["ana"])
+
+    def test_adding_only_for_one_sprint_is_not_carried_over(self):
+        middle = self.create_next_sprint()
+        self.add_cara(middle)
+
+        sprint = self.create_next_sprint()
+
+        self.assertEqual(self.members(middle), ["ana", "ben", "cara"])
+        self.assertEqual(self.members(sprint), ["ana", "ben"])
+
+    def test_adding_for_following_sprints_is_carried_over(self):
+        middle = self.create_next_sprint()
+        self.add_cara(middle, apply_to="following")
+
+        sprint = self.create_next_sprint()
+
+        self.assertEqual(self.members(sprint), ["ana", "ben", "cara"])
+
+    def test_first_sprint_starts_with_the_teams_in_new_sprints(self):
+        from teams.models import Team, TeamSprint
+
+        Team.objects.create(name="One sprint", in_new_sprints=False)
         self.Membership.objects.all().delete()
         Sprint.objects.all().delete()
 
         sprint = self.create_next_sprint()
 
-        self.assertFalse(self.Membership.objects.filter(sprint=sprint).exists())
+        self.assertEqual(
+            list(TeamSprint.objects.filter(sprint=sprint).values_list("team__name", flat=True)),
+            ["Backend"],
+        )
+        self.assertEqual(self.members(sprint), ["ana", "ben"])
 
-    def test_refined_capacity_is_copied(self):
+    def test_default_refined_capacity_is_used(self):
         from teams.models import TeamSprintCapacity
 
-        TeamSprintCapacity.objects.create(
-            team=self.team, sprint=self.previous, refined_points=15
+        self.team.default_refined_points = 15
+        self.team.save()
+
+        sprint = self.create_next_sprint()
+
+        self.assertEqual(
+            TeamSprintCapacity.objects.get(team=self.team, sprint=sprint).refined_points,
+            15,
         )
+
+    def refine(self, sprint, apply_to):
+        response = self.client.put(f"/api/teams/{self.team.pk}/capacity/", {
+            "sprint": sprint.pk, "refined_points": 15, "apply_to": apply_to,
+        }, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_refining_only_for_one_sprint_is_not_carried_over(self):
+        from teams.models import TeamSprintCapacity
+
+        middle = self.create_next_sprint()
+        self.refine(middle, "sprint")
+
+        sprint = self.create_next_sprint()
+
+        self.assertFalse(TeamSprintCapacity.objects.filter(sprint=sprint).exists())
+
+    def test_refining_for_following_sprints_is_carried_over(self):
+        from teams.models import TeamSprintCapacity
+
+        middle = self.create_next_sprint()
+        self.refine(middle, "following")
 
         sprint = self.create_next_sprint()
 
@@ -420,9 +501,7 @@ class SprintCreateCopiesTeamsTests(APITestCase):
     def test_refined_capacity_of_a_deleted_team_is_not_copied(self):
         from teams.models import TeamSprintCapacity
 
-        TeamSprintCapacity.objects.create(
-            team=self.team, sprint=self.previous, refined_points=15
-        )
+        self.team.default_refined_points = 15
         self.team.is_active = False
         self.team.save()
 

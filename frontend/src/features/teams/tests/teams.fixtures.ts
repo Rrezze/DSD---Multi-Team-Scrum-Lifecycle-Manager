@@ -59,6 +59,11 @@ export const developerName = (user: typeof developerOne) =>
 
 export const initialTeams: ApiTeam[] = [teamOne, teamTwo];
 
+// Not in initialTeams: tests add them with addTeamForTest, e.g. as teams
+// that can be added to a sprint (one active, one deleted).
+export const otherTeam = createTestTeam(createTestId());
+export const deletedTeam = { ...createTestTeam(createTestId()), is_active: false };
+
 export const users = [
     developerOne,
     developerTwo,

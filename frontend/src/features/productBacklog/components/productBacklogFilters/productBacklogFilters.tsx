@@ -10,6 +10,7 @@ import type { ApiTeam } from "../../../teams/teamsTypes";
 import styles from "../../productBacklog.module.css";
 
 interface ProductBacklogFiltersProps {
+    archiveMode: boolean;
     searchTerm: string;
     selectedType: string[];
     selectedStatus: string[];
@@ -26,6 +27,7 @@ interface ProductBacklogFiltersProps {
 }
 
 export default function ProductBacklogFilters({
+    archiveMode,
     searchTerm,
     selectedType,
     selectedStatus,
@@ -91,15 +93,17 @@ export default function ProductBacklogFilters({
                     onChange={onTypeChange}
                     className={styles.filterGroup}
                 />
-                <Dropdown
-                    multiple
-                    label="Status"
-                    placeholder="All statuses"
-                    options={TICKET_STATUS_OPTIONS}
-                    value={selectedStatus}
-                    onChange={onStatusChange}
-                    className={styles.filterGroup}
-                />
+                {!archiveMode && (
+                    <Dropdown
+                        multiple
+                        label="Status"
+                        placeholder="All statuses"
+                        options={TICKET_STATUS_OPTIONS}
+                        value={selectedStatus}
+                        onChange={onStatusChange}
+                        className={styles.filterGroup}
+                    />
+                )}
                 <Dropdown
                     multiple
                     label="Priority"

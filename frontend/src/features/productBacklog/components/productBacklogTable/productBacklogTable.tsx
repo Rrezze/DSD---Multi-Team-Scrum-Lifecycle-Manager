@@ -23,6 +23,7 @@ interface ProductBacklogTableProps {
     canReorder: boolean;
     parentTickets: BacklogTicket[];
     teams: ApiTeam[];
+    emptyMessage?: string;
     onTicketClick: (ticket: BacklogTicket) => void;
     onDelete?: (ticket: BacklogTicket) => void;
 }
@@ -222,6 +223,7 @@ export default function ProductBacklogTable({
     canReorder,
     parentTickets,
     teams,
+    emptyMessage = "No tickets found in the product backlog.",
     onTicketClick,
     onDelete,
 }: ProductBacklogTableProps) {
@@ -250,7 +252,7 @@ export default function ProductBacklogTable({
     if (orderedTickets.length === 0) {
         return (
             <div className={styles.emptyState}>
-                No tickets found in the product backlog.
+                {emptyMessage}
             </div>
         );
     }

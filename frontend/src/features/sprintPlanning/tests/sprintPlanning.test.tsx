@@ -662,10 +662,18 @@ describe("Sprint Planning", () => {
 
         await openSprintDetails();
 
-        // planning open: the load
+        // planning open: load & assignment
+        expect(await screen.findByText("Planned/Capacity")).toBeInTheDocument();
         expect(
-            await screen.findByText(
-                `${formatPoints.format(assignedPoints)} / ${formatPoints.format(totalCapacity)} pts`
+            screen.getByText(
+                `${formatPoints.format(plannedPoints)} / ${formatPoints.format(totalCapacity)} pts`
+            )
+        ).toBeInTheDocument();
+
+        expect(screen.getByText("Assigned/Planned")).toBeInTheDocument();
+        expect(
+            screen.getByText(
+                `${formatPoints.format(assignedPoints)} / ${formatPoints.format(plannedPoints)} pts`
             )
         ).toBeInTheDocument();
 

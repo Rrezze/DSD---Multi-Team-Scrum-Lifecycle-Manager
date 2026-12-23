@@ -9,6 +9,7 @@ import { server } from "../../../tests/mocks/server";
 import { AuthProvider } from "../../authentication/authContext";
 import { saveSessionUser } from "../../authentication/authenticationSession";
 import TeamBoards from "../teamBoards";
+import { boardColumns } from "../components/boardColumn/boardColumn";
 import { getTeamBoardTickets } from "../teamBoardsApi";
 import {
     membershipsFixture,
@@ -41,7 +42,11 @@ async function openTicketEditor() {
         name: "#233 Fix token refresh error, 3 points",
     }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit Ticket" }));
-    return screen.findByRole("dialog");
+    await waitFor(() => {
+        expect(screen.getByLabelText("Title *"))
+            .toHaveValue("Fix token refresh error");
+    });
+    return screen.getByRole("dialog");
 }
 
 describe("Team Boards", () => {
@@ -73,6 +78,34 @@ describe("Team Boards", () => {
         expect(screen.queryByRole("group", { name: "Team members" })).not.toBeInTheDocument();
     });
 
+    it("renders the board layout and keeps capacity units stable during the first load", async () => {
+        let ticketsLoaded = false;
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, async ({ request }) => {
+                await delay(500);
+                ticketsLoaded = true;
+                const url = new URL(request.url);
+                const teamId = Number(url.searchParams.get("team"));
+                const sprintId = Number(url.searchParams.get("sprint"));
+                return HttpResponse.json(
+                    ticketsFixture.filter((ticket) =>
+                        ticket.sprint === sprintId && ticket.teams.includes(teamId)
+                    )
+                );
+            })
+        );
+        renderTeamBoards("ENGINEERING_MANAGER");
+
+        const capacityUnits = screen.getAllByText("pts", { exact: true });
+        expect(capacityUnits).toHaveLength(2);
+        const todoColumn = await screen.findByRole("region", { name: "To Do" });
+        expect(ticketsLoaded).toBe(false);
+
+        expect(await screen.findByText("Fix token refresh error")).toBeInTheDocument();
+        expect(screen.getByRole("region", { name: "To Do" })).toBe(todoColumn);
+        expect(screen.getAllByText("pts", { exact: true })).toEqual(capacityUnits);
+    });
+
     it("refreshes users, sprints, and teams when the page regains focus", async () => {
         let refreshed = false;
         const refreshedTeams = teamsFixture.map((team) =>
@@ -98,9 +131,10 @@ describe("Team Boards", () => {
                         : teams
                 );
             }),
-            http.get(API_ENDPOINTS.USERS, () =>
-                HttpResponse.json(refreshed ? refreshedUsers : usersFixture)
-            ),
+            http.get(API_ENDPOINTS.USERS, async () => {
+                if (refreshed) await delay(100);
+                return HttpResponse.json(refreshed ? refreshedUsers : usersFixture);
+            }),
             http.get(API_ENDPOINTS.SPRINTS, () =>
                 HttpResponse.json(refreshed ? refreshedSprints : sprintsFixture)
             )
@@ -150,7 +184,10 @@ describe("Team Boards", () => {
                                 : ticket
                         )
                 );
-            })
+            }),
+            http.get(API_ENDPOINTS.TICKET_DETAIL(233), () =>
+                HttpResponse.json({ ...ticketsFixture[0], teams: [10, 30] })
+            )
         );
         renderTeamBoards();
 
@@ -166,7 +203,11 @@ describe("Team Boards", () => {
         expect(within(details).getByText("Archived")).toBeInTheDocument();
         fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
 
-        const editor = await screen.findByRole("dialog");
+        await waitFor(() => {
+            expect(screen.getByLabelText("Title *"))
+                .toHaveValue("Fix token refresh error");
+        });
+        const editor = screen.getByRole("dialog");
         expect(within(editor).getByText("Archived")).toBeInTheDocument();
         expect(
             within(editor).getByLabelText("Add team")
@@ -474,18 +515,22 @@ describe("Team Boards", () => {
         renderTeamBoards();
 
         expect(await screen.findByText("Fix token refresh error")).toBeInTheDocument();
+        const todoColumn = screen.getByRole("region", { name: "To Do" });
         fireEvent.change(screen.getByLabelText("Sprint"), {
             target: { value: "4" },
         });
+        expect(screen.getByRole("region", { name: "To Do" })).toBe(todoColumn);
         expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
-        expect(screen.getAllByText("–")).toHaveLength(2);
         await waitFor(() => expect(refreshStarted).toBe(true));
 
+        expect(screen.getByText("21 / 37")).toBeInTheDocument();
+        expect(screen.getByText("0 / 21")).toBeInTheDocument();
         expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
 
         await screen.findByRole("button", {
             name: "#201 Add service health dashboard, 8 points",
         });
+        expect(screen.getAllByText("13 / 13")).toHaveLength(2);
         expect(
             within(screen.getByRole("region", { name: "Done" })).getByRole("button", {
                 name: "#201 Add service health dashboard, 8 points",
@@ -516,15 +561,16 @@ describe("Team Boards", () => {
         renderTeamBoards("ENGINEERING_MANAGER");
 
         expect(await screen.findByText("Fix token refresh error")).toBeInTheDocument();
+        const todoColumn = screen.getByRole("region", { name: "To Do" });
         fireEvent.change(await screen.findByLabelText("Team"), {
             target: { value: "20" },
         });
 
+        expect(screen.getByRole("region", { name: "To Do" })).toBe(todoColumn);
         expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
         expect(await screen.findByRole("alert")).toHaveTextContent(
             "Unable to load the selected team board."
         );
-        expect(screen.getAllByText("–")).toHaveLength(2);
     });
 
     it("shows an empty placeholder in each column when the selected board has no tickets", async () => {
@@ -906,7 +952,10 @@ describe("Team Boards", () => {
                                 : ticket
                         )
                 );
-            })
+            }),
+            http.get(API_ENDPOINTS.TICKET_DETAIL(233), () =>
+                HttpResponse.json({ ...ticketsFixture[0], parent: 201 })
+            )
         );
         renderTeamBoards();
 
@@ -921,7 +970,12 @@ describe("Team Boards", () => {
         ).toBeInTheDocument();
         fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
 
-        const editor = await screen.findByRole("dialog");
+        await waitFor(() => {
+            expect(screen.getByLabelText("Title *"))
+                .toHaveValue("Fix token refresh error");
+            expect(screen.getByLabelText("Parent ticket")).toHaveValue("201");
+        });
+        const editor = screen.getByRole("dialog");
         const parent = within(editor).getByLabelText("Parent ticket");
         expect(parent).toHaveValue("201");
         expect(
@@ -954,7 +1008,11 @@ describe("Team Boards", () => {
         const details = await screen.findByRole("dialog");
         fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
 
-        const reopenedDialog = await screen.findByRole("dialog");
+        await waitFor(() => {
+            expect(screen.getByLabelText("Title *"))
+                .toHaveValue("Fix token refresh error");
+        });
+        const reopenedDialog = screen.getByRole("dialog");
         expect(within(reopenedDialog).getByLabelText("Title *"))
             .toHaveValue("Fix token refresh error");
     });
@@ -1148,6 +1206,187 @@ describe("Team Boards", () => {
                 .getByRole("option", { name: "Sofia Park" })
         ).toBeInTheDocument();
         expect(absenceRequest).not.toHaveBeenCalled();
+    });
+
+    describe("finished sprints (S5-01)", () => {
+        // Sprint 4 has ended: one ticket was done, two moved on unfinished.
+        function useFinishedSprintTickets() {
+            const base = ticketsFixture[0];
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                    const sprint = new URL(request.url).searchParams.get("sprint");
+                    if (sprint !== "4") return undefined;
+                    return HttpResponse.json([
+                        { ...base, id: 301, title: "Finished in time", status: "DONE", sprint: 4 },
+                        {
+                            ...base, id: 302, title: "Moved on to sprint 5", status: "IN_PROGRESS",
+                            sprint: 4, from_history: true, moved_to_sprint: 5,
+                        },
+                        {
+                            ...base, id: 303, title: "Back to the backlog", status: "TODO",
+                            sprint: 4, from_history: true, moved_to_sprint: null,
+                        },
+                    ]);
+                })
+            );
+        }
+
+        async function openSprintFour() {
+            await screen.findByText("Fix token refresh error");
+            fireEvent.change(screen.getByLabelText("Sprint"), { target: { value: "4" } });
+            return screen.findByRole("region", { name: "Sprint report" });
+        }
+
+        it("shows a sprint report and where the unfinished tickets went", async () => {
+            useFinishedSprintTickets();
+            renderTeamBoards();
+            const report = await openSprintFour();
+
+            expect(report).toHaveTextContent("Completed1 of 3 tickets");
+            expect(report).toHaveTextContent("Not completed2 tickets");
+            expect(report).toHaveTextContent("1 to Sprint 5 · 1 to backlog");
+            expect(report).toHaveTextContent("Read only");
+        });
+
+        it("keeps moved tickets in their old column with where they went", async () => {
+            useFinishedSprintTickets();
+            renderTeamBoards();
+            await openSprintFour();
+
+            const moved = within(screen.getByRole("region", { name: "In Progress" }))
+                .getByRole("button", { name: /#302 Moved on to sprint 5/ });
+            expect(moved).toHaveTextContent("Moved to Sprint 5");
+            expect(moved).toHaveAccessibleName(
+                "#302 Moved on to sprint 5, 3 points, moved to sprint 5"
+            );
+            expect(within(screen.getByRole("region", { name: "To Do" }))
+                .getByRole("button", { name: /#303 Back to the backlog/ }))
+                .toHaveTextContent("Moved to backlog");
+        });
+
+        it("does not let anything change in a finished sprint", async () => {
+            useFinishedSprintTickets();
+            // the user is in the team in sprint 4, so only the end of the sprint blocks it
+            renderTeamBoards();
+            await openSprintFour();
+
+            for (const name of [/#301 Finished in time/, /#302 Moved on/, /#303 Back to/]) {
+                expect(screen.getByRole("button", { name })).toHaveAttribute("draggable", "false");
+            }
+            fireEvent.click(screen.getByRole("button", { name: /#302 Moved on/ }));
+            const dialog = await screen.findByRole("dialog");
+            expect(within(dialog).queryByRole("button", { name: "Edit Ticket" }))
+                .not.toBeInTheDocument();
+        });
+
+        it("shows a moved ticket as it was, not as it is now", async () => {
+            useFinishedSprintTickets();
+            const detailRequested = vi.fn();
+            server.use(
+                // now the ticket is in sprint 5 and already done
+                http.get(API_ENDPOINTS.TICKET_DETAIL(302), () => {
+                    detailRequested();
+                    return HttpResponse.json({
+                        ...ticketsFixture[0], id: 302, title: "Moved on to sprint 5",
+                        status: "DONE", sprint: 5,
+                    });
+                })
+            );
+            renderTeamBoards();
+            await openSprintFour();
+
+            fireEvent.click(screen.getByRole("button", { name: /#302 Moved on/ }));
+            expect(await screen.findByRole("dialog")).toBeInTheDocument();
+            await new Promise((resolve) => setTimeout(resolve, 50));
+
+            expect(detailRequested).not.toHaveBeenCalled();
+            expect(screen.getByRole("dialog")).toBeInTheDocument();
+            expect(within(screen.getByRole("region", { name: "In Progress" }))
+                .getByRole("button", { name: /#302 Moved on/ })).toBeInTheDocument();
+        });
+
+        // Sprint 4 has ended with these tickets instead.
+        function useSprintFourTickets(tickets: object[]) {
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                    const sprint = new URL(request.url).searchParams.get("sprint");
+                    if (sprint !== "4") return undefined;
+                    return HttpResponse.json(tickets);
+                })
+            );
+        }
+
+        it("reports a finished sprint where every ticket was done", async () => {
+            const base = ticketsFixture[0];
+            useSprintFourTickets([
+                { ...base, id: 301, title: "First done", status: "DONE", sprint: 4 },
+                { ...base, id: 302, title: "Second done", status: "DONE", sprint: 4 },
+            ]);
+            renderTeamBoards();
+            const report = await openSprintFour();
+
+            expect(report).toHaveTextContent("Completed2 of 2 tickets");
+            expect(report).toHaveTextContent("Not completed0 tickets");
+            expect(report).not.toHaveTextContent(/ to /);
+            expect(within(screen.getByRole("region", { name: "Done" }))
+                .getAllByRole("button", { name: /#30[12]/ })).toHaveLength(2);
+            expect(screen.queryByText(/Moved to/)).not.toBeInTheDocument();
+        });
+
+        it("reports a finished sprint without any tickets", async () => {
+            useSprintFourTickets([]);
+            renderTeamBoards();
+            const report = await openSprintFour();
+
+            expect(report).toHaveTextContent("Completed0 of 0 tickets");
+            expect(report).toHaveTextContent("Not completed0 tickets");
+            expect(report).toHaveTextContent("Read only");
+            expect(screen.getAllByText("No tickets here")).toHaveLength(boardColumns.length);
+        });
+
+        it("still shows a moved ticket when its new sprint isn't in the list", async () => {
+            const base = ticketsFixture[0];
+            useSprintFourTickets([
+                {
+                    ...base, id: 302, title: "Moved far away", status: "IN_PROGRESS",
+                    sprint: 4, from_history: true, moved_to_sprint: 99,
+                },
+            ]);
+            renderTeamBoards();
+            const report = await openSprintFour();
+
+            expect(report).toHaveTextContent("1 to the next sprint");
+            expect(within(screen.getByRole("region", { name: "In Progress" }))
+                .getByRole("button", { name: /#302 Moved far away/ }))
+                .toHaveTextContent("Moved to the next sprint");
+        });
+
+        it("has no sprint report for a sprint that is still running", async () => {
+            renderTeamBoards();
+            await screen.findByText("Fix token refresh error");
+            expect(screen.queryByRole("region", { name: "Sprint report" })).not.toBeInTheDocument();
+        });
+    });
+
+    it("marks tickets that were carried over from earlier sprints", async () => {
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, () =>
+                HttpResponse.json([
+                    { ...ticketsFixture[0], carried_over_count: 1 },
+                    { ...ticketsFixture[1], carried_over_count: 2 },
+                    { ...ticketsFixture[2], carried_over_count: 0 },
+                ])
+            )
+        );
+        renderTeamBoards();
+
+        expect(await screen.findByRole("button", { name: /#233 Fix token refresh error/ }))
+            .toHaveTextContent("Carried over");
+        expect(screen.getByRole("button", { name: /#229 Add audit trail/ }))
+            .toHaveTextContent("Carried over ×2");
+        expect(screen.getByRole("button", { name: /#241 Implement SSO/ }))
+            .not.toHaveTextContent("Carried over");
+        expect(screen.getByTitle("Not finished in 2 earlier sprints")).toBeInTheDocument();
     });
 
     it("displays an API error when tickets cannot be loaded", async () => {

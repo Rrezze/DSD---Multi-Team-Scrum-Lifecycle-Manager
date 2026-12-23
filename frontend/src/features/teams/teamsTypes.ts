@@ -54,6 +54,16 @@ export interface ApiTeam {
 }
 
 /**
+ * Response of adding an existing team to a sprint.
+ *
+ * members_added is the number of people added to the selected sprint.
+ */
+export interface AddTeamToSprintResponse {
+    team: ApiTeam;
+    members_added: number;
+}
+
+/**
  * Data required to create a team.
  */
 export interface CreateTeamPayload {

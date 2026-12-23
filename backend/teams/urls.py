@@ -3,6 +3,7 @@ from django.urls import path
 from .views import (
     TeamAvailabilityView,
     TeamCapacityView,
+    AddTeamToSprintView,
     TeamDetailView,
     TeamListCreateView,
     TeamMembershipDetailView,
@@ -20,4 +21,6 @@ urlpatterns = [
          name="membership-detail"),
     path("teams/<int:pk>/capacity/", TeamRefinedCapacityView.as_view(),
          name="team-refined-capacity"),
+    path("teams/<int:pk>/sprints/", AddTeamToSprintView.as_view(),
+         name="team-add-to-sprint"),
 ]

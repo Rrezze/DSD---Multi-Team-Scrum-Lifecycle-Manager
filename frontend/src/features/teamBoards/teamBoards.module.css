@@ -1,4 +1,5 @@
 .page {
+    position: relative;
     min-height: 0;
     height: 100%;
     width: 100%;
@@ -17,17 +18,6 @@
     gap: 16px;
     height: 100%;
 }
-
-/* .pageHeader {
-    display: grid;
-    width: max-content;
-    min-width: 100%;
-    box-sizing: border-box;
-    grid-template-columns: max-content max-content;
-    align-items: center;
-    gap: 24px;
-    justify-content: space-between;
-} */
 
 .pageHeader {
     display: grid;
@@ -92,6 +82,20 @@
 }
 
 .message {
+    color: var(--color-text-muted);
+    text-align: center;
+}
+
+.loadingOverlay {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 1;
+    transform: translate(-50%, -50%);
+    margin: 0;
+    padding: 14px 16px;
+    border-radius: 9px;
+    background: var(--color-surface);
     color: var(--color-text-muted);
     text-align: center;
 }
@@ -210,54 +214,49 @@
     align-items: stretch;
 }
 
-/* @media (max-width: 700px) {
-    .pageHeader {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 16px;
-    }
+/* sprint report of a finished sprint */
+.sprintReport {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 28px;
+    margin-bottom: 14px;
+    padding: 12px 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-surface);
+}
 
-    .teamHeader {
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
-    }
+.reportItem {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: var(--color-text-muted);
+    font-size: 12px;
+}
 
-    .sprintHeader{
-        gap: 30px;
-    }
+.reportItem strong {
+    color: var(--color-text-heading);
+    font-size: 15px;
+}
 
-    .teamSelector {
-        width: 100%;
-    }
+.reportItem small {
+    font-size: 11px;
+}
 
-    .selectors {
-        width: 100%;
-    }
+.reportItem strong.reportWarning {
+    color: #b45309;
+}
 
-    .selectors select {
-        flex: 1;
-        width: 100%;
-        min-width: 0;
-    }
-} */
-
-/* @media (max-width: 500px) {
-    .teamHeader {
-        align-items: stretch;
-        flex-direction: column;
-    }
-
-    .sprintHeader {
-        gap: 10px;
-        padding: 14px;
-    }
-
-    .sprintInfo {
-        align-items: flex-start;
-    }
-
-    .sprintDates {
-        text-align: left;
-        white-space: nowrap;
-    }
-} */
+.readOnly {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: auto;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--color-surface-hover);
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+}
