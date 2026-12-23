@@ -1,8 +1,9 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import Button from "../../components/button/Button";
 import Dropdown from "../../components/dropdown/dropdown";
 import Modal from "../../components/modal/Modal";
+import Notification from "../../components/notification/notification";
 import { CloseIcon, SearchIcon, TrashIcon } from "../../components/icons/Icons";
 import {
     createProductVersion,
@@ -52,9 +53,21 @@ export default function Settings() {
     const [deleteVersion, setDeleteVersion] = useState<ProductVersion | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
-    const [actionError, setActionError] = useState("");
-    const [loadError, setLoadError] = useState("");
+    const [errorNotification, setErrorNotification] = useState<{
+        id: number;
+        message: string;
+    } | null>(null);
     const [refreshKey, setRefreshKey] = useState(0);
+    const notificationId = useRef(0);
+
+    const notifyError = useCallback((message: string) => {
+        if (!message) {
+            setErrorNotification(null);
+            return;
+        }
+        notificationId.current += 1;
+        setErrorNotification({ id: notificationId.current, message });
+    }, []);
 
     const hasCompleteDateRange = Boolean(filters.startDate && filters.releaseDate);
     const dateRangeIsInvalid = Boolean(
@@ -64,7 +77,7 @@ export default function Settings() {
     useEffect(() => {
         let isCurrentRequest = true;
         setIsLoading(true);
-        setLoadError("");
+        notifyError("");
 
         if (dateRangeIsInvalid) {
             setVersions([]);
@@ -93,7 +106,7 @@ export default function Settings() {
             })
             .catch((error: unknown) => {
                 if (isCurrentRequest) {
-                    setLoadError(
+                    notifyError(
                         error instanceof Error
                             ? error.message
                             : "Failed to load product versions."
@@ -107,20 +120,20 @@ export default function Settings() {
         return () => {
             isCurrentRequest = false;
         };
-    }, [dateRangeIsInvalid, filters, hasCompleteDateRange, refreshKey]);
+    }, [dateRangeIsInvalid, filters, hasCompleteDateRange, notifyError, refreshKey]);
 
     const openCreate = () => {
         setSelectedVersion(null);
         setModalMode("create");
         setIsModalOpen(true);
-        setLoadError("");
+        notifyError("");
     };
 
     const openView = (version: ProductVersion) => {
         setSelectedVersion(version);
         setModalMode("view");
         setIsModalOpen(true);
-        setLoadError("");
+        notifyError("");
         void getProductVersion(version.id)
             .then((details) => {
                 setSelectedVersion((current) =>
@@ -128,7 +141,11 @@ export default function Settings() {
                 );
             })
             .catch((error: unknown) => {
-                setLoadError(error instanceof Error ? error.message : "Failed to load product version.");
+                notifyError(
+                    error instanceof Error
+                        ? error.message
+                        : "Failed to load product version."
+                );
             });
     };
 
@@ -136,7 +153,7 @@ export default function Settings() {
         setSelectedVersion(version);
         setModalMode("edit");
         setIsModalOpen(true);
-        setLoadError("");
+        notifyError("");
     };
 
     const handleSave = async (input: ProductVersionInput) => {
@@ -152,14 +169,14 @@ export default function Settings() {
     const handleDelete = async () => {
         if (!deleteVersion || isDeleting) return;
         setIsDeleting(true);
-        setActionError("");
+        notifyError("");
         try {
             await deleteProductVersion(deleteVersion.id);
             setDeleteVersion(null);
             setRefreshKey((current) => current + 1);
         } catch (error) {
             const message = error instanceof Error ? error.message : "";
-            setActionError(
+            notifyError(
                 message && message !== "Unable to complete the request."
                     ? message
                     : "This product version cannot be deleted while it is current or used by a ticket."
@@ -187,6 +204,15 @@ export default function Settings() {
 
     return (
         <main className={styles.page}>
+            <Notification
+                key={dateRangeIsInvalid
+                    ? "invalid-date-range"
+                    : errorNotification?.id ?? "no-error"}
+                type="error"
+                message={dateRangeIsInvalid
+                    ? "Release date must be on or after the start date."
+                    : errorNotification?.message ?? ""}
+            />
             <div className={styles.pageHeader}>
                 <div className="page-title">
                     <h1>Settings</h1>
@@ -277,23 +303,9 @@ export default function Settings() {
                                 }))
                             }
                             aria-invalid={dateRangeIsInvalid}
-                            aria-describedby={dateRangeIsInvalid ? "version-filter-date-error" : undefined}
                         />
                     </div>
-                    {dateRangeIsInvalid && (
-                        <div className={styles.dateRangeFooter}>
-                            <small
-                                id="version-filter-date-error"
-                                className={styles.error}
-                                role="alert"
-                            >
-                                Release date must be on or after the start date.
-                            </small>
-                        </div>
-                    )}
                 </div>
-
-                {loadError && <small className={styles.error} role="alert">{loadError}</small>}
 
                 <div className={styles.tableContainer}>
                     <table className={styles.table}>
@@ -335,7 +347,7 @@ export default function Settings() {
                                                 title={`Delete ${version.name}`}
                                                 onClick={(event) => {
                                                     event.stopPropagation();
-                                                    setActionError("");
+                                                    notifyError("");
                                                     setDeleteVersion(version);
                                                 }}
                                             >
@@ -357,19 +369,25 @@ export default function Settings() {
                 mode={modalMode}
                 isOpen={isModalOpen}
                 version={selectedVersion}
-                onClose={() => setIsModalOpen(false)}
+                onClose={() => {
+                    setIsModalOpen(false);
+                    notifyError("");
+                }}
                 onSave={handleSave}
+                onError={notifyError}
                 onEdit={
                     canManageVersions && selectedVersion
                         ? () => openEdit(selectedVersion)
                         : undefined
                 }
-                loadError={modalMode === "view" ? loadError : ""}
             />
 
             <Modal
                 isOpen={Boolean(deleteVersion)}
-                onClose={() => setDeleteVersion(null)}
+                onClose={() => {
+                    setDeleteVersion(null);
+                    notifyError("");
+                }}
                 labelledBy="delete-version-title"
                 showCloseButton={false}
             >
@@ -378,13 +396,20 @@ export default function Settings() {
                     <p>
                         Are you sure you want to delete <strong>{deleteVersion?.name}</strong>?
                     </p>
-                    {actionError && <small className={styles.error} role="alert">{actionError}</small>}
                     <div className={styles.deleteFooter}>
-                        <Button type="button" variant="secondary" disabled={isDeleting} onClick={() => setDeleteVersion(null)}>
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            disabled={isDeleting}
+                            onClick={() => {
+                                setDeleteVersion(null);
+                                notifyError("");
+                            }}
+                        >
                             Cancel
                         </Button>
                         <Button type="button" variant="danger" disabled={isDeleting} onClick={() => void handleDelete()}>
-                            {isDeleting ? "Deleting..." : "Delete"}
+                            "Delete"
                         </Button>
                     </div>
                 </div>

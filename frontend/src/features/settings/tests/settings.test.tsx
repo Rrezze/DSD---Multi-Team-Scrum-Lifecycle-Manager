@@ -95,6 +95,19 @@ describe("Settings", () => {
         expect(await screen.findByText("Release 1 notes")).toBeVisible();
     });
 
+    it("shows form validation errors below the invalid fields", async () => {
+        renderSettings();
+
+        fireEvent.click(screen.getByRole("button", { name: "+ Create Version" }));
+        fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+        const dialog = screen.getByRole("dialog");
+        expect(within(dialog).getByText("Name is required.")).toBeVisible();
+        expect(within(dialog).getByText("Start date is required.")).toBeVisible();
+        expect(screen.getByLabelText("Name")).toHaveAttribute("aria-invalid", "true");
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
     it.each(["DEVELOPER", "ENGINEERING_MANAGER"] as const)(
         "allows %s to view versions but not manage them",
         async (role) => {
@@ -333,7 +346,7 @@ describe("Settings", () => {
         });
         fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
-        expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+        expect(await screen.findByRole("alert")).toHaveTextContent(
             "At least one version must remain active."
         );
     });

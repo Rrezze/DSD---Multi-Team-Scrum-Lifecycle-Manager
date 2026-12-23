@@ -138,15 +138,6 @@
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
-.dateRangeFooter {
-    grid-column: 3 / -1;
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 8px;
-    min-height: 28px;
-}
-
 .tableContainer {
     width: 100%;
     min-width: 0;
@@ -333,18 +324,9 @@
     border-top: 1px solid var(--color-border-subtle);
 }
 
-.error {
-    color: var(--color-danger);
-    font-size: 12px;
-}
-
 @media (max-width: 1050px) {
     .toolbar {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    }
-
-    .dateRangeFooter {
-        grid-column: 1 / -1;
     }
 
     .sectionHeader {

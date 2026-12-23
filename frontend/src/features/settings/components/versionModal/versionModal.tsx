@@ -12,8 +12,8 @@ interface VersionModalProps {
     version: ProductVersion | null;
     onClose: () => void;
     onSave: (input: ProductVersionInput) => Promise<void>;
+    onError: (message: string) => void;
     onEdit?: () => void;
-    loadError?: string;
 }
 
 type FieldErrors = Partial<Record<"name" | "startDate" | "releaseDate", string>>;
@@ -29,8 +29,8 @@ export default function VersionModal({
     version,
     onClose,
     onSave,
+    onError,
     onEdit,
-    loadError = "",
 }: VersionModalProps) {
     const [name, setName] = useState("");
     const [startDate, setStartDate] = useState("");
@@ -38,7 +38,6 @@ export default function VersionModal({
     const [description, setDescription] = useState("");
     const [isCurrent, setIsCurrent] = useState(false);
     const [errors, setErrors] = useState<FieldErrors>({});
-    const [actionError, setActionError] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     useLayoutEffect(() => {
@@ -49,12 +48,12 @@ export default function VersionModal({
         setDescription(version?.description ?? "");
         setIsCurrent(version?.isCurrent ?? false);
         setErrors({});
-        setActionError("");
     }, [isOpen, mode, version]);
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         if (isSubmitting) return;
+        onError("");
 
         const nextErrors: FieldErrors = {};
         if (!name.trim()) nextErrors.name = "Name is required.";
@@ -66,7 +65,6 @@ export default function VersionModal({
         if (Object.keys(nextErrors).length > 0) return;
 
         setIsSubmitting(true);
-        setActionError("");
         try {
             await onSave({
                 name: name.trim(),
@@ -76,7 +74,11 @@ export default function VersionModal({
                 isCurrent,
             });
         } catch (error) {
-            setActionError(error instanceof Error ? error.message : "Failed to save product version.");
+            onError(
+                error instanceof Error
+                    ? error.message
+                    : "Failed to save product version."
+            );
         } finally {
             setIsSubmitting(false);
         }
@@ -113,7 +115,6 @@ export default function VersionModal({
                 <div className={`${styles.container} ${modalStyles.content}`}>
                     {modalHeader}
                     <div className={`${styles.viewBody} ${modalStyles.scrollArea}`}>
-                        {loadError && <small className={styles.error} role="alert">{loadError}</small>}
                         <div className={styles.field}>
                             <span>Name</span>
                             <span className={styles.readOnlyValue}>{name}</span>
@@ -174,8 +175,13 @@ export default function VersionModal({
                                 maxLength={80}
                                 onChange={(event) => setName(event.target.value)}
                                 aria-invalid={Boolean(errors.name)}
+                                aria-describedby={errors.name ? "version-name-error" : undefined}
                             />
-                            {errors.name && <small className={styles.error}>{errors.name}</small>}
+                            {errors.name && (
+                                <small id="version-name-error" className={styles.error}>
+                                    {errors.name}
+                                </small>
+                            )}
                         </div>
 
                         <div className={styles.dateGrid}>
@@ -187,8 +193,13 @@ export default function VersionModal({
                                     value={startDate}
                                     onChange={(event) => setStartDate(event.target.value)}
                                     aria-invalid={Boolean(errors.startDate)}
+                                    aria-describedby={errors.startDate ? "version-start-date-error" : undefined}
                                 />
-                                {errors.startDate && <small className={styles.error}>{errors.startDate}</small>}
+                                {errors.startDate && (
+                                    <small id="version-start-date-error" className={styles.error}>
+                                        {errors.startDate}
+                                    </small>
+                                )}
                             </div>
                             <div className={styles.field}>
                                 <label htmlFor="version-release-date">Release date</label>
@@ -199,8 +210,13 @@ export default function VersionModal({
                                     min={startDate || undefined}
                                     onChange={(event) => setReleaseDate(event.target.value)}
                                     aria-invalid={Boolean(errors.releaseDate)}
+                                    aria-describedby={errors.releaseDate ? "version-release-date-error" : undefined}
                                 />
-                                {errors.releaseDate && <small className={styles.error}>{errors.releaseDate}</small>}
+                                {errors.releaseDate && (
+                                    <small id="version-release-date-error" className={styles.error}>
+                                        {errors.releaseDate}
+                                    </small>
+                                )}
                             </div>
                         </div>
 
@@ -214,7 +230,6 @@ export default function VersionModal({
                             />
                         </div>
 
-                        {actionError && <small className={styles.error} role="alert">{actionError}</small>}
                     </div>
                     <footer className={modalStyles.footer}>
                         <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
