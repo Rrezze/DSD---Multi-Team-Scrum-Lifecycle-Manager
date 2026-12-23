@@ -5,6 +5,7 @@ from .models import Version
 
 
 class VersionSerializer(serializers.ModelSerializer):
+    name = serializers.CharField(max_length=100, allow_blank=False)
     is_current = serializers.BooleanField(required=False)
 
     class Meta:
@@ -22,7 +23,16 @@ class VersionSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "created_at", "is_default"]
 
     def validate_name(self, value):
-        return value.strip()
+        name = value.strip()
+        if not name:
+            raise serializers.ValidationError("This field may not be blank.")
+
+        duplicates = Version.objects.filter(name__iexact=name)
+        if self.instance is not None:
+            duplicates = duplicates.exclude(pk=self.instance.pk)
+        if duplicates.exists():
+            raise serializers.ValidationError("A version with this name already exists.")
+        return name
 
     def validate(self, attrs):
         version = self.instance

@@ -7,7 +7,7 @@ from django.db.models import F, Func, Q, Value
 class Version(models.Model):
     """Versions may have overlapping inclusive date ranges."""
 
-    name = models.CharField(max_length=100, blank=True)
+    name = models.CharField(max_length=100)
     description = models.TextField(blank=True, default="")
     is_current = models.BooleanField(default=False)
     is_default = models.BooleanField(default=False, editable=False)

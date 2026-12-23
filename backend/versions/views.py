@@ -2,6 +2,7 @@ from datetime import date
 
 from django.db import transaction
 from django.db.models import Q
+from django.db.models.deletion import ProtectedError
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import generics
@@ -150,14 +151,19 @@ class VersionDetailView(generics.RetrieveUpdateDestroyAPIView):
     def perform_destroy(self, instance):
         if instance.is_default:
             raise ValidationError({"detail": "The default version cannot be deleted."})
-        with transaction.atomic():
-            current = (
-                Version.objects.select_for_update()
-                .filter(is_current=True)
-                .first()
-            )
-            if current is None or current.pk == instance.pk:
-                raise ValidationError(
-                    {"is_current": "Cannot delete the active version."}
+        try:
+            with transaction.atomic():
+                current = (
+                    Version.objects.select_for_update()
+                    .filter(is_current=True)
+                    .first()
                 )
-            instance.delete()
+                if current is None or current.pk == instance.pk:
+                    raise ValidationError(
+                        {"is_current": "Cannot delete the active version."}
+                    )
+                instance.delete()
+        except ProtectedError as error:
+            raise ValidationError(
+                {"detail": "This version is used by a ticket and can't be deleted."}
+            ) from error

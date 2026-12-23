@@ -73,6 +73,35 @@ class VersionApiTests(APITestCase):
         self.assertTrue(self.default.is_current)
         self.assertEqual(Version.objects.filter(is_current=True).count(), 1)
 
+    def test_create_rejects_missing_or_empty_name(self):
+        payloads = (
+            {"start_date": "2026-01-01"},
+            {"name": "", "start_date": "2026-01-01"},
+            {"name": "   ", "start_date": "2026-01-01"},
+        )
+        for payload in payloads:
+            with self.subTest(payload=payload):
+                response = self.client.post(self.url, payload, format="json")
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn("name", response.data)
+
+    def test_create_rejects_duplicate_name_case_insensitively(self):
+        self.create_version(
+            "First release",
+            "2026-01-01",
+            end_date=date(2026, 1, 1),
+        )
+
+        response = self.client.post(
+            self.url,
+            {"name": " first RELEASE ", "start_date": "2026-02-01"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("name", response.data)
+
     def test_create_current_version_replaces_existing_current(self):
         old = self.create_version(
             "First release", "2026-01-01", end_date=date(2026, 2, 1), is_current=True
@@ -268,6 +297,29 @@ class VersionApiTests(APITestCase):
         self.assertEqual(new.name, "Second release")
         self.assertEqual(new.description, "Updated release notes.")
         self.assertEqual(response.data["description"], "Updated release notes.")
+
+    def test_patch_rejects_duplicate_name_but_allows_unchanged_name(self):
+        first = self.create_version(
+            "First release",
+            "2026-01-01",
+            end_date=date(2026, 1, 1),
+        )
+        second = self.create_version("Second release", "2026-01-02")
+
+        duplicate = self.client.patch(
+            f"{self.url}{second.pk}/",
+            {"name": first.name.lower()},
+            format="json",
+        )
+        unchanged = self.client.patch(
+            f"{self.url}{second.pk}/",
+            {"name": second.name},
+            format="json",
+        )
+
+        self.assertEqual(duplicate.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("name", duplicate.data)
+        self.assertEqual(unchanged.status_code, status.HTTP_200_OK, unchanged.data)
 
     def test_patch_rejects_overlaps_beyond_shared_boundary(self):
         self.create_version(

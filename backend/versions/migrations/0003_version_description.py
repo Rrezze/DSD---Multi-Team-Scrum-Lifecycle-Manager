@@ -31,4 +31,9 @@ class Migration(migrations.Migration):
             model_name='version',
             name='version_string',
         ),
+        migrations.AlterField(
+            model_name='version',
+            name='name',
+            field=models.CharField(max_length=100),
+        ),
     ]

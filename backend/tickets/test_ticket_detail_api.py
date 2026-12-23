@@ -133,6 +133,25 @@ class TicketDetailApiTests(APITestCase):
         )
         self.assertNotEqual(response.data["completed_in_version"], version.pk)
 
+    def test_version_used_by_ticket_cannot_be_deleted_with_clear_message(self):
+        version = Version.objects.create(
+            name="Used release",
+            start_date="2021-01-01",
+            end_date="2021-01-01",
+        )
+        self.story.status = Ticket.Status.DONE
+        self.story.completed_in_version = version
+        self.story.save(update_fields=["status", "completed_in_version"])
+
+        response = self.client.delete(f"/api/versions/{version.pk}/")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.data["detail"],
+            "This version is used by a ticket and can't be deleted.",
+        )
+        self.assertTrue(Version.objects.filter(pk=version.pk).exists())
+
     def test_unknown_status_is_rejected(self):
         response = self.patch(self.story, status="FINISHED")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)

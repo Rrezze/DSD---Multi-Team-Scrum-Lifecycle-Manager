@@ -354,7 +354,7 @@ describe("Settings", () => {
         server.use(
             http.delete(API_ENDPOINTS.VERSION_DETAIL(1), () =>
                 HttpResponse.json(
-                    { detail: "This version is used by a ticket." },
+                    { detail: "This version is used by a ticket and can't be deleted." },
                     { status: 400 }
                 )
             )
@@ -365,7 +365,7 @@ describe("Settings", () => {
         fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 
         expect(await screen.findByRole("alert")).toHaveTextContent(
-            "This version is used by a ticket."
+            "This version is used by a ticket and can't be deleted."
         );
     });
 });
