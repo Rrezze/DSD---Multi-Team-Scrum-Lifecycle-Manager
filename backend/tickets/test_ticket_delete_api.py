@@ -12,6 +12,7 @@ from .models import Ticket
 class TicketDeleteApiTests(APITestCase):
     def setUp(self):
         self.po = get_user_model().objects.get(username="po")
+        self.client.credentials(HTTP_X_USER_ID=str(self.po.pk))
         # epic > story > task/bug, plus a second story and a ticket outside the epic
         self.epic = self.make_ticket("Epic", 1, type=Ticket.Type.EPIC)
         self.story = self.make_ticket("Story", 2, parent=self.epic)

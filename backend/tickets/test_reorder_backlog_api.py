@@ -13,6 +13,7 @@ URL = "/api/tickets/reorder/"
 class ReorderBacklogApiTests(APITestCase):
     def setUp(self):
         self.po = get_user_model().objects.get(username="po")
+        self.client.credentials(HTTP_X_USER_ID=str(self.po.pk))
         self.a = self.make_ticket("A", 1)
         self.b = self.make_ticket("B", 2)
         self.c = self.make_ticket("C", 3)

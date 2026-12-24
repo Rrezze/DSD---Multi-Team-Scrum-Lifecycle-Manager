@@ -15,6 +15,7 @@ URL = "/api/tickets/"
 class CreateTicketApiTests(APITestCase):
     def setUp(self):
         self.po = get_user_model().objects.get(username="po")
+        self.client.credentials(HTTP_X_USER_ID=str(self.po.pk))
 
     def post(self, **data):
         payload = {"type": "STORY", "title": "A ticket"}
@@ -60,6 +61,14 @@ class CreateTicketApiTests(APITestCase):
             format="json",
             HTTP_X_USER_ID="not-a-user-id",
         )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("X-User-Id", response.data)
+
+    def test_create_ticket_requires_identity_header(self):
+        self.client.credentials()
+
+        response = self.post()
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("X-User-Id", response.data)
