@@ -39,6 +39,31 @@ class CreateTicketApiTests(APITestCase):
         self.assertFalse(ticket.assignees.exists())
         self.assertFalse(ticket.teams.exists())
 
+    def test_create_ticket_records_user_from_identity_header(self):
+        creator = get_user_model().objects.create_user(username="ana", password="password")
+
+        response = self.client.post(
+            URL,
+            {"type": "STORY", "title": "A ticket"},
+            format="json",
+            HTTP_X_USER_ID=str(creator.pk),
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        ticket = Ticket.objects.get(pk=response.data["id"])
+        self.assertEqual(ticket.created_by, creator)
+
+    def test_create_ticket_rejects_invalid_identity_header(self):
+        response = self.client.post(
+            URL,
+            {"type": "STORY", "title": "A ticket"},
+            format="json",
+            HTTP_X_USER_ID="not-a-user-id",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("X-User-Id", response.data)
+
     def test_new_ticket_goes_to_bottom_of_backlog(self):
         self.post(title="First")
         response = self.post(title="Second")

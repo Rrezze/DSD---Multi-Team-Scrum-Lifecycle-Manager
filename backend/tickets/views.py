@@ -16,7 +16,7 @@ from .models import SprintHistory, Ticket
 from .serializers import ReorderBacklogSerializer, TicketSerializer, TicketUpdateSerializer
 
 # Created by the users.0002_create_default_po migration.
-# Used as the ticket creator until authentication is added.
+# Used for creator attribution when the client doesn't provide a user ID.
 DEFAULT_PO_USERNAME = "po"
 
 
@@ -247,7 +247,19 @@ class TicketListCreateView(generics.ListCreateAPIView):
         return result
 
     def perform_create(self, serializer):
-        creator = get_user_model().objects.get(username=DEFAULT_PO_USERNAME)
+        user_id = self.request.headers.get("X-User-Id")
+        if user_id is None:
+            raise ValidationError({"X-User-Id": "User information not provided."})
+        else:
+            try:
+                user_id = int(user_id)
+            except ValueError:
+                raise ValidationError({"X-User-Id": "Must be a valid user ID."})
+
+            creator = get_user_model().objects.filter(pk=user_id, is_active=True).first()
+            if creator is None:
+                raise ValidationError({"X-User-Id": "User not found or inactive."})
+
         with transaction.atomic():
             last = Ticket.objects.aggregate(m=Max("priority"))["m"]
             serializer.save(priority=(last or 0) + 1, created_by=creator)

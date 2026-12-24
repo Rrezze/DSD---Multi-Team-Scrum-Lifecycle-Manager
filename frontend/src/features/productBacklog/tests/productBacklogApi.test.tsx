@@ -17,6 +17,10 @@ import {
     backlogTickets,
     reorderTicketRequest,
 } from "./productBacklog.fixtures";
+import {
+    clearSessionUser,
+    saveSessionUser,
+} from "../../authentication/authenticationSession";
 
 describe("deleteTicket", () => {
     it("accepts a 204 response without a body", async () => {
@@ -47,6 +51,7 @@ describe("createTicket", () => {
 
     beforeEach(() => {
         server.resetHandlers();
+        clearSessionUser();
     });
 
     it("sends a POST request with the correct ticket data", async () => {
@@ -69,6 +74,27 @@ describe("createTicket", () => {
 
         expect(receivedMethod).toBe("POST");
         expect(receivedPayload).toEqual(ticketData);
+    });
+
+    it("sends the current user's ID with API requests", async () => {
+        saveSessionUser({
+            id: 42,
+            username: "ana",
+            first_name: "Ana",
+            last_name: "Example",
+            role: "DEVELOPER",
+        });
+        let receivedUserId: string | null = null;
+        server.use(
+            http.post(API_ENDPOINTS.TICKETS, ({ request }) => {
+                receivedUserId = request.headers.get("X-User-Id");
+                return HttpResponse.json({ id: 1 }, { status: 201 });
+            })
+        );
+
+        await createTicket(ticketData);
+
+        expect(receivedUserId).toBe("42");
     });
 
     it("resolves when the ticket is created successfully", async () => {
