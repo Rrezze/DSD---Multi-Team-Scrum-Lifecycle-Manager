@@ -28,6 +28,7 @@ export default function TicketDetails({
             status: ticket.status,
             teams: ticket.teamIds,
             completed_in_version: ticket.completedInVersion,
+            found_in: ticket.foundIn,
             teamNames: ticket.teamNames,
             priority_level: ticket.priority_level,
             parent: ticket.parent,

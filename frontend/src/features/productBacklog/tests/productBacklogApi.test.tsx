@@ -46,7 +46,6 @@ describe("createTicket", () => {
         description: "Implement user authentication",
         estimate_points: 5,
         parent: null,
-        priority_level: "HIGH",
     };
 
     beforeEach(() => {

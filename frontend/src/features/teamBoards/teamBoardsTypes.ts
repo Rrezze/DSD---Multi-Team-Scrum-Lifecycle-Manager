@@ -22,6 +22,7 @@ export interface ApiBoardTicket {
     status: BoardTicketStatus;
     sprint: number | null;
     completed_in_version?: number | null;
+    found_in?: number | null;
     assignees: number[];
     teams: number[];
     created_by: number;
@@ -43,6 +44,7 @@ export interface BoardTicket {
     estimatePoints: number | null;
     parent: number | null;
     completedInVersion?: number | null;
+    foundIn?: number | null;
     parentTitle: string | null;
     parentType: BoardTicketType | null;
     priority_level?: BoardPriorityLevel | null;

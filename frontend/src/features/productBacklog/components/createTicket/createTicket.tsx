@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import Button from "../../../../components/button/Button";
 import Modal from "../../../../components/modal/Modal";
@@ -19,6 +19,8 @@ import {
 } from "../../productBacklogUtils";
 import styles from "./createTicket.module.css";
 import { formatLabel } from "../../../../utils/stringUtils";
+import { getProductVersions } from "../../../settings/settingsApi";
+import type { ProductVersion } from "../../../settings/settingsTypes";
 
 interface CreateTicketProps {
     isOpen: boolean;
@@ -42,7 +44,31 @@ export default function CreateTicket({
     const [errors, setErrors] = useState<TicketFormErrors>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [apiError, setApiError] = useState("");
+    const [foundIn, setFoundIn] = useState("");
+    const [productVersions, setProductVersions] = useState<ProductVersion[]>([]);
+    const [isLoadingVersions, setIsLoadingVersions] = useState(false);
     const titleTextarea = useRef<HTMLTextAreaElement>(null);
+
+    useEffect(() => {
+        if (!isOpen || ticketType !== "BUG") return;
+
+        let isMounted = true;
+        setIsLoadingVersions(true);
+        void getProductVersions()
+            .then((versions) => {
+                if (isMounted) setProductVersions(versions);
+            })
+            .catch(() => {
+                if (isMounted) setProductVersions([]);
+            })
+            .finally(() => {
+                if (isMounted) setIsLoadingVersions(false);
+            });
+
+        return () => {
+            isMounted = false;
+        };
+    }, [isOpen, ticketType]);
 
     const resetForm = () => {
         setTicketType("STORY");
@@ -51,6 +77,7 @@ export default function CreateTicket({
         setDescription("");
         setEstimatePoints("");
         setParent("");
+        setFoundIn("");
         setErrors({});
         setApiError("");
 
@@ -73,7 +100,7 @@ export default function CreateTicket({
             newErrors.title = "Title is required.";
         }
 
-        if (!priorityLevel) {
+        if (ticketType !== "BUG" && !priorityLevel) {
             newErrors.priorityLevel = "Priority level is required.";
         }
 
@@ -97,7 +124,7 @@ export default function CreateTicket({
         event.preventDefault();
         setApiError("");
 
-        if (!validateForm() || !priorityLevel) {
+        if (!validateForm() || (ticketType !== "BUG" && !priorityLevel)) {
             return;
         }
 
@@ -112,7 +139,9 @@ export default function CreateTicket({
                 ...(estimatePoints.trim()
                     ? { estimate_points: Number(estimatePoints) }
                     : {}),
-                priority_level: priorityLevel,
+                ...(ticketType === "BUG"
+                    ? foundIn ? { found_in: Number(foundIn) } : {}
+                    : { priority_level: priorityLevel as PriorityLevel }),
             };
 
             await createTicket(ticketData);
@@ -200,44 +229,71 @@ export default function CreateTicket({
                             </select>
                         </div>
 
-                        <div className={styles.formGroup}>
-                            <label htmlFor="ticket-priority-level">
-                                Priority <span>*</span>
-                            </label>
-
-                            <select
-                                id="ticket-priority-level"
-                                value={priorityLevel}
-                                required
-                                onChange={(event) =>
-                                    setPriorityLevel(
-                                        event.target.value as PriorityLevel | ""
-                                    )
-                                }
-                                aria-invalid={!!errors.priorityLevel}
-                                aria-describedby={
-                                    errors.priorityLevel
-                                        ? "priority-level-error"
-                                        : undefined
-                                }
-                            >
-                                <option value="">Select priority</option>
-                                {PRIORITY_LEVEL_OPTIONS.map((option) => (
-                                    <option key={option.value} value={option.value}>
-                                        {option.label}
-                                    </option>
-                                ))}
-                            </select>
-
-                            {errors.priorityLevel && (
-                                <small
-                                    id="priority-level-error"
-                                    className={styles.error}
+                        {ticketType === "BUG" && (
+                            <div className={styles.formGroup}>
+                                <label htmlFor="ticket-found-in">
+                                    Found in version
+                                </label>
+                                <select
+                                    id="ticket-found-in"
+                                    value={foundIn}
+                                    onChange={(event) =>
+                                        setFoundIn(event.target.value)
+                                    }
+                                    disabled={isLoadingVersions}
                                 >
-                                    {errors.priorityLevel}
-                                </small>
-                            )}
-                        </div>
+                                    <option value="">
+                                        {isLoadingVersions
+                                            ? "Loading versions..."
+                                            : "Active version (default)"}
+                                    </option>
+                                    {productVersions.map((version) => (
+                                        <option key={version.id} value={version.id}>
+                                            {version.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
+
+                        {ticketType !== "BUG" && (
+                            <div className={styles.formGroup}>
+                                <label htmlFor="ticket-priority-level">
+                                    Priority <span>*</span>
+                                </label>
+                                <select
+                                    id="ticket-priority-level"
+                                    value={priorityLevel}
+                                    required
+                                    onChange={(event) =>
+                                        setPriorityLevel(
+                                            event.target.value as PriorityLevel | ""
+                                        )
+                                    }
+                                    aria-invalid={!!errors.priorityLevel}
+                                    aria-describedby={
+                                        errors.priorityLevel
+                                            ? "priority-level-error"
+                                            : undefined
+                                    }
+                                >
+                                    <option value="">Select priority</option>
+                                    {PRIORITY_LEVEL_OPTIONS.map((option) => (
+                                        <option key={option.value} value={option.value}>
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </select>
+                                {errors.priorityLevel && (
+                                    <small
+                                        id="priority-level-error"
+                                        className={styles.error}
+                                    >
+                                        {errors.priorityLevel}
+                                    </small>
+                                )}
+                            </div>
+                        )}
 
                         <div className={styles.formGroup}>
                             <label htmlFor="ticket-estimate">
