@@ -37,32 +37,31 @@
     display: grid;
     gap: 8px;
     overflow-y: auto;
+    min-width: 0;
+    margin: 0;
+    padding: 3px;
+    border: 0;
 }
 
-.row {
+/* Override only the shared card's layout and its drag cursor. */
+.row.row {
     display: grid;
-    grid-template-columns: 52px 44px 2fr 1.6fr 1fr 48px;
+    grid-template-columns: 52px 44px minmax(0, 2fr) minmax(0, 1.6fr) minmax(0, 1fr) 48px;
     align-items: center;
     gap: 10px;
     padding: 11px 14px;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
-    text-align: left;
-    font: inherit;
-    color: var(--color-text-primary);
-    font-size: 13px;
     cursor: pointer;
     overflow-wrap: anywhere;
 }
 
-.row:hover { background: var(--color-surface-subtle); }
-.row:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
-.row strong { font-weight: 600; }
-.row b { justify-self: end; }
-.id { color: var(--color-text-muted); font-size: 12px; }
+.row.row:not(:disabled):active { cursor: pointer; }
+.row.row:disabled { cursor: wait; }
+.row.row:disabled:hover { transform: none; box-shadow: none; }
+.row > span:first-child { justify-self: start; }
+.row .title { min-height: 0; }
+.row .points { justify-self: end; }
 
-.row > span:first-child, .status span, .teams span {
+.status span, .teams span {
     justify-self: start;
     border-radius: 5px;
     padding: 4px 7px;
@@ -94,7 +93,7 @@
 
 @container (max-width: 780px) {
     .panel { padding: 14px; min-height: auto; flex-shrink: 0; }
-    .row { grid-template-columns: auto 1fr auto; padding: 10px; }
-    .row b { grid-column: 3; grid-row: 1; }
-    .row strong, .teams, .status { grid-column: 1 / -1; }
+    .row.row { grid-template-columns: auto minmax(0, 1fr) auto; padding: 10px; }
+    .points { grid-column: 3; grid-row: 1; }
+    .title, .teams, .status { grid-column: 1 / -1; }
 }
