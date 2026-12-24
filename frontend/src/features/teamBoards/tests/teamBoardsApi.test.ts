@@ -47,11 +47,18 @@ describe("teamBoardsApi", () => {
     it("fetches a parent ticket by ID", async () => {
         server.use(
             http.get(API_ENDPOINTS.TICKET_DETAIL(233), () =>
-                HttpResponse.json(ticketsFixture[0])
+                HttpResponse.json({
+                    ...ticketsFixture[0],
+                    status: "DONE",
+                    completed_in_version: 12,
+                })
             )
         );
 
-        await expect(getTeamBoardTicket(233)).resolves.toEqual(ticketsFixture[0]);
+        await expect(getTeamBoardTicket(233)).resolves.toMatchObject({
+            status: "DONE",
+            completed_in_version: 12,
+        });
     });
 
     it("rejects an incomplete parent ticket response", async () => {

@@ -76,6 +76,14 @@ class Ticket(models.Model):
         related_name="tickets",
     )
 
+    completed_in_version = models.ForeignKey(
+        "versions.Version",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="completed_tickets",
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -11,6 +11,7 @@ import SprintPlanning from "./features/sprintPlanning/sprintPlanning";
 import Teams from "./features/teams/teams";
 import Users from "./features/users/users";
 import TeamBoards from "./features/teamBoards/teamBoards";
+import Settings from "./features/settings/settings";
 
 import { MainLayout } from "./layouts/mainLayout/mainLayout";
 
@@ -96,6 +97,10 @@ export const routes = [
                     {
                         path: "overview",
                         element: <CrossTeamOverview />,
+                    },
+                    {
+                        path: "settings",
+                        element: <Settings />,
                     },
                     {
                         path: "*",
