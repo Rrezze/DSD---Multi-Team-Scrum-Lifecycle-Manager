@@ -1,0 +1,99 @@
+.panel {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    padding: 20px;
+    min-height: 235px;
+    display: flex;
+    flex-direction: column;
+}
+
+.panel header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.panel h2 { font-size: 16px; }
+
+.panel p {
+    margin: 5px 0 16px;
+    font-size: 13px;
+    color: var(--color-text-muted);
+}
+
+.panel header span {
+    padding: 5px 10px;
+    background: var(--color-primary-surface);
+    color: var(--color-primary-hover);
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 14px;
+    white-space: nowrap;
+}
+
+.list {
+    display: grid;
+    gap: 8px;
+    overflow-y: auto;
+    min-width: 0;
+    margin: 0;
+    padding: 3px;
+    border: 0;
+}
+
+/* Override only the shared card's layout and its drag cursor. */
+.row.row {
+    display: grid;
+    grid-template-columns: 52px 44px minmax(0, 2fr) minmax(0, 1.6fr) minmax(0, 1fr) 48px;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 14px;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.row.row:not(:disabled):active { cursor: pointer; }
+.row.row:disabled { cursor: wait; }
+.row.row:disabled:hover { transform: none; box-shadow: none; }
+.row > span:first-child { justify-self: start; }
+.row .title { min-height: 0; }
+.row .points { justify-self: end; }
+
+.status span, .teams span {
+    justify-self: start;
+    border-radius: 5px;
+    padding: 4px 7px;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.TASK { background: var(--color-ticket-task-background); color: var(--color-ticket-task-text); }
+.BUG { background: var(--color-ticket-bug-background); color: var(--color-ticket-bug-text); }
+.STORY { background: var(--color-ticket-story-background); color: var(--color-ticket-story-text); }
+.EPIC { background: var(--color-ticket-epic-background); color: var(--color-ticket-epic-text); }
+
+.teams {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+}
+
+.teams span {
+    border: 1px solid var(--color-border);
+    color: var(--color-text-secondary);
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.status { display: grid; gap: 4px; }
+.status span { background: var(--color-surface-hover); color: var(--color-text-tertiary); }
+.status small { color: var(--color-text-muted); }
+
+@container (max-width: 780px) {
+    .panel { padding: 14px; min-height: auto; flex-shrink: 0; }
+    .row.row { grid-template-columns: auto minmax(0, 1fr) auto; padding: 10px; }
+    .points { grid-column: 3; grid-row: 1; }
+    .title, .teams, .status { grid-column: 1 / -1; }
+}

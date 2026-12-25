@@ -34,7 +34,15 @@ import CapacityBar from "./components/capacityBar/capacityBar";
 import useDelayedFlag from "../../hooks/useDelayedFlag";
 import { LockIcon } from "../../components/icons/Icons";
 
-export default function TeamBoards() {
+interface TeamBoardsProps {
+    initialSprintId?: number | null;
+    initialTeamId?: number | null;
+}
+
+export default function TeamBoards({
+    initialSprintId = null,
+    initialTeamId = null,
+}: TeamBoardsProps) {
     const { user, permissions } = useAuth();
     const canMoveTeamBoardTickets = permissions.canMoveTeamBoardTickets;
     const [apiTeams, setApiTeams] = useState<ApiTeam[]>([]);
@@ -74,8 +82,8 @@ export default function TeamBoards() {
     const [teamLookupSprintId, setTeamLookupSprintId] = useState<number | null>(null);
     // The sprint whose teams are in apiTeams (teams are per sprint, TEAM-5a).
     const [teamsSprintId, setTeamsSprintId] = useState<number | null>(null);
-    const selectedSprintIdRef = useRef<number | null>(null);
-    const selectedTeamIdRef = useRef<number | null>(null);
+    const selectedSprintIdRef = useRef<number | null>(initialSprintId);
+    const selectedTeamIdRef = useRef<number | null>(initialTeamId);
     const usersRef = useRef<ApiUser[]>([]);
     const allTeamsRef = useRef<ApiTeam[]>([]);
     usersRef.current = users;
@@ -261,7 +269,8 @@ export default function TeamBoards() {
 
                 const team = teams[0] ?? null;
                 setUserSprintTeam(team);
-                if (team) {
+                // Keep an explicitly opened board while still checking membership for moves.
+                if (team && !(initialTeamId && sprintId === initialSprintId)) {
                     selectedTeamIdRef.current = team.id;
                     setSelectedTeamId(team.id);
                 }
@@ -286,7 +295,7 @@ export default function TeamBoards() {
         return () => {
             cancelled = true;
         };
-    }, [isBaseDataLoaded, isDeveloper, refreshKey, selectedSprintId, user?.id]);
+    }, [isBaseDataLoaded, isDeveloper, refreshKey, selectedSprintId, user?.id, initialTeamId, initialSprintId]);
 
     const selectedTeam: BoardTeam | null = useMemo(() => {
         const team = apiTeams.find((item) => item.id === selectedTeamId) ?? null;
