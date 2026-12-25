@@ -1736,6 +1736,34 @@ describe("ProductBacklog", () => {
             ).toBeInTheDocument();
         });
 
+        it("should reject text as an estimate instead of creating a ticket without one", () => {
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            openModal();
+            fillValidForm();
+
+            // For text in a number field the browser gives an empty value and
+            // sets badInput. jsdom doesn't do that by itself.
+            const estimate = screen.getByLabelText(/Estimate points/i);
+            fireEvent.change(estimate, { target: { value: "" } });
+            Object.defineProperty(estimate, "validity", {
+                value: { badInput: true },
+            });
+
+            fireEvent.click(
+                screen.getByRole("button", { name: "Create ticket" })
+            );
+
+            expect(
+                screen.getByText(
+                    "Estimate must be a positive whole number."
+                )
+            ).toBeInTheDocument();
+            expect(
+                screen.getByRole("button", { name: "Create ticket" })
+            ).toBeEnabled();
+        });
+
     });
 
     describe("API error handling", () => {

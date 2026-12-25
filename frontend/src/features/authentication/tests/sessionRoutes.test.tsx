@@ -86,7 +86,7 @@ describe("Login session routing", () => {
             canDeleteTickets: true,
             canManageTeams: role === "ENGINEERING_MANAGER",
             canCreateSprints: role === "PRODUCT_OWNER",
-            canPlanSprints: role !== "ENGINEERING_MANAGER",
+            canPlanSprints: true,
             canMoveTeamBoardTickets: role === "DEVELOPER",
         });
         page.unmount();

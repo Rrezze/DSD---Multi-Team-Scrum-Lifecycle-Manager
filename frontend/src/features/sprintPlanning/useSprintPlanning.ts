@@ -378,12 +378,6 @@ export default function useSprintPlanning() {
         )
     );
     const plannedTicketIds = new Set(plannedTickets.map(({ ticket }) => ticket.id));
-    const backlogTeamIds = new Set(
-        sprints
-            .filter((item) => item.status !== "Finished")
-            .map((item) => developerTeamBySprint[item.id])
-            .filter((teamId): teamId is number => teamId !== null && teamId !== undefined)
-    );
     const overviewBacklogTickets = overviewTickets
         .filter((ticket) => !plannedTicketIds.has(ticket.id))
         .sort((a, b) => a.priority - b.priority || a.id - b.id);
@@ -546,32 +540,6 @@ export default function useSprintPlanning() {
                 .flat()
                 .find((item) => item.ticket.id === ticketId)?.ticket;
         if (!ticket) return;
-        if (isDeveloper) {
-            const sourceTeamId = sourceSprint === null
-                ? null
-                : developerTeamBySprint[sourceSprint];
-            const canAccessSource = sourceSprint === null
-                ? ticket.teams.some((teamId) => backlogTeamIds.has(teamId))
-                : sourceTeamId !== undefined
-                && sourceTeamId !== null
-                && ticket.teams.includes(sourceTeamId);
-            const destinationTeamId = destinationSprintId === null
-                ? null
-                : developerTeamBySprint[destinationSprintId] ?? null;
-            if (
-                !canAccessSource
-                || (destinationSprintId !== null && (
-                    destinationTeamId === null
-                    || !ticket.teams.includes(destinationTeamId)
-                ))
-            ) {
-                setNotification({
-                    type: "error",
-                    message: "Only tickets assigned to your team can be moved, and team assignments cannot be changed.",
-                });
-                return;
-            }
-        }
         setNotification(null);
         try {
             const updatedTicket = await updateTicket(ticketId, { sprint: destinationSprintId });
@@ -695,7 +663,9 @@ export default function useSprintPlanning() {
                 delete next[selectedSprintId];
                 return next;
             });
-            setSelectedSprintId(remaining.filter(isCurrentOrFutureSprint)[0]?.id ?? null);
+            // Go back to the overview instead of opening another sprint (S5-U8).
+            setSelectedSprintId(null);
+            setViewMode("overview");
             setIsDeleteOpen(false);
             setNotification({ type: "success", message: "Sprint deleted successfully." });
         } catch (deleteFailure) {

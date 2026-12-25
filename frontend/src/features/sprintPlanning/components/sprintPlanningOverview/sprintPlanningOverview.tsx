@@ -373,24 +373,26 @@ export default function SprintPlanningOverview({
                                 </button>
                             )}
                         </div>
-                        <label className={styles.sprintDateFilter}>
-                            <span>From</span>
-                            <input
-                                type="date"
-                                value={sprintDateFrom}
-                                onChange={(event) => setSprintDateFrom(event.target.value)}
-                                aria-label="Sprint range start date"
-                            />
-                        </label>
-                        <label className={styles.sprintDateFilter}>
-                            <span>To</span>
-                            <input
-                                type="date"
-                                value={sprintDateTo}
-                                onChange={(event) => setSprintDateTo(event.target.value)}
-                                aria-label="Sprint range end date"
-                            />
-                        </label>
+                        <div className={styles.sprintDateFilters}>
+                            <label className={styles.sprintDateFilter}>
+                                <span>From</span>
+                                <input
+                                    type="date"
+                                    value={sprintDateFrom}
+                                    onChange={(event) => setSprintDateFrom(event.target.value)}
+                                    aria-label="Sprint range start date"
+                                />
+                            </label>
+                            <label className={styles.sprintDateFilter}>
+                                <span>To</span>
+                                <input
+                                    type="date"
+                                    value={sprintDateTo}
+                                    onChange={(event) => setSprintDateTo(event.target.value)}
+                                    aria-label="Sprint range end date"
+                                />
+                            </label>
+                        </div>
                     </div>
                     {sprintDateRangeIsInvalid && (
                         <p className={styles.sprintDateError} role="alert">
