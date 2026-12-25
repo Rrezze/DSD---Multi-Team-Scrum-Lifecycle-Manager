@@ -58,6 +58,7 @@ class TicketSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+        extra_kwargs = {"estimate_points": {"min_value": 1}}
 
     def get_carried_over_count(self, ticket):
         # the list view counts it in the query, other views ask for it here

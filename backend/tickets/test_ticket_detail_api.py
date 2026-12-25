@@ -66,6 +66,29 @@ class TicketDetailApiTests(APITestCase):
         self.assertEqual(self.story.estimate_points, 5)
         self.assertEqual(self.story.parent, self.epic)
 
+    def test_estimate_must_be_a_positive_whole_number(self):
+        self.patch(self.story, estimate_points=5)
+        for value in (0, -1, 1.5, "abc", ""):
+            with self.subTest(value=value):
+                response = self.patch(self.story, estimate_points=value)
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn("estimate_points", response.data)
+        self.story.refresh_from_db()
+        self.assertEqual(self.story.estimate_points, 5)
+
+    def test_estimate_can_be_removed(self):
+        self.patch(self.story, estimate_points=5)
+        response = self.patch(self.story, estimate_points=None)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.story.refresh_from_db()
+        self.assertIsNone(self.story.estimate_points)
+
+    def test_ticket_with_an_old_estimate_of_0_can_still_be_moved(self):
+        # 0 was allowed before, so such tickets can already be in the database
+        Ticket.objects.filter(pk=self.story.pk).update(estimate_points=0)
+        response = self.patch(self.story, status="IN_PROGRESS")
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+
     def test_title_cannot_be_empty(self):
         response = self.patch(self.story, title="")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)

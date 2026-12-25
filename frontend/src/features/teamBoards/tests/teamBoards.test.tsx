@@ -1140,6 +1140,22 @@ describe("Team Boards", () => {
         });
     });
 
+    it("does not allow an estimate of 0", async () => {
+        renderTeamBoards();
+
+        const dialog = await openTicketEditor();
+        const estimate = within(dialog).getByLabelText("Estimate (optional)");
+        fireEvent.change(estimate, { target: { value: "0" } });
+
+        // The browser doesn't submit an invalid field, and neither does the form.
+        expect(estimate).toBeInvalid();
+        fireEvent.submit(estimate.closest("form")!);
+        expect(within(dialog).getByText("Estimate must be a positive whole number."))
+            .toBeInTheDocument();
+        expect((await getTeamBoardTickets(10, 5))
+            .find((ticket) => ticket.id === 233)?.estimate_points).toBe(3);
+    });
+
     it("requires a priority before saving a ticket", async () => {
         const patchTicket = vi.fn();
         server.use(
