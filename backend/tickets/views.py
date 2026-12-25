@@ -13,6 +13,7 @@ from versions.models import Version
 from teams.models import Team, delete_teams_if_unused
 
 from .models import SprintHistory, Ticket
+from .running import running_warnings
 from .serializers import ReorderBacklogSerializer, TicketSerializer, TicketUpdateSerializer
 
 # Created by the users.0002_create_default_po migration.
@@ -262,6 +263,9 @@ class TicketDetailView(generics.RetrieveUpdateDestroyAPIView):
     back at its previous position in the product backlog). A ticket can't be
     moved into a sprint that has already ended. Backlog order is managed by
     reordering and preserved when tickets return from a sprint.
+    The PATCH response also has running_warnings: a warning for each team of
+    the ticket that now has too many tickets In Progress or In QA in the
+    sprint (PB-27, see GET /teams/running/); the change is never blocked.
     DELETE removes the ticket and all its children (e.g. an epic with its
     stories and their tasks) and returns 204.
     A deleted team is kept while tickets use it: when a PATCH or DELETE takes
@@ -312,6 +316,14 @@ class TicketDetailView(generics.RetrieveUpdateDestroyAPIView):
                 ticket.save(update_fields=["completed_in_version"])
             after = set(ticket.teams.values_list("pk", flat=True))
             delete_teams_if_unused(before - after)
+        self.updated_ticket = ticket
+
+    def update(self, request, *args, **kwargs):
+        # PB-27: say when the ticket's team now has too many tickets running.
+        # Only a warning, the change itself is saved either way.
+        response = super().update(request, *args, **kwargs)
+        response.data["running_warnings"] = running_warnings(self.updated_ticket)
+        return response
 
 
 class BacklogReorderView(generics.GenericAPIView):
