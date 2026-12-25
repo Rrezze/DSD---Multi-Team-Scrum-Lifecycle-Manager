@@ -120,6 +120,33 @@ describe("Settings", () => {
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
+    it("enables release date after start date and rejects a date before it", async () => {
+        renderSettings();
+        await screen.findByText("MVP");
+
+        fireEvent.click(screen.getByRole("button", { name: "+ Create Version" }));
+
+        const dialog = screen.getByRole("dialog");
+        const startDate = within(dialog).getByLabelText("Start date");
+        const releaseDate = within(dialog).getByLabelText("Release date");
+        expect(releaseDate).toBeDisabled();
+
+        fireEvent.change(startDate, { target: { value: "2027-02-02" } });
+        expect(releaseDate).toBeEnabled();
+        expect(releaseDate).toHaveAttribute("min", "2027-02-02");
+
+        fireEvent.change(within(dialog).getByLabelText("Name"), {
+            target: { value: "Invalid release" },
+        });
+        fireEvent.change(releaseDate, { target: { value: "2027-02-01" } });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+        expect(within(dialog).getByText(
+            "Release date must be on or after the start date."
+        )).toBeVisible();
+        expect(releaseDate).toHaveAttribute("aria-invalid", "true");
+    });
+
     it.each(["DEVELOPER", "ENGINEERING_MANAGER"] as const)(
         "allows %s to view versions but not manage them",
         async (role) => {
