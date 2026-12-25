@@ -54,6 +54,7 @@ export default function ProductBacklogContent({
             return (
                 <LoadingSpinner
                     page
+                    quick={allTickets.length > 0}
                     label={
                         archiveMode
                             ? "Loading archived tickets..."

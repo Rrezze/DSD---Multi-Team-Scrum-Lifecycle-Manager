@@ -86,7 +86,13 @@
     text-align: center;
 }
 
+/* The previous board stays visible but locked while another one loads. */
+.switching {
+    pointer-events: none;
+}
+
 .teamHeader {
+    align-self: start;
     display: flex;
     min-width: 0;
     flex-direction: column;

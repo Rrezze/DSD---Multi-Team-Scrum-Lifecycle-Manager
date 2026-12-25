@@ -354,6 +354,9 @@ export default function Teams() {
     // The sprint whose teams are on the page: reloading the same sprint
     // happens in the background, keeping the teams on the page.
     const loadedSprintIdRef = useRef<number | null>(null);
+    // The same as state, so the header text and buttons change together with
+    // the teams and not before them.
+    const [shownSprintId, setShownSprintId] = useState<number | null>(null);
 
     useEffect(() => {
         if (!isSprintListLoaded) return;
@@ -412,6 +415,7 @@ export default function Teams() {
                 });
                 setTeams(sprintTeams);
                 loadedSprintIdRef.current = selectedSprintId;
+                setShownSprintId(selectedSprintId);
                 // Keep the selected team if it's in this sprint too.
                 setSelectedTeamId((currentId) =>
                     sprintTeams.some((team) => team.id === currentId)
@@ -487,7 +491,7 @@ export default function Teams() {
     // Teams of a sprint that has ended can't be changed (the backend refuses it),
     // so the page is read-only like for Developers.
     const isSprintFinished =
-        selectedSprint !== null && selectedSprint.status === "Finished";
+        sprints.find((sprint) => sprint.id === shownSprintId)?.status === "Finished";
     const isReadOnly = !canManageTeams || isSprintFinished;
 
     // A Product Owner sees all teams
@@ -1359,7 +1363,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                     durationMs={notification.durationMs}
                 />
             )}
-            {(isLoading || isSwitchingSprint) && <LoadingSpinner page label="Loading teams..." />}
+            {(isLoading || isSwitchingSprint) && <LoadingSpinner page quick={!isLoading} label="Loading teams..." />}
             {!isLoading && selectedSprintId === null && (
                 <p className={styles.loadingMessage} role="status">
                     No sprints available. Create a sprint to view team members.

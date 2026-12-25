@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { trackAction } from "../../services/pendingActions";
 import { getTeams } from "../teams/teamsApi";
 import type { ApiTeam } from "../teams/teamsTypes";
 import { getBacklogTickets } from "./productBacklogApi";
@@ -74,13 +75,13 @@ export default function useBacklogData({
    * Recreated only when one of the active filter dependencies changes
    * (which in turn triggers the data-fetching useEffect).
    */
-  const fetchFilteredTickets = useCallback(async () => {
+  const fetchFilteredTickets = useCallback(async (showLoading = true) => {
     // Increments request id and saves it for the current call
     const requestId = ++ticketRequest.current;
 
     try {
       // Starts ticket loading
-      setIsLoadingTickets(true);
+      if (showLoading) setIsLoadingTickets(true);
       // Empties ticket error
       setTicketFetchError("");
 
@@ -129,7 +130,7 @@ export default function useBacklogData({
   * Created on mount and never changes ref
   */
   const fetchUnfilteredBacklog = useCallback(
-    async (syncFilteredTickets: boolean) => {
+    async (syncFilteredTickets: boolean, showLoading = true) => {
       // Increments all request counter
       const allRequestId = ++allTicketsRequest.current;
       // Increments filtered request counter if the call has no filters (only allTickets needs update)
@@ -138,7 +139,7 @@ export default function useBacklogData({
       // If tickets needs to be synced
       if (syncFilteredTickets) {
         // Starts ticket loading
-        setIsLoadingTickets(true);
+        if (showLoading) setIsLoadingTickets(true);
         // Empties ticket error
         setTicketFetchError("");
       }
@@ -252,17 +253,19 @@ export default function useBacklogData({
     };
   }, []);
 
-  // Callback to refresh tickets
-  const refreshTickets = useCallback(() => {
+  // Callback to refresh tickets after creating, editing or deleting one.
+  // The old list stays on the page and the save spinner stays on until the
+  // new list is there. After an error there is no old list (showLoading).
+  const refreshTickets = useCallback((showLoading = false) => {
     if (hasActiveFilters) {
       // 2 parallel calls
       // Updates tickets
-      void fetchFilteredTickets();
+      void trackAction(fetchFilteredTickets(showLoading));
       // Updates allTickets
       void fetchUnfilteredBacklog(false);
     } else {
       // Updates tickets and allTickets in a single call
-      void fetchUnfilteredBacklog(true);
+      void trackAction(fetchUnfilteredBacklog(true, showLoading));
     }
   }, [
     hasActiveFilters,
@@ -301,6 +304,6 @@ export default function useBacklogData({
     allTicketsFetchError,
     refreshTickets,
     refreshParentTickets,
-    retryTickets: refreshTickets,
+    retryTickets: () => refreshTickets(true),
   };
 }

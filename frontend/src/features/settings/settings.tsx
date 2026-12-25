@@ -6,7 +6,6 @@ import Modal from "../../components/modal/Modal";
 import Notification from "../../components/notification/notification";
 import { CloseIcon, SearchIcon, TrashIcon } from "../../components/icons/Icons";
 import LoadingSpinner from "../../components/loadingSpinner/loadingSpinner";
-import { trackAction } from "../../services/pendingActions";
 import {
     createProductVersion,
     deleteProductVersion,
@@ -140,7 +139,8 @@ export default function Settings() {
         setModalMode("view");
         setIsModalOpen(true);
         notifyError("");
-        void trackAction(getProductVersion(version.id))
+        // The window already shows the version, this only refreshes it.
+        void getProductVersion(version.id)
             .then((details) => {
                 setSelectedVersion((current) =>
                     current?.id === version.id ? details : current

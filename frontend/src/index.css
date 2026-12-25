@@ -65,9 +65,18 @@ h3 {
     visibility: hidden;
 }
 
+/* The title waits 400 ms, like the spinner. A page that loads faster appears
+   all at once, instead of the title first and the rest later. */
 .page-loading h1,
 .page-loading .page-title {
     visibility: visible;
+    animation: show-page-title 1ms 400ms backwards;
+}
+
+@keyframes show-page-title {
+    from {
+        opacity: 0;
+    }
 }
 
 .page-title {

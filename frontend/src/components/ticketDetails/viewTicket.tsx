@@ -4,7 +4,7 @@ import Modal from "../modal/Modal";
 import modalStyles from "../modal/Modal.module.css";
 import Button from "../button/Button";
 import { getProductVersion } from "../../features/settings/settingsApi";
-import { trackAction } from "../../services/pendingActions";
+import LoadingSpinner from "../loadingSpinner/loadingSpinner";
 import type {
     PriorityLevel,
     TicketType,
@@ -77,7 +77,7 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
         }
 
         setDoneVersionLabel("");
-        void trackAction(getProductVersion(completedVersionId))
+        void getProductVersion(completedVersionId)
             .then((version) => {
                 if (cancelled) return;
                 setDoneVersionLabel(version.name || `Version #${version.id}`);
@@ -189,7 +189,9 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
                         {ticket.status === "DONE" && (
                             <div className={styles.field}>
                                 <label>Done in Version</label>
-                                <p className={styles.fieldValue}>{doneVersionLabel}</p>
+                                <p className={styles.fieldValue}>
+                                    {doneVersionLabel || <LoadingSpinner label="Loading version..." />}
+                                </p>
                             </div>
                         )}
 

@@ -40,7 +40,8 @@ export default function TicketDetails({
                     onEdit={onEdit}
                 />
             )}
-            {isLoading && (
+            {/* With a ticket the window is already open, so it refreshes quietly. */}
+            {isLoading && !ticket && (
                 <LoadingSpinner overlay label="Loading ticket details..." />
             )}
         </>

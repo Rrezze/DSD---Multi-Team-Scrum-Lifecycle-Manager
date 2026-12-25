@@ -1098,13 +1098,16 @@ describe("ProductBacklog", () => {
 
     describe("Ticket details", () => {
 
-        it("shows a loading overlay while fetching fresh ticket details", async () => {
+        it("opens the ticket right away and refreshes it without a loading overlay", async () => {
             server.use(
                 http.get(
                     API_ENDPOINTS.TICKET_DETAIL(backlogTickets[0].id),
                     async () => {
                         await delay(600);
-                        return HttpResponse.json(backlogTickets[0]);
+                        return HttpResponse.json({
+                            ...backlogTickets[0],
+                            title: "Fresh title",
+                        });
                     }
                 )
             );
@@ -1114,13 +1117,9 @@ describe("ProductBacklog", () => {
 
             const dialog = screen.getByRole("dialog");
             expect(dialog).toBeInTheDocument();
-            expect(await screen.findByText("Loading ticket details...")).toBeInTheDocument();
-
-            await waitFor(() => {
-                expect(
-                    screen.queryByText("Loading ticket details...")
-                ).not.toBeInTheDocument();
-            });
+            await delay(500);
+            expect(screen.queryByText("Loading ticket details...")).not.toBeInTheDocument();
+            expect(await within(dialog).findByText("Fresh title")).toBeInTheDocument();
         });
 
         it("displays an error message when loading ticket details fails", async () => {

@@ -15,6 +15,7 @@ import modalStyles from "../modal/Modal.module.css";
 import { updateTicket } from "../../features/productBacklog/productBacklogApi";
 import { truncateBacklogTitle } from "../../features/productBacklog/productBacklogUtils";
 import { getTeams } from "../../features/teams/teamsApi";
+import LoadingSpinner from "../loadingSpinner/loadingSpinner";
 import type {
     BacklogTicket,
     UpdateTicketPayload,
@@ -657,7 +658,11 @@ export default function EditTicket({
                                 <div className={`${styles.formGroup} ${styles.fullWidth}`}>
                                     <label>Assigned Teams</label>
 
-                                    {isLoadingTeams ? null : teamsError ? (
+                                    {isLoadingTeams ? (
+                                        <div className={styles.teamList} style={{ minHeight: 62, alignItems: "center", justifyContent: "center" }}>
+                                            <LoadingSpinner label="Loading teams..." />
+                                        </div>
+                                    ) : teamsError ? (
                                         <p role="alert" className={styles.error}>
                                             {teamsError}
                                         </p>

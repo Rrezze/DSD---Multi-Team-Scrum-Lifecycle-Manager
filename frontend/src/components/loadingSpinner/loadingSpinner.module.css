@@ -19,10 +19,27 @@
   background: rgba(0, 0, 0, 0.35);
 }
 
-/* The sidebar can still be used while a page loads. */
+/* Never two dark backgrounds on top of each other. */
+:has(.overlay) ~ .overlay {
+  display: none;
+}
+
+/* The sidebar can still be used while a page loads. Shows only after 400 ms,
+   like useDelayedFlag, so fast pages don't flash it. */
 .page {
   pointer-events: none;
   visibility: visible;
+  animation: showSpinner 1ms 400ms backwards;
+}
+
+.quick {
+  animation-delay: 200ms;
+}
+
+@keyframes showSpinner {
+  from {
+    opacity: 0;
+  }
 }
 
 /* White box, so the spinner is visible on any background. */
