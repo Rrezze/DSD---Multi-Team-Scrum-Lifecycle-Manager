@@ -2,6 +2,7 @@ from datetime import date
 
 from rest_framework import serializers
 
+from teams.serializers import TeamRunningSerializer
 from users.models import User
 
 from .models import Ticket
@@ -152,3 +153,15 @@ class ReorderBacklogSerializer(serializers.Serializer):
                 {"target_ticket_id": "Choose a different ticket as the target."}
             )
         return attrs
+
+
+class TicketPatchResponseSerializer(TicketUpdateSerializer):
+    """Only for the API docs: what PATCH /tickets/<id>/ returns. The edited
+    ticket plus running_warnings, a warning for each team of the ticket that
+    now has too many tickets In Progress or In QA (PB-27). Empty unless the
+    status, sprint or teams changed."""
+
+    running_warnings = TeamRunningSerializer(many=True, read_only=True)
+
+    class Meta(TicketUpdateSerializer.Meta):
+        fields = TicketUpdateSerializer.Meta.fields + ["running_warnings"]

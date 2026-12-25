@@ -156,3 +156,50 @@ class RunningTicketsTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         # finishing work is never warned about, even if the team is still over
         self.assertEqual(response.data["running_warnings"], [])
+
+    def test_no_warning_when_only_the_title_changes(self):
+        for _ in range(4):
+            self.ticket(S.IN_PROGRESS, [self.team_b])
+        ticket = self.ticket(S.IN_PROGRESS, [self.team_b])
+        response = self.client.patch(
+            f"/api/tickets/{ticket.pk}/", {"title": "New title"}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        # Team B is over the limit, but the edit didn't change anything about it
+        self.assertEqual(response.data["running_warnings"], [])
+
+    def test_warning_when_moved_into_the_sprint(self):
+        for _ in range(3):
+            self.ticket(S.IN_PROGRESS, [self.team_b])
+        ticket = self.ticket(S.IN_PROGRESS, [self.team_b], sprint=self.future)
+        response = self.client.patch(
+            f"/api/tickets/{ticket.pk}/", {"sprint": self.current.pk}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [w["team_name"] for w in response.data["running_warnings"]], ["Team B"]
+        )
+
+    def test_warning_when_a_team_is_added(self):
+        for _ in range(3):
+            self.ticket(S.IN_PROGRESS, [self.team_b])
+        ticket = self.ticket(S.IN_PROGRESS, [self.team_a])
+        response = self.client.patch(
+            f"/api/tickets/{ticket.pk}/",
+            {"teams": [self.team_a.pk, self.team_b.pk]},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [w["team_name"] for w in response.data["running_warnings"]], ["Team B"]
+        )
+
+    def test_running_warnings_are_in_the_api_docs(self):
+        response = self.client.get("/api/schema/?format=json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        schema = response.json()
+        patch = schema["paths"]["/api/tickets/{id}/"]["patch"]
+        ref = patch["responses"]["200"]["content"]["application/json"]["schema"]["$ref"]
+        component = schema["components"]["schemas"][ref.split("/")[-1]]
+        self.assertIn("running_warnings", component["properties"])
+        self.assertIn("/api/teams/running/", schema["paths"])
