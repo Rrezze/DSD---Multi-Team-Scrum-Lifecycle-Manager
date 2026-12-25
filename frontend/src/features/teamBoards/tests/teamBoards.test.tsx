@@ -470,6 +470,88 @@ describe("Team Boards", () => {
         }
     );
 
+    describe("selected team when the sprint changes (S5-U9)", () => {
+        // Sprint 4 has other teams than sprint 5.
+        function useSprintFourTeams(teamIds: number[]) {
+            server.use(
+                http.get(API_ENDPOINTS.TEAMS, ({ request }) => {
+                    const sprint = new URL(request.url).searchParams.get("sprint");
+                    return HttpResponse.json(sprint === "4"
+                        ? teamIds.map((id) => teamsFixture.find((team) => team.id === id))
+                        : teamsFixture);
+                })
+            );
+        }
+
+        async function selectTeam(teamId: string) {
+            await screen.findByText("Fix token refresh error");
+            fireEvent.change(screen.getByLabelText("Team"), { target: { value: teamId } });
+            await screen.findByText("Verify password reset email");
+        }
+
+        async function selectSprintFour() {
+            fireEvent.change(screen.getByLabelText("Sprint"), { target: { value: "4" } });
+            await screen.findByRole("region", { name: "Sprint report" });
+        }
+
+        it.each(["PRODUCT_OWNER", "ENGINEERING_MANAGER", "DEVELOPER"] as const)(
+            "keeps the team %s selected",
+            async (role) => {
+                renderTeamBoards(role);
+                await selectTeam("20");
+
+                await selectSprintFour();
+                expect(screen.getByLabelText("Team")).toHaveValue("20");
+                // Platform has tickets in sprint 4, QA has none.
+                expect(screen.queryByText("Add service health dashboard")).not.toBeInTheDocument();
+
+                fireEvent.change(screen.getByLabelText("Sprint"), { target: { value: "5" } });
+                expect(await screen.findByText("Verify password reset email")).toBeInTheDocument();
+                expect(screen.getByLabelText("Team")).toHaveValue("20");
+            }
+        );
+
+        it("opens the developer's own team if the selected team isn't in the new sprint", async () => {
+            useSprintFourTeams([30, 10]);
+            renderTeamBoards("DEVELOPER", 103);
+            await selectTeam("20");
+
+            await selectSprintFour();
+            expect(screen.getByLabelText("Team")).toHaveValue("10");
+            expect(screen.getByText("Add service health dashboard")).toBeInTheDocument();
+        });
+
+        it.each(["PRODUCT_OWNER", "ENGINEERING_MANAGER"] as const)(
+            "opens the first team for %s if the selected team isn't in the new sprint",
+            async (role) => {
+                useSprintFourTeams([30, 10]);
+                renderTeamBoards(role);
+                await selectTeam("20");
+
+                await selectSprintFour();
+                expect(screen.getByLabelText("Team")).toHaveValue("30");
+            }
+        );
+
+        it("keeps the team a developer selected when the page regains focus", async () => {
+            const boardRequests: (string | null)[] = [];
+            renderTeamBoards("DEVELOPER", 103);
+            await selectTeam("20");
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                    boardRequests.push(new URL(request.url).searchParams.get("team"));
+                    return undefined;
+                })
+            );
+
+            window.dispatchEvent(new Event("focus"));
+
+            await waitFor(() => expect(boardRequests).toEqual(["20"]));
+            expect(await screen.findByText("Verify password reset email")).toBeInTheDocument();
+            expect(screen.getByLabelText("Team")).toHaveValue("20");
+        });
+    });
+
     it("shows the selected sprint's tickets and progress", async () => {
         renderTeamBoards();
 
