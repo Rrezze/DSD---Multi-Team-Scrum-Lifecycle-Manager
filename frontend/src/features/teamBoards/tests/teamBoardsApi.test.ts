@@ -4,6 +4,7 @@ import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
 import {
     deleteTeamBoardTicket,
+    getRunningWarning,
     getTeamBoardTicket,
     getTeamBoardTickets,
     updateTeamBoardTicket,
@@ -28,6 +29,24 @@ describe("teamBoardsApi", () => {
         await expect(getTeamBoardTickets(10, 5)).resolves.toEqual([
             ticketsFixture[0],
         ]);
+        expect(receivedUrl?.searchParams.get("team")).toBe("10");
+        expect(receivedUrl?.searchParams.get("sprint")).toBe("5");
+    });
+
+    it("fetches the running tickets warning of a team in a sprint", async () => {
+        let receivedUrl: URL | undefined;
+        server.use(
+            http.get(`${API_ENDPOINTS.TEAMS}running/`, ({ request }) => {
+                receivedUrl = new URL(request.url);
+                return HttpResponse.json([
+                    { team: 10, warning: "You have 5 people and 8 tickets running" },
+                ]);
+            })
+        );
+
+        await expect(getRunningWarning(10, 5)).resolves.toBe(
+            "You have 5 people and 8 tickets running"
+        );
         expect(receivedUrl?.searchParams.get("team")).toBe("10");
         expect(receivedUrl?.searchParams.get("sprint")).toBe("5");
     });

@@ -10,6 +10,7 @@ import BoardColumn, { boardColumns } from "./components/boardColumn/boardColumn"
 import TicketDetails from "./components/ticketDetails/ticketDetails";
 import EditTicket from "./components/editTicket/editTicket";
 import {
+    getRunningWarning,
     getTeamBoardTickets,
     getTeamBoardTicket,
     updateTeamBoardTicket,
@@ -64,6 +65,7 @@ export default function TeamBoards() {
     const showBoardLoading = useDelayedFlag(isLoading && !hasRenderedBoard);
     const [loadError, setLoadError] = useState("");
     const [statusError, setStatusError] = useState("");
+    const [runningWarning, setRunningWarning] = useState("");
     const [parentError, setParentError] = useState("");
     const error = loadError || statusError || parentError;
     const [resolvedParentTicket, setResolvedParentTicket] =
@@ -353,16 +355,19 @@ export default function TeamBoards() {
             setStatusError("");
 
             try {
-                const [loadedMemberships, loadedCapacities, apiTickets] =
+                const [loadedMemberships, loadedCapacities, apiTickets, loadedWarning] =
                     await Promise.all([
                         getMemberships(undefined, sprintId),
                         getTeamCapacities(sprintId),
                         getTeamBoardTickets(teamId, sprintId),
+                        // Only a warning: the board still works without it.
+                        getRunningWarning(teamId, sprintId).catch(() => ""),
                     ]);
                 if (cancelled) return;
 
                 setMemberships(loadedMemberships);
                 setCapacities(loadedCapacities);
+                setRunningWarning(loadedWarning);
                 setTickets(
                     apiTickets.map((ticket) =>
                         mapApiTicketToBoardTicket(
@@ -490,6 +495,21 @@ export default function TeamBoards() {
         ];
     }, [allTeams, resolvedParentTicket, tickets, users]);
 
+    // After a status change the team can go over or back under its limit (SPR-9).
+    const refreshRunningWarning = async (teamId: number, sprintId: number) => {
+        try {
+            const warning = await getRunningWarning(teamId, sprintId);
+            if (
+                selectedTeamIdRef.current === teamId &&
+                selectedSprintIdRef.current === sprintId
+            ) {
+                setRunningWarning(warning);
+            }
+        } catch {
+            // Only a warning: the status change itself is already saved.
+        }
+    };
+
     const updateTicketStatus = async (
         ticketId: number,
         status: BoardTicketStatus
@@ -544,6 +564,9 @@ export default function TeamBoards() {
                 next[ticketIndex] = updatedBoardTicket;
                 return next;
             });
+            if (originTeamId !== null && originSprintId !== null) {
+                void refreshRunningWarning(originTeamId, originSprintId);
+            }
         } catch (updateError) {
             if (
                 selectedSprintIdRef.current !== originSprintId ||
@@ -583,6 +606,7 @@ export default function TeamBoards() {
         setTickets([]);
         setMemberships([]);
         setCapacities([]);
+        setRunningWarning("");
         setHasLoadedBoard(false);
         setIsLoading(true);
         setLoadError("");
@@ -869,7 +893,9 @@ export default function TeamBoards() {
                         </span>
                     </section>
                 )}
-
+                {selectedTeam && runningWarning && (
+                    <p className={styles.runningWarning} role="status">{runningWarning}</p>
+                )}
                 {error && <p className={styles.error} role="alert">{error}</p>}
                 {showBoardLoading && (
                     <p className={styles.loadingOverlay} role="status">
