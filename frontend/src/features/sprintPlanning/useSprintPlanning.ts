@@ -62,8 +62,8 @@ export default function useSprintPlanning() {
     const { permissions, user } = useAuth();
     const role = user?.role;
     // Keep permission checks here so UI actions and data updates use the same rules.
-    const canEditTickets = user?.role === "PRODUCT_OWNER" || user?.role === "DEVELOPER";
-    const canEditTicketTeams = user?.role === "PRODUCT_OWNER";
+    const canEditTickets = Boolean(user);
+    const canEditTicketTeams = Boolean(user);
     const canTogglePlanning = user?.role === "PRODUCT_OWNER";
     const canManageSprints = permissions.canCreateSprints;
     const canCreateSprint = canManageSprints;

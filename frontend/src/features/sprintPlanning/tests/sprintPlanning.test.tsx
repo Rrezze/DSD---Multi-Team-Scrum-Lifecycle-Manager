@@ -54,6 +54,16 @@ function createDataTransfer() {
     };
 }
 
+const allRoles = ["PRODUCT_OWNER", "ENGINEERING_MANAGER", "DEVELOPER"] as const;
+
+const signInAs = (role: (typeof allRoles)[number]) => saveSessionUser({
+    id: 2,
+    username: "user",
+    first_name: "Some",
+    last_name: "User",
+    role,
+});
+
 describe("Sprint Planning", () => {
     beforeEach(() => {
         vi.useFakeTimers({ toFake: ["Date"] });
@@ -210,12 +220,6 @@ describe("Sprint Planning", () => {
         expect(await screen.findByText("Future team sprint ticket")).toBeInTheDocument();
         expect(screen.queryByText("Other future sprint ticket")).toBeInTheDocument();
         expect(screen.getByText("Shared future sprint ticket")).toBeInTheDocument();
-        expect(screen.queryByRole("button", {
-            name: "Add teams to Own backlog ticket",
-        })).not.toBeInTheDocument();
-        expect(screen.queryByRole("button", {
-            name: "Remove Platform from Shared sprint ticket",
-        })).not.toBeInTheDocument();
 
         const sprintColumn = screen.getByRole("region", { name: "Sprint 5" });
         fireEvent.click(within(sprintColumn).getByRole("button", { name: /Sprint 5/ }));
@@ -223,12 +227,9 @@ describe("Sprint Planning", () => {
         expect(within(sprintBacklog).getByText("Own sprint ticket")).toBeInTheDocument();
         expect(within(sprintBacklog).getByText("Shared sprint ticket")).toBeInTheDocument();
         expect(within(sprintBacklog).queryByText("Other sprint ticket")).not.toBeInTheDocument();
-        expect(within(sprintBacklog).queryByRole("button", {
-            name: "Add teams to Shared sprint ticket",
-        })).not.toBeInTheDocument();
     });
 
-    it.each(["PRODUCT_OWNER", "ENGINEERING_MANAGER", "DEVELOPER"] as const)(
+    it.each(allRoles)(
         "lets %s move any ticket between the backlog and the sprints (S5-U10)",
         async (role) => {
             // The user is in Platform, but the ticket is Integration's.
@@ -239,13 +240,7 @@ describe("Sprint Planning", () => {
                 userTeamsBySprint: { 5: 1, 6: 1 },
                 onTicketPatch: (_ticketId, payload) => patches.push(payload),
             }));
-            saveSessionUser({
-                id: 2,
-                username: "user",
-                first_name: "Some",
-                last_name: "User",
-                role,
-            });
+            signInAs(role);
             renderSprintPlanning(<SprintPlanning />);
             await openOverview();
 
@@ -294,28 +289,19 @@ describe("Sprint Planning", () => {
         expect(screen.queryByRole("button", { name: "Sprint options" })).not.toBeInTheDocument();
     });
 
-    it("does not allow engineering managers to edit sprints, team assignments, or tickets", async () => {
-        saveSessionUser({
-            id: 3,
-            username: "manager",
-            first_name: "Engineering",
-            last_name: "Manager",
-            role: "ENGINEERING_MANAGER",
-        });
+    it("does not allow engineering managers to create, edit, or delete sprints", async () => {
+        signInAs("ENGINEERING_MANAGER");
         renderSprintPlanning(<SprintPlanning />);
 
         await openOverview();
-
         expect(screen.queryByRole("button", { name: "+ New Sprint" }))
             .not.toBeInTheDocument();
+
+        // Sprint 6 hasn't started, so a product owner could edit and delete it here.
+        await openSprintDetails("Sprint 6");
+        expect(screen.getByRole("heading", { name: "Sprint 6" })).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Sprint options" }))
             .not.toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Add teams to Implement login" }))
-            .not.toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: /Remove .* from sprint/ }))
-            .not.toBeInTheDocument();
-        fireEvent.click(await screen.findByText("Implement login"));
-        expect(screen.queryByRole("button", { name: "Edit Ticket" })).not.toBeInTheDocument();
     });
 
     it("displays all priority values on backlog, sprint, and sprint backlog tickets", async () => {
@@ -808,7 +794,7 @@ describe("Sprint Planning", () => {
         expect(cardArticle).toHaveTextContent("Integration");
     });
 
-    it("shows a team-assignment action on each sprint ticket and saves team changes", async () => {
+    it.each(allRoles)("lets %s change the teams of tickets in the sprint details (BL-8)", async (role) => {
         const plannedTickets = [
             { ...backlogTickets[0], sprint: sprintFiveFixture.id, teams: [1] },
             { ...backlogTickets[1], sprint: sprintFiveFixture.id, teams: [1] },
@@ -819,10 +805,13 @@ describe("Sprint Planning", () => {
                 teams: teamFixtures,
                 capacities: capacityFixtures,
                 tickets: plannedTickets,
+                userTeamsBySprint: { [sprintFiveFixture.id]: 1 },
             })
         );
+        signInAs(role);
         renderSprintPlanning(<SprintPlanning />);
 
+        await openOverview();
         await openSprintDetails();
         const addTeamButtons = await screen.findAllByRole("button", { name: /^Add teams to / });
         expect(addTeamButtons).toHaveLength(plannedTickets.length);
@@ -847,7 +836,7 @@ describe("Sprint Planning", () => {
         });
     });
 
-    it("removes team assignments from backlog and planned overview cards", async () => {
+    it.each(allRoles)("lets %s remove teams from backlog and planned overview cards (BL-8)", async (role) => {
         server.use(
             ...createSprintPlanningHandlers({
                 sprints: [sprintFiveFixture],
@@ -864,6 +853,7 @@ describe("Sprint Planning", () => {
                 ],
             })
         );
+        signInAs(role);
         renderSprintPlanning(<SprintPlanning />);
         await openOverview();
 
@@ -921,7 +911,7 @@ describe("Sprint Planning", () => {
         ).toBe(screen.getByLabelText("Parent Ticket").parentElement);
     });
 
-    it("lets developers edit ticket fields without changing assigned teams or users", async () => {
+    it.each(allRoles)("lets %s edit a ticket and its teams (BL-2, BL-8)", async (role) => {
         const ticket = { ...backlogTickets[0], sprint: null, teams: [1] };
         let receivedPayload: Partial<BacklogTicket> | undefined;
         server.use(...createSprintPlanningHandlers({
@@ -935,13 +925,7 @@ describe("Sprint Planning", () => {
             receivedPayload = await request.json() as Partial<BacklogTicket>;
             return HttpResponse.json({ ...ticket, ...receivedPayload });
         }));
-        saveSessionUser({
-            id: 2,
-            username: "developer",
-            first_name: "Dev",
-            last_name: "User",
-            role: "DEVELOPER",
-        });
+        signInAs(role);
         renderSprintPlanning(<SprintPlanning />);
         await openOverview();
 
@@ -958,27 +942,49 @@ describe("Sprint Planning", () => {
         const editDialog = await screen.findByRole("dialog", {
             name: /Edit Ticket/i,
         });
-        fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
 
         await waitFor(() => {
             expect(within(editDialog).getByLabelText("Title *")).toHaveValue(ticket.title);
         });
-        expect(within(editDialog).queryByText("Assigned Teams")).not.toBeInTheDocument();
         expect(within(editDialog).queryByText("Assignees", { exact: true }))
             .not.toBeInTheDocument();
         fireEvent.change(within(editDialog).getByLabelText("Title *"), {
-            target: { value: "Updated by developer" },
+            target: { value: "Updated title" },
         });
+        fireEvent.click(await within(editDialog).findByRole("checkbox", { name: "Integration" }));
         fireEvent.click(within(editDialog).getByRole("button", { name: "Save Changes" }));
 
         await waitFor(() => {
             expect(receivedPayload).toMatchObject({
-                title: "Updated by developer",
-                teams: [1],
+                title: "Updated title",
+                teams: [1, 2],
             });
         });
         expect(receivedPayload).not.toHaveProperty("assignees");
-        expect(await within(backlog).findByText("Updated by developer")).toBeInTheDocument();
+        const updatedCard = (await within(backlog).findByText("Updated title")).closest("article")!;
+        expect(within(updatedCard).getByText("Integration")).toBeInTheDocument();
+    });
+
+    it("saves a ticket without an estimate (BL-1)", async () => {
+        const ticket = { ...backlogTickets[0], estimate_points: null };
+        const patches: unknown[] = [];
+        server.use(...createSprintPlanningHandlers({
+            sprints: [sprintFiveFixture],
+            teams: teamFixtures,
+            tickets: [ticket],
+            onTicketPatch: (_ticketId, payload) => patches.push(payload),
+        }));
+        renderSprintPlanning(<SprintPlanning />);
+        await openOverview();
+
+        fireEvent.click(await screen.findByText(ticket.title));
+        fireEvent.click(await screen.findByRole("button", { name: "Edit Ticket" }));
+        // A required field would be labelled "Estimate Points *".
+        expect(await screen.findByLabelText("Estimate Points")).toHaveValue(null);
+        fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+        expect(await screen.findByRole("status")).toHaveTextContent("Ticket updated successfully.");
+        expect(patches).toEqual([expect.objectContaining({ estimate_points: null })]);
     });
 
     it.each([
@@ -1042,7 +1048,7 @@ describe("Sprint Planning", () => {
         }
     );
 
-    it("shows a team-assignment action on Product Backlog overview tickets", async () => {
+    it.each(allRoles)("lets %s add teams to Product Backlog overview tickets (BL-8)", async (role) => {
         const backlogTicket = { ...backlogTickets[0], sprint: null, teams: [1] };
         server.use(
             ...createSprintPlanningHandlers({
@@ -1052,6 +1058,7 @@ describe("Sprint Planning", () => {
                 tickets: [backlogTicket],
             })
         );
+        signInAs(role);
         renderSprintPlanning(<SprintPlanning />);
         await openOverview();
 
