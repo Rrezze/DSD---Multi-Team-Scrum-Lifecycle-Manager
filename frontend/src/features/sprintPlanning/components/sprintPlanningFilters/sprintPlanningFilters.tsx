@@ -127,9 +127,12 @@ export default function SprintPlanningFilters({
             if (!anchorElement) return;
 
             const bounds = anchorElement.getBoundingClientRect();
-            const width = Math.min(280, window.innerWidth - 32);
+            // Stay inside the page content, so the sidebar isn't covered (S5-U7).
+            const page = anchorElement.closest("main");
+            const minLeft = Math.max(16, page?.getBoundingClientRect().left ?? 0);
+            const width = Math.min(280, window.innerWidth - minLeft - 16);
             const left = Math.max(
-                16,
+                minLeft,
                 Math.min(bounds.right - width, window.innerWidth - width - 16)
             );
             const top = bounds.bottom + 8;

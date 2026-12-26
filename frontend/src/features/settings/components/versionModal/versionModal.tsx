@@ -207,6 +207,7 @@ export default function VersionModal({
                                     id="version-release-date"
                                     type="date"
                                     value={releaseDate}
+                                    disabled={!startDate || isSubmitting}
                                     min={startDate || undefined}
                                     onChange={(event) => setReleaseDate(event.target.value)}
                                     aria-invalid={Boolean(errors.releaseDate)}

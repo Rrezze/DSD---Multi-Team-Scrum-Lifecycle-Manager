@@ -48,6 +48,7 @@ export default function CreateTicket({
     const [productVersions, setProductVersions] = useState<ProductVersion[]>([]);
     const [isLoadingVersions, setIsLoadingVersions] = useState(false);
     const titleTextarea = useRef<HTMLTextAreaElement>(null);
+    const estimateInput = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
         if (!isOpen || ticketType !== "BUG") return;
@@ -104,13 +105,18 @@ export default function CreateTicket({
             newErrors.priorityLevel = "Priority level is required.";
         }
 
-        if (estimatePoints.trim()) {
-            const estimate = Number(estimatePoints);
+        // The browser reports text in a number field as an empty value, only
+        // badInput shows that something was typed.
+        const estimateIsText = estimateInput.current?.validity.badInput;
+        const estimate = Number(estimatePoints);
 
-            if (!Number.isInteger(estimate) || estimate <= 0) {
-                newErrors.estimatePoints =
-                    "Estimate must be a positive whole number.";
-            }
+        if (
+            estimateIsText ||
+            (estimatePoints.trim() &&
+                (!Number.isInteger(estimate) || estimate <= 0))
+        ) {
+            newErrors.estimatePoints =
+                "Estimate must be a positive whole number.";
         }
 
         setErrors(newErrors);
@@ -303,6 +309,7 @@ export default function CreateTicket({
                             <div className={styles.estimateWrapper}>
                                 <input
                                     id="ticket-estimate"
+                                    ref={estimateInput}
                                     type="number"
                                     min="1"
                                     step="1"

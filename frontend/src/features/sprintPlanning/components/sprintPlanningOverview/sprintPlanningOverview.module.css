@@ -352,19 +352,23 @@
     font-size: 14px;
 }
 
+/* From and To move to the next row together when there's no space. */
+.sprintDateFilters {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* A field is never narrower than its date, so the calendar icon can't cover it. */
 .sprintDateFilter {
     display: grid;
-    flex: 1 1 145px;
-    grid-template-columns: auto minmax(0, 1fr);
+    flex: 1 1 auto;
+    grid-template-columns: auto minmax(max-content, 1fr);
     align-items: center;
     gap: 7px;
     color: var(--color-text-secondary);
     font-size: 12px;
-}
-
-.sprintDateFilter input {
-    width: 100%;
-    min-width: 0;
 }
 
 .sprintDateFilter input:focus {
