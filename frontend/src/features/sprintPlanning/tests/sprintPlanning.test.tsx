@@ -979,8 +979,10 @@ describe("Sprint Planning", () => {
 
         fireEvent.click(await screen.findByText(ticket.title));
         fireEvent.click(await screen.findByRole("button", { name: "Edit Ticket" }));
+        // The form opens empty, so wait until the ticket's values are filled in.
+        expect(await screen.findByDisplayValue(ticket.title)).toBeInTheDocument();
         // A required field would be labelled "Estimate Points *".
-        expect(await screen.findByLabelText("Estimate Points")).toHaveValue(null);
+        expect(screen.getByLabelText("Estimate Points")).toHaveValue(null);
         fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 
         expect(await screen.findByRole("status")).toHaveTextContent("Ticket updated successfully.");
