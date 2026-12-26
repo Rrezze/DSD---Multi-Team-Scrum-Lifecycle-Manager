@@ -13,7 +13,13 @@ from versions.models import Version
 from teams.models import Team, delete_teams_if_unused
 
 from .models import SprintHistory, Ticket
-from .serializers import ReorderBacklogSerializer, TicketSerializer, TicketUpdateSerializer
+from .running import running_warnings
+from .serializers import (
+    ReorderBacklogSerializer,
+    TicketPatchResponseSerializer,
+    TicketSerializer,
+    TicketUpdateSerializer,
+)
 
 # Created by the users.0002_create_default_po migration.
 # Used as the ticket creator until authentication is added.
@@ -252,6 +258,11 @@ class TicketListCreateView(generics.ListCreateAPIView):
             serializer.save(priority=(last or 0) + 1, created_by=creator)
 
 
+@extend_schema_view(
+    patch=extend_schema(
+        request=TicketUpdateSerializer, responses=TicketPatchResponseSerializer
+    ),
+)
 class TicketDetailView(generics.RetrieveUpdateDestroyAPIView):
     """One ticket.
 
@@ -269,6 +280,10 @@ class TicketDetailView(generics.RetrieveUpdateDestroyAPIView):
     stories and their tasks) and returns 204.
     A deleted team is kept while tickets use it: when a PATCH or DELETE takes
     it off its last ticket, and it's in no sprint, it's deleted for good.
+    The PATCH response also has running_warnings: a warning for each team of
+    the ticket that now has too many tickets In Progress or In QA in the
+    sprint (PB-27, see GET /teams/running/). It's only filled when the status,
+    sprint or teams changed, and the change is never blocked.
     """
 
     queryset = Ticket.objects.all()
@@ -302,6 +317,7 @@ class TicketDetailView(generics.RetrieveUpdateDestroyAPIView):
         with transaction.atomic():
             was_done = serializer.instance.status == Ticket.Status.DONE
             before = set(serializer.instance.teams.values_list("pk", flat=True))
+            old_status, old_sprint = serializer.instance.status, serializer.instance.sprint_id
             ticket = serializer.save()
             if not was_done and ticket.status == Ticket.Status.DONE:
                 ticket.completed_in_version = (
@@ -315,6 +331,22 @@ class TicketDetailView(generics.RetrieveUpdateDestroyAPIView):
                 ticket.save(update_fields=["completed_in_version"])
             after = set(ticket.teams.values_list("pk", flat=True))
             delete_teams_if_unused(before - after)
+        self.updated_ticket = ticket
+        # only a change that can make a team run more tickets gets a warning
+        self.running_changed = (
+            ticket.status != old_status
+            or ticket.sprint_id != old_sprint
+            or after != before
+        )
+
+    def update(self, request, *args, **kwargs):
+        # PB-27: say when the ticket's team now has too many tickets running.
+        # Only a warning, the change itself is saved either way.
+        response = super().update(request, *args, **kwargs)
+        response.data["running_warnings"] = (
+            running_warnings(self.updated_ticket) if self.running_changed else []
+        )
+        return response
 
 
 class BacklogReorderView(generics.GenericAPIView):
