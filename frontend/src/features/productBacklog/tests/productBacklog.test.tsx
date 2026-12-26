@@ -947,6 +947,9 @@ describe("ProductBacklog", () => {
             fireEvent.change(within(screen.getByRole("dialog")).getByLabelText(/^Ticket type\s*\*/i), {
                 target: { value: "BUG" },
             });
+            fireEvent.change(within(screen.getByRole("dialog")).getByLabelText(/^Priority/), {
+                target: { value: "HIGH" },
+            });
             fireEvent.change(screen.getByLabelText(/Ticket title/i), {
                 target: { value: "Implement login" },
             });
@@ -962,7 +965,7 @@ describe("ProductBacklog", () => {
                 });
             });
             expect(receivedPayload).not.toHaveProperty("estimate_points");
-            expect(receivedPayload).not.toHaveProperty("priority_level");
+            expect(receivedPayload).toHaveProperty("priority_level", "HIGH");
         });
 
         it("should display a success notification after successful creation", async () => {
@@ -1500,22 +1503,21 @@ describe("ProductBacklog", () => {
 
     describe("Modal behaviour", () => {
 
-        it("shows priority for non-bug tickets and hides it for bugs", () => {
+        it("keeps priority visible and unchanged when bug is selected", () => {
             render(<ProductBacklog />, { wrapper: AuthProvider });
 
             openModal();
 
-            expect(
-                within(screen.getByRole("dialog"))
-                    .getByLabelText(/^Priority/)
-            ).toBeInTheDocument();
+            const priority = within(screen.getByRole("dialog"))
+                .getByLabelText(/^Priority/);
+            fireEvent.change(priority, { target: { value: "LOW" } });
             fireEvent.change(within(screen.getByRole("dialog")).getByLabelText(/^Ticket type\s*\*/i), {
                 target: { value: "BUG" },
             });
             expect(
                 within(screen.getByRole("dialog"))
-                    .queryByLabelText(/^Priority/)
-            ).not.toBeInTheDocument();
+                    .getByLabelText(/^Priority/)
+            ).toHaveValue("LOW");
         });
 
         it("should open the modal when Create Ticket is clicked", () => {

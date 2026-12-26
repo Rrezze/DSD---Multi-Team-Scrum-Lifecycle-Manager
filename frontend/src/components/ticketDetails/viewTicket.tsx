@@ -128,7 +128,7 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
     }, [foundVersionId]);
 
     const trailingFieldCount =
-        Number(showPriority && ticket?.type !== "BUG") +
+        Number(showPriority) +
         1 +
         1 +
         Number(ticket?.status === "DONE") +
@@ -187,7 +187,7 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
                             </p>
                         </div>
 
-                        {showPriority && ticket.type !== "BUG" && (
+                        {showPriority && (
                             <div className={styles.field}>
                                 <label>Priority</label>
                                 <p className={styles.fieldValue}>

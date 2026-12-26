@@ -381,7 +381,7 @@ export default function EditTicket({
             estimate_points: estimateValue,
             parent: parent ? Number(parent) : null,
             teams: selectedTeamIds,
-            ...(showPriority && ticketType !== "BUG" && priorityLevel
+            ...(showPriority && priorityLevel
                 ? { priority_level: priorityLevel }
                 : {}),
             ...(editableStatus ? { status } : {}),
@@ -550,7 +550,7 @@ export default function EditTicket({
                                 />
                             </div>
 
-                            {showPriority && ticketType !== "BUG" && (
+                            {showPriority && (
                                 <div className={styles.formGroup}>
                                     <label htmlFor="edit-priority-level">
                                         Priority <span aria-hidden="true">*</span>

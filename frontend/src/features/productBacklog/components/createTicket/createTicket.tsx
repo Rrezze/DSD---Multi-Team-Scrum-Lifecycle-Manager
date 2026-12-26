@@ -100,7 +100,7 @@ export default function CreateTicket({
             newErrors.title = "Title is required.";
         }
 
-        if (ticketType !== "BUG" && !priorityLevel) {
+        if (!priorityLevel) {
             newErrors.priorityLevel = "Priority level is required.";
         }
 
@@ -124,7 +124,7 @@ export default function CreateTicket({
         event.preventDefault();
         setApiError("");
 
-        if (!validateForm() || (ticketType !== "BUG" && !priorityLevel)) {
+        if (!validateForm() || !priorityLevel) {
             return;
         }
 
@@ -139,9 +139,10 @@ export default function CreateTicket({
                 ...(estimatePoints.trim()
                     ? { estimate_points: Number(estimatePoints) }
                     : {}),
-                ...(ticketType === "BUG"
-                    ? foundIn ? { found_in: Number(foundIn) } : {}
-                    : { priority_level: priorityLevel as PriorityLevel }),
+                priority_level: priorityLevel as PriorityLevel,
+                ...(ticketType === "BUG" && foundIn
+                    ? { found_in: Number(foundIn) }
+                    : {}),
             };
 
             await createTicket(ticketData);
@@ -256,8 +257,7 @@ export default function CreateTicket({
                             </div>
                         )}
 
-                        {ticketType !== "BUG" && (
-                            <div className={styles.formGroup}>
+                        <div className={styles.formGroup}>
                                 <label htmlFor="ticket-priority-level">
                                     Priority <span>*</span>
                                 </label>
@@ -292,8 +292,7 @@ export default function CreateTicket({
                                         {errors.priorityLevel}
                                     </small>
                                 )}
-                            </div>
-                        )}
+                        </div>
 
                         <div className={styles.formGroup}>
                             <label htmlFor="ticket-estimate">
