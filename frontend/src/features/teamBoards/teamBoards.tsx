@@ -894,7 +894,7 @@ export default function TeamBoards() {
                     </section>
                 )}
                 {selectedTeam && runningWarning && (
-                    <p className={styles.runningWarning} role="status">{runningWarning}</p>
+                    <p className={styles.runningWarning} role="status"><strong>Warning:</strong> {runningWarning}</p>
                 )}
                 {error && <p className={styles.error} role="alert">{error}</p>}
                 {showBoardLoading && (
