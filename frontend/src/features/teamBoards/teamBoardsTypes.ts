@@ -53,6 +53,7 @@ export interface BoardTicket {
     assignee: string;
     teamIds: number[];
     teamNames: string[];
+    createdById: number;
     status: BoardTicketStatus;
     carriedOverCount: number;
     fromHistory: boolean;

@@ -101,7 +101,7 @@ export default function CreateTicket({
             newErrors.title = "Title is required.";
         }
 
-        if (ticketType !== "BUG" && !priorityLevel) {
+        if (!priorityLevel) {
             newErrors.priorityLevel = "Priority level is required.";
         }
 
@@ -130,7 +130,7 @@ export default function CreateTicket({
         event.preventDefault();
         setApiError("");
 
-        if (!validateForm() || (ticketType !== "BUG" && !priorityLevel)) {
+        if (!validateForm() || !priorityLevel) {
             return;
         }
 
@@ -145,9 +145,10 @@ export default function CreateTicket({
                 ...(estimatePoints.trim()
                     ? { estimate_points: Number(estimatePoints) }
                     : {}),
-                ...(ticketType === "BUG"
-                    ? foundIn ? { found_in: Number(foundIn) } : {}
-                    : { priority_level: priorityLevel as PriorityLevel }),
+                priority_level: priorityLevel as PriorityLevel,
+                ...(ticketType === "BUG" && foundIn
+                    ? { found_in: Number(foundIn) }
+                    : {}),
             };
 
             await createTicket(ticketData);
@@ -235,35 +236,7 @@ export default function CreateTicket({
                             </select>
                         </div>
 
-                        {ticketType === "BUG" && (
-                            <div className={styles.formGroup}>
-                                <label htmlFor="ticket-found-in">
-                                    Found in version
-                                </label>
-                                <select
-                                    id="ticket-found-in"
-                                    value={foundIn}
-                                    onChange={(event) =>
-                                        setFoundIn(event.target.value)
-                                    }
-                                    disabled={isLoadingVersions}
-                                >
-                                    <option value="">
-                                        {isLoadingVersions
-                                            ? "Loading versions..."
-                                            : "Active version (default)"}
-                                    </option>
-                                    {productVersions.map((version) => (
-                                        <option key={version.id} value={version.id}>
-                                            {version.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                        )}
-
-                        {ticketType !== "BUG" && (
-                            <div className={styles.formGroup}>
+                        <div className={styles.formGroup}>
                                 <label htmlFor="ticket-priority-level">
                                     Priority <span>*</span>
                                 </label>
@@ -298,8 +271,7 @@ export default function CreateTicket({
                                         {errors.priorityLevel}
                                     </small>
                                 )}
-                            </div>
-                        )}
+                        </div>
 
                         <div className={styles.formGroup}>
                             <label htmlFor="ticket-estimate">
@@ -392,6 +364,33 @@ export default function CreateTicket({
                                 <small>
                                     Select an existing ticket as the parent, if applicable.
                                 </small>
+                            </div>
+                        )}
+
+                        {ticketType === "BUG" && (
+                            <div className={styles.formGroup}>
+                                <label htmlFor="ticket-found-in">
+                                    Found in version
+                                </label>
+                                <select
+                                    id="ticket-found-in"
+                                    value={foundIn}
+                                    onChange={(event) =>
+                                        setFoundIn(event.target.value)
+                                    }
+                                    disabled={isLoadingVersions}
+                                >
+                                    <option value="">
+                                        {isLoadingVersions
+                                            ? "Loading versions..."
+                                            : "Active version (default)"}
+                                    </option>
+                                    {productVersions.map((version) => (
+                                        <option key={version.id} value={version.id}>
+                                            {version.name}
+                                        </option>
+                                    ))}
+                                </select>
                             </div>
                         )}
 

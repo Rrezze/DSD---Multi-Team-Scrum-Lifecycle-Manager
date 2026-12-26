@@ -4,6 +4,8 @@ import Modal from "../modal/Modal";
 import modalStyles from "../modal/Modal.module.css";
 import Button from "../button/Button";
 import { getProductVersion } from "../../features/settings/settingsApi";
+import { getUser } from "../../features/users/usersApi";
+import { getUserName } from "../../features/users/usersTypes";
 import type {
     PriorityLevel,
     TicketType,
@@ -30,6 +32,7 @@ export interface TicketDetailsData {
     parentType?: TicketType | null;
     assigneeNames?: string[];
     teamNames?: string[];
+    created_by?: number;
 }
 
 interface TicketDetailsProps<TTicket extends TicketDetailsData> {
@@ -66,6 +69,8 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
 }: TicketDetailsProps<TTicket>) {
     const [doneVersionLabel, setDoneVersionLabel] = useState("-");
     const [foundVersionLabel, setFoundVersionLabel] = useState("-");
+    const [createdByLabel, setCreatedByLabel] = useState("-");
+    const createdById = ticket?.created_by ?? null;
     const completedVersionId = ticket?.status === "DONE"
         ? ticket.completed_in_version ?? null
         : null;
@@ -127,8 +132,35 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
         };
     }, [foundVersionId]);
 
+    useEffect(() => {
+        let cancelled = false;
+        if (createdById === null) {
+            setCreatedByLabel("-");
+            return;
+        }
+
+        setCreatedByLabel("Loading user...");
+        void getUser(createdById)
+            .then((user) => {
+                if (cancelled) return;
+                setCreatedByLabel(getUserName(user));
+            })
+            .catch((error: unknown) => {
+                if (cancelled) return;
+                setCreatedByLabel(
+                    error instanceof Error
+                        ? `User unavailable: ${error.message}`
+                        : "User unavailable."
+                );
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [createdById]);
+
     const trailingFieldCount =
-        Number(showPriority && ticket?.type !== "BUG") +
+        Number(showPriority) +
         1 +
         1 +
         Number(ticket?.status === "DONE") +
@@ -180,6 +212,13 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
                             </p>
                         </div>
 
+                        <div className={styles.field}>
+                            <label>Created by</label>
+                            <p className={styles.fieldValue}>
+                                {createdByLabel}
+                            </p>
+                        </div>
+
                         <div className={`${styles.field} ${styles.descriptionField}`}>
                             <label>Description</label>
                             <p className={`${styles.descriptionValue} ${!ticket.description ? styles.placeholder : ""}`}>
@@ -187,7 +226,7 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
                             </p>
                         </div>
 
-                        {showPriority && ticket.type !== "BUG" && (
+                        {showPriority && (
                             <div className={styles.field}>
                                 <label>Priority</label>
                                 <p className={styles.fieldValue}>
