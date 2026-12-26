@@ -51,7 +51,7 @@ def team_running(team, members, running):
         "max_running_tickets": int(members * RUNNING_PER_MEMBER),
         "too_many_running": too_many,
         "warning": (
-            f"You have {members} {'person' if members == 1 else 'people'} "
+            f"This team has {members} {'person' if members == 1 else 'people'} "
             f"and {running} tickets running"
             if too_many
             else ""

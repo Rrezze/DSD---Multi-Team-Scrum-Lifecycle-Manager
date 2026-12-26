@@ -71,7 +71,7 @@ class RunningTicketsTests(APITestCase):
         self.ticket(S.IN_QA, [self.team_a])
         team_a = self.running()["Team A"]
         self.assertTrue(team_a["too_many_running"])
-        self.assertEqual(team_a["warning"], "You have 5 people and 8 tickets running")
+        self.assertEqual(team_a["warning"], "This team has 5 people and 8 tickets running")
 
     def test_a_ticket_of_two_teams_counts_for_both(self):
         for _ in range(4):
@@ -88,7 +88,7 @@ class RunningTicketsTests(APITestCase):
         team = self.running()["Team C"]
         self.assertEqual(team["members"], 0)
         self.assertTrue(team["too_many_running"])
-        self.assertEqual(team["warning"], "You have 0 people and 1 tickets running")
+        self.assertEqual(team["warning"], "This team has 0 people and 1 tickets running")
 
     def test_one_person_is_singular(self):
         team_c = Team.objects.create(name="Team C")
@@ -97,7 +97,7 @@ class RunningTicketsTests(APITestCase):
         self.ticket(S.IN_PROGRESS, [team_c])
         self.ticket(S.IN_QA, [team_c])
         self.assertEqual(
-            self.running()["Team C"]["warning"], "You have 1 person and 2 tickets running"
+            self.running()["Team C"]["warning"], "This team has 1 person and 2 tickets running"
         )
 
     def test_only_one_team(self):
@@ -136,7 +136,7 @@ class RunningTicketsTests(APITestCase):
         self.assertEqual(len(response.data["running_warnings"]), 1)
         self.assertEqual(
             response.data["running_warnings"][0]["warning"],
-            "You have 2 people and 4 tickets running",
+            "This team has 2 people and 4 tickets running",
         )
 
     def test_no_warning_when_there_are_few_enough(self):
