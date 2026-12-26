@@ -12,11 +12,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from sprints.models import Sprint
+from tickets.running import running_overview
 from users.models import User
 
 from .capacity import availability_percent, team_capacity_points
 from .models import Team, TeamMembership, TeamSprint, TeamSprintCapacity
 from .serializers import (
+    TeamRunningSerializer,
     AddTeamToSprintResponseSerializer,
     AddTeamToSprintSerializer,
     RefinedCapacitySerializer,
@@ -431,6 +433,45 @@ class TeamCapacityView(APIView):
             )
         return Response(TeamCapacitySerializer(result, many=True).data)
     
+class TeamRunningView(APIView):
+    """Tickets running in each team of a sprint (PB-27, S5-08).
+
+    GET ?sprint= (required, a sprint id) and optionally ?team= returns each
+    team that has members or running tickets in that sprint, ordered by name,
+    with its members, its tickets In Progress or In QA, the most it can have
+    (1.5 per member) and too_many_running with a warning text such as
+    "You have 5 people and 8 tickets running". It's only a warning: changing
+    a ticket's status is never blocked. PATCH /tickets/<id>/ also returns
+    running_warnings for the ticket's teams.
+    """
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "sprint", OpenApiTypes.INT, required=True,
+                description="The sprint to count the running tickets in (sprint id).",
+            ),
+            OpenApiParameter(
+                "team", OpenApiTypes.INT, required=False,
+                description="Only this team (team id).",
+            ),
+        ],
+        responses=TeamRunningSerializer(many=True),
+    )
+    def get(self, request):
+        sprint_id = request.query_params.get("sprint")
+        if sprint_id is None or not sprint_id.isdigit():
+            raise ValidationError({"sprint": "Use a sprint id, e.g. ?sprint=2."})
+        team_id = request.query_params.get("team")
+        if team_id is not None and not team_id.isdigit():
+            raise ValidationError({"team": "Use a team id, e.g. ?team=3."})
+        sprint = get_object_or_404(Sprint, pk=int(sprint_id))
+        team_ids = {int(team_id)} if team_id is not None else None
+        return Response(
+            TeamRunningSerializer(running_overview(sprint, team_ids), many=True).data
+        )
+
+
 class TeamAvailabilityView(APIView):
     """Availability of the Developers in a sprint, in % (TEAM-8).
 
