@@ -893,7 +893,7 @@ export default function TeamBoards() {
                         </span>
                     </section>
                 )}
-                {selectedTeam && runningWarning && (
+                {selectedTeam && !isFinishedSprint && runningWarning && (
                     <p className={styles.runningWarning} role="status"><strong>Warning:</strong> {runningWarning}</p>
                 )}
                 {error && <p className={styles.error} role="alert">{error}</p>}

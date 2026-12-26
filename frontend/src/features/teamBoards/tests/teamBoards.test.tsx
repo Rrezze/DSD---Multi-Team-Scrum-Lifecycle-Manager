@@ -737,6 +737,20 @@ describe("Team Boards", () => {
         });
     });
 
+    it("doesn't show the running tickets warning in a finished sprint", async () => {
+        server.use(
+            http.get(`${API_ENDPOINTS.TEAMS}running/`, () =>
+                HttpResponse.json([{ warning: "You have 5 people and 8 tickets running" }])
+            )
+        );
+        renderTeamBoards("PRODUCT_OWNER");
+        expect(await screen.findByText(/tickets running/)).toBeInTheDocument();
+
+        fireEvent.change(screen.getByLabelText("Sprint"), { target: { value: "4" } });
+        expect(await screen.findByText("Add service health dashboard")).toBeInTheDocument();
+        expect(screen.queryByText(/tickets running/)).not.toBeInTheDocument();
+    });
+
     it("still shows the board when the running tickets warning fails to load", async () => {
         server.use(
             http.get(`${API_ENDPOINTS.TEAMS}running/`, () =>
