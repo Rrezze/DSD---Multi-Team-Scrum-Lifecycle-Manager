@@ -35,6 +35,7 @@ export default function TicketDetails({
             parentTitle: ticket.parentTitle,
             parentType: ticket.parentType,
             assigneeNames: ticket.assigneeNames,
+            created_by: ticket.createdById,
         }
         : null;
 

@@ -635,7 +635,8 @@ describe("Team Boards", () => {
         expect(within(dialog).queryByLabelText("Status is read only")).not.toBeInTheDocument();
         expect(within(dialog).getByText("Todo", { exact: true })).toBeInTheDocument();
         expect(within(dialog).getByText("Found in version")).toBeInTheDocument();
-        expect(within(dialog).queryByText("Priority")).not.toBeInTheDocument();
+        expect(within(dialog).getByText("Priority")).toBeInTheDocument();
+        expect(within(dialog).getByText("High")).toBeInTheDocument();
         expect(within(dialog).getByText("No parent")).toBeInTheDocument();
         expect(within(dialog).getByText("Emma Rivera")).toBeInTheDocument();
         expect(within(dialog).getByText("Platform")).toBeInTheDocument();
@@ -873,7 +874,7 @@ describe("Team Boards", () => {
         const assigneesField = within(dialog).getByText("Assignees", { exact: true })
             .parentElement;
         expect(teamsField?.parentElement).toBe(assigneesField?.parentElement);
-        expect(within(dialog).queryByLabelText("Priority")).not.toBeInTheDocument();
+        expect(within(dialog).getByLabelText("Priority")).toHaveValue("HIGH");
         expect(within(dialog).getByLabelText("Found in version")).toBeInTheDocument();
         const status = within(dialog).getByLabelText("Status");
         expect(status.tagName).toBe("SELECT");

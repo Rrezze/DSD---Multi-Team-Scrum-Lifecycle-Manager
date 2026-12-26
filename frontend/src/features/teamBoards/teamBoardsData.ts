@@ -91,6 +91,7 @@ export function mapApiTicketToBoardTicket(
         teamNames: ticket.teams.map((id) =>
             teams.find((team) => team.id === id)?.name ?? `Team #${id}`
         ),
+        createdById: ticket.created_by,
         status: ticket.status,
         carriedOverCount: ticket.carried_over_count ?? 0,
         fromHistory: ticket.from_history === true,
