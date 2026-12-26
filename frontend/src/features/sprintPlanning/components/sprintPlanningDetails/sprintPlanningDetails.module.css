@@ -453,6 +453,7 @@
     line-height: 1;
 }
 
+.teamChip button:disabled,
 .addTeamButton:disabled {
     cursor: not-allowed;
     opacity: 0.5;

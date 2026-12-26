@@ -1,3 +1,4 @@
+import type { ApiSprint } from "../../../sprintPlanning/sprintPlanningTypes";
 import type { ApiTeam } from "../../../teams/teamsTypes";
 import type { BacklogTicket } from "../../productBacklogTypes";
 import LoadingSpinner from "../loadingSpinner/loadingSpinner";
@@ -7,6 +8,7 @@ import SharedViewTicket from "../../../../components/ticketDetails/viewTicket";
 interface TicketDetailsProps {
     ticket: BacklogTicket | null;
     teams: ApiTeam[];
+    sprints: ApiSprint[];
     canEdit: boolean;
     isLoading: boolean;
     error: string;
@@ -17,6 +19,7 @@ interface TicketDetailsProps {
 export default function TicketDetails({
     ticket,
     teams,
+    sprints,
     canEdit,
     isLoading,
     error,
@@ -33,6 +36,7 @@ export default function TicketDetails({
                 <SharedViewTicket
                     ticket={ticket}
                     teams={teams}
+                    sprints={sprints}
                     canEdit={canEdit}
                     showPriority
                     truncateTeamNames

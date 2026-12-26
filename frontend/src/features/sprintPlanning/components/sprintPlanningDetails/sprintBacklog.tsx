@@ -9,6 +9,7 @@ import TicketCard, {
 import { FilterIcon } from "../../../../components/icons/Icons";
 import type { BacklogTicket } from "../../../productBacklog/productBacklogTypes";
 import type { PlannedTicket, PlanningTeam } from "../../sprintPlanningTypes";
+import { getTeamName } from "../../sprintPlanningUtils";
 import { formatLabel } from "../../../../utils/stringUtils";
 import SprintPlanningFilters from "../sprintPlanningFilters/sprintPlanningFilters";
 import styles from "./sprintPlanningDetails.module.css";
@@ -17,7 +18,10 @@ interface SprintBacklogProps {
     plannedTickets: PlannedTicket[];
     displayedTickets: PlannedTicket[];
     availableTeams: PlanningTeam[];
+    allTeams: { id: number; name: string }[];
     canEditTeams: boolean;
+    // Their teams can't be changed until the save is done.
+    savingTicketIds: number[];
     planningLocked: boolean;
     statusFilter: string[];
     typeFilter: string[];
@@ -35,14 +39,16 @@ interface SprintBacklogProps {
     onOpenFilter: () => void;
     onViewTicket: (ticket: BacklogTicket) => void;
     onOpenTeamAssignment: (ticketId: number, teamIds: number[]) => void;
-    onRemoveTeamAssignment: (ticketId: number, teamId: number, teamIds: number[]) => void;
+    onRemoveTeamAssignment: (ticketId: number, teamId: number) => void;
 }
 
 export default function SprintBacklog({
     plannedTickets,
     displayedTickets,
     availableTeams,
+    allTeams,
     canEditTeams,
+    savingTicketIds,
     planningLocked,
     statusFilter,
     typeFilter,
@@ -172,7 +178,7 @@ export default function SprintBacklog({
                                         className={styles.addTeamButton}
                                         aria-label={`Add teams to ${ticket.title}`}
                                         title={planningLocked ? "Open planning to change team assignments" : "Add teams"}
-                                        disabled={planningLocked}
+                                        disabled={planningLocked || savingTicketIds.includes(ticket.id)}
                                         onClick={(event) => {
                                             event.stopPropagation();
                                             onOpenTeamAssignment(ticket.id, teamIds);
@@ -182,8 +188,7 @@ export default function SprintBacklog({
                                     </button>
                                 )}
                                 {teamIds.map((teamId) => {
-                                    const team = availableTeams.find((candidate) => candidate.id === teamId);
-                                    const teamName = team?.name ?? `Team ${teamId}`;
+                                    const teamName = getTeamName(teamId, allTeams);
                                     return (
                                         <span className={styles.teamChip} key={teamId}>
                                             {teamName}
@@ -191,9 +196,10 @@ export default function SprintBacklog({
                                                 <button
                                                     type="button"
                                                     aria-label={`Remove ${teamName} from ${ticket.title}`}
+                                                    disabled={savingTicketIds.includes(ticket.id)}
                                                     onClick={(event) => {
                                                         event.stopPropagation();
-                                                        onRemoveTeamAssignment(ticket.id, teamId, teamIds);
+                                                        onRemoveTeamAssignment(ticket.id, teamId);
                                                     }}
                                                 >
                                                     ×

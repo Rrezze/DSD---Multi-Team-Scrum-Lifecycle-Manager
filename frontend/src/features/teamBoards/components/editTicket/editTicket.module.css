@@ -102,3 +102,14 @@
     font-size: 8px;
     font-weight: 700;
 }
+
+.removalWarning {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid #f5d48c;
+    border-radius: 8px;
+    background: #fff7e6;
+    color: var(--color-text-primary);
+    font-size: 13px;
+}

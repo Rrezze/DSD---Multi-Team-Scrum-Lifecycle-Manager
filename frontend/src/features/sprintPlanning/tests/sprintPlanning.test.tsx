@@ -8,12 +8,12 @@ import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
 import { AuthProvider } from "../../authentication/authContext";
 import { saveSessionUser } from "../../authentication/authenticationSession";
-import { backlogTickets } from "../../productBacklog/tests/productBacklog.fixtures";
 import type {
     BacklogTicket,
     PriorityLevel,
 } from "../../productBacklog/productBacklogTypes";
 import {
+    backlogTickets,
     capacityFixtures,
     sprintFiveFixture,
     sprintFixtures,
@@ -963,6 +963,345 @@ describe("Sprint Planning", () => {
         expect(receivedPayload).not.toHaveProperty("assignees");
         const updatedCard = (await within(backlog).findByText("Updated title")).closest("article")!;
         expect(within(updatedCard).getByText("Integration")).toBeInTheDocument();
+    });
+
+    it("shows the name of a team that isn't in the ticket's sprint", async () => {
+        server.use(...createSprintPlanningHandlers({
+            sprints: [sprintFiveFixture],
+            tickets: [{ ...backlogTickets[0], sprint: 5, teams: [2] }],
+        }));
+        server.use(http.get(API_ENDPOINTS.TEAMS, ({ request }) =>
+            HttpResponse.json(
+                new URL(request.url).searchParams.has("sprint")
+                    ? [teamFixtures[0]]
+                    : teamFixtures
+            )
+        ));
+        renderSprintPlanning(<SprintPlanning />);
+        await openOverview();
+
+        const column = screen.getByRole("region", { name: "Sprint 5" });
+        expect(await within(column).findByText("Integration")).toBeInTheDocument();
+        const backlog = await openSprintDetails();
+        expect(await within(backlog).findByText("Integration")).toBeInTheDocument();
+        expect(screen.queryByText("Team 2")).not.toBeInTheDocument();
+    });
+
+    describe("moving a ticket removes what doesn't fit the sprint (BR-14, UC-12)", () => {
+        // Platform (1) is in every sprint, Integration (2) only in Sprint 5.
+        // Ana is in Platform and Marko in Integration.
+        const setUp = async (
+            sprint: number | null,
+            teams = [1, 2],
+            otherTickets: BacklogTicket[] = []
+        ) => {
+            const ticket = { ...backlogTickets[0], sprint, teams, assignees: [101, 102] };
+            const patches: unknown[] = [];
+            const membership = (id: number, user: number, team: number, sprintId: number) =>
+                ({ id, user, team, sprint: sprintId, role: "DEVELOPER" as const });
+            const user = (id: number, first_name: string) => ({
+                id, username: first_name, email: "", first_name, last_name: "",
+                role: "DEVELOPER", is_active: true,
+            });
+            server.use(...createSprintPlanningHandlers({
+                capacities: capacityFixtures,
+                tickets: [ticket, ...otherTickets],
+                memberships: [
+                    membership(1, 101, 1, 5), membership(2, 102, 2, 5), membership(3, 101, 1, 6),
+                ],
+                onTicketPatch: (_ticketId, payload) => patches.push(payload),
+            }));
+            server.use(
+                http.get(API_ENDPOINTS.TEAMS, ({ request }) => HttpResponse.json(
+                    new URL(request.url).searchParams.get("sprint") === "6"
+                        ? [teamFixtures[0]]
+                        : teamFixtures
+                )),
+                http.get(API_ENDPOINTS.USERS, () =>
+                    HttpResponse.json([user(101, "Ana"), user(102, "Marko")])
+                )
+            );
+            renderSprintPlanning(<SprintPlanning />);
+            await openOverview();
+            const column = (name: string) => screen.getByRole("region", { name });
+            const drag = async (to: string, title = ticket.title) => {
+                const card = (await screen.findByText(title)).closest("article")!;
+                const dataTransfer = createDataTransfer();
+                fireEvent.dragStart(card, { dataTransfer });
+                fireEvent.drop(column(to), { dataTransfer });
+            };
+            return { ticket, patches, column, drag };
+        };
+        const removed = (dialog: HTMLElement) =>
+            within(dialog).getAllByRole("listitem").map((item) => item.textContent);
+
+        it("warns about teams and assignees before a dragged ticket is moved", async () => {
+            const { ticket, patches, column, drag } = await setUp(5);
+            await drag("Sprint 6");
+
+            const warning = await screen.findByRole("dialog", { name: "Change sprint?" });
+            expect(warning).toHaveTextContent("not in Sprint 6");
+            expect(removed(warning)).toEqual(["Integration", "Marko"]);
+            expect(patches).toEqual([]);
+            fireEvent.click(within(warning).getByRole("button", { name: "Change Sprint" }));
+
+            expect(await within(column("Sprint 6")).findByText(ticket.title)).toBeInTheDocument();
+            expect(patches).toEqual([{ sprint: 6 }]);
+        });
+
+        it("doesn't move a dragged ticket when the warning is cancelled", async () => {
+            const { ticket, patches, column, drag } = await setUp(5);
+            await drag("Sprint 6");
+            const warning = await screen.findByRole("dialog", { name: "Change sprint?" });
+            fireEvent.click(within(warning).getByRole("button", { name: "Cancel" }));
+
+            expect(warning).not.toBeInTheDocument();
+            expect(within(column("Sprint 5")).getByText(ticket.title)).toBeInTheDocument();
+            expect(patches).toEqual([]);
+        });
+
+        it("moves a dragged ticket without asking when everything fits", async () => {
+            const { ticket, patches, column, drag } = await setUp(null);
+            await drag("Sprint 5");
+
+            expect(await within(column("Sprint 5")).findByText(ticket.title)).toBeInTheDocument();
+            expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+            expect(patches).toEqual([{ sprint: 5 }]);
+        });
+
+        it("never asks when a ticket goes back to the backlog", async () => {
+            const { ticket, patches, column, drag } = await setUp(6);
+            await drag("Product Backlog");
+
+            expect(await within(column("Product Backlog")).findByText(ticket.title))
+                .toBeInTheDocument();
+            expect(patches).toEqual([{ sprint: null }]);
+        });
+
+        it("warns about the assignees of a team removed from its chip", async () => {
+            const { ticket, patches, column } = await setUp(5);
+            const removeTeam = async () => fireEvent.click(
+                await within(column("Sprint 5")).findByRole("button", {
+                    name: `Remove Integration from ${ticket.title}`,
+                })
+            );
+            await removeTeam();
+            const warning = await screen.findByRole("dialog", { name: "Remove assignees?" });
+            expect(removed(warning)).toEqual(["Marko"]);
+            fireEvent.click(within(warning).getByRole("button", { name: "Cancel" }));
+            expect(patches).toEqual([]);
+
+            await removeTeam();
+            fireEvent.click(await screen.findByRole("button", { name: "Change Teams" }));
+            await waitFor(() => expect(patches).toEqual([{ teams: [1] }]));
+        });
+
+        it("warns about someone assigned after the page was opened", async () => {
+            const { ticket, column, drag } = await setUp(5);
+            server.use(http.get("/api/tickets/:ticketId/", () =>
+                HttpResponse.json({ ...ticket, assignees: [101, 102, 103] })
+            ));
+            await drag("Sprint 6");
+            const moveWarning = await screen.findByRole("dialog", { name: "Change sprint?" });
+            expect(removed(moveWarning)).toEqual(["Integration", "Marko", "User #103"]);
+            fireEvent.click(within(moveWarning).getByRole("button", { name: "Cancel" }));
+
+            const chip = within(column("Sprint 5")).getByRole("button", {
+                name: `Remove Integration from ${ticket.title}`,
+            });
+            await waitFor(() => expect(chip).toBeEnabled());
+            fireEvent.click(chip);
+            const teamWarning = await screen.findByRole("dialog", { name: "Remove assignees?" });
+            expect(removed(teamWarning)).toEqual(["Marko", "User #103"]);
+        });
+
+        it("asks about each ticket when two are moved in a row", async () => {
+            const other = {
+                ...backlogTickets[0], id: 900, title: "Second moved ticket",
+                sprint: 5, teams: [2], assignees: [],
+            };
+            const { ticket, patches, column, drag } = await setUp(5, [1, 2], [other]);
+            await drag("Sprint 6");
+            await drag("Sprint 6", other.title);
+
+            // Whichever is ready first, both are asked and both are moved.
+            const asked: string[] = [];
+            for (let count = 0; count < 2; count += 1) {
+                const warning = await screen.findByRole("dialog", { name: "Change sprint?" });
+                asked.push(within(warning).getByText(/^Ticket:/).textContent!);
+                // Leave time for the other warning to arrive while this one is open.
+                await new Promise((resolve) => setTimeout(resolve, 100));
+                fireEvent.click(within(warning).getByRole("button", { name: "Change Sprint" }));
+                await waitFor(() => expect(patches).toHaveLength(count + 1));
+            }
+            expect(asked.sort()).toEqual(
+                [`Ticket: ${ticket.title}`, `Ticket: ${other.title}`].sort()
+            );
+            expect(await within(column("Sprint 6")).findByText(ticket.title)).toBeInTheDocument();
+            expect(await within(column("Sprint 6")).findByText(other.title)).toBeInTheDocument();
+        });
+
+        it("disables the team chips of a ticket while it is being saved", async () => {
+            const { ticket, patches, column } = await setUp(5);
+            const chip = (team: string) => within(column("Sprint 5")).queryByRole("button", {
+                name: `Remove ${team} from ${ticket.title}`,
+            });
+            await waitFor(() => expect(chip("Platform")).toBeInTheDocument());
+            fireEvent.click(chip("Integration")!);
+            expect(chip("Platform")).toBeDisabled();
+            fireEvent.click(chip("Platform")!);
+            fireEvent.click(await screen.findByRole("button", { name: "Change Teams" }));
+
+            await waitFor(() => expect(chip("Integration")).not.toBeInTheDocument());
+            await waitFor(() => expect(chip("Platform")).toBeEnabled());
+            expect(patches).toEqual([{ teams: [1] }]);
+        });
+
+        it("warns about the assignees when the teams change in Edit Ticket", async () => {
+            const { ticket, patches } = await setUp(5);
+            fireEvent.click(await screen.findByText(ticket.title));
+            fireEvent.click(await screen.findByRole("button", { name: "Edit Ticket" }));
+            await screen.findByDisplayValue(ticket.title);
+            const save = () =>
+                fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+            fireEvent.click(await screen.findByRole("checkbox", { name: "Integration" }));
+            save();
+
+            const warning = await screen.findByRole("dialog", { name: "Remove assignees?" });
+            expect(removed(warning)).toEqual(["Marko"]);
+            expect(patches).toEqual([]);
+            fireEvent.click(within(warning).getByRole("button", { name: "Save Changes" }));
+            await waitFor(() =>
+                expect(patches).toEqual([expect.objectContaining({ teams: [1] })])
+            );
+        });
+
+        it("offers any active team for a backlog ticket in Assign teams", async () => {
+            const { ticket } = await setUp(null, []);
+            server.use(http.get(API_ENDPOINTS.TEAMS, () => HttpResponse.json([])));
+            fireEvent.click(await screen.findByRole("button", {
+                name: `Add teams to ${ticket.title}`,
+            }));
+            expect(await screen.findByRole("checkbox", { name: "Platform" })).toBeInTheDocument();
+            expect(screen.getByRole("checkbox", { name: "Integration" })).toBeInTheDocument();
+        });
+    });
+
+    describe("sprint in Edit Ticket", () => {
+        const openEdit = async (sprint: number | null) => {
+            const ticket = { ...backlogTickets[0], sprint, teams: [1, 2] };
+            const patches: unknown[] = [];
+            server.use(
+                // Integration (2) is only in Sprint 5
+                http.get(API_ENDPOINTS.TEAMS, ({ request }) =>
+                    HttpResponse.json(
+                        new URL(request.url).searchParams.get("sprint") === "6"
+                            ? [teamFixtures[0]]
+                            : teamFixtures
+                    )
+                ),
+                ...createSprintPlanningHandlers({
+                    capacities: capacityFixtures,
+                    tickets: [ticket],
+                    onTicketPatch: (_ticketId, payload) => patches.push(payload),
+                }).filter(({ info }) =>
+                    !(info.method === "GET" && info.path === API_ENDPOINTS.TEAMS)
+                )
+            );
+            renderSprintPlanning(<SprintPlanning />);
+            await openOverview();
+            const column = (name: string) => screen.getByRole("region", { name });
+            const open = async () => {
+                fireEvent.click(await screen.findByText(ticket.title));
+                const details = await screen.findByRole("dialog", { name: /View Ticket/ });
+                const sprintField = within(details)
+                    .getByText("Sprint", { exact: true }).parentElement;
+                fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
+                const select = await screen.findByRole("combobox", { name: "Sprint" });
+                await screen.findByDisplayValue(ticket.title);
+                await waitFor(() => expect(select).toBeEnabled());
+                return { select, sprintField };
+            };
+            return { ticket, patches, column, open };
+        };
+        const choose = (select: HTMLElement, name: RegExp) => {
+            fireEvent.click(select);
+            fireEvent.click(screen.getByRole("option", { name }));
+        };
+
+        it("moves the ticket to the column of the new sprint, without the other teams", async () => {
+            const { ticket, patches, column, open } = await openEdit(5);
+            const { select, sprintField } = await open();
+            expect(sprintField).toHaveTextContent("Sprint 5");
+            choose(select, /^Sprint 6/);
+
+            const warning = await screen.findByRole("dialog", { name: "Change sprint?" });
+            expect(warning).toHaveTextContent("Integration");
+            fireEvent.click(within(warning).getByRole("button", { name: "Change Sprint" }));
+            await waitFor(() => expect(select).toBeEnabled());
+            fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+            expect(await within(column("Sprint 6")).findByText(ticket.title)).toBeInTheDocument();
+            expect(within(column("Sprint 5")).queryByText(ticket.title)).not.toBeInTheDocument();
+            expect(patches).toEqual([expect.objectContaining({ sprint: 6, teams: [1] })]);
+        });
+
+        it("doesn't let teams be picked while the new sprint is loading", async () => {
+            const { open } = await openEdit(5);
+            const { select } = await open();
+            const platform = await screen.findByRole("checkbox", { name: "Platform" });
+            choose(select, /^No sprint$/);
+            expect(platform).toBeDisabled();
+            await waitFor(() => expect(select).toHaveTextContent("No sprint"));
+            expect(screen.getByRole("checkbox", { name: "Platform" })).toBeEnabled();
+        });
+
+        it("moves the ticket back to the backlog, keeping its teams", async () => {
+            const { ticket, patches, column, open } = await openEdit(5);
+            const { select } = await open();
+            choose(select, /^No sprint$/);
+            await waitFor(() => expect(select).toHaveTextContent("No sprint"));
+            fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+            expect(await within(column("Product Backlog")).findByText(ticket.title))
+                .toBeInTheDocument();
+            expect(within(column("Sprint 5")).queryByText(ticket.title)).not.toBeInTheDocument();
+            expect(patches).toEqual([expect.objectContaining({ sprint: null, teams: [1, 2] })]);
+        });
+
+        it("loads the teams again for the next ticket after a cancelled edit", async () => {
+            const { open } = await openEdit(null);
+            const { select } = await open();
+            choose(select, /^Sprint 6/);
+            fireEvent.click(within(
+                await screen.findByRole("dialog", { name: "Change sprint?" })
+            ).getByRole("button", { name: "Change Sprint" }));
+            await waitFor(() =>
+                expect(screen.queryByRole("checkbox", { name: "Integration" }))
+                    .not.toBeInTheDocument()
+            );
+            fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+            const reopened = await open();
+            expect(reopened.select).toHaveTextContent("No sprint");
+            expect(await screen.findByRole("checkbox", { name: "Integration" })).toBeChecked();
+        });
+
+        it("doesn't move the ticket out of a sprint whose planning is closed", async () => {
+            const { patches, column, open } = await openEdit(5);
+            fireEvent.click(within(column("Sprint 5")).getByRole("button", { name: /Sprint 5/ }));
+            fireEvent.click(await screen.findByRole("button", { name: /Close Planning/ }));
+            fireEvent.click(screen.getByRole("button", { name: /Back to Planning Overview/ }));
+            await openOverview();
+            const { select } = await open();
+            choose(select, /^Sprint 6/);
+
+            expect(await screen.findByText(
+                "Open planning before moving tickets to or from this sprint."
+            )).toBeVisible();
+            expect(select).toHaveTextContent("Sprint 5");
+            expect(patches).toEqual([]);
+        });
     });
 
     it("saves a ticket without an estimate (BL-1)", async () => {
