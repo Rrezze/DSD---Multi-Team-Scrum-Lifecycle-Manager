@@ -1,7 +1,5 @@
-from django.contrib.postgres.constraints import ExclusionConstraint
-from django.contrib.postgres.fields import RangeOperators
 from django.db import models
-from django.db.models import F, Func, Q, Value
+from django.db.models import F, Q
 
 
 class Version(models.Model):
@@ -31,20 +29,6 @@ class Version(models.Model):
             models.CheckConstraint(
                 condition=Q(end_date__isnull=True) | Q(end_date__gte=F("start_date")),
                 name="version_end_date_not_before_start_date",
-            ),
-            ExclusionConstraint(
-                name="versions_no_overlapping_date_interiors",
-                expressions=[
-                    (
-                        Func(
-                            F("start_date"),
-                            F("end_date"),
-                            Value("[)"),
-                            function="DATERANGE",
-                        ),
-                        RangeOperators.OVERLAPS,
-                    )
-                ],
             ),
         ]
 
