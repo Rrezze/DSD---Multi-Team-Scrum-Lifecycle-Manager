@@ -272,15 +272,15 @@ class TicketDetailView(generics.RetrieveUpdateDestroyAPIView):
     removes everyone, only active Developers can be assigned, sprint: null puts it
     back at its previous position in the product backlog). A ticket can't be
     moved into a sprint that has already ended. Backlog order is managed by
-    reordering and preserved when tickets return from a sprint.
-    The PATCH response also has running_warnings: a warning for each team of
-    the ticket that now has too many tickets In Progress or In QA in the
-    sprint (PB-27, see GET /teams/running/). It's only filled when the status,
-    sprint or teams changed, and the change is never blocked.
+    reordering and preserved when tickets return from a sprint.d.
     DELETE removes the ticket and all its children (e.g. an epic with its
     stories and their tasks) and returns 204.
     A deleted team is kept while tickets use it: when a PATCH or DELETE takes
     it off its last ticket, and it's in no sprint, it's deleted for good.
+    The PATCH response also has running_warnings: a warning for each team of
+    the ticket that now has too many tickets In Progress or In QA in the
+    sprint (PB-27, see GET /teams/running/). It's only filled when the status,
+    sprint or teams changed, and the change is never blocke
     """
 
     queryset = Ticket.objects.all()
