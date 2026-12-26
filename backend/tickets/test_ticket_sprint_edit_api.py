@@ -1,7 +1,10 @@
+from datetime import date
+
 from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from sprints.models import Sprint
 from teams.models import Team
 from teams.test_sprint_fixtures import create_lifecycle_sprints
 
@@ -100,3 +103,37 @@ class TicketSprintEditApiTests(APITestCase):
         ticket = self.make_ticket("Old work", 1, sprint=self.old_sprint)
         response = self.patch(ticket, sprint=self.old_sprint.pk, status="DONE")
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+
+    def assert_cannot_leave_ended_sprint(self, destination):
+        ticket = self.make_ticket("Old work", 4, sprint=self.old_sprint, status="DONE")
+        response = self.patch(ticket, sprint=destination)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.data["sprint"],
+            ["This ticket's sprint has finished, so it can't be moved."],
+        )
+        ticket.refresh_from_db()
+        self.assertEqual(ticket.sprint, self.old_sprint)
+
+    def test_ticket_in_an_ended_sprint_cannot_go_back_to_the_backlog(self):
+        self.assert_cannot_leave_ended_sprint(None)
+
+    def test_ticket_in_an_ended_sprint_cannot_move_to_another_sprint(self):
+        self.assert_cannot_leave_ended_sprint(self.sprint.pk)
+
+    def test_ticket_in_an_ended_sprint_can_still_be_edited(self):
+        ticket = self.make_ticket("Old work", 4, sprint=self.old_sprint, status="DONE")
+        response = self.patch(ticket, title="New title")
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        ticket.refresh_from_db()
+        self.assertEqual(ticket.title, "New title")
+        self.assertEqual(ticket.sprint, self.old_sprint)
+
+    def test_ticket_can_leave_a_sprint_on_its_last_day(self):
+        # a sprint is active until its end date, that day included (BR-11)
+        Sprint.objects.filter(pk=self.sprint.pk).update(end_date=date.today())
+        ticket = self.make_ticket("Last day", 4, sprint=self.sprint)
+        response = self.patch(ticket, sprint=None)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        ticket.refresh_from_db()
+        self.assertIsNone(ticket.sprint)

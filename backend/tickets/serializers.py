@@ -109,10 +109,18 @@ class TicketUpdateSerializer(TicketSerializer):
         ]
 
     def validate_sprint(self, sprint):
-        # null puts the ticket back in the product backlog. A ticket can't be
-        # moved into a sprint that has already ended, but it can stay in one.
+        # null puts the ticket back in the product backlog. A finished sprint
+        # can't be changed (BR-11): no ticket can be moved into it or out of it,
+        # but a ticket can stay in one.
         current = self.instance.sprint if self.instance else None
-        if sprint is not None and sprint != current and sprint.end_date < date.today():
+        if sprint == current:
+            return sprint
+        today = date.today()
+        if current is not None and current.end_date < today:
+            raise serializers.ValidationError(
+                "This ticket's sprint has finished, so it can't be moved."
+            )
+        if sprint is not None and sprint.end_date < today:
             raise serializers.ValidationError("This sprint has already ended.")
         return sprint
 

@@ -11,6 +11,7 @@ interface SprintPlanningDetailsProps {
     plannedTickets: PlannedTicket[];
     activeTeams: PlanningTeam[];
     availableTeams: PlanningTeam[];
+    allTeams: { id: number; name: string }[];
     canViewTeamDetails: boolean;
     canManageSprints: boolean;
     canEditTeams: boolean;
@@ -46,6 +47,7 @@ export default function SprintPlanningDetails({
     plannedTickets,
     activeTeams,
     availableTeams,
+    allTeams,
     canViewTeamDetails,
     canManageSprints,
     canEditTeams,
@@ -111,6 +113,7 @@ export default function SprintPlanningDetails({
                     plannedTickets={plannedTickets}
                     isLoaded={isLoaded}
                     availableTeams={availableTeams}
+                    allTeams={allTeams}
                     canEditTeams={canEditTeams}
                     planningLocked={planningLocked}
                     statusFilter={backlogStatusFilter}

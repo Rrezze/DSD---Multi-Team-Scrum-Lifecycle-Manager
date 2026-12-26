@@ -9,6 +9,7 @@ import TicketCard, {
 import { FilterIcon } from "../../../../components/icons/Icons";
 import type { BacklogTicket } from "../../../productBacklog/productBacklogTypes";
 import type { PlannedTicket, PlanningTeam } from "../../sprintPlanningTypes";
+import { getTeamName } from "../../sprintPlanningUtils";
 import { formatLabel } from "../../../../utils/stringUtils";
 import SprintPlanningFilters from "../sprintPlanningFilters/sprintPlanningFilters";
 import styles from "./sprintPlanningDetails.module.css";
@@ -17,6 +18,7 @@ interface SprintBacklogProps {
     plannedTickets: PlannedTicket[];
     displayedTickets: PlannedTicket[];
     availableTeams: PlanningTeam[];
+    allTeams: { id: number; name: string }[];
     canEditTeams: boolean;
     planningLocked: boolean;
     statusFilter: string[];
@@ -42,6 +44,7 @@ export default function SprintBacklog({
     plannedTickets,
     displayedTickets,
     availableTeams,
+    allTeams,
     canEditTeams,
     planningLocked,
     statusFilter,
@@ -182,8 +185,7 @@ export default function SprintBacklog({
                                     </button>
                                 )}
                                 {teamIds.map((teamId) => {
-                                    const team = availableTeams.find((candidate) => candidate.id === teamId);
-                                    const teamName = team?.name ?? `Team ${teamId}`;
+                                    const teamName = getTeamName(teamId, allTeams);
                                     return (
                                         <span className={styles.teamChip} key={teamId}>
                                             {teamName}

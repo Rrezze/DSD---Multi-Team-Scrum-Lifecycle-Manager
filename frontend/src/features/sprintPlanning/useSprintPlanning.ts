@@ -4,7 +4,8 @@ import { useAuth } from "../authentication/authContext";
 import type { LoginUser } from "../authentication/authenticationTypes";
 import { updateTicket } from "../productBacklog/productBacklogApi";
 import type { BacklogTicket } from "../productBacklog/productBacklogTypes";
-import { getUserSprintTeams } from "../teams/teamsApi";
+import { getTeams, getUserSprintTeams } from "../teams/teamsApi";
+import type { ApiTeam } from "../teams/teamsTypes";
 import {
     createSprint,
     deleteSprint,
@@ -78,6 +79,9 @@ export default function useSprintPlanning() {
     const overviewRequestId = useRef(0);
     const [overviewRefreshKey, setOverviewRefreshKey] = useState(0);
     const [teams, setTeams] = useState<PlanningTeam[]>([]);
+    // Every team, deleted ones included: only for the names shown on tickets.
+    // `teams` has just the teams of one sprint.
+    const [allTeams, setAllTeams] = useState<ApiTeam[]>([]);
     const [sprints, setSprints] = useState<SprintDraft[]>([]);
     const [selectedSprintId, setSelectedSprintId] = useState<number | null>(
         () => getStoredSelectionForRole(role)
@@ -205,9 +209,23 @@ export default function useSprintPlanning() {
         }
     }, [isDeveloper, sprints, user?.id]);
 
+    const loadAllTeams = useCallback(async () => {
+        try {
+            setAllTeams(await getTeams({ includeInactive: true }));
+        } catch (loadError) {
+            setError(
+                loadError instanceof Error ? loadError.message : "Failed to load teams."
+            );
+        }
+    }, []);
+
     useEffect(() => {
         void loadSprints();
     }, [loadSprints]);
+
+    useEffect(() => {
+        void loadAllTeams();
+    }, [loadAllTeams]);
 
     useEffect(() => {
         void loadDeveloperTeams();
@@ -394,7 +412,44 @@ export default function useSprintPlanning() {
         ? planningLockedBySprint[sprint.id] === true
         : false;
 
+    // Moves a ticket to the list of its sprint, or of the backlog.
+    const placeTicketInSprint = (movedTicket: BacklogTicket) => {
+        const destinationSprintId = movedTicket.sprint;
+        setPlannedBySprint((current) => {
+            // Remove the ticket from every cached sprint before adding it to its destination.
+            const next = Object.fromEntries(
+                Object.entries(current).map(([id, planned]) => [
+                    id,
+                    planned.filter((item) => item.ticket.id !== movedTicket.id),
+                ])
+            ) as Record<number, PlannedTicket[]>;
+            if (destinationSprintId !== null) {
+                next[destinationSprintId] = [
+                    ...(next[destinationSprintId] ?? []),
+                    { ticket: movedTicket, teamIds: movedTicket.teams },
+                ].sort((a, b) => a.ticket.priority - b.ticket.priority || a.ticket.id - b.ticket.id);
+            }
+            return next;
+        });
+        setTickets((current) => {
+            const others = current.filter((item) => item.id !== movedTicket.id);
+            return destinationSprintId !== null
+                ? others
+                : [...others, movedTicket]
+                    .sort((a, b) => a.priority - b.priority || a.id - b.id);
+        });
+    };
+
     const updateTicketState = (updatedTicket: BacklogTicket) => {
+        // The sprint can be changed in Edit Ticket.
+        if (
+            ticketToEdit?.id === updatedTicket.id
+            && ticketToEdit.sprint !== updatedTicket.sprint
+        ) {
+            placeTicketInSprint(updatedTicket);
+            setOverviewRefreshKey((current) => current + 1);
+            return;
+        }
         // A ticket can appear in the backlog and in any sprint cache; keep every copy in sync after edits.
         setTickets((current) => current.map((ticket) =>
             ticket.id === updatedTicket.id ? updatedTicket : ticket
@@ -513,6 +568,12 @@ export default function useSprintPlanning() {
         if (succeeded) setTeamModalTicketId(null);
     };
 
+    // While planning is closed, no ticket can enter or leave the sprint.
+    const getSprintMoveError = (from: number | null, to: number | null) =>
+        [from, to].some((id) => id !== null && planningLockedBySprint[id])
+            ? "Open planning before moving tickets to or from this sprint."
+            : undefined;
+
     const moveTicket = async (
         ticketId: number,
         destinationSprintId: number | null,
@@ -526,11 +587,9 @@ export default function useSprintPlanning() {
             )?.[0]
             : sourceSprintId === null ? undefined : String(sourceSprintId);
         const sourceSprint = sourceId === undefined ? null : Number(sourceId);
-        if (
-            (sourceSprint !== null && planningLockedBySprint[sourceSprint])
-            || (destinationSprintId !== null && planningLockedBySprint[destinationSprintId])
-        ) {
-            setNotification({ type: "error", message: "Open planning before moving tickets to or from this sprint." });
+        const sprintMoveError = getSprintMoveError(sourceSprint, destinationSprintId);
+        if (sprintMoveError) {
+            setNotification({ type: "error", message: sprintMoveError });
             return;
         }
         if (destinationSprintId !== null && sourceSprint === destinationSprintId) return;
@@ -545,30 +604,10 @@ export default function useSprintPlanning() {
             const updatedTicket = await updateTicket(ticketId, { sprint: destinationSprintId });
             // Fetch the latest backlog using the currently selected Overview filters.
             setOverviewRefreshKey((current) => current + 1);
-            setPlannedBySprint((current) => {
-                // Remove the ticket from every cached sprint before adding it to its destination.
-                const next = Object.fromEntries(
-                    Object.entries(current).map(([id, planned]) => [
-                        id,
-                        planned.filter((item) => item.ticket.id !== ticketId),
-                    ])
-                ) as Record<number, PlannedTicket[]>;
-                if (destinationSprintId !== null) {
-                    next[destinationSprintId] = [
-                        ...(next[destinationSprintId] ?? []),
-                        { ticket: updatedTicket, teamIds: updatedTicket.teams },
-                    ].sort((a, b) => a.ticket.priority - b.ticket.priority || a.ticket.id - b.ticket.id);
-                }
-                return next;
-            });
+            placeTicketInSprint(updatedTicket);
             if (destinationSprintId === null) {
-                setTickets((current) => [
-                    ...current.filter((item) => item.id !== ticketId),
-                    updatedTicket,
-                ].sort((a, b) => a.priority - b.priority || a.id - b.id));
                 setNotification({ type: "success", message: "Ticket returned to backlog." });
             } else {
-                setTickets((current) => current.filter((item) => item.id !== ticketId));
                 setNotification({
                     type: "success",
                     message: sourceSprint === null ? "Ticket added to sprint." : "Ticket moved to another sprint.",
@@ -694,6 +733,7 @@ export default function useSprintPlanning() {
             void loadPlanningData(selectedSprintId);
         }
         void loadDeveloperTeams();
+        void loadAllTeams();
     };
 
     return {
@@ -710,6 +750,7 @@ export default function useSprintPlanning() {
             teams,
             activeTeams,
             availableTeams,
+            allTeams,
             sprints,
             sprint,
             setSelectedSprintId,
@@ -782,6 +823,7 @@ export default function useSprintPlanning() {
             handleDeleteSprint,
             moveTicket,
             updateTicketState,
+            getSprintMoveError,
             removeTeamAssignment,
             saveTeamAssignments,
             togglePlanningLock,

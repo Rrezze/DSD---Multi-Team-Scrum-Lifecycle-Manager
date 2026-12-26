@@ -9,6 +9,22 @@ export function formatSprintDate(date: string) {
     }).format(new Date(`${date}T00:00:00`));
 }
 
+/** Every team, not only the ones of a sprint: a ticket can have others. */
+export function getTeamName(teamId: number, allTeams: { id: number; name: string }[]) {
+    return allTeams.find((team) => team.id === teamId)?.name ?? `Team ${teamId}`;
+}
+
+export function toApiSprint(sprint: SprintDraft): ApiSprint {
+    return {
+        id: sprint.id,
+        name: sprint.name,
+        start_date: sprint.startDate,
+        end_date: sprint.endDate,
+        goal: sprint.goal,
+        status: sprint.status,
+    };
+}
+
 export function toSprintDraft(sprint: ApiSprint): SprintDraft {
     return {
         id: sprint.id,

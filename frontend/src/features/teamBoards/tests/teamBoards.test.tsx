@@ -688,6 +688,25 @@ describe("Team Boards", () => {
     //     ).toBeInTheDocument();
     // });
 
+    it("shows the board's sprint in View Ticket, but it can't be changed in Edit Ticket", async () => {
+        renderTeamBoards();
+        const boardSprint = (
+            await screen.findByRole("combobox", { name: "Sprint" }) as HTMLSelectElement
+        ).selectedOptions[0].title;
+
+        fireEvent.click(await screen.findByRole("button", {
+            name: "#233 Fix token refresh error, 3 points",
+        }));
+        const details = await screen.findByRole("dialog");
+        expect(within(details).getByText("Sprint", { exact: true }).parentElement)
+            .toHaveTextContent(boardSprint);
+
+        fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
+        const editor = await screen.findByRole("dialog", { name: "Edit Ticket" });
+        expect(within(editor).queryByRole("combobox", { name: "Sprint" }))
+            .not.toBeInTheDocument();
+    });
+
     it("shows ticket status as read-only in the details modal", async () => {
         renderTeamBoards();
 

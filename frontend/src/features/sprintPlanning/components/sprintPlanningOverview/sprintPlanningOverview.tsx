@@ -14,8 +14,8 @@ import {
     SearchIcon,
 } from "../../../../components/icons/Icons";
 import type { BacklogTicket } from "../../../productBacklog/productBacklogTypes";
-import type { PlannedTicket, PlanningTeam, SprintDraft } from "../../sprintPlanningTypes";
-import { formatSprintDate, isCurrentOrFutureSprint } from "../../sprintPlanningUtils";
+import type { PlannedTicket, SprintDraft } from "../../sprintPlanningTypes";
+import { formatSprintDate, getTeamName, isCurrentOrFutureSprint } from "../../sprintPlanningUtils";
 import { formatLabel } from "../../../../utils/stringUtils";
 import SprintPlanningFilters from "../sprintPlanningFilters/sprintPlanningFilters";
 import styles from "./sprintPlanningOverview.module.css";
@@ -24,7 +24,7 @@ interface SprintPlanningOverviewProps {
     tickets: BacklogTicket[];
     availableEstimateValues: Array<number | null>;
     sprints: SprintDraft[];
-    teams: PlanningTeam[];
+    allTeams: { id: number; name: string }[];
     plannedBySprint: Record<number, PlannedTicket[]>;
     canCreateSprint: boolean;
     canPlanSprint: boolean;
@@ -72,7 +72,7 @@ export default function SprintPlanningOverview({
     tickets,
     availableEstimateValues,
     sprints,
-    teams,
+    allTeams,
     plannedBySprint,
     canCreateSprint,
     canPlanSprint,
@@ -290,8 +290,7 @@ export default function SprintPlanningOverview({
                                         )}
                                         {ticket.teams.length
                                             ? ticket.teams.map((teamId) => {
-                                                const teamName = teams.find((team) => team.id === teamId)?.name
-                                                    ?? `Team ${teamId}`;
+                                                const teamName = getTeamName(teamId, allTeams);
                                                 return (
                                                     <span className={styles.overviewTeamChip} key={teamId}>
                                                         <span className={styles.overviewTeamName} title={teamName}>
@@ -491,8 +490,7 @@ export default function SprintPlanningOverview({
                                             <div className={`${styles.overviewTicketTeams} ${styles.overviewSprintTicketTeams}`}>
                                                 {ticket.teams.length
                                                     ? ticket.teams.map((teamId) => {
-                                                        const teamName = teams.find((team) => team.id === teamId)?.name
-                                                            ?? `Team ${teamId}`;
+                                                        const teamName = getTeamName(teamId, allTeams);
                                                         return (
                                                             <span className={styles.overviewTeamChip} key={teamId}>
                                                                 <span className={styles.overviewTeamName} title={teamName}>

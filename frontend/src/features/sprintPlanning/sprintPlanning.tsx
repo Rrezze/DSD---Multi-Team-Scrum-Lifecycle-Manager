@@ -8,6 +8,7 @@ import SprintPlanningOverview from "./components/sprintPlanningOverview/sprintPl
 import SprintForm from "./components/sprintForm/sprintForm";
 import TeamAssignment from "./components/teamAssignment/teamAssignment";
 import useSprintPlanning from "./useSprintPlanning";
+import { toApiSprint } from "./sprintPlanningUtils";
 import styles from "./sprintPlanning.module.css";
 import useDelayedFlag from "../../hooks/useDelayedFlag";
 
@@ -49,7 +50,7 @@ export default function SprintPlanning() {
                     tickets={data.overviewBacklogTickets}
                     availableEstimateValues={data.availableEstimateValues}
                     sprints={data.sprints}
-                    teams={data.teams}
+                    allTeams={data.allTeams}
                     plannedBySprint={data.overviewPlannedBySprint}
                     canCreateSprint={permissions.canCreateSprint}
                     canPlanSprint={permissions.canPlanSprint}
@@ -85,6 +86,7 @@ export default function SprintPlanning() {
                     plannedTickets={data.visiblePlannedTickets}
                     activeTeams={data.activeTeams}
                     availableTeams={data.availableTeams}
+                    allTeams={data.allTeams}
                     canViewTeamDetails={permissions.canViewTeamDetails}
                     canManageSprints={permissions.canManageSprints}
                     canEditTeams={permissions.canEditTicketTeams}
@@ -130,7 +132,8 @@ export default function SprintPlanning() {
 
             <ViewTicket
                 ticket={view.viewedTicket}
-                teams={data.availableTeams}
+                teams={data.allTeams}
+                sprints={data.sprints}
                 canEdit={permissions.canEditTickets}
                 showPriority
                 onClose={() => view.setViewedTicket(null)}
@@ -144,6 +147,10 @@ export default function SprintPlanning() {
                     ticket={view.ticketToEdit}
                     tickets={data.editingTickets}
                     showPriority
+                    showSprint
+                    sprints={data.sprints.map(toApiSprint)}
+                    isLoadingSprints={data.isSprintsLoading}
+                    getSprintMoveError={actions.getSprintMoveError}
                     showTeams={permissions.canEditTicketTeams}
                     estimateRequired={false}
                     onClose={() => view.setTicketToEdit(null)}
