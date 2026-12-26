@@ -303,7 +303,7 @@ describe("ProductBacklog", () => {
     describe("Ticket sprint", () => {
         // teamOne is in every sprint, teamTwo only in Sprint 5
         const openTicket = async (sprint: number | null, teams = [teamOne.id]) => {
-            const ticket = { ...backlogTickets[0], sprint, teams };
+            const ticket = { ...backlogTickets[0], sprint, teams, assignees: [] };
             const patches: Record<string, unknown>[] = [];
             const teamSprints: (string | null)[] = [];
             server.use(
@@ -456,7 +456,7 @@ describe("ProductBacklog", () => {
             fireEvent.click(within(warning).getByRole("button", { name: "Change Sprint" }));
 
             expect(warning).not.toBeInTheDocument();
-            expect(select).toHaveTextContent("Sprint 6");
+            await waitFor(() => expect(select).toHaveTextContent("Sprint 6"));
             expect(screen.getByRole("checkbox", { name: teamOne.name })).toBeChecked();
             expect(screen.queryByRole("checkbox", { name: teamTwo.name }))
                 .not.toBeInTheDocument();
@@ -472,6 +472,7 @@ describe("ProductBacklog", () => {
             const warning = await screen.findByRole("dialog", { name: "Change sprint?" });
             fireEvent.click(within(warning).getByRole("button", { name: "Cancel" }));
 
+            await waitFor(() => expect(select).toBeEnabled());
             expect(select).toHaveTextContent("Sprint 5");
             expect(screen.getByRole("checkbox", { name: teamTwo.name })).toBeChecked();
             save();

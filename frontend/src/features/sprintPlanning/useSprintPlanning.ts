@@ -4,6 +4,8 @@ import { useAuth } from "../authentication/authContext";
 import type { LoginUser } from "../authentication/authenticationTypes";
 import { updateTicket } from "../productBacklog/productBacklogApi";
 import type { BacklogTicket } from "../productBacklog/productBacklogTypes";
+import { getRemovedAssigneeNames } from "../../components/removalWarning/removedAssignees";
+import useRemovalWarning from "../../components/removalWarning/useRemovalWarning";
 import { getTeams, getUserSprintTeams } from "../teams/teamsApi";
 import type { ApiTeam } from "../teams/teamsTypes";
 import {
@@ -22,6 +24,7 @@ import {
     getTodayDateInputValue,
     isCurrentOrFutureSprint,
     toSprintDraft,
+    getTeamName,
 } from "./sprintPlanningUtils";
 
 // This hook coordinates Sprint Planning's data, UI state, and actions.
@@ -115,6 +118,7 @@ export default function useSprintPlanning() {
     const [teamModalTicketId, setTeamModalTicketId] = useState<number | null>(null);
     const [teamModalSelection, setTeamModalSelection] = useState<number[]>([]);
     const [teamModalSearch, setTeamModalSearch] = useState("");
+    const { confirmRemoval, removalWarning } = useRemovalWarning();
     const [overviewFilterOpen, setOverviewFilterOpen] = useState(false);
     const [backlogFilterOpen, setBacklogFilterOpen] = useState(false);
     const [overviewTypeFilter, setOverviewTypeFilter] = useState<string[]>([]);
@@ -525,9 +529,30 @@ export default function useSprintPlanning() {
         }
     };
 
+    const findTicket = (ticketId: number) =>
+        tickets.find((item) => item.id === ticketId)
+        ?? Object.values(plannedBySprint)
+            .flat()
+            .find((item) => item.ticket.id === ticketId)?.ticket;
+
     const updateTeamAssignments = async (ticketId: number, teamIds: number[]) => {
         if (!canEditTicketTeams) return false;
         try {
+            const ticket = findTicket(ticketId);
+            const teamsChanged = ticket !== undefined && (
+                teamIds.length !== ticket.teams.length
+                || teamIds.some((id) => !ticket.teams.includes(id))
+            );
+            if (teamsChanged) {
+                const confirmed = await confirmRemoval({
+                    title: "Remove assignees?",
+                    confirmLabel: "Change Teams",
+                    assigneeNames: await getRemovedAssigneeNames(
+                        ticket.assignees, teamIds, ticket.sprint
+                    ),
+                });
+                if (!confirmed) return false;
+            }
             const updatedTicket = await updateTicket(ticketId, { teams: teamIds });
             updateTicketState(updatedTicket);
             setNotification({ type: "success", message: "Team assignments updated." });
@@ -594,13 +619,28 @@ export default function useSprintPlanning() {
         }
         if (destinationSprintId !== null && sourceSprint === destinationSprintId) return;
 
-        const ticket = tickets.find((item) => item.id === ticketId)
-            ?? Object.values(plannedBySprint)
-                .flat()
-                .find((item) => item.ticket.id === ticketId)?.ticket;
+        const ticket = findTicket(ticketId);
         if (!ticket) return;
         setNotification(null);
         try {
+            if (destinationSprintId !== null) {
+                const sprintTeams = await getTeams({ sprint: destinationSprintId });
+                const isInSprint = (teamId: number) =>
+                    sprintTeams.some((team) => team.id === teamId);
+                const confirmed = await confirmRemoval({
+                    title: "Change sprint?",
+                    confirmLabel: "Change Sprint",
+                    sprintName: sprints.find((item) => item.id === destinationSprintId)?.name,
+                    teamNames: ticket.teams
+                        .filter((id) => !isInSprint(id))
+                        .map((id) => getTeamName(id, allTeams)),
+                    assigneeNames: await getRemovedAssigneeNames(
+                        ticket.assignees, ticket.teams.filter(isInSprint), destinationSprintId
+                    ),
+                });
+                if (!confirmed) return;
+            }
+            // The backend removes the teams and assignees that don't fit the sprint.
             const updatedTicket = await updateTicket(ticketId, { sprint: destinationSprintId });
             // Fetch the latest backlog using the currently selected Overview filters.
             setOverviewRefreshKey((current) => current + 1);
@@ -751,6 +791,7 @@ export default function useSprintPlanning() {
             activeTeams,
             availableTeams,
             allTeams,
+            removalWarning,
             sprints,
             sprint,
             setSelectedSprintId,

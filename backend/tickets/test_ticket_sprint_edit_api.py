@@ -5,7 +5,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from sprints.models import Sprint
-from teams.models import Team
+from teams.models import Team, TeamSprint
 from teams.test_sprint_fixtures import create_lifecycle_sprints
 
 from .models import Ticket
@@ -20,6 +20,7 @@ class TicketSprintEditApiTests(APITestCase):
         # Sprints can't overlap, so the helper picks dates around the fixed sprint.
         self.old_sprint, self.sprint, _ = create_lifecycle_sprints()
         self.team = Team.objects.create(name="Team A")
+        TeamSprint.objects.create(team=self.team, sprint=self.sprint)
 
     def make_ticket(self, title, priority, **kwargs):
         return Ticket.objects.create(type=Ticket.Type.STORY, title=title,

@@ -10,6 +10,8 @@ import {
 
 import Button from "../button/Button";
 import Modal from "../modal/Modal";
+import { getRemovedAssigneeNames } from "../removalWarning/removedAssignees";
+import useRemovalWarning from "../removalWarning/useRemovalWarning";
 import SprintSelect from "../sprintSelect/sprintSelect";
 import modalStyles from "../modal/Modal.module.css";
 
@@ -25,7 +27,6 @@ import type {
 } from "../../features/productBacklog/productBacklogTypes";
 import type { ApiSprint } from "../../features/sprintPlanning/sprintPlanningTypes";
 import type { ApiTeam } from "../../features/teams/teamsTypes";
-import SprintChangeDialog from "./sprintChangeDialog";
 import styles from "./editTicket.module.css";
 import { formatLabel } from "../../utils/stringUtils";
 
@@ -45,6 +46,8 @@ export interface EditTicketData {
     // The ticket's sprint, or null in the product backlog. Decides which
     // teams can be picked (teams are per sprint, TEAM-5a).
     sprint?: number | null;
+    // Used to warn when changing sprint or teams removes some of them.
+    assignees?: number[];
     priority_level?: PriorityLevel | null;
 }
 
@@ -68,13 +71,6 @@ export interface EditTicketFormPayload {
 export interface EditTicketStatusOption {
     value: string;
     label: string;
-}
-
-// A sprint change waiting for the user to accept that some teams are removed.
-interface PendingSprintChange {
-    sprintId: number | null;
-    teams: ApiTeam[];
-    removedTeamIds: number[];
 }
 
 interface EditTicketProps {
@@ -153,8 +149,7 @@ export default function EditTicket({
     const [teamsError, setTeamsError] = useState("");
     const [isChangingSprint, setIsChangingSprint] = useState(false);
     const [sprintChangeError, setSprintChangeError] = useState("");
-    const [pendingSprintChange, setPendingSprintChange] =
-        useState<PendingSprintChange | null>(null);
+    const { confirmRemoval, removalWarning } = useRemovalWarning();
     // Prevents a late answer from changing the form after it was closed.
     const sprintChangeRequest = useRef(0);
     const titleTextarea = useRef<HTMLTextAreaElement>(null);
@@ -251,20 +246,6 @@ export default function EditTicket({
         };
     }, [showTeams, ticketId, ticketSprint]);
 
-    const applySprintChange = (
-        sprintId: number | null,
-        teams: ApiTeam[],
-        removedTeamIds: number[]
-    ) => {
-        setSelectedSprintId(sprintId);
-        setAvailableTeams(teams);
-        setTeamsError("");
-        setSelectedTeamIds((current) =>
-            current.filter((id) => !removedTeamIds.includes(id))
-        );
-        setPendingSprintChange(null);
-    };
-
     // A ticket can only have teams of its sprint (BR-14), so the teams that
     // aren't in the new one are removed, after a warning.
     const handleSprintChange = async (sprintId: number | null) => {
@@ -281,14 +262,30 @@ export default function EditTicket({
                 : await getTeams();
             if (sprintChangeRequest.current !== requestId) return;
 
-            const removedTeamIds = selectedTeamIds.filter(
-                (id) => !teams.some((team) => team.id === id)
-            );
+            // In the product backlog a ticket can have any team.
+            const removedTeamIds = sprintId === null
+                ? []
+                : selectedTeamIds.filter((id) => !teams.some((team) => team.id === id));
             if (removedTeamIds.length > 0) {
-                setPendingSprintChange({ sprintId, teams, removedTeamIds });
-            } else {
-                applySprintChange(sprintId, teams, []);
+                const allTeams = await getTeams({ includeInactive: true });
+                if (sprintChangeRequest.current !== requestId) return;
+                const confirmed = await confirmRemoval({
+                    title: "Change sprint?",
+                    confirmLabel: "Change Sprint",
+                    sprintName: sprints.find((sprint) => sprint.id === sprintId)?.name,
+                    teamNames: removedTeamIds.map((id) =>
+                        allTeams.find((team) => team.id === id)?.name ?? `Team #${id}`
+                    ),
+                });
+                if (!confirmed || sprintChangeRequest.current !== requestId) return;
             }
+
+            setSelectedSprintId(sprintId);
+            setAvailableTeams(teams);
+            setTeamsError("");
+            setSelectedTeamIds((current) =>
+                current.filter((id) => !removedTeamIds.includes(id))
+            );
         } catch (error) {
             if (sprintChangeRequest.current !== requestId) return;
             setSprintChangeError(
@@ -408,7 +405,6 @@ export default function EditTicket({
         sprintChangeRequest.current += 1;
         setIsChangingSprint(false);
         setSprintChangeError("");
-        setPendingSprintChange(null);
         setSelectedSprintId(null);
         setSelectedTeamIds([]);
         onClose();
@@ -453,6 +449,23 @@ export default function EditTicket({
         try {
             setIsSubmitting(true);
             setApiError("");
+
+            const newSprintId = showSprint ? selectedSprintId : ticketSprint;
+            const teamsChanged =
+                selectedTeamIds.length !== ticket.teams.length ||
+                selectedTeamIds.some((id) => !ticket.teams.includes(id));
+            if (newSprintId !== ticketSprint || teamsChanged) {
+                const confirmed = await confirmRemoval({
+                    title: "Remove assignees?",
+                    confirmLabel: "Save Changes",
+                    assigneeNames: await getRemovedAssigneeNames(
+                        ticket.assignees ?? [],
+                        selectedTeamIds,
+                        newSprintId
+                    ),
+                });
+                if (!confirmed) return;
+            }
 
             if (onSave) {
                 await onSave(ticket.id, payload);
@@ -911,28 +924,7 @@ export default function EditTicket({
                 </form>
             )}
         </Modal>
-        {pendingSprintChange && (
-            <SprintChangeDialog
-                sprintName={
-                    pendingSprintChange.sprintId === null
-                        ? null
-                        : sprints.find(
-                            (sprint) => sprint.id === pendingSprintChange.sprintId
-                        )?.name ?? `Sprint #${pendingSprintChange.sprintId}`
-                }
-                teamNames={pendingSprintChange.removedTeamIds.map((id) =>
-                    availableTeams.find((team) => team.id === id)?.name ?? `Team #${id}`
-                )}
-                onConfirm={() =>
-                    applySprintChange(
-                        pendingSprintChange.sprintId,
-                        pendingSprintChange.teams,
-                        pendingSprintChange.removedTeamIds
-                    )
-                }
-                onCancel={() => setPendingSprintChange(null)}
-            />
-        )}
+        {removalWarning}
         </>
     );
 }

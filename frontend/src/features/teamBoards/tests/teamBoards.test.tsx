@@ -1207,45 +1207,47 @@ describe("Team Boards", () => {
         expect(within(dialog).getByRole("button", { name: "Save" })).toBeEnabled();
     });
 
-    it("warns and prevents saving when changing teams makes an existing assignee ineligible", async () => {
-        const patchTicket = vi.fn();
+    const capturePatch = () => {
+        const patches: { teams: number[]; assignees: number[] }[] = [];
         server.use(
             http.patch(API_ENDPOINTS.TICKET_DETAIL(233), async ({ request }) => {
-                patchTicket(await request.json());
-                return HttpResponse.json({});
+                const payload = await request.json() as (typeof patches)[number];
+                patches.push(payload);
+                return HttpResponse.json({ ...ticketsFixture[0], ...payload });
             })
         );
+        return patches;
+    };
+
+    it("warns that changing teams removes an assignee, and removes them on save", async () => {
+        const patches = capturePatch();
         renderTeamBoards();
 
         const dialog = await openTicketEditor();
+        expect(within(dialog).queryByRole("status")).not.toBeInTheDocument();
         fireEvent.click(within(dialog).getByRole("button", { name: "Remove Platform" }));
+        expect(await within(dialog).findByRole("status"))
+            .toHaveTextContent("Emma Rivera will be removed from the ticket when you save");
 
-        const warning = await within(dialog).findByRole("alert");
-        expect(warning).toHaveTextContent("Emma Rivera");
-        expect(warning).toHaveTextContent("active Developers");
-
-        const saveButton = within(dialog).getByRole("button", { name: "Save" });
-        expect(saveButton).toBeDisabled();
-        const form = saveButton.closest("form");
-        expect(form).not.toBeNull();
-        if (form) fireEvent.submit(form);
-        expect(patchTicket).not.toHaveBeenCalled();
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(patches).toHaveLength(1));
+        expect(patches[0]).toMatchObject({ teams: [], assignees: [] });
     });
 
-    it("allows saving after removing an ineligible existing assignee", async () => {
+    it("keeps an assignee who left the team when the teams don't change", async () => {
+        const patches = capturePatch();
+        server.use(http.get("/api/memberships/", () =>
+            HttpResponse.json(membershipsFixture.filter(({ user }) => user !== 101))
+        ));
         renderTeamBoards();
 
         const dialog = await openTicketEditor();
-        fireEvent.click(within(dialog).getByRole("button", { name: "Remove Platform" }));
-        expect(await within(dialog).findByRole("alert")).toHaveTextContent("Emma Rivera");
-
-        fireEvent.click(within(dialog).getByRole("button", { name: "Remove Emma Rivera" }));
-
-        expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+        expect(within(dialog).getByText("Emma Rivera")).toBeInTheDocument();
+        expect(within(dialog).queryByRole("status")).not.toBeInTheDocument();
         fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-        await waitFor(() => {
-            expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-        });
+
+        await waitFor(() => expect(patches).toHaveLength(1));
+        expect(patches[0].assignees).toContain(101);
     });
 
     it("combines eligible developers from multiple teams without duplicate options", async () => {

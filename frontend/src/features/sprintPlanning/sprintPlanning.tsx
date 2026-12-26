@@ -166,7 +166,8 @@ export default function SprintPlanning() {
 
             <TeamAssignment
                 isOpen={permissions.canEditTicketTeams && view.teamModalTicketId !== null}
-                teams={data.teams}
+                // In the overview only backlog tickets are assigned here, to any team.
+                teams={showOverview ? data.allTeams : data.teams}
                 selection={view.teamModalSelection}
                 onSelectionChange={view.setTeamModalSelection}
                 search={view.teamModalSearch}
@@ -174,6 +175,7 @@ export default function SprintPlanning() {
                 onClose={() => view.setTeamModalTicketId(null)}
                 onSave={actions.saveTeamAssignments}
             />
+            {data.removalWarning}
             <DeleteSprint
                 isOpen={view.isDeleteOpen && permissions.canManageSprints}
                 sprint={data.sprint}

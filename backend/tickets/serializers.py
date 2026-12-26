@@ -2,6 +2,7 @@ from datetime import date
 
 from rest_framework import serializers
 
+from teams.models import Team
 from users.models import User
 
 from .models import Ticket
@@ -107,6 +108,48 @@ class TicketUpdateSerializer(TicketSerializer):
             f for f in TicketSerializer.Meta.read_only_fields
             if f not in ("status", "sprint", "teams", "assignees")
         ]
+
+    def validate(self, attrs):
+        """In a sprint, a ticket has teams of that sprint (BR-14) and Developers
+        of those teams (UC-12). Only what this change adds has to respect it: a
+        ticket can already have others, e.g. after a Developer changed team.
+        Moving the ticket or changing its teams removes what doesn't fit."""
+        attrs = super().validate(attrs)
+        ticket = self.instance
+        if not {"sprint", "teams", "assignees"} & attrs.keys():
+            return attrs
+        sprint = attrs.get("sprint", ticket.sprint)
+        if sprint is None:  # any team can be picked in the product backlog
+            return attrs
+
+        current_teams = set(ticket.teams.all())
+        teams = set(attrs.get("teams", current_teams))
+        sprint_teams = set(Team.objects.filter(team_sprints__sprint=sprint))
+        for team in teams - current_teams - sprint_teams:
+            raise serializers.ValidationError(
+                {"teams": [f'Team "{team.name}" is not in {sprint.name}.']}
+            )
+        if sprint != ticket.sprint and teams - sprint_teams:
+            teams &= sprint_teams
+            attrs["teams"] = list(teams)
+
+        current_assignees = set(ticket.assignees.all())
+        assignees = set(attrs.get("assignees", current_assignees))
+        eligible = set(
+            User.objects.filter(
+                is_active=True,
+                role=User.Role.DEVELOPER,
+                team_memberships__sprint=sprint,
+                team_memberships__team__in=teams,
+            )
+        )
+        for user in assignees - current_assignees - eligible:
+            raise serializers.ValidationError(
+                {"assignees": [f'"{user.username}" is not in a team of this ticket.']}
+            )
+        if (sprint != ticket.sprint or teams != current_teams) and assignees - eligible:
+            attrs["assignees"] = list(assignees & eligible)
+        return attrs
 
     def validate_sprint(self, sprint):
         # null puts the ticket back in the product backlog. A finished sprint

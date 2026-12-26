@@ -5,8 +5,8 @@ import API_ENDPOINTS from "../../../constants/apiEndPoints";
 
 import { server } from "../../../tests/mocks/server";
 import { updateTicket } from "../../productBacklog/productBacklogApi";
-import { backlogTickets } from "../../productBacklog/tests/productBacklog.fixtures";
 import {
+    backlogTickets,
     capacityFixtures,
     sprintFixtures,
     sprintPayloadFixture,
