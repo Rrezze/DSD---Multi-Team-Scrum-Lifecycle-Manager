@@ -948,6 +948,7 @@ export default function TeamBoards() {
                 <TicketDetails
                     ticket={isEditingTicket ? null : ticketWithParentTitle}
                     teams={allTeams}
+                    sprint={selectedSprint}
                     canEdit={canMoveTickets}
                     onClose={() => {
                         setSelectedTicketId(null);

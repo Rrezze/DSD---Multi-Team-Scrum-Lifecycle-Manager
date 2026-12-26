@@ -104,6 +104,7 @@ function ProductBacklogView({
                 <TicketDetails
                     ticket={backlog.selectedTicket}
                     teams={backlog.teams}
+                    sprints={backlog.sprints}
                     canEdit={backlog.canEditTickets}
                     isLoading={backlog.showTicketDetailsLoading}
                     error={backlog.ticketDetailsError}
@@ -116,6 +117,9 @@ function ProductBacklogView({
                 <EditTicket
                     ticket={backlog.ticketToEdit}
                     tickets={backlog.allTickets}
+                    sprints={backlog.sprints}
+                    isLoadingSprints={backlog.isLoadingSprints}
+                    sprintsError={backlog.sprintFetchError}
                     isLoading={backlog.showTicketDetailsLoading}
                     error={backlog.ticketDetailsError}
                     onClose={backlog.closeTicketDetails}

@@ -14,8 +14,8 @@ import {
     SearchIcon,
 } from "../../../../components/icons/Icons";
 import type { BacklogTicket } from "../../../productBacklog/productBacklogTypes";
-import type { PlannedTicket, PlanningTeam, SprintDraft } from "../../sprintPlanningTypes";
-import { formatSprintDate, isCurrentOrFutureSprint } from "../../sprintPlanningUtils";
+import type { PlannedTicket, SprintDraft } from "../../sprintPlanningTypes";
+import { formatSprintDate, getTeamName, isCurrentOrFutureSprint } from "../../sprintPlanningUtils";
 import { formatLabel } from "../../../../utils/stringUtils";
 import SprintPlanningFilters from "../sprintPlanningFilters/sprintPlanningFilters";
 import styles from "./sprintPlanningOverview.module.css";
@@ -24,11 +24,13 @@ interface SprintPlanningOverviewProps {
     tickets: BacklogTicket[];
     availableEstimateValues: Array<number | null>;
     sprints: SprintDraft[];
-    teams: PlanningTeam[];
+    allTeams: { id: number; name: string }[];
     plannedBySprint: Record<number, PlannedTicket[]>;
     canCreateSprint: boolean;
     canPlanSprint: boolean;
     canEditTeams: boolean;
+    // Their teams can't be changed until the save is done.
+    savingTicketIds: number[];
     planningLockedBySprint: Record<number, boolean>;
     search: string;
     onSearchChange: (value: string) => void;
@@ -47,7 +49,7 @@ interface SprintPlanningOverviewProps {
     onSelectSprint: (sprintId: number) => void;
     onViewTicket: (ticket: BacklogTicket) => void;
     onAssignTeams: (ticket: BacklogTicket) => void;
-    onRemoveTeamAssignment: (ticketId: number, teamId: number, teamIds: number[]) => void;
+    onRemoveTeamAssignment: (ticketId: number, teamId: number) => void;
     onMoveTicket: (
         ticketId: number,
         destinationSprintId: number | null,
@@ -72,11 +74,12 @@ export default function SprintPlanningOverview({
     tickets,
     availableEstimateValues,
     sprints,
-    teams,
+    allTeams,
     plannedBySprint,
     canCreateSprint,
     canPlanSprint,
     canEditTeams,
+    savingTicketIds,
     planningLockedBySprint,
     search,
     onSearchChange,
@@ -280,6 +283,7 @@ export default function SprintPlanningOverview({
                                                 className={styles.addTeamButton}
                                                 aria-label={`Add teams to ${ticket.title}`}
                                                 title="Assign teams"
+                                                disabled={savingTicketIds.includes(ticket.id)}
                                                 onClick={(event) => {
                                                     event.stopPropagation();
                                                     onAssignTeams(ticket);
@@ -290,8 +294,7 @@ export default function SprintPlanningOverview({
                                         )}
                                         {ticket.teams.length
                                             ? ticket.teams.map((teamId) => {
-                                                const teamName = teams.find((team) => team.id === teamId)?.name
-                                                    ?? `Team ${teamId}`;
+                                                const teamName = getTeamName(teamId, allTeams);
                                                 return (
                                                     <span className={styles.overviewTeamChip} key={teamId}>
                                                         <span className={styles.overviewTeamName} title={teamName}>
@@ -301,9 +304,10 @@ export default function SprintPlanningOverview({
                                                             <button
                                                                 type="button"
                                                                 aria-label={`Remove ${teamName} from ${ticket.title}`}
+                                                                disabled={savingTicketIds.includes(ticket.id)}
                                                                 onClick={(event) => {
                                                                     event.stopPropagation();
-                                                                    onRemoveTeamAssignment(ticket.id, teamId, ticket.teams);
+                                                                    onRemoveTeamAssignment(ticket.id, teamId);
                                                                 }}
                                                             >
                                                                 ×
@@ -491,8 +495,7 @@ export default function SprintPlanningOverview({
                                             <div className={`${styles.overviewTicketTeams} ${styles.overviewSprintTicketTeams}`}>
                                                 {ticket.teams.length
                                                     ? ticket.teams.map((teamId) => {
-                                                        const teamName = teams.find((team) => team.id === teamId)?.name
-                                                            ?? `Team ${teamId}`;
+                                                        const teamName = getTeamName(teamId, allTeams);
                                                         return (
                                                             <span className={styles.overviewTeamChip} key={teamId}>
                                                                 <span className={styles.overviewTeamName} title={teamName}>
@@ -502,13 +505,10 @@ export default function SprintPlanningOverview({
                                                                     <button
                                                                         type="button"
                                                                         aria-label={`Remove ${teamName} from ${ticket.title}`}
+                                                                        disabled={savingTicketIds.includes(ticket.id)}
                                                                         onClick={(event) => {
                                                                             event.stopPropagation();
-                                                                            onRemoveTeamAssignment(
-                                                                                ticket.id,
-                                                                                teamId,
-                                                                                ticket.teams
-                                                                            );
+                                                                            onRemoveTeamAssignment(ticket.id, teamId);
                                                                         }}
                                                                     >
                                                                         ×

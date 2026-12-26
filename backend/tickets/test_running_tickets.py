@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from teams.models import Team, TeamMembership
+from teams.models import Team, TeamMembership, TeamSprint
 from teams.test_sprint_fixtures import create_lifecycle_sprints
 
 from .models import Ticket
@@ -21,6 +21,8 @@ class RunningTicketsTests(APITestCase):
         self.po = User.objects.get(username="po")
         self.team_a = Team.objects.create(name="Team A")
         self.team_b = Team.objects.create(name="Team B")
+        for team in (self.team_a, self.team_b):
+            TeamSprint.objects.create(team=team, sprint=self.current)
         for i in range(5):
             user = User.objects.create_user(username=f"a{i}")
             TeamMembership.objects.create(user=user, team=self.team_a, sprint=self.current)

@@ -1,6 +1,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+    cleanup,
     fireEvent,
     render,
     screen,
@@ -22,6 +23,8 @@ import modalStyles from "../../../components/modal/Modal.module.css";
 import buttonStyles from "../../../components/button/Button.module.css";
 import { server } from "../../../tests/mocks/server";
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
+import { sprintFixtures } from "../../sprintPlanning/tests/sprintPlanning.fixtures";
+import { teamOne, teamTwo } from "../../teams/tests/teams.fixtures";
 import { backlogTickets } from "./productBacklog.fixtures";
 
 describe("reorderBacklogTicketsToDropIndex", () => {
@@ -293,6 +296,236 @@ describe("ProductBacklog", () => {
             expect(priority?.nextElementSibling).toBe(estimate);
             expect(estimate?.nextElementSibling).toBe(status);
             expect(status?.nextElementSibling).toBe(parent);
+        });
+    });
+
+    describe("Ticket sprint", () => {
+        // teamOne is in every sprint, teamTwo only in Sprint 5
+        const openTicket = async (sprint: number | null, teams = [teamOne.id]) => {
+            const ticket = { ...backlogTickets[0], sprint, teams, assignees: [] };
+            const patches: Record<string, unknown>[] = [];
+            const teamSprints: (string | null)[] = [];
+            server.use(
+                http.get(API_ENDPOINTS.SPRINTS, () => HttpResponse.json(sprintFixtures)),
+                http.get(API_ENDPOINTS.TICKETS, () => HttpResponse.json([ticket])),
+                http.get(API_ENDPOINTS.TICKET_DETAIL(1), () => HttpResponse.json(ticket)),
+                http.get(API_ENDPOINTS.TEAMS, ({ request }) => {
+                    const sprintId = new URL(request.url).searchParams.get("sprint");
+                    teamSprints.push(sprintId);
+                    return HttpResponse.json(
+                        sprintId === null || sprintId === "5" ? [teamOne, teamTwo] : [teamOne]
+                    );
+                }),
+                http.patch(API_ENDPOINTS.TICKET_DETAIL(1), async ({ request }) => {
+                    patches.push(await request.json() as Record<string, unknown>);
+                    return HttpResponse.json(ticket);
+                })
+            );
+            // any user can move a ticket (SPR-2)
+            saveSessionUser({ ...loginUser, role: "DEVELOPER" });
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+            fireEvent.click(await screen.findByText(ticket.title));
+            await screen.findByRole("heading", { name: "View Ticket #1" });
+            return { patches, teamSprints };
+        };
+
+        const openEdit = async () => {
+            fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
+            const select = await screen.findByRole("combobox", { name: "Sprint" });
+            // the select waits for the sprints and the teams
+            await screen.findByRole("checkbox", { name: teamOne.name });
+            return select;
+        };
+
+        const chooseSprint = async (select: HTMLElement, name: RegExp) => {
+            await waitFor(() => expect(select).toBeEnabled());
+            fireEvent.click(select);
+            fireEvent.click(screen.getByRole("option", { name }));
+        };
+
+        const save = () =>
+            fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+        it.each([
+            [5, "Sprint 5"],
+            [3, "Sprint 3"],
+            [null, "No sprint"],
+        ])("shows sprint %s above the teams in View Ticket", async (sprint, name) => {
+            await openTicket(sprint);
+
+            const field = screen.getByText("Sprint", { exact: true }).parentElement!;
+            expect(await within(field).findByText(name)).toBeVisible();
+            const teamsField = screen.getByText("Teams", { exact: true }).parentElement;
+            expect(field.nextElementSibling).toBe(teamsField);
+            expect(field).toHaveClass(viewTicketStyles.fullWidth);
+            expect(teamsField).toHaveClass(viewTicketStyles.fullWidth);
+        });
+
+        it("moves a ticket into a sprint and offers only sprints that haven't finished", async () => {
+            const { patches, teamSprints } = await openTicket(null);
+            const select = await openEdit();
+            expect(select).toHaveTextContent("No sprint");
+            expect(select.closest("form")).not.toBeNull();
+            expect(
+                screen.getByText("Sprint", { exact: true }).parentElement?.nextElementSibling
+            ).toBe(screen.getByText("Assigned Teams").parentElement);
+
+            await waitFor(() => expect(select).toBeEnabled());
+            fireEvent.click(select);
+            expect(
+                screen.getAllByRole("option")
+                    .map((option) => option.textContent)
+                    .filter((text) => /sprint/i.test(text ?? ""))
+                    .map((text) => text?.match(/^(No sprint|Sprint \d)/)?.[0])
+            ).toEqual(["No sprint", "Sprint 5", "Sprint 6", "Sprint 7"]);
+            fireEvent.click(screen.getByRole("option", { name: /^Sprint 6/ }));
+            await waitFor(() => expect(select).toHaveTextContent("Sprint 6"));
+            // the team list follows the selected sprint
+            await waitFor(() => expect(teamSprints.at(-1)).toBe("6"));
+
+            save();
+            await waitFor(() => expect(patches).toHaveLength(1));
+            expect(patches[0]).toHaveProperty("sprint", 6);
+        });
+
+        it("moves a ticket back to the product backlog", async () => {
+            const { patches } = await openTicket(5);
+            const select = await openEdit();
+            expect(select).toHaveTextContent("Sprint 5");
+
+            await chooseSprint(select, /^No sprint$/);
+            await waitFor(() => expect(select).toHaveTextContent("No sprint"));
+            save();
+
+            await waitFor(() => expect(patches).toHaveLength(1));
+            expect(patches[0]).toHaveProperty("sprint", null);
+        });
+
+        it("doesn't send the sprint when it wasn't changed", async () => {
+            const { patches } = await openTicket(5);
+            await openEdit();
+            save();
+
+            await waitFor(() => expect(patches).toHaveLength(1));
+            expect(patches[0]).not.toHaveProperty("sprint");
+        });
+
+        it("doesn't let a ticket leave a finished sprint", async () => {
+            await openTicket(3);
+            const select = await openEdit();
+
+            expect(select).toBeDisabled();
+            expect(select).toHaveTextContent("Sprint 3");
+            expect(select).toHaveAccessibleDescription(
+                "This sprint has finished, so the ticket can't be moved."
+            );
+        });
+
+        it("shows the error of the server when the move is refused", async () => {
+            await openTicket(null);
+            server.use(
+                http.patch(API_ENDPOINTS.TICKET_DETAIL(1), () =>
+                    HttpResponse.json(
+                        { sprint: ["This sprint has already ended."] },
+                        { status: 400 }
+                    )
+                )
+            );
+            const select = await openEdit();
+            await chooseSprint(select, /^Sprint 5/);
+            await waitFor(() => expect(select).toHaveTextContent("Sprint 5"));
+            save();
+
+            expect(await screen.findByText(/This sprint has already ended\./)).toBeVisible();
+            expect(screen.getByRole("combobox", { name: "Sprint" }))
+                .toHaveTextContent("Sprint 5");
+        });
+
+        it("removes the teams that aren't in the new sprint, after a warning", async () => {
+            const { patches } = await openTicket(5, [teamOne.id, teamTwo.id]);
+            const select = await openEdit();
+            await chooseSprint(select, /^Sprint 6/);
+
+            const warning = await screen.findByRole("dialog", { name: "Change sprint?" });
+            expect(warning).toHaveTextContent("not in Sprint 6");
+            expect(within(warning).getAllByRole("listitem").map((item) => item.textContent))
+                .toEqual([teamTwo.name]);
+            // nothing changes before the confirmation
+            expect(select).toHaveTextContent("Sprint 5");
+            fireEvent.click(within(warning).getByRole("button", { name: "Change Sprint" }));
+
+            expect(warning).not.toBeInTheDocument();
+            await waitFor(() => expect(select).toHaveTextContent("Sprint 6"));
+            expect(screen.getByRole("checkbox", { name: teamOne.name })).toBeChecked();
+            expect(screen.queryByRole("checkbox", { name: teamTwo.name }))
+                .not.toBeInTheDocument();
+            save();
+            await waitFor(() => expect(patches).toHaveLength(1));
+            expect(patches[0]).toMatchObject({ sprint: 6, teams: [teamOne.id] });
+        });
+
+        it("keeps the sprint and the teams when the warning is cancelled", async () => {
+            const { patches } = await openTicket(5, [teamOne.id, teamTwo.id]);
+            const select = await openEdit();
+            await chooseSprint(select, /^Sprint 6/);
+            const warning = await screen.findByRole("dialog", { name: "Change sprint?" });
+            fireEvent.click(within(warning).getByRole("button", { name: "Cancel" }));
+
+            await waitFor(() => expect(select).toBeEnabled());
+            expect(select).toHaveTextContent("Sprint 5");
+            expect(screen.getByRole("checkbox", { name: teamTwo.name })).toBeChecked();
+            save();
+            await waitFor(() => expect(patches).toHaveLength(1));
+            expect(patches[0]).toHaveProperty("teams", [teamOne.id, teamTwo.id]);
+            expect(patches[0]).not.toHaveProperty("sprint");
+        });
+
+        it("doesn't warn when every team is in the new sprint, and lists its teams", async () => {
+            await openTicket(6);
+            const select = await openEdit();
+            expect(screen.queryByRole("checkbox", { name: teamTwo.name }))
+                .not.toBeInTheDocument();
+            await chooseSprint(select, /^No sprint$/);
+
+            // without a sprint, any active team can be picked
+            expect(await screen.findByRole("checkbox", { name: teamTwo.name }))
+                .not.toBeChecked();
+            expect(screen.getByRole("checkbox", { name: teamOne.name })).toBeChecked();
+            expect(screen.queryByRole("dialog", { name: "Change sprint?" }))
+                .not.toBeInTheDocument();
+        });
+
+        it("keeps the sprint when the teams of the new one can't be loaded", async () => {
+            await openTicket(5);
+            const select = await openEdit();
+            server.use(
+                http.get(API_ENDPOINTS.TEAMS, () =>
+                    HttpResponse.json({ detail: "Teams unavailable" }, { status: 400 })
+                )
+            );
+            await chooseSprint(select, /^Sprint 6/);
+
+            expect(await screen.findByText(/Teams unavailable/)).toBeVisible();
+            expect(select).toHaveTextContent("Sprint 5");
+            expect(select).toBeEnabled();
+        });
+
+        it("disables the select when the sprints can't be loaded", async () => {
+            await openTicket(null);
+            // reopen the page with a failing sprint list
+            cleanup();
+            server.use(
+                http.get(API_ENDPOINTS.SPRINTS, () =>
+                    HttpResponse.json({ detail: "Sprints unavailable" }, { status: 500 })
+                )
+            );
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+            fireEvent.click(await screen.findByText("Implement login"));
+            await screen.findByRole("heading", { name: "View Ticket #1" });
+
+            const select = await openEdit();
+            await waitFor(() => expect(select).toHaveAccessibleDescription(/.+/));
+            expect(select).toBeDisabled();
         });
     });
 

@@ -1,5 +1,12 @@
+import { backlogTickets as productBacklogTickets } from "../../productBacklog/tests/productBacklog.fixtures";
 import type { ApiTeam, ApiTeamCapacity } from "../../teams/teamsApi";
 import type { ApiSprint, SprintPayload } from "../sprintPlanningTypes";
+
+// Without assignees, so moving them doesn't ask to remove anybody.
+export const backlogTickets = productBacklogTickets.map((ticket) => ({
+    ...ticket,
+    assignees: [] as number[],
+}));
 
 export const sprintPayloadFixture: SprintPayload = {
     name: "Sprint API test",

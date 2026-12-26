@@ -287,13 +287,16 @@ class TicketListCreateView(generics.ListCreateAPIView):
 class TicketDetailView(generics.RetrieveUpdateDestroyAPIView):
     """One ticket.
 
-    GET returns the ticket. PATCH edits type, title, description,
-    estimate_points, found_in, parent, priority_level, status, sprint, teams
-    and assignees. Teams: [] puts the ticket back in the shared pool, and
-    assignees: [] removes everyone; only active Developers can be assigned.
-    Sprint: null puts it back at its previous position in the product backlog.
-    A ticket can't be moved into a sprint that has already ended. Backlog order
-    is managed by reordering and preserved when tickets return from a sprint.
+    GET returns the ticket. PATCH edits it: type, title, description, found_in,
+    estimate_points, parent, priority_level, status, sprint, teams and assignees can be
+    changed (teams: [] puts the ticket back in the shared pool, assignees: []
+    removes everyone, only active Developers can be assigned, sprint: null puts it
+    back at its previous position in the product backlog). A ticket can't be
+    moved into or out of a sprint that has already ended. In a sprint, only
+    teams of that sprint and Developers of the ticket's teams can be added;
+    moving the ticket or changing its teams removes the ones that no longer
+    fit, and other changes keep them. Backlog order is managed by
+    reordering and preserved when tickets return from a sprint.
     DELETE removes the ticket and all its children (e.g. an epic with its
     stories and their tasks) and returns 204.
     A deleted team is kept while tickets use it: when a PATCH or DELETE takes
