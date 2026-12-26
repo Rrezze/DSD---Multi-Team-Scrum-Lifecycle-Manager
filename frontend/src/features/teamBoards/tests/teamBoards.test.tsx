@@ -1037,7 +1037,8 @@ describe("Team Boards", () => {
         const assigneesField = within(dialog).getByText("Assignees", { exact: true })
             .parentElement;
         expect(teamsField?.parentElement).toBe(assigneesField?.parentElement);
-        expect(within(dialog).getByLabelText("Priority")).toHaveValue("HIGH");
+        const priority = within(dialog).getByLabelText("Priority");
+        expect(priority).toHaveValue("HIGH");
         expect(within(dialog).getByLabelText("Found in version")).toBeInTheDocument();
         const status = within(dialog).getByLabelText("Status");
         expect(status.tagName).toBe("SELECT");
@@ -1060,6 +1061,7 @@ describe("Team Boards", () => {
         expect(
             status.parentElement?.nextElementSibling
         ).toBe(within(dialog).getByLabelText("Parent ticket").parentElement);
+        fireEvent.change(priority, { target: { value: "LOW" } });
         fireEvent.change(status, { target: { value: "IN_PROGRESS" } });
         fireEvent.change(within(dialog).getByLabelText("Title *"), {
             target: { value: "Fix token refresh handling" },
@@ -1079,6 +1081,7 @@ describe("Team Boards", () => {
         expect(within(inProgress).getByRole("button", {
             name: "#233 Fix token refresh handling, 3 points",
         })).toBeInTheDocument();
+        expect(within(updatedCard).getByText("Low")).toBeInTheDocument();
         await waitFor(() => {
             expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
         });
@@ -1086,6 +1089,7 @@ describe("Team Boards", () => {
             .find((ticket) => ticket.id === 233);
         expect(savedTicket).toMatchObject({
             title: "Fix token refresh handling",
+            priority_level: "LOW",
             status: "IN_PROGRESS",
             estimate_points: 3,
             teams: [10, 20],
@@ -1094,6 +1098,7 @@ describe("Team Boards", () => {
 
         fireEvent.click(updatedCard);
         const details = await screen.findByRole("dialog");
+        expect(within(details).getByText("Low")).toBeInTheDocument();
         expect(within(details).getByText("In progress", { exact: true }))
             .toBeInTheDocument();
     });
