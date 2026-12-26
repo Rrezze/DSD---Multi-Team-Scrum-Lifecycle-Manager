@@ -37,14 +37,19 @@ function renderTeamBoards(
     return render(<TeamBoards />, { wrapper: AuthProvider });
 }
 
-async function openTicketEditor() {
+async function openTicketEditor(
+    ticket = {
+        id: 233,
+        title: "Fix token refresh error",
+        points: 3,
+    },
+) {
     fireEvent.click(await screen.findByRole("button", {
-        name: "#233 Fix token refresh error, 3 points",
+        name: `#${ticket.id} ${ticket.title}, ${ticket.points} points`,
     }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit Ticket" }));
     await waitFor(() => {
-        expect(screen.getByLabelText("Title *"))
-            .toHaveValue("Fix token refresh error");
+        expect(screen.getByLabelText("Title *")).toHaveValue(ticket.title);
     });
     return screen.getByRole("dialog");
 }
@@ -629,6 +634,7 @@ describe("Team Boards", () => {
         expect(within(dialog).getByText("Status")).toBeInTheDocument();
         expect(within(dialog).queryByLabelText("Status is read only")).not.toBeInTheDocument();
         expect(within(dialog).getByText("Todo", { exact: true })).toBeInTheDocument();
+        expect(within(dialog).getByText("Found in version")).toBeInTheDocument();
         expect(within(dialog).getByText("Priority")).toBeInTheDocument();
         expect(within(dialog).getByText("High")).toBeInTheDocument();
         expect(within(dialog).getByText("No parent")).toBeInTheDocument();
@@ -868,8 +874,8 @@ describe("Team Boards", () => {
         const assigneesField = within(dialog).getByText("Assignees", { exact: true })
             .parentElement;
         expect(teamsField?.parentElement).toBe(assigneesField?.parentElement);
-        const priority = within(dialog).getByLabelText("Priority");
-        expect(priority).toHaveValue("HIGH");
+        expect(within(dialog).getByLabelText("Priority")).toHaveValue("HIGH");
+        expect(within(dialog).getByLabelText("Found in version")).toBeInTheDocument();
         const status = within(dialog).getByLabelText("Status");
         expect(status.tagName).toBe("SELECT");
         expect(status).toHaveValue("TODO");
@@ -891,7 +897,6 @@ describe("Team Boards", () => {
         expect(
             status.parentElement?.nextElementSibling
         ).toBe(within(dialog).getByLabelText("Parent ticket").parentElement);
-        fireEvent.change(priority, { target: { value: "LOW" } });
         fireEvent.change(status, { target: { value: "IN_PROGRESS" } });
         fireEvent.change(within(dialog).getByLabelText("Title *"), {
             target: { value: "Fix token refresh handling" },
@@ -911,7 +916,6 @@ describe("Team Boards", () => {
         expect(within(inProgress).getByRole("button", {
             name: "#233 Fix token refresh handling, 3 points",
         })).toBeInTheDocument();
-        expect(within(updatedCard).getByText("Low")).toBeInTheDocument();
         await waitFor(() => {
             expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
         });
@@ -919,7 +923,6 @@ describe("Team Boards", () => {
             .find((ticket) => ticket.id === 233);
         expect(savedTicket).toMatchObject({
             title: "Fix token refresh handling",
-            priority_level: "LOW",
             status: "IN_PROGRESS",
             estimate_points: 3,
             teams: [10, 20],
@@ -928,7 +931,6 @@ describe("Team Boards", () => {
 
         fireEvent.click(updatedCard);
         const details = await screen.findByRole("dialog");
-        expect(within(details).getByText("Low")).toBeInTheDocument();
         expect(within(details).getByText("In progress", { exact: true }))
             .toBeInTheDocument();
     });
@@ -1061,14 +1063,18 @@ describe("Team Boards", () => {
     it("requires a priority before saving a ticket", async () => {
         const patchTicket = vi.fn();
         server.use(
-            http.patch(API_ENDPOINTS.TICKET_DETAIL(233), async ({ request }) => {
+            http.patch(API_ENDPOINTS.TICKET_DETAIL(229), async ({ request }) => {
                 patchTicket(await request.json());
-                return HttpResponse.json(ticketsFixture[0]);
+                return HttpResponse.json(ticketsFixture[1]);
             })
         );
         renderTeamBoards();
 
-        const dialog = await openTicketEditor();
+        const dialog = await openTicketEditor({
+            id: 229,
+            title: "Add audit trail to admin actions",
+            points: 3,
+        });
         fireEvent.change(within(dialog).getByLabelText("Priority"), {
             target: { value: "" },
         });

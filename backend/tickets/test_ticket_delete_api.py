@@ -4,6 +4,7 @@ from rest_framework.test import APITestCase
 
 from teams.models import Team
 from teams.test_sprint_fixtures import create_lifecycle_sprints
+from versions.models import Version
 
 from .models import Ticket
 
@@ -11,11 +12,18 @@ from .models import Ticket
 class TicketDeleteApiTests(APITestCase):
     def setUp(self):
         self.po = get_user_model().objects.get(username="po")
+        self.client.credentials(HTTP_X_USER_ID=str(self.po.pk))
         # epic > story > task/bug, plus a second story and a ticket outside the epic
         self.epic = self.make_ticket("Epic", 1, type=Ticket.Type.EPIC)
         self.story = self.make_ticket("Story", 2, parent=self.epic)
         self.task = self.make_ticket("Task", 3, type=Ticket.Type.TASK, parent=self.story)
-        self.bug = self.make_ticket("Bug", 4, type=Ticket.Type.BUG, parent=self.story)
+        self.bug = self.make_ticket(
+            "Bug",
+            4,
+            type=Ticket.Type.BUG,
+            parent=self.story,
+            found_in=Version.objects.get(is_current=True),
+        )
         self.other_story = self.make_ticket("Other story", 5, parent=self.epic)
         self.lonely = self.make_ticket("Lonely", 6)
 

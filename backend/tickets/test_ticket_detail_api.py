@@ -71,6 +71,51 @@ class TicketDetailApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("title", response.data)
 
+    def test_bug_found_in_can_be_changed_and_is_returned(self):
+        selected = Version.objects.create(
+            name="Bug release",
+            start_date=date(2020, 1, 2),
+            end_date=date(2020, 1, 3),
+        )
+        bug = self.make_ticket(
+            "Bug",
+            3,
+            type=Ticket.Type.BUG,
+            parent=self.story,
+            found_in=self.current_version,
+        )
+
+        response = self.patch(bug, found_in=selected.pk)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data["found_in"], selected.pk)
+        bug.refresh_from_db()
+        self.assertEqual(bug.found_in, selected)
+
+    def test_changing_a_bug_to_non_bug_clears_found_in(self):
+        bug = self.make_ticket(
+            "Bug",
+            3,
+            type=Ticket.Type.BUG,
+            parent=self.story,
+            found_in=self.current_version,
+        )
+
+        response = self.patch(bug, type=Ticket.Type.TASK)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertIsNone(response.data["found_in"])
+        bug.refresh_from_db()
+        self.assertIsNone(bug.found_in)
+
+    def test_changing_a_non_bug_to_bug_defaults_found_in_to_active_version(self):
+        response = self.patch(self.story, type=Ticket.Type.BUG)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data["found_in"], self.current_version.pk)
+        self.story.refresh_from_db()
+        self.assertEqual(self.story.found_in, self.current_version)
+
     def test_change_status(self):
         response = self.patch(self.story, status="IN_PROGRESS")
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)

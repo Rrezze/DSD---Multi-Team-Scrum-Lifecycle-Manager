@@ -90,10 +90,9 @@ describe("ProductBacklog", () => {
 
         fireEvent.change(
             within(screen.getByRole("dialog")).getByLabelText(/^Priority/),
-            {
-                target: { value: "HIGH" },
-            }
+            { target: { value: "HIGH" } }
         );
+
     };
 
     describe("Shared ticket components", () => {
@@ -930,12 +929,12 @@ describe("ProductBacklog", () => {
             });
         });
 
-        it("prevents submission when Priority has not been selected", () => {
-            let postCount = 0;
+        it("creates a ticket with only a type and title", async () => {
+            let receivedPayload: unknown;
 
             server.use(
-                http.post("/api/tickets/", () => {
-                    postCount += 1;
+                http.post("/api/tickets/", async ({ request }) => {
+                    receivedPayload = await request.json();
                     return HttpResponse.json(
                         { id: 1, title: "Implement login" },
                         { status: 201 }
@@ -945,6 +944,12 @@ describe("ProductBacklog", () => {
             render(<ProductBacklog />, { wrapper: AuthProvider });
 
             openModal();
+            fireEvent.change(within(screen.getByRole("dialog")).getByLabelText(/^Ticket type\s*\*/i), {
+                target: { value: "BUG" },
+            });
+            fireEvent.change(within(screen.getByRole("dialog")).getByLabelText(/^Priority/), {
+                target: { value: "HIGH" },
+            });
             fireEvent.change(screen.getByLabelText(/Ticket title/i), {
                 target: { value: "Implement login" },
             });
@@ -952,46 +957,16 @@ describe("ProductBacklog", () => {
                 screen.getByRole("button", { name: "Create ticket" })
             );
 
-            expect(screen.getByText("Priority level is required."))
-                .toBeInTheDocument();
-            expect(postCount).toBe(0);
+            await waitFor(() => {
+                expect(receivedPayload).toMatchObject({
+                    type: "BUG",
+                    title: "Implement login",
+                    parent: null,
+                });
+            });
+            expect(receivedPayload).not.toHaveProperty("estimate_points");
+            expect(receivedPayload).toHaveProperty("priority_level", "HIGH");
         });
-
-        it.each(["HIGH", "MEDIUM", "LOW"] as const)(
-            "sends the selected %s priority in the create request",
-            async (priorityLevel) => {
-                let receivedPayload: unknown;
-                server.use(
-                    http.post("/api/tickets/", async ({ request }) => {
-                        receivedPayload = await request.json();
-                        return HttpResponse.json(
-                            { id: 1, title: "Implement login" },
-                            { status: 201 }
-                        );
-                    })
-                );
-                render(<ProductBacklog />, { wrapper: AuthProvider });
-
-                openModal();
-                fireEvent.change(screen.getByLabelText(/Ticket title/i), {
-                    target: { value: "Implement login" },
-                });
-                fireEvent.change(
-                    within(screen.getByRole("dialog")).getByLabelText(/^Priority/),
-                    { target: { value: priorityLevel } }
-                );
-                fireEvent.click(
-                    screen.getByRole("button", { name: "Create ticket" })
-                );
-
-                await waitFor(() => {
-                    expect(receivedPayload).toMatchObject({
-                        title: "Implement login",
-                        priority_level: priorityLevel,
-                    });
-                });
-            }
-        );
 
         it("should display a success notification after successful creation", async () => {
             render(<ProductBacklog />, { wrapper: AuthProvider });
@@ -1528,22 +1503,27 @@ describe("ProductBacklog", () => {
 
     describe("Modal behaviour", () => {
 
-        it("shows the three supported priority levels on Create Ticket", () => {
+        it("keeps priority visible and unchanged when bug is selected", () => {
             render(<ProductBacklog />, { wrapper: AuthProvider });
 
             openModal();
 
-            const prioritySelect = within(screen.getByRole("dialog"))
+            const priority = within(screen.getByRole("dialog"))
                 .getByLabelText(/^Priority/);
+            fireEvent.change(priority, { target: { value: "LOW" } });
+            fireEvent.change(within(screen.getByRole("dialog")).getByLabelText(/^Ticket type\s*\*/i), {
+                target: { value: "BUG" },
+            });
             expect(
-                within(prioritySelect).getAllByRole("option")
-                    .filter((option) => option.getAttribute("value") !== "")
-                    .map((option) => [option.textContent, option.getAttribute("value")])
-            ).toEqual([
-                ["High", "HIGH"],
-                ["Medium", "MEDIUM"],
-                ["Low", "LOW"],
-            ]);
+                within(screen.getByRole("dialog"))
+                    .getByLabelText(/^Priority/)
+            ).toHaveValue("LOW");
+
+            const foundIn = within(screen.getByRole("dialog"))
+                .getByLabelText("Found in version");
+            const parent = within(screen.getByRole("dialog"))
+                .getByLabelText("Parent ticket");
+            expect(parent.parentElement?.nextElementSibling).toBe(foundIn.parentElement);
         });
 
         it("should open the modal when Create Ticket is clicked", () => {
@@ -1688,7 +1668,7 @@ describe("ProductBacklog", () => {
 
     describe("Form validation", () => {
 
-        it("requires a ticket title and priority but allows an empty estimate", () => {
+        it("requires a ticket title but allows an empty estimate", () => {
             render(<ProductBacklog />, { wrapper: AuthProvider });
 
             openModal();
@@ -1699,9 +1679,6 @@ describe("ProductBacklog", () => {
 
             expect(
                 screen.getByText("Title is required.")
-            ).toBeInTheDocument();
-            expect(
-                screen.getByText("Priority level is required.")
             ).toBeInTheDocument();
             expect(
                 screen.queryByText("Estimate points are required.")

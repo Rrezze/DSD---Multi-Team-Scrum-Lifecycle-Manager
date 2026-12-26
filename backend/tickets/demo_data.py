@@ -28,6 +28,7 @@ from django.db.models import Max, Q
 from sprints.models import Sprint
 from teams.models import Team, TeamMembership, TeamSprint, TeamSprintCapacity
 from users.models import Absence
+from versions.models import Version
 
 from .models import SprintHistory, Ticket
 
@@ -359,6 +360,9 @@ def create_demo_data(today):
     """Create the example data. Returns a dict with what was created."""
     rng = random.Random(29)
     User = get_user_model()
+    active_version = Version.objects.filter(is_current=True).first()
+    if active_version is None:
+        raise RuntimeError("Demo BUG tickets require an active product version.")
 
     users = {}
     for username, first, last, role in PEOPLE:
@@ -491,6 +495,7 @@ def create_demo_data(today):
             parent=parent,
             sprint=where(label),
             created_by=author or author_for(team_name),
+            found_in=active_version if ticket_type == Type.BUG else None,
         )
         names = ([team_name] if team_name else []) + list(extra_teams)
         ticket.teams.set([teams[n] for n in names])

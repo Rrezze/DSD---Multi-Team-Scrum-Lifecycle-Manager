@@ -65,6 +65,7 @@ export default function EditTicket({
                     status: ticket.status,
                     teams: ticket.teamIds,
                     priority_level: ticket.priority_level,
+                    found_in: ticket.foundIn,
                 }
                 : null,
         [ticket]
@@ -254,7 +255,7 @@ export default function EditTicket({
         ticketId: number,
         payload: EditTicketFormPayload
     ) => {
-        if (!payload.priority_level) {
+        if (payload.type !== "BUG" && !payload.priority_level) {
             throw new Error("Priority is required.");
         }
         const status = statusOptions.find(
@@ -266,7 +267,9 @@ export default function EditTicket({
 
         await onSave(ticketId, {
             type: payload.type,
-            priority_level: payload.priority_level,
+            ...(payload.priority_level
+                ? { priority_level: payload.priority_level }
+                : {}),
             status,
             title: payload.title,
             description: payload.description,
@@ -274,6 +277,7 @@ export default function EditTicket({
             parent: payload.type === "EPIC" ? null : payload.parent,
             assignees: assigneeIds,
             teams: teamIds,
+            found_in: payload.found_in,
         });
     };
 

@@ -4,6 +4,8 @@ import Modal from "../modal/Modal";
 import modalStyles from "../modal/Modal.module.css";
 import Button from "../button/Button";
 import { getProductVersion } from "../../features/settings/settingsApi";
+import { getUser } from "../../features/users/usersApi";
+import { getUserName } from "../../features/users/usersTypes";
 import type {
     PriorityLevel,
     TicketType,
@@ -22,6 +24,7 @@ export interface TicketDetailsData {
     estimate_points: number | null;
     status: string;
     completed_in_version?: number | null;
+    found_in?: number | null;
     teams: number[];
     priority_level?: PriorityLevel | null;
     parent?: number | null;
@@ -29,6 +32,7 @@ export interface TicketDetailsData {
     parentType?: TicketType | null;
     assigneeNames?: string[];
     teamNames?: string[];
+    created_by?: number;
 }
 
 interface TicketDetailsProps<TTicket extends TicketDetailsData> {
@@ -64,8 +68,14 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
     onEdit
 }: TicketDetailsProps<TTicket>) {
     const [doneVersionLabel, setDoneVersionLabel] = useState("-");
+    const [foundVersionLabel, setFoundVersionLabel] = useState("-");
+    const [createdByLabel, setCreatedByLabel] = useState("-");
+    const createdById = ticket?.created_by ?? null;
     const completedVersionId = ticket?.status === "DONE"
         ? ticket.completed_in_version ?? null
+        : null;
+    const foundVersionId = ticket?.type === "BUG"
+        ? ticket.found_in ?? null
         : null;
 
     useEffect(() => {
@@ -95,11 +105,66 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
         };
     }, [completedVersionId]);
 
+    useEffect(() => {
+        let cancelled = false;
+        if (foundVersionId === null) {
+            setFoundVersionLabel("-");
+            return;
+        }
+
+        setFoundVersionLabel("Loading version...");
+        void getProductVersion(foundVersionId)
+            .then((version) => {
+                if (cancelled) return;
+                setFoundVersionLabel(version.name || `Version #${version.id}`);
+            })
+            .catch((error: unknown) => {
+                if (cancelled) return;
+                setFoundVersionLabel(
+                    error instanceof Error
+                        ? `Version unavailable: ${error.message}`
+                        : "Version unavailable."
+                );
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [foundVersionId]);
+
+    useEffect(() => {
+        let cancelled = false;
+        if (createdById === null) {
+            setCreatedByLabel("-");
+            return;
+        }
+
+        setCreatedByLabel("Loading user...");
+        void getUser(createdById)
+            .then((user) => {
+                if (cancelled) return;
+                setCreatedByLabel(getUserName(user));
+            })
+            .catch((error: unknown) => {
+                if (cancelled) return;
+                setCreatedByLabel(
+                    error instanceof Error
+                        ? `User unavailable: ${error.message}`
+                        : "User unavailable."
+                );
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [createdById]);
+
     const trailingFieldCount =
         Number(showPriority) +
         1 +
         1 +
         Number(ticket?.status === "DONE") +
+        Number(ticket?.type === "BUG") +
         Number(ticket?.parent !== undefined) +
         Number(ticket?.assigneeNames !== undefined) +
         1;
@@ -147,6 +212,13 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
                             </p>
                         </div>
 
+                        <div className={styles.field}>
+                            <label>Created by</label>
+                            <p className={styles.fieldValue}>
+                                {createdByLabel}
+                            </p>
+                        </div>
+
                         <div className={`${styles.field} ${styles.descriptionField}`}>
                             <label>Description</label>
                             <p className={`${styles.descriptionValue} ${!ticket.description ? styles.placeholder : ""}`}>
@@ -184,6 +256,13 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
                                 {formatLabel(ticket.status.replace(/_/g, " "))}
                             </p>
                         </div>
+
+                        {ticket.type === "BUG" && (
+                            <div className={styles.field}>
+                                <label>Found in version</label>
+                                <p className={styles.fieldValue}>{foundVersionLabel}</p>
+                            </div>
+                        )}
 
                         {ticket.status === "DONE" && (
                             <div className={styles.field}>

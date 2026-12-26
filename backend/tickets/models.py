@@ -83,12 +83,28 @@ class Ticket(models.Model):
         on_delete=models.PROTECT,
         related_name="completed_tickets",
     )
+    found_in = models.ForeignKey(
+        "versions.Version",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="found_tickets",
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["priority", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(type="BUG", found_in__isnull=False)
+                    | (~models.Q(type="BUG") & models.Q(found_in__isnull=True))
+                ),
+                name="bug_requires_found_in_version",
+            ),
+        ]
 
     def __str__(self):
         return f"[{self.type}] {self.title}"
