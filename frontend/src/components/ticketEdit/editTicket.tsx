@@ -329,6 +329,14 @@ export default function EditTicket({
         };
     }, [ticketType]);
 
+    // A bug always has a version. A ticket that is changed to a bug gets the
+    // active one, like a new bug.
+    const foundInVersion = foundIn || String(
+        ticket?.found_in
+            ?? productVersions.find((version) => version.isCurrent)?.id
+            ?? ""
+    );
+
     // 3. Parent ticket filtering
     const showParentField = ticketType !== "EPIC";
 
@@ -478,8 +486,8 @@ export default function EditTicket({
                 ? { priority_level: priorityLevel }
                 : {}),
             ...(editableStatus ? { status } : {}),
-            ...(ticketType === "BUG" && foundIn
-                ? { found_in: Number(foundIn) }
+            ...(ticketType === "BUG" && foundInVersion
+                ? { found_in: Number(foundInVersion) }
                 : {}),
         };
 
@@ -629,17 +637,19 @@ export default function EditTicket({
                                     </label>
                                     <select
                                         id="edit-found-in"
-                                        value={foundIn}
+                                        value={foundInVersion}
                                         onChange={(event) =>
                                             setFoundIn(event.target.value)
                                         }
                                         disabled={isLoadingVersions}
                                     >
-                                        <option value="">
-                                            {isLoadingVersions
-                                                ? "Loading versions..."
-                                                : "Select version"}
-                                        </option>
+                                        {productVersions.length === 0 && (
+                                            <option value="">
+                                                {isLoadingVersions
+                                                    ? "Loading versions..."
+                                                    : "Versions unavailable"}
+                                            </option>
+                                        )}
                                         {productVersions.map((version) => (
                                             <option key={version.id} value={version.id}>
                                                 {version.name}

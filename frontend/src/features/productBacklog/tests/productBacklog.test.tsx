@@ -297,6 +297,80 @@ describe("ProductBacklog", () => {
             expect(estimate?.nextElementSibling).toBe(status);
             expect(status?.nextElementSibling).toBe(parent);
         });
+
+        describe("Found in version in Edit Ticket", () => {
+            const version = {
+                description: "",
+                start_date: "2026-01-01",
+                end_date: null,
+                created_at: "2026-01-01T00:00:00Z",
+            };
+            const changeType = (type: string) =>
+                fireEvent.change(screen.getByLabelText("Ticket Type"), {
+                    target: { value: type },
+                });
+
+            beforeEach(() => {
+                server.use(
+                    http.get(API_ENDPOINTS.VERSIONS, () =>
+                        HttpResponse.json([
+                            { ...version, id: 1, name: "Version 1", is_current: false },
+                            { ...version, id: 2, name: "Version 2", is_current: true },
+                        ])
+                    )
+                );
+            });
+
+            it("lists only real versions and keeps the bug's own one", async () => {
+                render(
+                    <EditTicket
+                        ticket={{ ...backlogTickets[0], type: "BUG", found_in: 1 }}
+                        tickets={backlogTickets}
+                        onClose={() => { }}
+                    />
+                );
+
+                await screen.findByRole("option", { name: "Version 1" });
+                const foundIn = screen.getByLabelText("Found in version");
+                expect(
+                    within(foundIn).getAllByRole("option").map((option) => option.textContent)
+                ).toEqual(["Version 1", "Version 2"]);
+                expect(foundIn).toHaveDisplayValue("Version 1");
+
+                changeType("TASK");
+                changeType("BUG");
+                expect(screen.getByLabelText("Found in version"))
+                    .toHaveDisplayValue("Version 1");
+            });
+
+            it("selects the active version when a ticket is changed to a bug", async () => {
+                let receivedPayload: unknown;
+                server.use(
+                    http.patch("/api/tickets/:ticketId/", async ({ request }) => {
+                        receivedPayload = await request.json();
+                        return HttpResponse.json(backlogTickets[0]);
+                    })
+                );
+                render(
+                    <EditTicket
+                        ticket={backlogTickets[0]}
+                        tickets={backlogTickets}
+                        onClose={() => { }}
+                    />
+                );
+
+                changeType("BUG");
+                await screen.findByRole("option", { name: "Version 2" });
+                expect(screen.getByLabelText("Found in version"))
+                    .toHaveDisplayValue("Version 2");
+                fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+                await waitFor(() => expect(receivedPayload).toMatchObject({
+                    type: "BUG",
+                    found_in: 2,
+                }));
+            });
+        });
     });
 
     describe("Ticket sprint", () => {
