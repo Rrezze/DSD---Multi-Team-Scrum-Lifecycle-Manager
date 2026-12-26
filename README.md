@@ -109,4 +109,4 @@ docker compose exec backend python manage.py seed_demo_data --reset
 
 ## Login
 
-`POST /api/auth/login/` with `{"username": "..."}` returns the user (name and role), or 400 if the user doesn't exist. There is no password or token for now: the frontend saves the user and shows or hides actions based on the role, and every API endpoint works without logging in.
+`POST /api/auth/login/` with `{"username": "..."}` returns the user (name and role), or 400 if the user doesn't exist. There is no password or token for now: the frontend saves the user and shows or hides actions based on the role, and every API endpoint works without logging in. Only creating a ticket (`POST /api/tickets/`) needs to know who you are: send the `id` of an active user in the `X-User-Id` header, and that user is saved as the creator. The frontend does this automatically, but scripts have to do it themselves.

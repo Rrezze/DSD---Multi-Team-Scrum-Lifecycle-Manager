@@ -21,10 +21,6 @@ from .serializers import (
     TicketUpdateSerializer,
 )
 
-# Created by the users.0002_create_default_po migration.
-# Used for creator attribution when the client doesn't provide a user ID.
-DEFAULT_PO_USERNAME = "po"
-
 
 def split_values(params, name):
     """Values of a filter that can take several of them separated by commas,
@@ -85,7 +81,18 @@ def split_values(params, name):
                 description="Only tickets estimated at most this many points.",
             ),
         ]
-    )
+    ),
+    post=extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "X-User-Id", OpenApiTypes.INT,
+                location=OpenApiParameter.HEADER,
+                required=True,
+                description="ID of the user who creates the ticket, saved as created_by. "
+                            "Without the ID of an active user, the request returns 400.",
+            ),
+        ]
+    ),
 )
 class TicketListCreateView(generics.ListCreateAPIView):
     """Product backlog and sprint tickets.
@@ -110,8 +117,9 @@ class TicketListCreateView(generics.ListCreateAPIView):
 
     POST creates a ticket. It goes to the bottom of the backlog
     (priority = last + 1), starts in TODO, is not in a sprint and is created
-    by the default PO. For bugs, found_in may identify the product version
-    where the bug was found; if omitted, the active version is used.
+    by the user from the required X-User-Id header. For bugs, found_in may
+    identify the product version where the bug was found; if omitted, the
+    active version is used.
     """
 
     serializer_class = TicketSerializer

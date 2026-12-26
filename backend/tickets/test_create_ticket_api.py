@@ -74,6 +74,15 @@ class CreateTicketApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("X-User-Id", response.data)
 
+    def test_identity_header_is_in_the_api_docs(self):
+        response = self.client.get("/api/schema/?format=json")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        post = response.json()["paths"][URL]["post"]
+        header = next(p for p in post["parameters"] if p["name"] == "X-User-Id")
+        self.assertEqual(header["in"], "header")
+        self.assertTrue(header["required"])
+
     def test_new_ticket_goes_to_bottom_of_backlog(self):
         self.post(title="First")
         response = self.post(title="Second")
