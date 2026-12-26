@@ -119,6 +119,10 @@ export default function useSprintPlanning() {
     const [teamModalSelection, setTeamModalSelection] = useState<number[]>([]);
     const [teamModalSearch, setTeamModalSearch] = useState("");
     const { confirmRemoval, removalWarning } = useRemovalWarning();
+    // Tickets whose sprint or teams are being saved. The ref also stops a second
+    // change made before the page is rendered again.
+    const savingTicketIdsRef = useRef(new Set<number>());
+    const [savingTicketIds, setSavingTicketIds] = useState<number[]>([]);
     const [overviewFilterOpen, setOverviewFilterOpen] = useState(false);
     const [backlogFilterOpen, setBacklogFilterOpen] = useState(false);
     const [overviewTypeFilter, setOverviewTypeFilter] = useState<string[]>([]);
@@ -535,18 +539,29 @@ export default function useSprintPlanning() {
             .flat()
             .find((item) => item.ticket.id === ticketId)?.ticket;
 
-    const updateTeamAssignments = async (ticketId: number, teamIds: number[]) => {
-        if (!canEditTicketTeams) return false;
+    const setTicketSaving = (ticketId: number, isSaving: boolean) => {
+        if (isSaving) savingTicketIdsRef.current.add(ticketId);
+        else savingTicketIdsRef.current.delete(ticketId);
+        setSavingTicketIds([...savingTicketIdsRef.current]);
+    };
+
+    const updateTeamAssignments = async (
+        ticketId: number,
+        getTeamIds: (ticket: BacklogTicket) => number[]
+    ) => {
+        if (!canEditTicketTeams || savingTicketIdsRef.current.has(ticketId)) return false;
+        setTicketSaving(ticketId, true);
         try {
-            const ticket = findTicket(ticketId);
-            const teamsChanged = ticket !== undefined && (
-                teamIds.length !== ticket.teams.length
-                || teamIds.some((id) => !ticket.teams.includes(id))
-            );
+            // The ticket may have changed since the page was loaded.
+            const ticket = await getSprintPlanningTicket(ticketId);
+            const teamIds = getTeamIds(ticket);
+            const teamsChanged = teamIds.length !== ticket.teams.length
+                || teamIds.some((id) => !ticket.teams.includes(id));
             if (teamsChanged) {
                 const confirmed = await confirmRemoval({
                     title: "Remove assignees?",
                     confirmLabel: "Change Teams",
+                    ticketTitle: ticket.title,
                     assigneeNames: await getRemovedAssigneeNames(
                         ticket.assignees, teamIds, ticket.sprint
                     ),
@@ -565,12 +580,13 @@ export default function useSprintPlanning() {
                     : "Unable to update team assignments.",
             });
             return false;
+        } finally {
+            setTicketSaving(ticketId, false);
         }
     };
 
-    const removeTeamAssignment = (ticketId: number, teamId: number, currentTeamIds: number[]) => {
+    const removeTeamAssignment = (ticketId: number, teamId: number) => {
         if (!canEditTicketTeams) return;
-        const remainingTeamIds = currentTeamIds.filter((id) => id !== teamId);
         const sourceSprintId = Object.entries(plannedBySprint).find(([, planned]) =>
             planned.some(({ ticket }) => ticket.id === ticketId)
         )?.[0];
@@ -584,12 +600,14 @@ export default function useSprintPlanning() {
             });
             return;
         }
-        void updateTeamAssignments(ticketId, remainingTeamIds);
+        void updateTeamAssignments(ticketId, (ticket) =>
+            ticket.teams.filter((id) => id !== teamId)
+        );
     };
 
     const saveTeamAssignments = async () => {
         if (!canEditTicketTeams || teamModalTicketId === null) return;
-        const succeeded = await updateTeamAssignments(teamModalTicketId, teamModalSelection);
+        const succeeded = await updateTeamAssignments(teamModalTicketId, () => teamModalSelection);
         if (succeeded) setTeamModalTicketId(null);
     };
 
@@ -619,17 +637,27 @@ export default function useSprintPlanning() {
         }
         if (destinationSprintId !== null && sourceSprint === destinationSprintId) return;
 
-        const ticket = findTicket(ticketId);
-        if (!ticket) return;
+        if (!findTicket(ticketId)) return;
+        if (savingTicketIdsRef.current.has(ticketId)) {
+            setNotification({
+                type: "error",
+                message: "This ticket is still being saved. Try again in a moment.",
+            });
+            return;
+        }
         setNotification(null);
+        setTicketSaving(ticketId, true);
         try {
             if (destinationSprintId !== null) {
+                // The ticket may have changed since the page was loaded.
+                const ticket = await getSprintPlanningTicket(ticketId);
                 const sprintTeams = await getTeams({ sprint: destinationSprintId });
                 const isInSprint = (teamId: number) =>
                     sprintTeams.some((team) => team.id === teamId);
                 const confirmed = await confirmRemoval({
                     title: "Change sprint?",
                     confirmLabel: "Change Sprint",
+                    ticketTitle: ticket.title,
                     sprintName: sprints.find((item) => item.id === destinationSprintId)?.name,
                     teamNames: ticket.teams
                         .filter((id) => !isInSprint(id))
@@ -660,6 +688,8 @@ export default function useSprintPlanning() {
                     ? moveError.message
                     : "Unable to update the ticket sprint.",
             });
+        } finally {
+            setTicketSaving(ticketId, false);
         }
     };
 
@@ -792,6 +822,7 @@ export default function useSprintPlanning() {
             availableTeams,
             allTeams,
             removalWarning,
+            savingTicketIds,
             sprints,
             sprint,
             setSelectedSprintId,

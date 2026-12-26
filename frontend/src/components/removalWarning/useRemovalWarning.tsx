@@ -15,6 +15,8 @@ import styles from "./removalWarning.module.css";
 export interface Removal {
     title: string;
     confirmLabel: string;
+    // Tells the warnings apart when several tickets are changed in a row.
+    ticketTitle?: string;
     // The new sprint, named when teams are removed.
     sprintName?: string;
     teamNames?: string[];
@@ -22,21 +24,26 @@ export interface Removal {
 }
 
 export default function useRemovalWarning() {
-    const [question, setQuestion] = useState<
-        (Removal & { resolve: (confirmed: boolean) => void }) | null
-    >(null);
+    // Warnings are shown one at a time, so a new one never replaces another
+    // that is still waiting for an answer.
+    const [questions, setQuestions] = useState<
+        (Removal & { resolve: (confirmed: boolean) => void })[]
+    >([]);
+    const question = questions[0];
 
     // Resolves to true without asking when nothing would be removed.
     const confirmRemoval = (removal: Removal): Promise<boolean> => {
         if (!removal.teamNames?.length && !removal.assigneeNames?.length) {
             return Promise.resolve(true);
         }
-        return new Promise((resolve) => setQuestion({ ...removal, resolve }));
+        return new Promise((resolve) =>
+            setQuestions((current) => [...current, { ...removal, resolve }])
+        );
     };
 
     const answer = (confirmed: boolean) => {
         question?.resolve(confirmed);
-        setQuestion(null);
+        setQuestions((current) => current.filter((item) => item !== question));
     };
 
     const removalWarning = question && (
@@ -54,6 +61,9 @@ export default function useRemovalWarning() {
                     </div>
                 </header>
                 <div className={`${styles.warning} ${modalStyles.scrollArea}`} role="note">
+                    {question.ticketTitle && (
+                        <p>Ticket: <strong>{question.ticketTitle}</strong></p>
+                    )}
                     {!!question.teamNames?.length && (
                         <div>
                             <p>

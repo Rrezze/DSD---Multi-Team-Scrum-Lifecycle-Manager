@@ -836,7 +836,10 @@ export default function EditTicket({
 
                                                 // An inactive team can remain assigned,
                                                 // but cannot be newly selected.
-                                                const isDisabled = !team.is_active && !isSelected;
+                                                // While the sprint changes, the teams shown are
+                                                // still those of the old one.
+                                                const isDisabled = isChangingSprint
+                                                    || (!team.is_active && !isSelected);
 
                                                 return (
                                                     <label

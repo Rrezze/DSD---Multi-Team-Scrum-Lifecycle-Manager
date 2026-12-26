@@ -55,6 +55,7 @@ export default function SprintPlanning() {
                     canCreateSprint={permissions.canCreateSprint}
                     canPlanSprint={permissions.canPlanSprint}
                     canEditTeams={permissions.canEditTicketTeams}
+                    savingTicketIds={data.savingTicketIds}
                     planningLockedBySprint={data.planningLockedBySprint}
                     search={view.search}
                     onSearchChange={view.setSearch}
@@ -90,6 +91,7 @@ export default function SprintPlanning() {
                     canViewTeamDetails={permissions.canViewTeamDetails}
                     canManageSprints={permissions.canManageSprints}
                     canEditTeams={permissions.canEditTicketTeams}
+                    savingTicketIds={data.savingTicketIds}
                     canTogglePlanning={permissions.canTogglePlanning}
                     canDeleteSprint={data.canDeleteSprint}
                     planningLocked={data.planningLocked}

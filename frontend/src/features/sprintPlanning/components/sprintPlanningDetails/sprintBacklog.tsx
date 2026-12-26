@@ -20,6 +20,8 @@ interface SprintBacklogProps {
     availableTeams: PlanningTeam[];
     allTeams: { id: number; name: string }[];
     canEditTeams: boolean;
+    // Their teams can't be changed until the save is done.
+    savingTicketIds: number[];
     planningLocked: boolean;
     statusFilter: string[];
     typeFilter: string[];
@@ -37,7 +39,7 @@ interface SprintBacklogProps {
     onOpenFilter: () => void;
     onViewTicket: (ticket: BacklogTicket) => void;
     onOpenTeamAssignment: (ticketId: number, teamIds: number[]) => void;
-    onRemoveTeamAssignment: (ticketId: number, teamId: number, teamIds: number[]) => void;
+    onRemoveTeamAssignment: (ticketId: number, teamId: number) => void;
 }
 
 export default function SprintBacklog({
@@ -46,6 +48,7 @@ export default function SprintBacklog({
     availableTeams,
     allTeams,
     canEditTeams,
+    savingTicketIds,
     planningLocked,
     statusFilter,
     typeFilter,
@@ -175,7 +178,7 @@ export default function SprintBacklog({
                                         className={styles.addTeamButton}
                                         aria-label={`Add teams to ${ticket.title}`}
                                         title={planningLocked ? "Open planning to change team assignments" : "Add teams"}
-                                        disabled={planningLocked}
+                                        disabled={planningLocked || savingTicketIds.includes(ticket.id)}
                                         onClick={(event) => {
                                             event.stopPropagation();
                                             onOpenTeamAssignment(ticket.id, teamIds);
@@ -193,9 +196,10 @@ export default function SprintBacklog({
                                                 <button
                                                     type="button"
                                                     aria-label={`Remove ${teamName} from ${ticket.title}`}
+                                                    disabled={savingTicketIds.includes(ticket.id)}
                                                     onClick={(event) => {
                                                         event.stopPropagation();
-                                                        onRemoveTeamAssignment(ticket.id, teamId, teamIds);
+                                                        onRemoveTeamAssignment(ticket.id, teamId);
                                                     }}
                                                 >
                                                     ×

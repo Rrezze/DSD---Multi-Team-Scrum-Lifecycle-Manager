@@ -29,6 +29,8 @@ interface SprintPlanningOverviewProps {
     canCreateSprint: boolean;
     canPlanSprint: boolean;
     canEditTeams: boolean;
+    // Their teams can't be changed until the save is done.
+    savingTicketIds: number[];
     planningLockedBySprint: Record<number, boolean>;
     search: string;
     onSearchChange: (value: string) => void;
@@ -47,7 +49,7 @@ interface SprintPlanningOverviewProps {
     onSelectSprint: (sprintId: number) => void;
     onViewTicket: (ticket: BacklogTicket) => void;
     onAssignTeams: (ticket: BacklogTicket) => void;
-    onRemoveTeamAssignment: (ticketId: number, teamId: number, teamIds: number[]) => void;
+    onRemoveTeamAssignment: (ticketId: number, teamId: number) => void;
     onMoveTicket: (
         ticketId: number,
         destinationSprintId: number | null,
@@ -77,6 +79,7 @@ export default function SprintPlanningOverview({
     canCreateSprint,
     canPlanSprint,
     canEditTeams,
+    savingTicketIds,
     planningLockedBySprint,
     search,
     onSearchChange,
@@ -280,6 +283,7 @@ export default function SprintPlanningOverview({
                                                 className={styles.addTeamButton}
                                                 aria-label={`Add teams to ${ticket.title}`}
                                                 title="Assign teams"
+                                                disabled={savingTicketIds.includes(ticket.id)}
                                                 onClick={(event) => {
                                                     event.stopPropagation();
                                                     onAssignTeams(ticket);
@@ -300,9 +304,10 @@ export default function SprintPlanningOverview({
                                                             <button
                                                                 type="button"
                                                                 aria-label={`Remove ${teamName} from ${ticket.title}`}
+                                                                disabled={savingTicketIds.includes(ticket.id)}
                                                                 onClick={(event) => {
                                                                     event.stopPropagation();
-                                                                    onRemoveTeamAssignment(ticket.id, teamId, ticket.teams);
+                                                                    onRemoveTeamAssignment(ticket.id, teamId);
                                                                 }}
                                                             >
                                                                 ×
@@ -500,13 +505,10 @@ export default function SprintPlanningOverview({
                                                                     <button
                                                                         type="button"
                                                                         aria-label={`Remove ${teamName} from ${ticket.title}`}
+                                                                        disabled={savingTicketIds.includes(ticket.id)}
                                                                         onClick={(event) => {
                                                                             event.stopPropagation();
-                                                                            onRemoveTeamAssignment(
-                                                                                ticket.id,
-                                                                                teamId,
-                                                                                ticket.teams
-                                                                            );
+                                                                            onRemoveTeamAssignment(ticket.id, teamId);
                                                                         }}
                                                                     >
                                                                         ×
