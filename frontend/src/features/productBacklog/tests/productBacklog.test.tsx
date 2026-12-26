@@ -929,7 +929,70 @@ describe("ProductBacklog", () => {
             });
         });
 
-        it("creates a ticket with only a type and title", async () => {
+        it("prevents submission when Priority has not been selected", () => {
+            let postCount = 0;
+
+            server.use(
+                http.post("/api/tickets/", () => {
+                    postCount += 1;
+                    return HttpResponse.json(
+                        { id: 1, title: "Implement login" },
+                        { status: 201 }
+                    );
+                })
+            );
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            openModal();
+            fireEvent.change(screen.getByLabelText(/Ticket title/i), {
+                target: { value: "Implement login" },
+            });
+            fireEvent.click(
+                screen.getByRole("button", { name: "Create ticket" })
+            );
+
+            expect(screen.getByText("Priority level is required."))
+                .toBeInTheDocument();
+            expect(postCount).toBe(0);
+        });
+
+        it.each(["HIGH", "MEDIUM", "LOW"] as const)(
+            "sends the selected %s priority in the create request",
+            async (priorityLevel) => {
+                let receivedPayload: unknown;
+                server.use(
+                    http.post("/api/tickets/", async ({ request }) => {
+                        receivedPayload = await request.json();
+                        return HttpResponse.json(
+                            { id: 1, title: "Implement login" },
+                            { status: 201 }
+                        );
+                    })
+                );
+                render(<ProductBacklog />, { wrapper: AuthProvider });
+
+                openModal();
+                fireEvent.change(screen.getByLabelText(/Ticket title/i), {
+                    target: { value: "Implement login" },
+                });
+                fireEvent.change(
+                    within(screen.getByRole("dialog")).getByLabelText(/^Priority/),
+                    { target: { value: priorityLevel } }
+                );
+                fireEvent.click(
+                    screen.getByRole("button", { name: "Create ticket" })
+                );
+
+                await waitFor(() => {
+                    expect(receivedPayload).toMatchObject({
+                        title: "Implement login",
+                        priority_level: priorityLevel,
+                    });
+                });
+            }
+        );
+
+        it("creates a ticket with only a type, title and priority", async () => {
             let receivedPayload: unknown;
 
             server.use(
@@ -966,6 +1029,54 @@ describe("ProductBacklog", () => {
             });
             expect(receivedPayload).not.toHaveProperty("estimate_points");
             expect(receivedPayload).toHaveProperty("priority_level", "HIGH");
+        });
+
+        it("sends the selected version when creating a bug", async () => {
+            let receivedPayload: unknown;
+            const version = {
+                start_date: "2026-01-01",
+                end_date: null,
+                description: "",
+                created_at: "2026-01-01T00:00:00Z",
+            };
+
+            server.use(
+                http.get(API_ENDPOINTS.VERSIONS, () =>
+                    HttpResponse.json([
+                        { ...version, id: 1, name: "Version 1", is_current: true },
+                        { ...version, id: 2, name: "Version 2", is_current: false },
+                    ])
+                ),
+                http.post("/api/tickets/", async ({ request }) => {
+                    receivedPayload = await request.json();
+                    return HttpResponse.json(
+                        { id: 1, title: "Implement login" },
+                        { status: 201 }
+                    );
+                })
+            );
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            openModal();
+            fillValidForm();
+            const dialog = within(screen.getByRole("dialog"));
+            fireEvent.change(dialog.getByLabelText(/^Ticket type/), {
+                target: { value: "BUG" },
+            });
+            const foundIn = dialog.getByLabelText("Found in version");
+            // The versions are only loaded after Bug is selected.
+            await within(foundIn).findByRole("option", { name: "Version 2" });
+            fireEvent.change(foundIn, { target: { value: "2" } });
+            fireEvent.click(
+                screen.getByRole("button", { name: "Create ticket" })
+            );
+
+            await waitFor(() => {
+                expect(receivedPayload).toMatchObject({
+                    type: "BUG",
+                    found_in: 2,
+                });
+            });
         });
 
         it("should display a success notification after successful creation", async () => {

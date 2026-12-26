@@ -11,7 +11,7 @@ import type {
 
 export interface UpdateTeamBoardTicketPayload {
     type: BoardTicketType;
-    priority_level?: BoardPriorityLevel;
+    priority_level: BoardPriorityLevel;
     status: BoardTicketStatus;
     title: string;
     description: string;
