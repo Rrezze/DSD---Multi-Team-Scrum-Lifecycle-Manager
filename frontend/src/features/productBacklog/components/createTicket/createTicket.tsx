@@ -230,33 +230,6 @@ export default function CreateTicket({
                             </select>
                         </div>
 
-                        {ticketType === "BUG" && (
-                            <div className={styles.formGroup}>
-                                <label htmlFor="ticket-found-in">
-                                    Found in version
-                                </label>
-                                <select
-                                    id="ticket-found-in"
-                                    value={foundIn}
-                                    onChange={(event) =>
-                                        setFoundIn(event.target.value)
-                                    }
-                                    disabled={isLoadingVersions}
-                                >
-                                    <option value="">
-                                        {isLoadingVersions
-                                            ? "Loading versions..."
-                                            : "Active version (default)"}
-                                    </option>
-                                    {productVersions.map((version) => (
-                                        <option key={version.id} value={version.id}>
-                                            {version.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                        )}
-
                         <div className={styles.formGroup}>
                                 <label htmlFor="ticket-priority-level">
                                     Priority <span>*</span>
@@ -384,6 +357,33 @@ export default function CreateTicket({
                                 <small>
                                     Select an existing ticket as the parent, if applicable.
                                 </small>
+                            </div>
+                        )}
+
+                        {ticketType === "BUG" && (
+                            <div className={styles.formGroup}>
+                                <label htmlFor="ticket-found-in">
+                                    Found in version
+                                </label>
+                                <select
+                                    id="ticket-found-in"
+                                    value={foundIn}
+                                    onChange={(event) =>
+                                        setFoundIn(event.target.value)
+                                    }
+                                    disabled={isLoadingVersions}
+                                >
+                                    <option value="">
+                                        {isLoadingVersions
+                                            ? "Loading versions..."
+                                            : "Active version (default)"}
+                                    </option>
+                                    {productVersions.map((version) => (
+                                        <option key={version.id} value={version.id}>
+                                            {version.name}
+                                        </option>
+                                    ))}
+                                </select>
                             </div>
                         )}
 

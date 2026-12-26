@@ -1518,6 +1518,12 @@ describe("ProductBacklog", () => {
                 within(screen.getByRole("dialog"))
                     .getByLabelText(/^Priority/)
             ).toHaveValue("LOW");
+
+            const foundIn = within(screen.getByRole("dialog"))
+                .getByLabelText("Found in version");
+            const parent = within(screen.getByRole("dialog"))
+                .getByLabelText("Parent ticket");
+            expect(parent.parentElement?.nextElementSibling).toBe(foundIn.parentElement);
         });
 
         it("should open the modal when Create Ticket is clicked", () => {
