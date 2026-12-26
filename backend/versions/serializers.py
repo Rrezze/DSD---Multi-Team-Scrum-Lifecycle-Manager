@@ -1,4 +1,3 @@
-from django.db.models import Q
 from rest_framework import serializers
 
 from .models import Version
@@ -45,20 +44,5 @@ class VersionSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"end_date": "The end date must be on or after the start date."}
             )
-
-        # Half-open ranges permit a shared end/start date but reject wider overlaps.
-        if end_date is None or start_date < end_date:
-            overlapping = Version.objects.all()
-            if version is not None:
-                overlapping = overlapping.exclude(pk=version.pk)
-            if end_date is not None:
-                overlapping = overlapping.filter(start_date__lt=end_date)
-            overlapping = overlapping.filter(
-                Q(end_date__isnull=True) | Q(end_date__gt=start_date)
-            )
-            if overlapping.exists():
-                raise serializers.ValidationError(
-                    {"start_date": "This version overlaps another beyond a shared boundary."}
-                )
 
         return attrs

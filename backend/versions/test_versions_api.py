@@ -141,7 +141,7 @@ class VersionApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
 
-    def test_create_rejects_overlaps_beyond_shared_boundary(self):
+    def test_create_allows_overlapping_date_ranges(self):
         self.create_version(
             "1.2",
             "2026-12-22",
@@ -158,8 +158,32 @@ class VersionApiTests(APITestCase):
             format="json",
         )
 
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+
+    def test_create_allows_open_ended_versions_to_overlap(self):
+        self.create_version("First", "2026-01-01")
+
+        response = self.client.post(
+            self.url,
+            {"name": "Second", "start_date": "2026-02-01"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+
+    def test_create_rejects_release_date_before_start_date(self):
+        response = self.client.post(
+            self.url,
+            {
+                "name": "Invalid dates",
+                "start_date": "2026-02-02",
+                "end_date": "2026-02-01",
+            },
+            format="json",
+        )
+
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("start_date", response.data)
+        self.assertIn("end_date", response.data)
 
     def test_get_all_can_filter_by_status(self):
         active = self.create_version(
@@ -321,7 +345,7 @@ class VersionApiTests(APITestCase):
         self.assertIn("name", duplicate.data)
         self.assertEqual(unchanged.status_code, status.HTTP_200_OK, unchanged.data)
 
-    def test_patch_rejects_overlaps_beyond_shared_boundary(self):
+    def test_patch_allows_overlapping_date_ranges(self):
         self.create_version(
             "1.2", "2026-12-22", end_date=date(2026, 12, 25)
         )
@@ -333,10 +357,23 @@ class VersionApiTests(APITestCase):
             format="json",
         )
 
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("start_date", response.data)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         second.refresh_from_db()
-        self.assertEqual(second.start_date, date(2026, 12, 28))
+        self.assertEqual(second.start_date, date(2026, 12, 23))
+
+    def test_patch_rejects_release_date_before_start_date(self):
+        version = self.create_version("Release", "2026-02-02")
+
+        response = self.client.patch(
+            f"{self.url}{version.pk}/",
+            {"end_date": "2026-02-01"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("end_date", response.data)
+        version.refresh_from_db()
+        self.assertIsNone(version.end_date)
 
     def test_delete_version(self):
         self.create_version(
