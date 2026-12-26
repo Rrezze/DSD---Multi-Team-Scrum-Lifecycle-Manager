@@ -207,15 +207,6 @@ export default function TeamBoards() {
                 const sprintTeams = await getTeams({ sprint: sprintId });
                 if (cancelled) return;
                 setApiTeams(sprintTeams);
-                // Keep the chosen team if it's in this sprint too.
-                const currentTeamId = selectedTeamIdRef.current;
-                const nextTeamId = sprintTeams.some(
-                    (team) => team.id === currentTeamId
-                )
-                    ? currentTeamId
-                    : sprintTeams[0]?.id ?? null;
-                selectedTeamIdRef.current = nextTeamId;
-                setSelectedTeamId(nextTeamId);
                 setTeamsSprintId(sprintId);
             } catch (loadError) {
                 if (cancelled) return;
@@ -261,10 +252,6 @@ export default function TeamBoards() {
 
                 const team = teams[0] ?? null;
                 setUserSprintTeam(team);
-                if (team) {
-                    selectedTeamIdRef.current = team.id;
-                    setSelectedTeamId(team.id);
-                }
                 setTeamLookupSprintId(sprintId);
                 if (!team) setIsLoading(false);
             } catch (loadError) {
@@ -287,6 +274,25 @@ export default function TeamBoards() {
             cancelled = true;
         };
     }, [isBaseDataLoaded, isDeveloper, refreshKey, selectedSprintId, user?.id]);
+
+    // The teams of the selected sprint, and for a developer also their own one.
+    const areTeamsLoaded =
+        selectedSprintId !== null &&
+        teamsSprintId === selectedSprintId &&
+        (!isDeveloper || teamLookupSprintId === selectedSprintId);
+
+    // Keep the selected team if it's in this sprint too. Otherwise open the
+    // developer's own team, or the first one (S5-U9).
+    useEffect(() => {
+        if (!areTeamsLoaded) return;
+        const nextTeam =
+            apiTeams.find((team) => team.id === selectedTeamIdRef.current) ??
+            apiTeams.find((team) => team.id === userSprintTeam?.id) ??
+            apiTeams[0];
+        if (!nextTeam) return;
+        selectedTeamIdRef.current = nextTeam.id;
+        setSelectedTeamId(nextTeam.id);
+    }, [apiTeams, areTeamsLoaded, userSprintTeam]);
 
     const selectedTeam: BoardTeam | null = useMemo(() => {
         const team = apiTeams.find((item) => item.id === selectedTeamId) ?? null;
@@ -328,12 +334,13 @@ export default function TeamBoards() {
             isRefreshingBaseData ||
             !isBaseDataLoaded ||
             selectedSprintId === null ||
-            teamsSprintId !== selectedSprintId ||
-            (isDeveloper && teamLookupSprintId !== selectedSprintId)
+            !areTeamsLoaded
         ) {
             return;
         }
         if (selectedTeam === null) {
+            // The team to open is being chosen (see above).
+            if (apiTeams.length > 0) return;
             setMemberships([]);
             setCapacities([]);
             setTickets([]);
@@ -597,12 +604,10 @@ export default function TeamBoards() {
         if (sprintId === selectedSprintId) return;
         clearBoardForSelectionChange();
         selectedSprintIdRef.current = sprintId;
-        selectedTeamIdRef.current = null;
         setSelectedSprintId(sprintId);
         setTeamsSprintId(null);
         setTeamLookupSprintId(null);
         setUserSprintTeam(null);
-        setSelectedTeamId(null);
     };
 
     const handleTeamChange = (teamId: number) => {

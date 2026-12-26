@@ -145,6 +145,7 @@ export default function SprintPlanning() {
                     tickets={data.editingTickets}
                     showPriority
                     showTeams={permissions.canEditTicketTeams}
+                    estimateRequired={false}
                     onClose={() => view.setTicketToEdit(null)}
                     onSuccess={(updatedTicket) => {
                         actions.updateTicketState(updatedTicket);

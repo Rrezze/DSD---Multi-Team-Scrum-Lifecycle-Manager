@@ -289,13 +289,10 @@ export default function EditTicket({
         const estimate = Number(estimatePoints);
         if (
             (estimateRequired && !hasEstimate) ||
-            (hasEstimate &&
-                (!Number.isInteger(estimate) ||
-                    estimate < (estimateRequired ? 1 : 0)))
+            (hasEstimate && (!Number.isInteger(estimate) || estimate <= 0))
         ) {
-            newErrors.estimatePoints = estimateRequired
-                ? "Estimate must be a positive whole number."
-                : "Estimate must be a non-negative whole number.";
+            newErrors.estimatePoints =
+                "Estimate must be a positive whole number.";
         }
 
         setErrors(newErrors);
@@ -533,7 +530,7 @@ export default function EditTicket({
                                 <input
                                     id="edit-estimate"
                                     type="number"
-                                    min={estimateRequired ? "1" : "0"}
+                                    min="1"
                                     step="1"
                                     value={estimatePoints}
                                     onChange={(e) =>
