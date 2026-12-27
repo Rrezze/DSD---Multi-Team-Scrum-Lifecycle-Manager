@@ -67,6 +67,7 @@ function ProductBacklogView({
                 archiveMode={archiveMode}
                 canReorder={!archiveMode && backlog.canReorder}
                 isLoadingTickets={backlog.isLoadingTickets || backlog.isFirstLoad}
+                isFirstLoad={backlog.isFirstLoad}
                 ticketFetchError={backlog.ticketFetchError}
                 allTicketsFetchError={backlog.allTicketsFetchError}
                 teamFetchError={backlog.teamFetchError}

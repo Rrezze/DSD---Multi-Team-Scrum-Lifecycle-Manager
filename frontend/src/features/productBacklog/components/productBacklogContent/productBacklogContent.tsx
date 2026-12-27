@@ -12,6 +12,7 @@ interface ProductBacklogContentProps {
     archiveMode: boolean;
     canReorder: boolean;
     isLoadingTickets: boolean;
+    isFirstLoad: boolean;
     ticketFetchError: string;
     allTicketsFetchError: string;
     teamFetchError: string;
@@ -27,6 +28,7 @@ export default function ProductBacklogContent({
     archiveMode,
     canReorder,
     isLoadingTickets,
+    isFirstLoad,
     ticketFetchError,
     allTicketsFetchError,
     teamFetchError,
@@ -50,21 +52,8 @@ export default function ProductBacklogContent({
     );
 
     const renderContent = () => {
-        if (isLoadingTickets) {
-            return (
-                <LoadingSpinner
-                    page
-                    quick={allTickets.length > 0}
-                    label={
-                        archiveMode
-                            ? "Loading archived tickets..."
-                            : "Loading backlog tickets..."
-                    }
-                />
-            );
-        }
-
-        if (ticketFetchError) {
+        // While filtering, the old table stays until the new tickets arrive.
+        if (isFirstLoad || ticketFetchError) {
             return null;
         }
 
@@ -105,7 +94,17 @@ export default function ProductBacklogContent({
                     ))}
                 </div>
             )}
-
+            {isLoadingTickets && (
+                <LoadingSpinner
+                    page
+                    quick={!isFirstLoad}
+                    label={
+                        archiveMode
+                            ? "Loading archived tickets..."
+                            : "Loading backlog tickets..."
+                    }
+                />
+            )}
             {renderContent()}
         </>
     );

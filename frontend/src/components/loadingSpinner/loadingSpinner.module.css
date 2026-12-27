@@ -3,6 +3,8 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
+  /* Small spinners inside a window also wait 400 ms, so they don't flash. */
+  animation: showSpinner 1ms 400ms backwards;
 }
 
 .overlay,
@@ -49,6 +51,8 @@
   border-radius: 12px;
   background: var(--color-surface);
   box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
+  /* These two already have their own delay. */
+  animation: none;
 }
 
 .spinner {
