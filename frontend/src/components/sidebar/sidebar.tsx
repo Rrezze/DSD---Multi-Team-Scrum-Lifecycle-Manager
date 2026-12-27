@@ -17,6 +17,11 @@ import styles from "./sidebar.module.css";
 
 const navigationItems = [
     {
+        label: "Cross-Team Overview",
+        path: "/overview",
+        icon: <TrendingUpIcon size={18} />,
+    },
+    {
         label: "Product Backlog",
         path: "/productbacklog",
         icon: <ListIcon size={18} />,
@@ -40,11 +45,6 @@ const navigationItems = [
         label: "Users",
         path: "/users",
         icon: <UserIcon size={18} />,
-    },
-    {
-        label: "Cross-Team Overview",
-        path: "/overview",
-        icon: <TrendingUpIcon size={18} />,
     },
 ];
 

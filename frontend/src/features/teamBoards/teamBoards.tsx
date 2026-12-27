@@ -35,7 +35,15 @@ import CapacityBar from "./components/capacityBar/capacityBar";
 import useDelayedFlag from "../../hooks/useDelayedFlag";
 import { LockIcon } from "../../components/icons/Icons";
 
-export default function TeamBoards() {
+interface TeamBoardsProps {
+    initialSprintId?: number | null;
+    initialTeamId?: number | null;
+}
+
+export default function TeamBoards({
+    initialSprintId = null,
+    initialTeamId = null,
+}: TeamBoardsProps) {
     const { user, permissions } = useAuth();
     const canMoveTeamBoardTickets = permissions.canMoveTeamBoardTickets;
     const [apiTeams, setApiTeams] = useState<ApiTeam[]>([]);
@@ -76,8 +84,8 @@ export default function TeamBoards() {
     const [teamLookupSprintId, setTeamLookupSprintId] = useState<number | null>(null);
     // The sprint whose teams are in apiTeams (teams are per sprint, TEAM-5a).
     const [teamsSprintId, setTeamsSprintId] = useState<number | null>(null);
-    const selectedSprintIdRef = useRef<number | null>(null);
-    const selectedTeamIdRef = useRef<number | null>(null);
+    const selectedSprintIdRef = useRef<number | null>(initialSprintId);
+    const selectedTeamIdRef = useRef<number | null>(initialTeamId);
     const usersRef = useRef<ApiUser[]>([]);
     const allTeamsRef = useRef<ApiTeam[]>([]);
     usersRef.current = users;

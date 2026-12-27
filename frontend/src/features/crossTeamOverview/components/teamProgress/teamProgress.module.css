@@ -1,0 +1,105 @@
+.section {
+    flex-shrink: 0;
+    min-width: 0;
+}
+
+.title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 10px;
+    font-size: 16px;
+    margin-bottom: 12px;
+}
+
+.title span {
+    font-weight: 400;
+    color: var(--color-text-muted);
+    font-size: 12px;
+}
+
+.grid {
+    display: grid;
+    grid-auto-flow: column;
+    /* Five cards fill the row. */
+    grid-auto-columns: max(180px, calc((100% - 48px) / 5));
+    gap: 12px;
+    overflow-x: auto;
+}
+
+/* With more than five, part of the next card shows that the row scrolls. */
+.grid:has(> :nth-child(6)) {
+    grid-auto-columns: max(180px, calc((100% - 60px) / 5.3));
+    padding-bottom: 4px;
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 16px 14px;
+    color: var(--color-text-primary);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    text-decoration: none;
+    --bar: var(--color-brand-blue);
+}
+
+.card:focus-visible {
+    /* Inside the card, or the scroll area would cut it. */
+    outline-offset: -2px;
+}
+
+.card:hover {
+    border-color: var(--color-brand-blue);
+}
+
+.card div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.card b {
+    white-space: nowrap;
+    font-size: 12px;
+}
+
+.card div:last-child {
+    font-size: 12px;
+    color: var(--color-text-muted);
+}
+
+.card svg {
+    transform: rotate(-90deg);
+    color: var(--bar);
+    flex-shrink: 0;
+}
+
+.card progress {
+    appearance: none;
+    width: 100%;
+    height: 8px;
+    border: none;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--color-surface-hover);
+}
+
+.card progress::-webkit-progress-bar { background: var(--color-surface-hover); }
+.card progress::-webkit-progress-value { background: var(--bar); border-radius: 8px; }
+.card progress::-moz-progress-bar { background: var(--bar); border-radius: 8px; }
+
+.card[data-over="true"] {
+    --bar: var(--color-danger);
+    border-color: var(--color-danger);
+}
+
+.card[data-over="true"] div:last-child {
+    color: var(--color-danger-hover);
+}
