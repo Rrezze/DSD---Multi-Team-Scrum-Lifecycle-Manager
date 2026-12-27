@@ -59,7 +59,7 @@
 }
 
 .row.row:not(:disabled):active { cursor: pointer; }
-.row.row:disabled { cursor: wait; }
+.row.row:disabled { cursor: pointer; }
 .row.row:disabled:hover { transform: none; box-shadow: none; }
 .row > span:first-child { justify-self: start; }
 .row .title { min-height: 0; }
