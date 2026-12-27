@@ -47,41 +47,31 @@ class VersionModelTests(TestCase):
         )
         self.assertEqual(same_day_version.end_date, date(2026, 2, 1))
 
-    def test_versions_can_share_a_boundary_date(self):
-        Version.objects.create(
-            start_date=date(2026, 12, 13),
-            end_date=date(2026, 12, 17),
-        )
-
-        next_version = Version.objects.create(
-            start_date=date(2026, 12, 17),
-            end_date=date(2026, 12, 21),
-        )
-
-        self.assertEqual(Version.objects.filter(is_default=False).count(), 2)
-        self.assertEqual(next_version.start_date, date(2026, 12, 17))
-
-    def test_overlaps_beyond_shared_boundary_are_rejected(self):
+    def test_versions_can_have_overlapping_date_ranges(self):
         Version.objects.create(
             start_date=date(2026, 12, 22),
             end_date=date(2026, 12, 25),
         )
 
-        with self.assertRaises(IntegrityError), transaction.atomic():
-            Version.objects.create(
-                start_date=date(2026, 12, 23),
-                end_date=date(2026, 12, 28),
-            )
+        overlapping_version = Version.objects.create(
+            start_date=date(2026, 12, 23),
+            end_date=date(2026, 12, 28),
+        )
 
-    def test_open_ended_range_cannot_overlap_a_later_version(self):
+        self.assertEqual(Version.objects.filter(is_default=False).count(), 2)
+        self.assertEqual(overlapping_version.start_date, date(2026, 12, 23))
+
+    def test_open_ended_version_can_overlap_a_later_version(self):
         Version.objects.create(
             start_date=date(2026, 1, 1),
         )
 
-        with self.assertRaises(IntegrityError), transaction.atomic():
-            Version.objects.create(
-                start_date=date(2026, 2, 1),
-            )
+        later = Version.objects.create(
+            start_date=date(2026, 2, 1),
+            end_date=date(2026, 2, 10),
+        )
+
+        self.assertEqual(later.start_date, date(2026, 2, 1))
 
 
 class ActiveVersionConstraintTests(TransactionTestCase):

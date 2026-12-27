@@ -67,10 +67,18 @@ class CreateTicketApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("type", response.data)
 
-    def test_negative_estimate_is_rejected(self):
-        response = self.post(estimate_points=-1)
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("estimate_points", response.data)
+    def test_estimate_must_be_a_positive_whole_number(self):
+        for value in (0, -1, 1.5, "abc", ""):
+            with self.subTest(value=value):
+                response = self.post(estimate_points=value)
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn("estimate_points", response.data)
+        self.assertFalse(Ticket.objects.exists())
+
+    def test_estimate_is_optional(self):
+        response = self.post(estimate_points=None)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertIsNone(response.data["estimate_points"])
 
     def test_epic_cannot_have_parent(self):
         epic = self.make_ticket(type=Ticket.Type.EPIC)

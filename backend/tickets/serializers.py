@@ -2,6 +2,8 @@ from datetime import date
 
 from rest_framework import serializers
 
+from teams.models import Team
+from teams.serializers import TeamRunningSerializer
 from users.models import User
 
 from .models import Ticket
@@ -58,6 +60,7 @@ class TicketSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+        extra_kwargs = {"estimate_points": {"min_value": 1}}
 
     def get_carried_over_count(self, ticket):
         # the list view counts it in the query, other views ask for it here
@@ -107,11 +110,61 @@ class TicketUpdateSerializer(TicketSerializer):
             if f not in ("status", "sprint", "teams", "assignees")
         ]
 
+    def validate(self, attrs):
+        """In a sprint, a ticket has teams of that sprint (BR-14) and Developers
+        of those teams (UC-12). Only what this change adds has to respect it: a
+        ticket can already have others, e.g. after a Developer changed team.
+        Moving the ticket or changing its teams removes what doesn't fit."""
+        attrs = super().validate(attrs)
+        ticket = self.instance
+        if not {"sprint", "teams", "assignees"} & attrs.keys():
+            return attrs
+        sprint = attrs.get("sprint", ticket.sprint)
+        if sprint is None:  # any team can be picked in the product backlog
+            return attrs
+
+        current_teams = set(ticket.teams.all())
+        teams = set(attrs.get("teams", current_teams))
+        sprint_teams = set(Team.objects.filter(team_sprints__sprint=sprint))
+        for team in teams - current_teams - sprint_teams:
+            raise serializers.ValidationError(
+                {"teams": [f'Team "{team.name}" is not in {sprint.name}.']}
+            )
+        if sprint != ticket.sprint and teams - sprint_teams:
+            teams &= sprint_teams
+            attrs["teams"] = list(teams)
+
+        current_assignees = set(ticket.assignees.all())
+        assignees = set(attrs.get("assignees", current_assignees))
+        eligible = set(
+            User.objects.filter(
+                is_active=True,
+                role=User.Role.DEVELOPER,
+                team_memberships__sprint=sprint,
+                team_memberships__team__in=teams,
+            )
+        )
+        for user in assignees - current_assignees - eligible:
+            raise serializers.ValidationError(
+                {"assignees": [f'"{user.username}" is not in a team of this ticket.']}
+            )
+        if (sprint != ticket.sprint or teams != current_teams) and assignees - eligible:
+            attrs["assignees"] = list(assignees & eligible)
+        return attrs
+
     def validate_sprint(self, sprint):
-        # null puts the ticket back in the product backlog. A ticket can't be
-        # moved into a sprint that has already ended, but it can stay in one.
+        # null puts the ticket back in the product backlog. A finished sprint
+        # can't be changed (BR-11): no ticket can be moved into it or out of it,
+        # but a ticket can stay in one.
         current = self.instance.sprint if self.instance else None
-        if sprint is not None and sprint != current and sprint.end_date < date.today():
+        if sprint == current:
+            return sprint
+        today = date.today()
+        if current is not None and current.end_date < today:
+            raise serializers.ValidationError(
+                "This ticket's sprint has finished, so it can't be moved."
+            )
+        if sprint is not None and sprint.end_date < today:
             raise serializers.ValidationError("This sprint has already ended.")
         return sprint
 
@@ -152,3 +205,15 @@ class ReorderBacklogSerializer(serializers.Serializer):
                 {"target_ticket_id": "Choose a different ticket as the target."}
             )
         return attrs
+
+
+class TicketPatchResponseSerializer(TicketUpdateSerializer):
+    """Only for the API docs: what PATCH /tickets/<id>/ returns. The edited
+    ticket plus running_warnings, a warning for each team of the ticket that
+    now has too many tickets In Progress or In QA (PB-27). Empty unless the
+    status, sprint or teams changed."""
+
+    running_warnings = TeamRunningSerializer(many=True, read_only=True)
+
+    class Meta(TicketUpdateSerializer.Meta):
+        fields = TicketUpdateSerializer.Meta.fields + ["running_warnings"]

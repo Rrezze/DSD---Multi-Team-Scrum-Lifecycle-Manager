@@ -52,6 +52,8 @@ export const teamBoardsHandlers = [
         );
     }),
 
+    http.get(`${API_ENDPOINTS.TEAMS}running/`, () => HttpResponse.json([])),
+
     http.get(`${API_ENDPOINTS.TEAMS}capacity/`, ({ request }) => {
         const sprint = new URL(request.url).searchParams.get("sprint");
         return HttpResponse.json(

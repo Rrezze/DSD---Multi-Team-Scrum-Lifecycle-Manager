@@ -10,6 +10,9 @@ import {
 
 import Button from "../button/Button";
 import Modal from "../modal/Modal";
+import { getRemovedAssigneeNames } from "../removalWarning/removedAssignees";
+import useRemovalWarning from "../removalWarning/useRemovalWarning";
+import SprintSelect from "../sprintSelect/sprintSelect";
 import modalStyles from "../modal/Modal.module.css";
 
 import { updateTicket } from "../../features/productBacklog/productBacklogApi";
@@ -22,6 +25,7 @@ import type {
     TicketType,
     PriorityLevel,
 } from "../../features/productBacklog/productBacklogTypes";
+import type { ApiSprint } from "../../features/sprintPlanning/sprintPlanningTypes";
 import type { ApiTeam } from "../../features/teams/teamsTypes";
 import styles from "./editTicket.module.css";
 import { formatLabel } from "../../utils/stringUtils";
@@ -42,6 +46,8 @@ export interface EditTicketData {
     // The ticket's sprint, or null in the product backlog. Decides which
     // teams can be picked (teams are per sprint, TEAM-5a).
     sprint?: number | null;
+    // Used to warn when changing sprint or teams removes some of them.
+    assignees?: number[];
     priority_level?: PriorityLevel | null;
 }
 
@@ -56,6 +62,8 @@ export interface EditTicketFormPayload {
     estimate_points: number | null;
     parent: number | null;
     teams: number[];
+    // only when it was changed
+    sprint?: number | null;
     priority_level?: PriorityLevel;
     status?: string;
 }
@@ -72,6 +80,12 @@ interface EditTicketProps {
     showStatus?: boolean;
     editableStatus?: boolean;
     statusOptions?: readonly EditTicketStatusOption[];
+    showSprint?: boolean;
+    sprints?: ApiSprint[];
+    isLoadingSprints?: boolean;
+    sprintsError?: string;
+    // Returns why the ticket can't be moved between these sprints, if so.
+    getSprintMoveError?: (from: number | null, to: number | null) => string | undefined;
     showTeams?: boolean;
     truncateTeamNames?: boolean;
     estimateRequired?: boolean;
@@ -94,6 +108,11 @@ export default function EditTicket({
     showStatus = true,
     editableStatus = false,
     statusOptions,
+    showSprint = false,
+    sprints = [],
+    isLoadingSprints = false,
+    sprintsError = "",
+    getSprintMoveError,
     showTeams = true,
     truncateTeamNames = false,
     estimateRequired = true,
@@ -122,9 +141,17 @@ export default function EditTicket({
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [apiError, setApiError] = useState("");
     const [availableTeams, setAvailableTeams] = useState<ApiTeam[]>([]);
+    const [selectedSprintId, setSelectedSprintId] = useState<number | null>(
+        ticket?.sprint ?? null
+    );
     const [selectedTeamIds, setSelectedTeamIds] = useState<number[]>([]);
     const [isLoadingTeams, setIsLoadingTeams] = useState(false);
     const [teamsError, setTeamsError] = useState("");
+    const [isChangingSprint, setIsChangingSprint] = useState(false);
+    const [sprintChangeError, setSprintChangeError] = useState("");
+    const { confirmRemoval, removalWarning } = useRemovalWarning();
+    // Prevents a late answer from changing the form after it was closed.
+    const sprintChangeRequest = useRef(0);
     const titleTextarea = useRef<HTMLTextAreaElement>(null);
     const initializedTicketId = useRef<number | null>(null);
 
@@ -148,6 +175,7 @@ export default function EditTicket({
         );
         setStatus(ticket.status);
         setStatusError("");
+        setSelectedSprintId(ticket.sprint ?? null);
         setSelectedTeamIds(ticket.teams ?? []);
         setParent(
             ticket.parent !== null ? String(ticket.parent) : ""
@@ -164,10 +192,21 @@ export default function EditTicket({
         textarea.style.height = "auto";
         textarea.style.height = `${textarea.scrollHeight}px`;
     }, [ticket, title]);
+
+    const ticketId = ticket?.id;
     const ticketSprint = ticket?.sprint ?? null;
-    // Fetch available teams when the Edit Ticket component loads.
+    const currentSprint = sprints.find((sprint) => sprint.id === ticketSprint);
+    // A finished sprint can't be changed: its tickets can't leave it, and no
+    // ticket can be moved into it (BR-11).
+    const isSprintLocked = currentSprint?.status === "Finished";
+    const selectableSprints = sprints
+        .filter((sprint) => sprint.status !== "Finished")
+        .sort((a, b) => a.start_date.localeCompare(b.start_date));
+
+    // Fetch the available teams when a ticket is opened. After that they only
+    // change with the sprint (handleSprintChange).
     useEffect(() => {
-        if (!showTeams) return;
+        if (!showTeams || ticketId === undefined) return;
 
         let isMounted = true;
 
@@ -205,7 +244,57 @@ export default function EditTicket({
         return () => {
             isMounted = false;
         };
-    }, [showTeams, ticketSprint]);
+    }, [showTeams, ticketId, ticketSprint]);
+
+    // A ticket can only have teams of its sprint (BR-14), so the teams that
+    // aren't in the new one are removed, after a warning.
+    const handleSprintChange = async (sprintId: number | null) => {
+        if (sprintId === selectedSprintId) return;
+        const moveError = getSprintMoveError?.(ticketSprint, sprintId);
+        setSprintChangeError(moveError ?? "");
+        if (moveError) return;
+
+        const requestId = ++sprintChangeRequest.current;
+        setIsChangingSprint(true);
+        try {
+            const teams = sprintId !== null
+                ? await getTeams({ sprint: sprintId })
+                : await getTeams();
+            if (sprintChangeRequest.current !== requestId) return;
+
+            // In the product backlog a ticket can have any team.
+            const removedTeamIds = sprintId === null
+                ? []
+                : selectedTeamIds.filter((id) => !teams.some((team) => team.id === id));
+            if (removedTeamIds.length > 0) {
+                const allTeams = await getTeams({ includeInactive: true });
+                if (sprintChangeRequest.current !== requestId) return;
+                const confirmed = await confirmRemoval({
+                    title: "Change sprint?",
+                    confirmLabel: "Change Sprint",
+                    sprintName: sprints.find((sprint) => sprint.id === sprintId)?.name,
+                    teamNames: removedTeamIds.map((id) =>
+                        allTeams.find((team) => team.id === id)?.name ?? `Team #${id}`
+                    ),
+                });
+                if (!confirmed || sprintChangeRequest.current !== requestId) return;
+            }
+
+            setSelectedSprintId(sprintId);
+            setAvailableTeams(teams);
+            setTeamsError("");
+            setSelectedTeamIds((current) =>
+                current.filter((id) => !removedTeamIds.includes(id))
+            );
+        } catch (error) {
+            if (sprintChangeRequest.current !== requestId) return;
+            setSprintChangeError(
+                error instanceof Error ? error.message : "Unable to load teams."
+            );
+        } finally {
+            if (sprintChangeRequest.current === requestId) setIsChangingSprint(false);
+        }
+    };
 
     // 3. Parent ticket filtering
     const showParentField = ticketType !== "EPIC";
@@ -289,13 +378,10 @@ export default function EditTicket({
         const estimate = Number(estimatePoints);
         if (
             (estimateRequired && !hasEstimate) ||
-            (hasEstimate &&
-                (!Number.isInteger(estimate) ||
-                    estimate < (estimateRequired ? 1 : 0)))
+            (hasEstimate && (!Number.isInteger(estimate) || estimate <= 0))
         ) {
-            newErrors.estimatePoints = estimateRequired
-                ? "Estimate must be a positive whole number."
-                : "Estimate must be a non-negative whole number.";
+            newErrors.estimatePoints =
+                "Estimate must be a positive whole number.";
         }
 
         setErrors(newErrors);
@@ -316,6 +402,10 @@ export default function EditTicket({
         setErrors({});
         setIsSubmitting(false);
         setApiError("");
+        sprintChangeRequest.current += 1;
+        setIsChangingSprint(false);
+        setSprintChangeError("");
+        setSelectedSprintId(null);
         setSelectedTeamIds([]);
         onClose();
     };
@@ -347,6 +437,9 @@ export default function EditTicket({
             estimate_points: estimateValue,
             parent: parent ? Number(parent) : null,
             teams: selectedTeamIds,
+            ...(showSprint && selectedSprintId !== ticketSprint
+                ? { sprint: selectedSprintId }
+                : {}),
             ...(showPriority && priorityLevel
                 ? { priority_level: priorityLevel }
                 : {}),
@@ -356,6 +449,23 @@ export default function EditTicket({
         try {
             setIsSubmitting(true);
             setApiError("");
+
+            const newSprintId = showSprint ? selectedSprintId : ticketSprint;
+            const teamsChanged =
+                selectedTeamIds.length !== ticket.teams.length ||
+                selectedTeamIds.some((id) => !ticket.teams.includes(id));
+            if (newSprintId !== ticketSprint || teamsChanged) {
+                const confirmed = await confirmRemoval({
+                    title: "Remove assignees?",
+                    confirmLabel: "Save Changes",
+                    assigneeNames: await getRemovedAssigneeNames(
+                        ticket.assignees ?? [],
+                        selectedTeamIds,
+                        newSprintId
+                    ),
+                });
+                if (!confirmed) return;
+            }
 
             if (onSave) {
                 await onSave(ticket.id, payload);
@@ -367,6 +477,9 @@ export default function EditTicket({
                     estimate_points: payload.estimate_points,
                     parent: payload.parent,
                     teams: payload.teams,
+                    ...(payload.sprint !== undefined
+                        ? { sprint: payload.sprint }
+                        : {}),
                     ...(payload.priority_level
                         ? { priority_level: payload.priority_level }
                         : {}),
@@ -389,8 +502,11 @@ export default function EditTicket({
         }
     };
 
+    const sprintMessage = sprintsError || sprintChangeError;
+
     // 7. Render Edit Ticket form
     return (
+        <>
         <Modal
             isOpen={ticket !== null}
             onClose={handleClose}
@@ -533,7 +649,7 @@ export default function EditTicket({
                                 <input
                                     id="edit-estimate"
                                     type="number"
-                                    min={estimateRequired ? "1" : "0"}
+                                    min="1"
                                     step="1"
                                     value={estimatePoints}
                                     onChange={(e) =>
@@ -654,6 +770,52 @@ export default function EditTicket({
                                 </div>
                             )}
 
+                            {/* Sprint */}
+                            {showSprint && (
+                                <div className={`${styles.formGroup} ${styles.fullWidth}`}>
+                                    <label htmlFor="edit-sprint">Sprint</label>
+                                    <SprintSelect<number | null>
+                                        id="edit-sprint"
+                                        label="Sprint"
+                                        sprints={isSprintLocked ? sprints : selectableSprints}
+                                        value={selectedSprintId}
+                                        placeholder={
+                                            selectedSprintId === null
+                                                ? "No sprint"
+                                                : `Sprint #${selectedSprintId}`
+                                        }
+                                        emptyOptionLabel="No sprint"
+                                        disabled={
+                                            isLoadingSprints
+                                            || !!sprintsError
+                                            || isSprintLocked
+                                            || isLoadingTeams
+                                            || isChangingSprint
+                                        }
+                                        fullWidth
+                                        describedBy={
+                                            sprintMessage || isSprintLocked
+                                                ? "edit-sprint-message"
+                                                : undefined
+                                        }
+                                        onChange={(sprintId) => void handleSprintChange(sprintId)}
+                                    />
+                                    {sprintMessage ? (
+                                        <p
+                                            id="edit-sprint-message"
+                                            role="alert"
+                                            className={styles.error}
+                                        >
+                                            {sprintMessage}
+                                        </p>
+                                    ) : isSprintLocked && (
+                                        <p id="edit-sprint-message" className={styles.fieldHint}>
+                                            This sprint has finished, so the ticket can't be moved.
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+
                             {/* Assigned Teams - Multiple Team Selection */}
                             {showTeams && (
                                 <div className={`${styles.formGroup} ${styles.fullWidth}`}>
@@ -674,7 +836,10 @@ export default function EditTicket({
 
                                                 // An inactive team can remain assigned,
                                                 // but cannot be newly selected.
-                                                const isDisabled = !team.is_active && !isSelected;
+                                                // While the sprint changes, the teams shown are
+                                                // still those of the old one.
+                                                const isDisabled = isChangingSprint
+                                                    || (!team.is_active && !isSelected);
 
                                                 return (
                                                     <label
@@ -748,7 +913,11 @@ export default function EditTicket({
 
                             <Button
                                 type="submit"
-                                disabled={isSubmitting || !!additionalValidationError}
+                                disabled={
+                                    isSubmitting
+                                    || isChangingSprint
+                                    || !!additionalValidationError
+                                }
                             >
                                 {isSubmitting
                                     ? submittingLabel
@@ -758,5 +927,7 @@ export default function EditTicket({
                 </form>
             )}
         </Modal>
+        {removalWarning}
+        </>
     );
 }

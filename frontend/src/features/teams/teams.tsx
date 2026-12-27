@@ -40,7 +40,7 @@ import type { ApiMembership, ApiTeamCapacity, ApplyTo } from "./teamsApi";
 import type { ApiTeam, Team, TeamMember } from "./teamsTypes";
 import { getSprints } from "../sprintPlanning/sprintPlanningApi";
 import type { ApiSprint } from "../sprintPlanning/sprintPlanningTypes";
-import { formatSprintDate } from "../sprintPlanning/sprintPlanningUtils";
+import SprintSelect from "../../components/sprintSelect/sprintSelect";
 
 import type { User } from "../../types/userTypes";
 import { useAuth } from "../authentication/authContext";
@@ -205,9 +205,6 @@ export default function Teams() {
     const [selectedSprintId, setSelectedSprintId] = useState<number | null>(null);
     const [isSprintsLoading, setIsSprintsLoading] = useState(true);
     const [isSprintListLoaded, setIsSprintListLoaded] = useState(false);
-    const [isSprintPickerOpen, setIsSprintPickerOpen] = useState(false);
-    const [sprintSearch, setSprintSearch] = useState("");
-    const sprintPickerRef = useRef<HTMLDivElement>(null);
 
     // Tracks whether the initial team request is still running.
     const [isLoading, setIsLoading] = useState(true);
@@ -274,16 +271,6 @@ export default function Teams() {
     // Stores the notification currently displayed on the Teams page.
     const [notification, setNotification] =
         useState<TeamsNotification | null>(null);
-
-    useEffect(() => {
-        const handlePointerDown = (event: MouseEvent) => {
-            if (!sprintPickerRef.current?.contains(event.target as Node)) {
-                setIsSprintPickerOpen(false);
-            }
-        };
-        document.addEventListener("mousedown", handlePointerDown);
-        return () => document.removeEventListener("mousedown", handlePointerDown);
-    }, []);
 
     useEffect(() => {
         let cancelled = false;
@@ -478,9 +465,6 @@ export default function Teams() {
         };
     }, [isEditing, reloadFromBackend]);
 
-    const filteredSprints = sprints.filter((sprint) =>
-        sprint.name.toLowerCase().includes(sprintSearch.trim().toLowerCase())
-    );
     const selectedSprint = sprints.find(
         (sprint) => sprint.id === selectedSprintId
     ) ?? null;
@@ -1277,77 +1261,23 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                             + Add Team to Sprint
                         </Button>
                     )}
-                    <div className={styles.sprintPicker} ref={sprintPickerRef}>
-                        <button
-                            type="button"
-                            id="sprint-select"
-                            className={styles.sprintPickerButton}
-                            role="combobox"
-                            aria-label="Select sprint"
-                            aria-haspopup="listbox"
-                            aria-expanded={isSprintPickerOpen}
-                            disabled={isSprintsLoading || sprints.length === 0}
-                            onClick={() => {
-                                setIsSprintPickerOpen((open) => !open);
-                                setSprintSearch("");
-                            }}
-                        >
-                            <span
-                                className={styles.sprintPickerName}
-                                title={selectedSprint?.name}
-                            >
-                                {selectedSprint?.name
-                                    ?? (isSprintsLoading ? "" : "No sprints available")}
-                            </span>
-                            <span className={styles.sprintPickerChevron} aria-hidden="true" />
-                        </button>
-                        {isSprintPickerOpen && (
-                            <div className={styles.sprintPickerMenu}>
-                                <input
-                                    type="search"
-                                    className={styles.sprintSearch}
-                                    placeholder="Search sprints..."
-                                    aria-label="Search sprints"
-                                    value={sprintSearch}
-                                    onChange={(event) => setSprintSearch(event.target.value)}
-                                    autoFocus
-                                />
-                                <div className={styles.sprintOptions} role="listbox" aria-label="Sprints">
-                                    {filteredSprints.map((sprint) => (
-                                        <button
-                                            key={sprint.id}
-                                            type="button"
-                                            role="option"
-                                            aria-selected={sprint.id === selectedSprintId}
-                                            className={sprint.id === selectedSprintId
-                                                ? styles.sprintOptionSelected
-                                                : styles.sprintOption}
-                                            onClick={() => {
-                                                setSelectedSprintId(sprint.id);
-                                                setIsSprintPickerOpen(false);
-                                                setSprintSearch("");
-                                                setNotification(null);
-                                                setIsCreateTeamOpen(false);
-                                                setAddableTeams(null);
-                                                setEditingTeam(null);
-                                                setAddingMembersTeam(null);
-                                                setActiveUser(null);
-                                            }}
-                                        >
-                                            {sprint.name}
-                                            <span className={styles.sprintOptionDates}>
-                                                {formatSprintDate(sprint.start_date)} –{" "}
-                                                {formatSprintDate(sprint.end_date)}
-                                            </span>
-                                        </button>
-                                    ))}
-                                    {filteredSprints.length === 0 && (
-                                        <p className={styles.noSprintResults}>No sprints found</p>
-                                    )}
-                                </div>
-                            </div>
-                        )}
-                    </div>
+                    <SprintSelect
+                        id="sprint-select"
+                        label="Select sprint"
+                        sprints={sprints}
+                        value={selectedSprintId}
+                        placeholder={isSprintsLoading ? "" : "No sprints available"}
+                        disabled={isSprintsLoading || sprints.length === 0}
+                        onChange={(sprintId) => {
+                            setSelectedSprintId(sprintId);
+                            setNotification(null);
+                            setIsCreateTeamOpen(false);
+                            setAddableTeams(null);
+                            setEditingTeam(null);
+                            setAddingMembersTeam(null);
+                            setActiveUser(null);
+                        }}
+                    />
                 </div>
             </header>
 

@@ -470,6 +470,88 @@ describe("Team Boards", () => {
         }
     );
 
+    describe("selected team when the sprint changes (S5-U9)", () => {
+        // Sprint 4 has other teams than sprint 5.
+        function useSprintFourTeams(teamIds: number[]) {
+            server.use(
+                http.get(API_ENDPOINTS.TEAMS, ({ request }) => {
+                    const sprint = new URL(request.url).searchParams.get("sprint");
+                    return HttpResponse.json(sprint === "4"
+                        ? teamIds.map((id) => teamsFixture.find((team) => team.id === id))
+                        : teamsFixture);
+                })
+            );
+        }
+
+        async function selectTeam(teamId: string) {
+            await screen.findByText("Fix token refresh error");
+            fireEvent.change(screen.getByLabelText("Team"), { target: { value: teamId } });
+            await screen.findByText("Verify password reset email");
+        }
+
+        async function selectSprintFour() {
+            fireEvent.change(screen.getByLabelText("Sprint"), { target: { value: "4" } });
+            await screen.findByRole("region", { name: "Sprint report" });
+        }
+
+        it.each(["PRODUCT_OWNER", "ENGINEERING_MANAGER", "DEVELOPER"] as const)(
+            "keeps the team %s selected",
+            async (role) => {
+                renderTeamBoards(role);
+                await selectTeam("20");
+
+                await selectSprintFour();
+                expect(screen.getByLabelText("Team")).toHaveValue("20");
+                // Platform has tickets in sprint 4, QA has none.
+                expect(screen.queryByText("Add service health dashboard")).not.toBeInTheDocument();
+
+                fireEvent.change(screen.getByLabelText("Sprint"), { target: { value: "5" } });
+                expect(await screen.findByText("Verify password reset email")).toBeInTheDocument();
+                expect(screen.getByLabelText("Team")).toHaveValue("20");
+            }
+        );
+
+        it("opens the developer's own team if the selected team isn't in the new sprint", async () => {
+            useSprintFourTeams([30, 10]);
+            renderTeamBoards("DEVELOPER", 103);
+            await selectTeam("20");
+
+            await selectSprintFour();
+            expect(screen.getByLabelText("Team")).toHaveValue("10");
+            expect(screen.getByText("Add service health dashboard")).toBeInTheDocument();
+        });
+
+        it.each(["PRODUCT_OWNER", "ENGINEERING_MANAGER"] as const)(
+            "opens the first team for %s if the selected team isn't in the new sprint",
+            async (role) => {
+                useSprintFourTeams([30, 10]);
+                renderTeamBoards(role);
+                await selectTeam("20");
+
+                await selectSprintFour();
+                expect(screen.getByLabelText("Team")).toHaveValue("30");
+            }
+        );
+
+        it("keeps the team a developer selected when the page regains focus", async () => {
+            const boardRequests: (string | null)[] = [];
+            renderTeamBoards("DEVELOPER", 103);
+            await selectTeam("20");
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                    boardRequests.push(new URL(request.url).searchParams.get("team"));
+                    return undefined;
+                })
+            );
+
+            window.dispatchEvent(new Event("focus"));
+
+            await waitFor(() => expect(boardRequests).toEqual(["20"]));
+            expect(await screen.findByText("Verify password reset email")).toBeInTheDocument();
+            expect(screen.getByLabelText("Team")).toHaveValue("20");
+        });
+    });
+
     it("shows the selected sprint's tickets and progress", async () => {
         renderTeamBoards();
 
@@ -606,6 +688,25 @@ describe("Team Boards", () => {
     //     ).toBeInTheDocument();
     // });
 
+    it("shows the board's sprint in View Ticket, but it can't be changed in Edit Ticket", async () => {
+        renderTeamBoards();
+        const boardSprint = (
+            await screen.findByRole("combobox", { name: "Sprint" }) as HTMLSelectElement
+        ).selectedOptions[0].title;
+
+        fireEvent.click(await screen.findByRole("button", {
+            name: "#233 Fix token refresh error, 3 points",
+        }));
+        const details = await screen.findByRole("dialog");
+        expect(within(details).getByText("Sprint", { exact: true }).parentElement)
+            .toHaveTextContent(boardSprint);
+
+        fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
+        const editor = await screen.findByRole("dialog", { name: "Edit Ticket" });
+        expect(within(editor).queryByRole("combobox", { name: "Sprint" }))
+            .not.toBeInTheDocument();
+    });
+
     it("shows ticket status as read-only in the details modal", async () => {
         renderTeamBoards();
 
@@ -681,6 +782,87 @@ describe("Team Boards", () => {
                 .find((item) => item.id === 233)?.status).toBe("TODO");
         }
     );
+
+    it("warns every user when the team has too many tickets running", async () => {
+        server.use(
+            http.get(`${API_ENDPOINTS.TEAMS}running/`, ({ request }) => {
+                const teamId = new URL(request.url).searchParams.get("team");
+                return HttpResponse.json([{
+                    warning: teamId === "10"
+                        ? "You have 5 people and 8 tickets running"
+                        : "",
+                }]);
+            })
+        );
+        renderTeamBoards("PRODUCT_OWNER");
+
+        expect(await screen.findByText("You have 5 people and 8 tickets running"))
+            .toBeInTheDocument();
+
+        fireEvent.change(screen.getByLabelText("Team"), { target: { value: "20" } });
+        expect(await screen.findByText("Verify password reset email"))
+            .toBeInTheDocument();
+        expect(screen.queryByText(/tickets running/)).not.toBeInTheDocument();
+    });
+
+    it("updates the running tickets warning after a status change", async () => {
+        server.use(
+            http.get(`${API_ENDPOINTS.TEAMS}running/`, async () => {
+                const running = (await getTeamBoardTickets(10, 5)).filter(
+                    (ticket) => ["IN_PROGRESS", "IN_QA"].includes(ticket.status)
+                ).length;
+                return HttpResponse.json([{
+                    warning: running > 2
+                        ? `You have 1 person and ${running} tickets running`
+                        : "",
+                }]);
+            })
+        );
+        renderTeamBoards();
+
+        const name = "#233 Fix token refresh error, 3 points";
+        fireEvent.dragStart(await screen.findByRole("button", { name }));
+        expect(screen.queryByText(/tickets running/)).not.toBeInTheDocument();
+        fireEvent.drop(screen.getByRole("region", { name: "In Progress" }));
+        expect(await screen.findByText("You have 1 person and 3 tickets running"))
+            .toBeInTheDocument();
+
+        await waitFor(() => {
+            expect(screen.getByRole("button", { name }))
+                .toHaveAttribute("draggable", "true");
+        });
+        fireEvent.dragStart(screen.getByRole("button", { name }));
+        fireEvent.drop(screen.getByRole("region", { name: "To Do" }));
+        await waitFor(() => {
+            expect(screen.queryByText(/tickets running/)).not.toBeInTheDocument();
+        });
+    });
+
+    it("doesn't show the running tickets warning in a finished sprint", async () => {
+        server.use(
+            http.get(`${API_ENDPOINTS.TEAMS}running/`, () =>
+                HttpResponse.json([{ warning: "You have 5 people and 8 tickets running" }])
+            )
+        );
+        renderTeamBoards("PRODUCT_OWNER");
+        expect(await screen.findByText(/tickets running/)).toBeInTheDocument();
+
+        fireEvent.change(screen.getByLabelText("Sprint"), { target: { value: "4" } });
+        expect(await screen.findByText("Add service health dashboard")).toBeInTheDocument();
+        expect(screen.queryByText(/tickets running/)).not.toBeInTheDocument();
+    });
+
+    it("still shows the board when the running tickets warning fails to load", async () => {
+        server.use(
+            http.get(`${API_ENDPOINTS.TEAMS}running/`, () =>
+                HttpResponse.json({ detail: "Server error" }, { status: 500 })
+            )
+        );
+        renderTeamBoards();
+
+        expect(await screen.findByText("Fix token refresh error")).toBeInTheDocument();
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
 
     it("saves a dragged ticket's status to the API", async () => {
         renderTeamBoards();
@@ -1058,6 +1240,22 @@ describe("Team Boards", () => {
         });
     });
 
+    it("does not allow an estimate of 0", async () => {
+        renderTeamBoards();
+
+        const dialog = await openTicketEditor();
+        const estimate = within(dialog).getByLabelText("Estimate (optional)");
+        fireEvent.change(estimate, { target: { value: "0" } });
+
+        // The browser doesn't submit an invalid field, and neither does the form.
+        expect(estimate).toBeInvalid();
+        fireEvent.submit(estimate.closest("form")!);
+        expect(within(dialog).getByText("Estimate must be a positive whole number."))
+            .toBeInTheDocument();
+        expect((await getTeamBoardTickets(10, 5))
+            .find((ticket) => ticket.id === 233)?.estimate_points).toBe(3);
+    });
+
     it("requires a priority before saving a ticket", async () => {
         const patchTicket = vi.fn();
         server.use(
@@ -1090,45 +1288,47 @@ describe("Team Boards", () => {
         expect(within(dialog).getByRole("button", { name: "Save" })).toBeEnabled();
     });
 
-    it("warns and prevents saving when changing teams makes an existing assignee ineligible", async () => {
-        const patchTicket = vi.fn();
+    const capturePatch = () => {
+        const patches: { teams: number[]; assignees: number[] }[] = [];
         server.use(
             http.patch(API_ENDPOINTS.TICKET_DETAIL(233), async ({ request }) => {
-                patchTicket(await request.json());
-                return HttpResponse.json({});
+                const payload = await request.json() as (typeof patches)[number];
+                patches.push(payload);
+                return HttpResponse.json({ ...ticketsFixture[0], ...payload });
             })
         );
+        return patches;
+    };
+
+    it("warns that changing teams removes an assignee, and removes them on save", async () => {
+        const patches = capturePatch();
         renderTeamBoards();
 
         const dialog = await openTicketEditor();
+        expect(within(dialog).queryByRole("status")).not.toBeInTheDocument();
         fireEvent.click(within(dialog).getByRole("button", { name: "Remove Platform" }));
+        expect(await within(dialog).findByRole("status"))
+            .toHaveTextContent("Emma Rivera will be removed from the ticket when you save");
 
-        const warning = await within(dialog).findByRole("alert");
-        expect(warning).toHaveTextContent("Emma Rivera");
-        expect(warning).toHaveTextContent("active Developers");
-
-        const saveButton = within(dialog).getByRole("button", { name: "Save" });
-        expect(saveButton).toBeDisabled();
-        const form = saveButton.closest("form");
-        expect(form).not.toBeNull();
-        if (form) fireEvent.submit(form);
-        expect(patchTicket).not.toHaveBeenCalled();
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(patches).toHaveLength(1));
+        expect(patches[0]).toMatchObject({ teams: [], assignees: [] });
     });
 
-    it("allows saving after removing an ineligible existing assignee", async () => {
+    it("keeps an assignee who left the team when the teams don't change", async () => {
+        const patches = capturePatch();
+        server.use(http.get("/api/memberships/", () =>
+            HttpResponse.json(membershipsFixture.filter(({ user }) => user !== 101))
+        ));
         renderTeamBoards();
 
         const dialog = await openTicketEditor();
-        fireEvent.click(within(dialog).getByRole("button", { name: "Remove Platform" }));
-        expect(await within(dialog).findByRole("alert")).toHaveTextContent("Emma Rivera");
-
-        fireEvent.click(within(dialog).getByRole("button", { name: "Remove Emma Rivera" }));
-
-        expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+        expect(within(dialog).getByText("Emma Rivera")).toBeInTheDocument();
+        expect(within(dialog).queryByRole("status")).not.toBeInTheDocument();
         fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-        await waitFor(() => {
-            expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-        });
+
+        await waitFor(() => expect(patches).toHaveLength(1));
+        expect(patches[0].assignees).toContain(101);
     });
 
     it("combines eligible developers from multiple teams without duplicate options", async () => {

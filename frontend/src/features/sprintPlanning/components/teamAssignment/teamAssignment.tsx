@@ -1,12 +1,11 @@
 import Button from "../../../../components/button/Button";
 import Modal from "../../../../components/modal/Modal";
 import modalStyles from "../../../../components/modal/Modal.module.css";
-import type { PlanningTeam } from "../../sprintPlanningTypes";
 import styles from "./teamAssignment.module.css";
 
 interface TeamAssignmentProps {
     isOpen: boolean;
-    teams: PlanningTeam[];
+    teams: { id: number; name: string; is_active: boolean }[];
     selection: number[];
     onSelectionChange: (selection: number[]) => void;
     search: string;
