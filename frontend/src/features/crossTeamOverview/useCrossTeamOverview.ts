@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import useDelayedFlag from "../../hooks/useDelayedFlag";
 import { getSprints } from "../sprintPlanning/sprintPlanningApi";
 import type { ApiSprint } from "../sprintPlanning/sprintPlanningTypes";
 import { getCrossTeamOverview } from "./crossTeamOverviewApi";
@@ -52,11 +51,10 @@ export default function useCrossTeamOverview() {
     };
 
     const isUpdating = overview !== null && overview.id !== sprint?.id;
-    const showLoading = useDelayedFlag(!error && !overview && sprints?.length !== 0);
-    const showUpdating = useDelayedFlag(!error && isUpdating);
+    const isLoading = !error && !overview && sprints?.length !== 0;
 
     return {
-        sprints, sprint, overview, error, retry, showLoading, isUpdating, showUpdating,
+        sprints, sprint, overview, error, retry, isLoading, isUpdating,
         selectSprint: (id: string) => setParams({ sprint: id }, { replace: true }),
     };
 }

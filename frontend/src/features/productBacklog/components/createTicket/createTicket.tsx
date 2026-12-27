@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import Button from "../../../../components/button/Button";
+import LoadingSpinner from "../../../../components/loadingSpinner/loadingSpinner";
 import Modal from "../../../../components/modal/Modal";
 import modalStyles from "../../../../components/modal/Modal.module.css";
 import Notification from "../../../../components/notification/notification";
@@ -384,13 +385,10 @@ export default function CreateTicket({
                                         setFoundIn(event.target.value)
                                     }
                                     disabled={isLoadingVersions}
+                                    hidden={isLoadingVersions && productVersions.length === 0}
                                 >
                                     {productVersions.length === 0 && (
-                                        <option value="">
-                                            {isLoadingVersions
-                                                ? "Loading versions..."
-                                                : "Versions unavailable"}
-                                        </option>
+                                        <option value="">Versions unavailable</option>
                                     )}
                                     {productVersions.map((version) => (
                                         <option key={version.id} value={version.id}>
@@ -398,6 +396,11 @@ export default function CreateTicket({
                                         </option>
                                     ))}
                                 </select>
+                                {isLoadingVersions && productVersions.length === 0 && (
+                                    <div style={{ minHeight: 43, display: "flex", alignItems: "center" }}>
+                                        <LoadingSpinner label="Loading versions..." />
+                                    </div>
+                                )}
                             </div>
                         )}
 

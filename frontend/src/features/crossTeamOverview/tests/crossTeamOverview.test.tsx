@@ -172,7 +172,6 @@ describe("Cross-Team Overview", () => {
         const card = await screen.findByRole("button", { name: /#1 Implement login/ });
         const otherCard = screen.getByRole("button", { name: /#8 Another shared ticket/ });
         fireEvent.click(card);
-        expect(screen.queryByText("Loading ticket #1...")).not.toBeInTheDocument();
         expect(screen.getByRole("group", { name: "Shared tickets" })).toHaveAttribute("aria-busy", "true");
         expect(card).toBeDisabled();
         expect(otherCard).toBeDisabled();
@@ -208,15 +207,13 @@ describe("Cross-Team Overview", () => {
         expect(content).toHaveAttribute("aria-busy", "true");
         expect(content).toHaveAttribute("inert");
         expect(card).toBeDisabled();
-        expect(screen.getByRole("status")).toHaveTextContent("Updating sprint overview...");
-        expect(screen.getByRole("status")).toHaveAttribute("data-visible", "false");
-        expect(screen.queryByText("Loading sprint overview...")).not.toBeInTheDocument();
+        expect(screen.getByRole("status")).toHaveTextContent("Loading sprint overview...");
 
         expect(await screen.findByText("Over capacity by 4 pts")).toBeVisible();
         expect(screen.getByRole("region", { name: "Sprint workload" })).toBe(summary);
         expect(content).toHaveAttribute("aria-busy", "false");
         expect(content).not.toHaveAttribute("inert");
-        expect(screen.queryByText("Updating sprint overview...")).not.toBeInTheDocument();
+        expect(screen.queryByText("Loading sprint overview...")).not.toBeInTheDocument();
         expect(screen.getByRole("link", { name: /Unassigned/i })).toHaveAttribute("href", "/sprints?view=overview");
     });
 

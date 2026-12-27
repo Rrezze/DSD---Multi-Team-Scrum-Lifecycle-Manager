@@ -97,6 +97,7 @@ export default function useSprintPlanning(
     // Every team, deleted ones included: only for the names shown on tickets.
     // `teams` has just the teams of one sprint.
     const [allTeams, setAllTeams] = useState<ApiTeam[]>([]);
+    const [areAllTeamsLoaded, setAreAllTeamsLoaded] = useState(false);
     const [sprints, setSprints] = useState<SprintDraft[]>([]);
     const [selectedSprintId, setSelectedSprintId] = useState<number | null>(
         () => initialViewMode === "overview" ? null : initialSprintId ?? getStoredSelectionForRole(role)
@@ -243,6 +244,8 @@ export default function useSprintPlanning(
             setError(
                 loadError instanceof Error ? loadError.message : "Failed to load teams."
             );
+        } finally {
+            setAreAllTeamsLoaded(true);
         }
     }, []);
 
@@ -417,12 +420,13 @@ export default function useSprintPlanning(
     const isSprintPlanLoaded =
         selectedSprintId !== null && plannedBySprint[selectedSprintId] !== undefined
         && teamsSprintId === selectedSprintId
+        && areAllTeamsLoaded
         // A developer only sees their team's tickets, so wait for the team too.
         && (!isDeveloper || developerTeamBySprint[selectedSprintId] !== undefined);
     // The same for the overview: the backlog and the tickets of the sprints.
     const isOverviewLoaded = sprints.length === 0
         ? !isSprintsLoading
-        : isBacklogLoaded && areSprintTicketsLoaded;
+        : isBacklogLoaded && areSprintTicketsLoaded && areAllTeamsLoaded;
     const selectedDeveloperTeamId = selectedSprintId === null
         ? null
         : developerTeamBySprint[selectedSprintId] ?? null;

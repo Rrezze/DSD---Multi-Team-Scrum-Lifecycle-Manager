@@ -117,7 +117,7 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
             return;
         }
 
-        setFoundVersionLabel("Loading version...");
+        setFoundVersionLabel("");
         void getProductVersion(foundVersionId)
             .then((version) => {
                 if (cancelled) return;
@@ -144,7 +144,7 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
             return;
         }
 
-        setCreatedByLabel("Loading user...");
+        setCreatedByLabel("");
         void getUser(createdById)
             .then((user) => {
                 if (cancelled) return;
@@ -230,14 +230,16 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
                         <div className={styles.field}>
                             <label>Created by</label>
                             <p className={styles.fieldValue}>
-                                {createdByLabel}
+                                {createdByLabel || <LoadingSpinner label="Loading user..." />}
                             </p>
                         </div>
 
                         {ticket.type === "BUG" && (
                             <div className={styles.field}>
                                 <label>Found in version</label>
-                                <p className={styles.fieldValue}>{foundVersionLabel}</p>
+                                <p className={styles.fieldValue}>
+                                    {foundVersionLabel || <LoadingSpinner label="Loading version..." />}
+                                </p>
                             </div>
                         )}
 

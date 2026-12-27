@@ -641,13 +641,10 @@ export default function EditTicket({
                                             setFoundIn(event.target.value)
                                         }
                                         disabled={isLoadingVersions}
+                                        hidden={isLoadingVersions && productVersions.length === 0}
                                     >
                                         {productVersions.length === 0 && (
-                                            <option value="">
-                                                {isLoadingVersions
-                                                    ? "Loading versions..."
-                                                    : "Versions unavailable"}
-                                            </option>
+                                            <option value="">Versions unavailable</option>
                                         )}
                                         {productVersions.map((version) => (
                                             <option key={version.id} value={version.id}>
@@ -655,6 +652,11 @@ export default function EditTicket({
                                             </option>
                                         ))}
                                     </select>
+                                    {isLoadingVersions && productVersions.length === 0 && (
+                                        <div style={{ minHeight: 43, display: "flex", alignItems: "center" }}>
+                                            <LoadingSpinner label="Loading versions..." />
+                                        </div>
+                                    )}
                                 </div>
                             )}
 
