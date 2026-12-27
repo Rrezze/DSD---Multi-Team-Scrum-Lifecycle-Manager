@@ -33,6 +33,13 @@ class TicketSerializer(serializers.ModelSerializer):
         allow_null=True,
     )
 
+    # names shown in View Ticket, so it doesn't have to load them separately
+    created_by_name = serializers.CharField(source="created_by", read_only=True)
+    found_in_name = serializers.CharField(source="found_in", read_only=True, allow_null=True)
+    completed_in_version_name = serializers.CharField(
+        source="completed_in_version", read_only=True, allow_null=True
+    )
+
     class Meta:
         model = Ticket
         fields = [
@@ -49,8 +56,11 @@ class TicketSerializer(serializers.ModelSerializer):
             "assignees",
             "teams",
             "completed_in_version",
+            "completed_in_version_name",
             "found_in",
+            "found_in_name",
             "created_by",
+            "created_by_name",
             "created_at",
             "updated_at",
             "carried_over_count",

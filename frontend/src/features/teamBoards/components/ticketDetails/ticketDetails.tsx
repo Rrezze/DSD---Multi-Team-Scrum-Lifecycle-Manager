@@ -31,15 +31,15 @@ export default function TicketDetails({
             status: ticket.status,
             teams: ticket.teamIds,
             sprint: sprint?.id,
-            completed_in_version: ticket.completedInVersion,
-            found_in: ticket.foundIn,
+            completed_in_version_name: ticket.completedInVersionName,
+            found_in_name: ticket.foundInName,
             teamNames: ticket.teamNames,
             priority_level: ticket.priority_level,
             parent: ticket.parent,
             parentTitle: ticket.parentTitle,
             parentType: ticket.parentType,
             assigneeNames: ticket.assigneeNames,
-            created_by: ticket.createdById,
+            created_by_name: ticket.createdByName,
         }
         : null;
 

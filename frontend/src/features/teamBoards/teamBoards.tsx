@@ -75,6 +75,7 @@ export default function TeamBoards({
         plannedPoints: number;
         donePoints: number;
         capacityPoints: number;
+        runningWarning: string;
     } | null>(null);
     const isBoardLoading = isLoading && !hasLoadedBoard;
     // Later loads (another sprint or team) keep the header on the page.
@@ -434,6 +435,7 @@ export default function TeamBoards({
     const previousBoard = hasLoadedBoard ? null : lastLoadedBoard;
     const shownSprint = previousBoard ? previousBoard.sprint : selectedSprint;
     const shownTickets = previousBoard ? previousBoard.tickets : tickets;
+    const shownWarning = previousBoard ? previousBoard.runningWarning : runningWarning;
     // The dropdown the user just changed shows the new choice right away.
     const isSwitchingSprint =
         previousBoard !== null && previousBoard.sprint?.id !== selectedSprintId;
@@ -742,6 +744,7 @@ export default function TeamBoards({
             plannedPoints,
             donePoints: donePointsByNow,
             capacityPoints,
+            runningWarning,
         });
     }, [
         capacityPoints,
@@ -753,6 +756,7 @@ export default function TeamBoards({
         apiTeams,
         selectedTeamId,
         tickets,
+        runningWarning,
     ]);
 
     // Sprint report of a finished sprint: what was done and where the rest went.
@@ -929,8 +933,8 @@ export default function TeamBoards({
                         </span>
                     </section>
                 )}
-                {selectedTeam && !isFinishedSprint && runningWarning && (
-                    <p className={styles.runningWarning} role="status"><strong>Warning:</strong> {runningWarning}</p>
+                {shownSprint?.state !== "Finished" && shownWarning && (
+                    <p className={styles.runningWarning} role="status"><strong>Warning:</strong> {shownWarning}</p>
                 )}
                 {error && <p className={styles.error} role="alert">{error}</p>}
                 {isBoardLoading && <LoadingSpinner page quick={!isFirstLoad} label="Loading team board..." />}

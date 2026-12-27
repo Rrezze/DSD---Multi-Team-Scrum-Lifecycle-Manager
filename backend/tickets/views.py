@@ -162,7 +162,9 @@ class TicketListCreateView(generics.ListCreateAPIView):
 
     def filter_by_details(self, queryset, params):
         """Filters on the ticket itself: type, priority level and points."""
-        queryset = queryset.prefetch_related("assignees", "teams").annotate(
+        queryset = queryset.select_related(
+            "created_by", "found_in", "completed_in_version"
+        ).prefetch_related("assignees", "teams").annotate(
             carried_over_count=Count("sprint_history", distinct=True)
         )
         for name, choices in (("type", Ticket.Type), ("priority_level", Ticket.PriorityLevel)):
