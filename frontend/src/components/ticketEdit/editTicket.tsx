@@ -18,6 +18,8 @@ import modalStyles from "../modal/Modal.module.css";
 import { updateTicket } from "../../features/productBacklog/productBacklogApi";
 import { truncateBacklogTitle } from "../../features/productBacklog/productBacklogUtils";
 import { getTeams } from "../../features/teams/teamsApi";
+import { getProductVersions } from "../../features/settings/settingsApi";
+import type { ProductVersion } from "../../features/settings/settingsTypes";
 import type {
     BacklogTicket,
     UpdateTicketPayload,
@@ -49,6 +51,7 @@ export interface EditTicketData {
     // Used to warn when changing sprint or teams removes some of them.
     assignees?: number[];
     priority_level?: PriorityLevel | null;
+    found_in?: number | null;
 }
 
 type ParentTicketOption = Pick<EditTicketData, "id" | "title"> & {
@@ -66,6 +69,7 @@ export interface EditTicketFormPayload {
     sprint?: number | null;
     priority_level?: PriorityLevel;
     status?: string;
+    found_in?: number | null;
 }
 
 export interface EditTicketStatusOption {
@@ -147,6 +151,9 @@ export default function EditTicket({
     const [selectedTeamIds, setSelectedTeamIds] = useState<number[]>([]);
     const [isLoadingTeams, setIsLoadingTeams] = useState(false);
     const [teamsError, setTeamsError] = useState("");
+    const [foundIn, setFoundIn] = useState("");
+    const [productVersions, setProductVersions] = useState<ProductVersion[]>([]);
+    const [isLoadingVersions, setIsLoadingVersions] = useState(false);
     const [isChangingSprint, setIsChangingSprint] = useState(false);
     const [sprintChangeError, setSprintChangeError] = useState("");
     const { confirmRemoval, removalWarning } = useRemovalWarning();
@@ -177,6 +184,11 @@ export default function EditTicket({
         setStatusError("");
         setSelectedSprintId(ticket.sprint ?? null);
         setSelectedTeamIds(ticket.teams ?? []);
+        setFoundIn(
+            ticket.type === "BUG" && ticket.found_in != null
+                ? String(ticket.found_in)
+                : ""
+        );
         setParent(
             ticket.parent !== null ? String(ticket.parent) : ""
         );
@@ -296,6 +308,35 @@ export default function EditTicket({
         }
     };
 
+    useEffect(() => {
+        if (ticketType !== "BUG") return;
+
+        let isMounted = true;
+        setIsLoadingVersions(true);
+        void getProductVersions()
+            .then((versions) => {
+                if (isMounted) setProductVersions(versions);
+            })
+            .catch(() => {
+                if (isMounted) setProductVersions([]);
+            })
+            .finally(() => {
+                if (isMounted) setIsLoadingVersions(false);
+            });
+
+        return () => {
+            isMounted = false;
+        };
+    }, [ticketType]);
+
+    // A bug always has a version. A ticket that is changed to a bug gets the
+    // active one, like a new bug.
+    const foundInVersion = foundIn || String(
+        ticket?.found_in
+            ?? productVersions.find((version) => version.isCurrent)?.id
+            ?? ""
+    );
+
     // 3. Parent ticket filtering
     const showParentField = ticketType !== "EPIC";
 
@@ -338,6 +379,7 @@ export default function EditTicket({
     // 4. Handle ticket type changes
     const handleTicketTypeChange = (newType: TicketType) => {
         setTicketType(newType);
+        if (newType !== "BUG") setFoundIn("");
 
         const selectedParent = availableParentTickets.find(
             (availableTicket) =>
@@ -444,6 +486,9 @@ export default function EditTicket({
                 ? { priority_level: priorityLevel }
                 : {}),
             ...(editableStatus ? { status } : {}),
+            ...(ticketType === "BUG" && foundInVersion
+                ? { found_in: Number(foundInVersion) }
+                : {}),
         };
 
         try {
@@ -485,6 +530,9 @@ export default function EditTicket({
                         : {}),
                     ...(editableStatus && payload.status
                         ? { status: payload.status }
+                        : {}),
+                    ...(payload.found_in !== undefined
+                        ? { found_in: payload.found_in }
                         : {}),
                 };
                 const updatedTicket = await updateTicket(ticket.id, updatePayload);
@@ -581,6 +629,35 @@ export default function EditTicket({
                                     <option value="BUG">Bug</option>
                                 </select>
                             </div>
+
+                            {ticketType === "BUG" && (
+                                <div className={styles.formGroup}>
+                                    <label htmlFor="edit-found-in">
+                                        Found in version
+                                    </label>
+                                    <select
+                                        id="edit-found-in"
+                                        value={foundInVersion}
+                                        onChange={(event) =>
+                                            setFoundIn(event.target.value)
+                                        }
+                                        disabled={isLoadingVersions}
+                                    >
+                                        {productVersions.length === 0 && (
+                                            <option value="">
+                                                {isLoadingVersions
+                                                    ? "Loading versions..."
+                                                    : "Versions unavailable"}
+                                            </option>
+                                        )}
+                                        {productVersions.map((version) => (
+                                            <option key={version.id} value={version.id}>
+                                                {version.name}{version.isCurrent ? " (Active)" : ""}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
 
                             {/* Description */}
                             <div className={`${styles.formGroup} ${styles.fullWidth}`}>

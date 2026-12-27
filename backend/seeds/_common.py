@@ -91,6 +91,8 @@ def ticket(title, *teams, type=T.TASK, sprint=None, status=S.TODO, points=3,
         description=description, sprint=sprint,
         completed_in_version=(Version.objects.get(is_current=True)
                               if status == S.DONE else None),
+        found_in=(Version.objects.get(is_current=True)
+                  if type == T.BUG else None),
         created_by=User.objects.get(username="po"))
     new.teams.set(teams)
     return new

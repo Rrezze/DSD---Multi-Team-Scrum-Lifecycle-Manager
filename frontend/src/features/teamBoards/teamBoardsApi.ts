@@ -19,6 +19,7 @@ export interface UpdateTeamBoardTicketPayload {
     parent: number | null;
     assignees: number[];
     teams: number[];
+    found_in?: number | null;
 }
 
 const ticketTypes = ["EPIC", "STORY", "TASK", "BUG"] as const satisfies readonly BoardTicketType[];
@@ -83,6 +84,9 @@ function isApiBoardTicket(value: unknown): value is ApiBoardTicket {
         && (ticket.completed_in_version === undefined
             || typeof ticket.completed_in_version === "number"
             || ticket.completed_in_version === null)
+        && (ticket.found_in === undefined
+            || typeof ticket.found_in === "number"
+            || ticket.found_in === null)
         && isNumberArray(ticket.assignees)
         && isNumberArray(ticket.teams)
         && typeof ticket.created_by === "number"

@@ -93,10 +93,9 @@ describe("ProductBacklog", () => {
 
         fireEvent.change(
             within(screen.getByRole("dialog")).getByLabelText(/^Priority/),
-            {
-                target: { value: "HIGH" },
-            }
+            { target: { value: "HIGH" } }
         );
+
     };
 
     describe("Shared ticket components", () => {
@@ -191,6 +190,23 @@ describe("ProductBacklog", () => {
 
             expect(screen.getByText("Done in Version")).toBeVisible();
             expect(await screen.findByText("Spring Release")).toBeVisible();
+        });
+
+        it("shows a bug's found in version next to who created it", () => {
+            render(
+                <ViewTicket
+                    ticket={{ ...backlogTickets[0], type: "BUG", found_in: 1 }}
+                    teams={[]}
+                    onClose={() => { }}
+                    onEdit={() => { }}
+                />
+            );
+
+            const createdBy = screen.getByText("Created by").parentElement;
+            const foundIn = screen.getByText("Found in version").parentElement;
+            const description = screen.getByText("Description").parentElement;
+            expect(createdBy?.nextElementSibling).toBe(foundIn);
+            expect(foundIn?.nextElementSibling).toBe(description);
         });
 
         it("shows a dash for a completed ticket without a version", () => {
@@ -297,6 +313,80 @@ describe("ProductBacklog", () => {
             expect(priority?.nextElementSibling).toBe(estimate);
             expect(estimate?.nextElementSibling).toBe(status);
             expect(status?.nextElementSibling).toBe(parent);
+        });
+
+        describe("Found in version in Edit Ticket", () => {
+            const version = {
+                description: "",
+                start_date: "2026-01-01",
+                end_date: null,
+                created_at: "2026-01-01T00:00:00Z",
+            };
+            const changeType = (type: string) =>
+                fireEvent.change(screen.getByLabelText("Ticket Type"), {
+                    target: { value: type },
+                });
+
+            beforeEach(() => {
+                server.use(
+                    http.get(API_ENDPOINTS.VERSIONS, () =>
+                        HttpResponse.json([
+                            { ...version, id: 1, name: "Version 1", is_current: false },
+                            { ...version, id: 2, name: "Version 2", is_current: true },
+                        ])
+                    )
+                );
+            });
+
+            it("lists only real versions and keeps the bug's own one", async () => {
+                render(
+                    <EditTicket
+                        ticket={{ ...backlogTickets[0], type: "BUG", found_in: 1 }}
+                        tickets={backlogTickets}
+                        onClose={() => { }}
+                    />
+                );
+
+                await screen.findByRole("option", { name: "Version 1" });
+                const foundIn = screen.getByLabelText("Found in version");
+                expect(
+                    within(foundIn).getAllByRole("option").map((option) => option.textContent)
+                ).toEqual(["Version 1", "Version 2 (Active)"]);
+                expect(foundIn).toHaveDisplayValue("Version 1");
+
+                changeType("TASK");
+                changeType("BUG");
+                expect(screen.getByLabelText("Found in version"))
+                    .toHaveDisplayValue("Version 1");
+            });
+
+            it("selects the active version when a ticket is changed to a bug", async () => {
+                let receivedPayload: unknown;
+                server.use(
+                    http.patch("/api/tickets/:ticketId/", async ({ request }) => {
+                        receivedPayload = await request.json();
+                        return HttpResponse.json(backlogTickets[0]);
+                    })
+                );
+                render(
+                    <EditTicket
+                        ticket={backlogTickets[0]}
+                        tickets={backlogTickets}
+                        onClose={() => { }}
+                    />
+                );
+
+                changeType("BUG");
+                await screen.findByRole("option", { name: "Version 2 (Active)" });
+                expect(screen.getByLabelText("Found in version"))
+                    .toHaveDisplayValue("Version 2 (Active)");
+                fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+                await waitFor(() => expect(receivedPayload).toMatchObject({
+                    type: "BUG",
+                    found_in: 2,
+                }));
+            });
         });
     });
 
@@ -1226,6 +1316,146 @@ describe("ProductBacklog", () => {
             }
         );
 
+        it("creates a ticket with only a type, title and priority", async () => {
+            let receivedPayload: unknown;
+
+            server.use(
+                http.post("/api/tickets/", async ({ request }) => {
+                    receivedPayload = await request.json();
+                    return HttpResponse.json(
+                        { id: 1, title: "Implement login" },
+                        { status: 201 }
+                    );
+                })
+            );
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            openModal();
+            fireEvent.change(within(screen.getByRole("dialog")).getByLabelText(/^Ticket type\s*\*/i), {
+                target: { value: "BUG" },
+            });
+            fireEvent.change(within(screen.getByRole("dialog")).getByLabelText(/^Priority/), {
+                target: { value: "HIGH" },
+            });
+            fireEvent.change(screen.getByLabelText(/Ticket title/i), {
+                target: { value: "Implement login" },
+            });
+            fireEvent.click(
+                screen.getByRole("button", { name: "Create ticket" })
+            );
+
+            await waitFor(() => {
+                expect(receivedPayload).toMatchObject({
+                    type: "BUG",
+                    title: "Implement login",
+                    parent: null,
+                });
+            });
+            expect(receivedPayload).not.toHaveProperty("estimate_points");
+            expect(receivedPayload).toHaveProperty("priority_level", "HIGH");
+        });
+
+        it("sends the selected version when creating a bug", async () => {
+            let receivedPayload: unknown;
+            const version = {
+                start_date: "2026-01-01",
+                end_date: null,
+                description: "",
+                created_at: "2026-01-01T00:00:00Z",
+            };
+
+            server.use(
+                http.get(API_ENDPOINTS.VERSIONS, () =>
+                    HttpResponse.json([
+                        { ...version, id: 1, name: "Version 1", is_current: true },
+                        { ...version, id: 2, name: "Version 2", is_current: false },
+                    ])
+                ),
+                http.post("/api/tickets/", async ({ request }) => {
+                    receivedPayload = await request.json();
+                    return HttpResponse.json(
+                        { id: 1, title: "Implement login" },
+                        { status: 201 }
+                    );
+                })
+            );
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            openModal();
+            fillValidForm();
+            const dialog = within(screen.getByRole("dialog"));
+            fireEvent.change(dialog.getByLabelText(/^Ticket type/), {
+                target: { value: "BUG" },
+            });
+            const foundIn = dialog.getByLabelText("Found in version");
+            // The versions are only loaded after Bug is selected.
+            await within(foundIn).findByRole("option", { name: "Version 2" });
+            fireEvent.change(foundIn, { target: { value: "2" } });
+            fireEvent.click(
+                screen.getByRole("button", { name: "Create ticket" })
+            );
+
+            await waitFor(() => {
+                expect(receivedPayload).toMatchObject({
+                    type: "BUG",
+                    found_in: 2,
+                });
+            });
+        });
+
+        it.each([
+            ["preselects the active version, listed once, for a new bug", true],
+            ["creates a bug without a version when the versions can't be loaded", false],
+        ])("%s", async (_name, versionsLoad) => {
+            let receivedPayload: unknown;
+            const version = {
+                start_date: "2026-01-01",
+                end_date: null,
+                description: "",
+                created_at: "2026-01-01T00:00:00Z",
+            };
+            server.use(
+                http.get(API_ENDPOINTS.VERSIONS, () => versionsLoad
+                    ? HttpResponse.json([
+                        { ...version, id: 1, name: "Version 1", is_current: false },
+                        { ...version, id: 2, name: "Version 2", is_current: true },
+                    ])
+                    : HttpResponse.json({ detail: "Error" }, { status: 500 })
+                ),
+                http.post("/api/tickets/", async ({ request }) => {
+                    receivedPayload = await request.json();
+                    return HttpResponse.json(
+                        { id: 1, title: "Implement login" },
+                        { status: 201 }
+                    );
+                })
+            );
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            openModal();
+            fillValidForm();
+            const dialog = within(screen.getByRole("dialog"));
+            fireEvent.change(dialog.getByLabelText(/^Ticket type/), {
+                target: { value: "BUG" },
+            });
+            const foundIn = dialog.getByLabelText("Found in version");
+            await waitFor(() => expect(foundIn).toBeEnabled());
+            expect(
+                within(foundIn).getAllByRole("option").map((option) => option.textContent)
+            ).toEqual(versionsLoad ? ["Version 1", "Version 2 (Active)"] : ["Versions unavailable"]);
+            expect(foundIn).toHaveDisplayValue(
+                versionsLoad ? "Version 2 (Active)" : "Versions unavailable"
+            );
+            fireEvent.click(screen.getByRole("button", { name: "Create ticket" }));
+
+            await waitFor(() => expect(receivedPayload).toMatchObject({ type: "BUG" }));
+            if (versionsLoad) {
+                expect(receivedPayload).toHaveProperty("found_in", 2);
+            } else {
+                expect(receivedPayload).not.toHaveProperty("found_in");
+            }
+        });
+
         it("should display a success notification after successful creation", async () => {
             render(<ProductBacklog />, { wrapper: AuthProvider });
 
@@ -1761,22 +1991,27 @@ describe("ProductBacklog", () => {
 
     describe("Modal behaviour", () => {
 
-        it("shows the three supported priority levels on Create Ticket", () => {
+        it("keeps priority visible and unchanged when bug is selected", () => {
             render(<ProductBacklog />, { wrapper: AuthProvider });
 
             openModal();
 
-            const prioritySelect = within(screen.getByRole("dialog"))
+            const priority = within(screen.getByRole("dialog"))
                 .getByLabelText(/^Priority/);
+            fireEvent.change(priority, { target: { value: "LOW" } });
+            fireEvent.change(within(screen.getByRole("dialog")).getByLabelText(/^Ticket type\s*\*/i), {
+                target: { value: "BUG" },
+            });
             expect(
-                within(prioritySelect).getAllByRole("option")
-                    .filter((option) => option.getAttribute("value") !== "")
-                    .map((option) => [option.textContent, option.getAttribute("value")])
-            ).toEqual([
-                ["High", "HIGH"],
-                ["Medium", "MEDIUM"],
-                ["Low", "LOW"],
-            ]);
+                within(screen.getByRole("dialog"))
+                    .getByLabelText(/^Priority/)
+            ).toHaveValue("LOW");
+
+            const foundIn = within(screen.getByRole("dialog"))
+                .getByLabelText("Found in version");
+            const parent = within(screen.getByRole("dialog"))
+                .getByLabelText("Parent ticket");
+            expect(parent.parentElement?.nextElementSibling).toBe(foundIn.parentElement);
         });
 
         it("should open the modal when Create Ticket is clicked", () => {
@@ -1921,7 +2156,7 @@ describe("ProductBacklog", () => {
 
     describe("Form validation", () => {
 
-        it("requires a ticket title and priority but allows an empty estimate", () => {
+        it("requires a ticket title but allows an empty estimate", () => {
             render(<ProductBacklog />, { wrapper: AuthProvider });
 
             openModal();
@@ -1932,9 +2167,6 @@ describe("ProductBacklog", () => {
 
             expect(
                 screen.getByText("Title is required.")
-            ).toBeInTheDocument();
-            expect(
-                screen.getByText("Priority level is required.")
             ).toBeInTheDocument();
             expect(
                 screen.queryByText("Estimate points are required.")

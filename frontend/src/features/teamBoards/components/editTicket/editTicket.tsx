@@ -65,6 +65,7 @@ export default function EditTicket({
                     status: ticket.status,
                     teams: ticket.teamIds,
                     priority_level: ticket.priority_level,
+                    found_in: ticket.foundIn,
                 }
                 : null,
         [ticket]
@@ -287,6 +288,7 @@ export default function EditTicket({
                 (id) => !removedAssignees.some((assignee) => assignee.id === id)
             ),
             teams: teamIds,
+            found_in: payload.found_in,
         });
     };
 

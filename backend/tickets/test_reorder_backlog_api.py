@@ -3,6 +3,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from sprints.models import Sprint
+from versions.models import Version
 
 from .models import Ticket
 
@@ -12,6 +13,7 @@ URL = "/api/tickets/reorder/"
 class ReorderBacklogApiTests(APITestCase):
     def setUp(self):
         self.po = get_user_model().objects.get(username="po")
+        self.client.credentials(HTTP_X_USER_ID=str(self.po.pk))
         self.a = self.make_ticket("A", 1)
         self.b = self.make_ticket("B", 2)
         self.c = self.make_ticket("C", 3)
@@ -58,12 +60,17 @@ class ReorderBacklogApiTests(APITestCase):
         self.assertEqual(self.backlog_titles(), ["C", "A", "B", "D"])
 
     def test_filtered_reorder_before_anchor_preserves_hidden_ticket_order(self):
-        hidden_between = self.make_ticket("Filtered out", 2, type=Ticket.Type.BUG)
+        found_in = Version.objects.get(is_current=True)
+        hidden_between = self.make_ticket(
+            "Filtered out", 2, type=Ticket.Type.BUG, found_in=found_in
+        )
         self.b.priority = 3
         self.b.save(update_fields=["priority"])
         self.c.priority = 4
         self.c.save(update_fields=["priority"])
-        hidden_after = self.make_ticket("Also filtered out", 5, type=Ticket.Type.BUG)
+        hidden_after = self.make_ticket(
+            "Also filtered out", 5, type=Ticket.Type.BUG, found_in=found_in
+        )
 
         response = self.reorder(self.c.pk, self.b.pk, "before")
 
@@ -75,12 +82,17 @@ class ReorderBacklogApiTests(APITestCase):
         self.assertLess(hidden_between.priority, hidden_after.priority)
 
     def test_filtered_reorder_after_last_visible_anchor(self):
-        hidden_between = self.make_ticket("Filtered out", 2, type=Ticket.Type.BUG)
+        found_in = Version.objects.get(is_current=True)
+        hidden_between = self.make_ticket(
+            "Filtered out", 2, type=Ticket.Type.BUG, found_in=found_in
+        )
         self.b.priority = 3
         self.b.save(update_fields=["priority"])
         self.c.priority = 4
         self.c.save(update_fields=["priority"])
-        hidden_after = self.make_ticket("Also filtered out", 5, type=Ticket.Type.BUG)
+        hidden_after = self.make_ticket(
+            "Also filtered out", 5, type=Ticket.Type.BUG, found_in=found_in
+        )
 
         response = self.reorder(self.a.pk, self.c.pk, "after")
 

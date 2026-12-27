@@ -2,9 +2,9 @@ from django.contrib.auth.models import AbstractUser, UserManager
 from django.db import models
 from django.db.models.functions import Lower
 
-# Created by the users.0002_create_default_po migration and used as the
-# ticket creator when nobody is logged in, so it must keep its username,
-# its role and stay active.
+# Created by the users.0002_create_default_po migration, so there is always
+# a PO account to log in with. It must keep its username and role, and stay
+# active.
 DEFAULT_PO_USERNAME = "po"
 
 # Created by the users.0005_create_default_em migration, so there is always

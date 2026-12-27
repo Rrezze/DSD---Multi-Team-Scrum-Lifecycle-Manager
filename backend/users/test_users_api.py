@@ -415,6 +415,7 @@ class UniqueEmailApiTests(APITestCase):
 class DefaultProductOwnerApiTests(APITestCase):
     def setUp(self):
         self.po = User.objects.get(username="po")
+        self.client.credentials(HTTP_X_USER_ID=str(self.po.pk))
 
     def patch(self, **data):
         return self.client.patch(detail(self.po), data, format="json")

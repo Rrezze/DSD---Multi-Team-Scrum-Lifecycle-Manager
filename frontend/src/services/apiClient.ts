@@ -1,3 +1,4 @@
+import { readSessionUser } from "../features/authentication/authenticationSession";
 
 /**
  * Shared API Client
@@ -21,12 +22,19 @@ async function apiRequest(
     options: RequestInit = {}
 ): Promise<Response> {
     try {
+        const headers = new Headers(options.headers);
+        if (!headers.has("Content-Type")) {
+            headers.set("Content-Type", "application/json");
+        }
+
+        const user = readSessionUser();
+        if (user) {
+            headers.set("X-User-Id", String(user.id));
+        }
+
         const response = await fetch(endpoint, {
             ...options,
-            headers: {
-                "Content-Type": "application/json",
-                ...options.headers,
-            },
+            headers,
         });
 
         return response;
