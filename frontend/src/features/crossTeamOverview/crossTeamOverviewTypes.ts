@@ -8,7 +8,7 @@ export interface OverviewTeam {
     capacity: number;
 }
 
-export interface SharedTicket extends TicketDetailsData {
+export interface OverviewTicket extends TicketDetailsData {
     outcome?: string;
 }
 
@@ -21,6 +21,7 @@ export interface SprintOverview {
     done: number;
     inProgress: number;
     unassigned: number;
+    unassignedCount: number;
     teams: OverviewTeam[];
-    tickets: SharedTicket[];
+    tickets: OverviewTicket[];
 }

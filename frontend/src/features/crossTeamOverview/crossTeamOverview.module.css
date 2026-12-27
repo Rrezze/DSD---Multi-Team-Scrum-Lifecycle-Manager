@@ -5,6 +5,7 @@
     flex-direction: column;
     gap: 16px;
     container-type: inline-size;
+    position: relative;
 }
 
 .header {
@@ -39,4 +40,38 @@
 
 .empty button {
     margin-top: 20px;
+}
+
+.content {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+    gap: 16px;
+    min-width: 0;
+}
+
+.content[data-updating="true"] {
+    opacity: 0.65;
+}
+
+.updating {
+    position: absolute;
+    top: 46px;
+    right: 0;
+    z-index: 1;
+    margin: 0;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: var(--color-surface);
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.updating[data-visible="false"] {
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }

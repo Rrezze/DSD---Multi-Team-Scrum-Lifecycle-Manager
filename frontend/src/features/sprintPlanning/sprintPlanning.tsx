@@ -12,8 +12,14 @@ import { toApiSprint } from "./sprintPlanningUtils";
 import styles from "./sprintPlanning.module.css";
 import useDelayedFlag from "../../hooks/useDelayedFlag";
 
-export default function SprintPlanning({ initialSprintId = null }: { initialSprintId?: number | null }) {
-    const planning = useSprintPlanning(initialSprintId);
+export default function SprintPlanning({
+    initialSprintId = null,
+    initialViewMode,
+}: {
+    initialSprintId?: number | null;
+    initialViewMode?: "overview" | "planning";
+}) {
+    const planning = useSprintPlanning(initialSprintId, initialViewMode);
     const { data, view, actions, permissions } = planning;
     const sprint = data.sprint;
     const showSprintsLoading = useDelayedFlag(data.isSprintsLoading);

@@ -35,7 +35,7 @@ export default function useCrossTeamOverview() {
         if (!sprint || !sprints) return;
         let cancelled = false;
         setError("");
-        setOverview(null);
+        // Keep the last successfully loaded overview visible until the next is ready.
         getCrossTeamOverview(sprint, sprints).then(data => {
             if (!cancelled) setOverview(data);
         }).catch(reason => {
@@ -51,11 +51,12 @@ export default function useCrossTeamOverview() {
         setAttempt(value => value + 1);
     };
 
-    const current = overview?.id === sprint?.id ? overview : null;
-    const showLoading = useDelayedFlag(!error && !current && sprints?.length !== 0);
+    const isUpdating = overview !== null && overview.id !== sprint?.id;
+    const showLoading = useDelayedFlag(!error && !overview && sprints?.length !== 0);
+    const showUpdating = useDelayedFlag(!error && isUpdating);
 
     return {
-        sprints, sprint, overview: current, error, retry, showLoading,
+        sprints, sprint, overview, error, retry, showLoading, isUpdating, showUpdating,
         selectSprint: (id: string) => setParams({ sprint: id }, { replace: true }),
     };
 }

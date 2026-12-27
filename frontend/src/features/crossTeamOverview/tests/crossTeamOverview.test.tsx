@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ticketCardStyles, truncateTicketTitle } from "../../../components/ticketCard/ticketCard";
 import cardStyles from "../../../components/ticketCard/ticketCard.module.css";
@@ -26,9 +26,15 @@ function selectSprint(name: string) {
 
 describe("Cross-Team Overview", () => {
     beforeEach(() => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date("2026-12-07T10:00:00Z"));
         sessionStorage.clear();
         saveSessionUser(loginUser);
         server.use(...overviewHandlers);
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
     });
 
     it("requires a signed-in user", async () => {
@@ -41,14 +47,72 @@ describe("Cross-Team Overview", () => {
         openOverview();
         await screen.findByText("1 ticket");
         expect(screen.getByText("Sprint 5")).toBeVisible();
+        expect(screen.getByText("Done/Planned")).toBeVisible();
+        expect(screen.getByText("Tickets assigned to more than one team.")).toBeVisible();
+        expect(screen.queryByText(/marked with/)).not.toBeInTheDocument();
         const summary = within(screen.getByRole("region", { name: "Sprint workload" }));
         expect(summary.getByText("5 pts")).toBeVisible();
         expect(summary.getByText("3 pts")).toBeVisible();
-        expect(summary.getByText("8 pts")).toBeVisible();
+        expect(summary.getByText("1 ticket · 8 pts")).toBeVisible();
         expect(screen.getByText("3 / 8")).toBeVisible();
         expect(screen.getByText("0 / 7")).toBeVisible();
-        expect(screen.getByRole("link", { name: /Unassigned/i })).toHaveAttribute("href", "/sprints?sprint=5");
+        expect(screen.getByRole("link", { name: /Unassigned/i })).toHaveAttribute("href", "/sprints?view=overview");
         expect(screen.getByRole("link", { name: /Integration/ })).toHaveAttribute("href", "/boards?sprint=5&team=2");
+    });
+
+    it("counts unestimated unassigned tickets even when their points total zero", async () => {
+        server.use(http.get(API_ENDPOINTS.TICKETS, () => HttpResponse.json(
+            [11, 12, 13].map(id => ({
+                ...sharedTicket, id, status: "TODO", teams: [], estimate_points: null,
+            }))
+        )));
+        openOverview();
+        const metric = await screen.findByRole("link", { name: /Unassigned/i });
+        expect(within(metric).getByText("3 tickets · 0 pts")).toBeVisible();
+        expect(screen.getByText("No shared tickets in this sprint.")).toBeVisible();
+    });
+
+    it("opens the full Sprint Planning overview for a developer with a saved details view", async () => {
+        sessionStorage.setItem("scrumflow.sprintPlanning.viewMode", "planning");
+        sessionStorage.setItem("scrumflow.sprintPlanning.viewModeRole", "DEVELOPER");
+        sessionStorage.setItem("scrumflow.sprintPlanning.selectedSprintId", "5");
+        sessionStorage.setItem("scrumflow.sprintPlanning.selectedSprintRole", "DEVELOPER");
+        const unassigned = { ...overviewTickets[2], title: "Unassigned sprint ticket" };
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                const sprint = new URL(request.url).searchParams.get("sprint");
+                return HttpResponse.json(sprint === "none" ? [] : [sharedTicket, unassigned]);
+            }),
+            http.get(`${API_ENDPOINTS.USER_DETAIL(loginUser.id)}teams/`, () => HttpResponse.json([{ id: 1, name: "Platform" }])),
+        );
+        openOverview();
+        fireEvent.click(await screen.findByRole("link", { name: /Unassigned/i }));
+        expect(await screen.findByRole("heading", { name: "Sprint Planning Overview" })).toBeVisible();
+        const column = await screen.findByRole("region", { name: "Sprint 5" });
+        expect(await within(column).findByText(unassigned.title)).toBeVisible();
+        expect(within(column).getByText("Unassigned")).toBeVisible();
+    });
+
+    it("opens another team's board read-only for a developer", async () => {
+        const other = { ...overviewTickets[3], title: "Other team's ticket" };
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                const team = new URL(request.url).searchParams.get("team");
+                return HttpResponse.json(team === "2" ? [other] : overviewTickets);
+            }),
+            http.get(`${API_ENDPOINTS.USER_DETAIL(loginUser.id)}teams/`, () => HttpResponse.json([{ id: 1, name: "Platform" }])),
+            http.get("/api/memberships/", () => HttpResponse.json([])),
+            http.get(`${API_ENDPOINTS.TEAMS}running/`, () => HttpResponse.json([])),
+        );
+        openOverview();
+        fireEvent.click(await screen.findByRole("link", { name: /Integration/ }));
+        expect(await screen.findByRole("heading", { name: "Team Board" })).toBeVisible();
+        const ticket = await screen.findByRole("button", { name: /Other team's ticket/ });
+        expect(screen.getByRole("combobox", { name: "Team" })).toHaveValue("2");
+        expect(screen.getByLabelText("Sprint")).toHaveValue("5");
+        expect(ticket).toHaveAttribute("draggable", "false");
+        fireEvent.click(ticket);
+        expect(within(await screen.findByRole("dialog")).queryByRole("button", { name: "Edit Ticket" })).not.toBeInTheDocument();
     });
 
     it("opens current ticket details read-only and closes them", async () => {
@@ -64,8 +128,13 @@ describe("Cross-Team Overview", () => {
         expect(within(card).getByText("Integration")).toBeVisible();
         expect(within(card).getByText("IN QA")).toBeVisible();
         fireEvent.click(card);
-        const dialog = within(await screen.findByRole("dialog"));
+        const panel = screen.getByRole("heading", { name: "Shared tickets" }).closest("section")!;
+        const dialogElement = await screen.findByRole("dialog");
+        expect(panel).not.toContainElement(dialogElement);
+        const dialog = within(dialogElement);
         expect(dialog.getByText("Latest ticket description")).toBeVisible();
+        expect(dialog.getByText("Priority")).toBeVisible();
+        expect(dialog.getByText("High")).toBeVisible();
         expect(dialog.getByText("Platform")).toBeVisible();
         expect(dialog.queryByText("Edit Ticket")).toBeNull();
         fireEvent.click(dialog.getByText("Cancel"));
@@ -103,7 +172,8 @@ describe("Cross-Team Overview", () => {
         const card = await screen.findByRole("button", { name: /#1 Implement login/ });
         const otherCard = screen.getByRole("button", { name: /#8 Another shared ticket/ });
         fireEvent.click(card);
-        expect(screen.getByText("Loading ticket #1...")).toBeVisible();
+        expect(screen.queryByText("Loading ticket #1...")).not.toBeInTheDocument();
+        expect(screen.getByRole("group", { name: "Shared tickets" })).toHaveAttribute("aria-busy", "true");
         expect(card).toBeDisabled();
         expect(otherCard).toBeDisabled();
         fireEvent.click(card);
@@ -112,9 +182,42 @@ describe("Cross-Team Overview", () => {
         expect(detailRequests).toBe(1);
         expect(card).toBeEnabled();
         expect(otherCard).toBeEnabled();
+        expect(screen.getByRole("group", { name: "Shared tickets" })).toHaveAttribute("aria-busy", "false");
         fireEvent.click(card);
         expect(within(await screen.findByRole("dialog")).getByText("Latest ticket description")).toBeVisible();
         await waitFor(() => expect(card).toBeEnabled());
+    });
+
+    it("retains the overview while another sprint loads and prevents stale interactions", async () => {
+        server.use(http.get(API_ENDPOINTS.TICKETS, async ({ request }) => {
+            const sprint = Number(new URL(request.url).searchParams.get("sprint"));
+            if (sprint === 6) {
+                await delay(150);
+                return HttpResponse.json([{ ...sharedTicket, sprint, teams: [2], estimate_points: 29 }]);
+            }
+            return HttpResponse.json(overviewTickets);
+        }));
+        openOverview();
+        const card = await screen.findByRole("button", { name: /#1 Implement login/ });
+        const summary = screen.getByRole("region", { name: "Sprint workload" });
+        const content = summary.parentElement!;
+
+        selectSprint("Sprint 6");
+
+        expect(summary).toBeInTheDocument();
+        expect(content).toHaveAttribute("aria-busy", "true");
+        expect(content).toHaveAttribute("inert");
+        expect(card).toBeDisabled();
+        expect(screen.getByRole("status")).toHaveTextContent("Updating sprint overview...");
+        expect(screen.getByRole("status")).toHaveAttribute("data-visible", "false");
+        expect(screen.queryByText("Loading sprint overview...")).not.toBeInTheDocument();
+
+        expect(await screen.findByText("Over capacity by 4 pts")).toBeVisible();
+        expect(screen.getByRole("region", { name: "Sprint workload" })).toBe(summary);
+        expect(content).toHaveAttribute("aria-busy", "false");
+        expect(content).not.toHaveAttribute("inert");
+        expect(screen.queryByText("Updating sprint overview...")).not.toBeInTheDocument();
+        expect(screen.getByRole("link", { name: /Unassigned/i })).toHaveAttribute("href", "/sprints?view=overview");
     });
 
     it("loads the selected sprint's capacity and retains historical ticket details", async () => {
@@ -127,12 +230,29 @@ describe("Cross-Team Overview", () => {
         await screen.findByText("1 ticket");
         selectSprint("Sprint 6");
         expect(await screen.findByText("Over capacity by 4 pts")).toBeVisible();
+        expect(screen.getByText("Planned/Capacity")).toBeVisible();
+        expect(screen.queryByText("Done/Planned")).not.toBeInTheDocument();
         expect(screen.getByText("No shared tickets in this sprint.")).toBeVisible();
-        expect(screen.getByRole("link", { name: /Unassigned/i })).toHaveAttribute("href", "/sprints?sprint=6");
+        expect(screen.getByRole("link", { name: /Unassigned/i })).toHaveAttribute("href", "/sprints?view=overview");
         selectSprint("Sprint 4");
-        fireEvent.click(await screen.findByText("Moved to Sprint 5"));
-        expect(screen.getByText("Back to backlog")).toBeVisible();
-        expect(within(screen.getByRole("dialog")).getByText(sharedTicket.description)).toBeVisible();
+        const history = within(await screen.findByRole("group", { name: "Sprint tickets" }));
+        expect(history.getAllByRole("button")).toHaveLength(4);
+        expect(history.getByRole("button", { name: /Single-team history.*Back to backlog/ })).toBeVisible();
+        const unassigned = history.getByRole("button", { name: /Unassigned history.*Unassigned.*Moved to Sprint 6/ });
+        expect(unassigned).toBeVisible();
+        expect(history.getByRole("button", { name: /Completed history.*DONE/ })).toBeVisible();
+        expect(screen.getByRole("link", { name: /Unassigned/i })).toHaveAttribute("href", "/sprints?view=overview");
+        fireEvent.click(history.getByText("Moved to Sprint 5"));
+        expect(history.getByText("Back to backlog")).toBeVisible();
+        const dialog = within(screen.getByRole("dialog"));
+        expect(dialog.getByText(sharedTicket.description)).toBeVisible();
+        expect(dialog.getByText("Priority")).toBeVisible();
+        expect(dialog.getByText("High")).toBeVisible();
+        expect(detailRequests).toBe(0);
+        expect(dialog.queryByText("Edit Ticket")).not.toBeInTheDocument();
+        fireEvent.click(dialog.getByText("Cancel"));
+        fireEvent.click(unassigned);
+        expect(within(await screen.findByRole("dialog")).getByText("No teams assigned")).toBeVisible();
         expect(detailRequests).toBe(0);
         expect(screen.getByRole("link", { name: /Finished/ })).toHaveAttribute("href", "/boards?sprint=4");
     });

@@ -13,7 +13,9 @@ export const overviewHandlers = [
         if (sprint === 4) {
             return HttpResponse.json([
                 { ...sharedTicket, sprint, from_history: true, moved_to_sprint: 5 },
-                { ...sharedTicket, sprint, id: 7, from_history: true, moved_to_sprint: null },
+                { ...sharedTicket, sprint, id: 7, title: "Single-team history", teams: [1], from_history: true, moved_to_sprint: null },
+                { ...sharedTicket, sprint, id: 8, title: "Unassigned history", teams: [], estimate_points: null, from_history: true, moved_to_sprint: 6 },
+                { ...sharedTicket, sprint, id: 9, title: "Completed history", status: "DONE", teams: [2] },
             ]);
         }
         if (sprint === 6) {

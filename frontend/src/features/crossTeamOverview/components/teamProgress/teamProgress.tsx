@@ -14,7 +14,7 @@ export default function TeamProgress({ teams, upcoming, sprintId }: TeamProgress
         <section>
             <h2 className={styles.title}>
                 {upcoming ? "Team load" : "Team progress"}
-                <span>{upcoming ? "Planned / capacity" : "Done / planned"}</span>
+                <span>{upcoming ? "Planned/Capacity" : "Done/Planned"}</span>
             </h2>
             <div className={styles.grid}>
                 {teams.map(team => {

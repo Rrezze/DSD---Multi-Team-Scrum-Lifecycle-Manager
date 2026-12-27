@@ -3,7 +3,7 @@ import type { ApiSprint } from "../sprintPlanning/sprintPlanningTypes";
 import { formatSprintDate } from "../sprintPlanning/sprintPlanningUtils";
 import { getTeamCapacities, getTeams } from "../teams/teamsApi";
 import type { BacklogTicket } from "../productBacklog/productBacklogTypes";
-import type { SharedTicket, SprintOverview } from "./crossTeamOverviewTypes";
+import type { OverviewTicket, SprintOverview } from "./crossTeamOverviewTypes";
 
 interface SprintTicket extends BacklogTicket {
     from_history?: boolean;
@@ -39,16 +39,20 @@ export async function getCrossTeamOverview(
         capacity: capacities.find(item => item.team === id)?.capacity_points ?? 0,
     }));
     const byId = new Map(teams.map(team => [team.id, team]));
-    const shared: SharedTicket[] = [];
+    const overviewTickets: OverviewTicket[] = [];
     let done = 0;
     let inProgress = 0;
     let unassigned = 0;
+    let unassignedCount = 0;
 
     // Count each ticket once for the sprint and once on each participating board.
     for (const ticket of tickets) {
         const points = ticket.estimate_points ?? 0;
         if (ticket.status === "DONE") done += points;
-        else if (!ticket.teams.length) unassigned += points;
+        else if (!ticket.teams.length) {
+            unassigned += points;
+            unassignedCount++;
+        }
         else if (ticket.status !== "TODO") inProgress += points;
 
         for (const id of ticket.teams) {
@@ -57,8 +61,8 @@ export async function getCrossTeamOverview(
             team.planned += points;
             if (ticket.status === "DONE") team.done += points;
         }
-        if (ticket.teams.length > 1) {
-            shared.push({ ...ticket, outcome: getOutcome(ticket, sprints) });
+        if (sprint.status === "Finished" || ticket.teams.length > 1) {
+            overviewTickets.push({ ...ticket, outcome: getOutcome(ticket, sprints) });
         }
     }
 
@@ -68,6 +72,6 @@ export async function getCrossTeamOverview(
         dates: `${formatSprintDate(sprint.start_date)} – ${formatSprintDate(sprint.end_date)}`,
         duration: getDuration(sprint),
         status: upcoming ? "Upcoming" : sprint.status === "Active" ? "Active" : "Finished",
-        done, inProgress, unassigned, teams, tickets: shared,
+        done, inProgress, unassigned, unassignedCount, teams, tickets: overviewTickets,
     };
 }

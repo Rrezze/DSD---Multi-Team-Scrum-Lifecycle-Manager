@@ -8,6 +8,7 @@ export default function SprintSummary({ sprint }: { sprint: SprintOverview }) {
     const finished = sprint.status === "Finished";
     const target = finished ? `/boards?sprint=${sprint.id}` : `/sprints?sprint=${sprint.id}`;
     const title = finished ? "Open finished sprint boards" : "Open Sprint Planning";
+    const unassignedSummary = `${sprint.unassignedCount} ${sprint.unassignedCount === 1 ? "ticket" : "tickets"} · ${sprint.unassigned} pts`;
 
     return (
         <section className={styles.summary} aria-label="Sprint workload">
@@ -25,9 +26,14 @@ export default function SprintSummary({ sprint }: { sprint: SprintOverview }) {
                 In progress
                 <strong>{sprint.inProgress} pts</strong>
             </div>
-            <Link to={target} className={styles.metric} title={title}>
+            <Link
+                to="/sprints?view=overview"
+                className={styles.metric}
+                title="Open Sprint Planning Overview"
+                aria-label={`Unassigned: ${unassignedSummary}`}
+            >
                 Unassigned
-                <strong>{sprint.unassigned} pts</strong>
+                <strong>{unassignedSummary}</strong>
                 <ArrowDownIcon size={17} />
             </Link>
         </section>

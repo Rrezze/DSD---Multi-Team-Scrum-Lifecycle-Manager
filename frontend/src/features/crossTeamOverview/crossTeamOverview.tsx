@@ -13,7 +13,7 @@ import styles from "./crossTeamOverview.module.css";
 export default function CrossTeamOverview() {
     const { permissions } = useAuth();
     const navigate = useNavigate();
-    const { sprints, sprint, overview, error, retry, showLoading, selectSprint } = useCrossTeamOverview();
+    const { sprints, sprint, overview, error, retry, showLoading, isUpdating, showUpdating, selectSprint } = useCrossTeamOverview();
 
     useEffect(() => {
         document.title = "Cross-Team Overview | Multi-Team Scrum";
@@ -41,18 +41,22 @@ export default function CrossTeamOverview() {
                 </div>
             ) : overview ? (
                 <>
-                    <SprintSummary sprint={overview} />
-                    <TeamProgress
-                        sprintId={overview.id}
-                        teams={overview.teams}
-                        upcoming={overview.status === "Upcoming"}
-                    />
-                    <SharedTickets
-                        key={overview.id}
-                        tickets={overview.tickets}
-                        teams={overview.teams}
-                        finished={overview.status === "Finished"}
-                    />
+                    {isUpdating && <p role="status" className={styles.updating} data-visible={showUpdating}>Updating sprint overview...</p>}
+                    <div className={styles.content} aria-busy={isUpdating} inert={isUpdating} data-updating={showUpdating}>
+                        <SprintSummary sprint={overview} />
+                        <TeamProgress
+                            sprintId={overview.id}
+                            teams={overview.teams}
+                            upcoming={overview.status === "Upcoming"}
+                        />
+                        <SharedTickets
+                            key={overview.id}
+                            tickets={overview.tickets}
+                            teams={overview.teams}
+                            finished={overview.status === "Finished"}
+                            isUpdating={isUpdating}
+                        />
+                    </div>
                 </>
             ) : sprints?.length === 0 ? (
                 <section className={styles.empty}>

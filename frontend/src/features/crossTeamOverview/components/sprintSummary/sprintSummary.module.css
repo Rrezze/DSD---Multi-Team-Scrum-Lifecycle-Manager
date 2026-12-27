@@ -70,7 +70,7 @@
 }
 
 a.metric {
-    grid-template-columns: auto 18px;
+    grid-template-columns: minmax(0, 1fr) 18px;
     background: var(--color-primary-surface);
     border-radius: 8px;
     border: 1px solid var(--color-primary-border);
@@ -80,6 +80,7 @@ a.metric {
 
 a.metric strong {
     grid-column: 1;
+    font-size: 15px;
     color: inherit;
 }
 

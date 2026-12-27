@@ -33,7 +33,14 @@ function routeId(params: URLSearchParams, name: string) {
 
 function SprintPlanningPage() {
     const { search } = useLocation();
-    return <SprintPlanning key={search} initialSprintId={routeId(new URLSearchParams(search), "sprint")} />;
+    const params = new URLSearchParams(search);
+    return (
+        <SprintPlanning
+            key={search}
+            initialSprintId={routeId(params, "sprint")}
+            initialViewMode={params.get("view") === "overview" ? "overview" : undefined}
+        />
+    );
 }
 
 function TeamBoardsPage() {
