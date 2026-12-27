@@ -652,7 +652,7 @@ export default function EditTicket({
                                         )}
                                         {productVersions.map((version) => (
                                             <option key={version.id} value={version.id}>
-                                                {version.name}
+                                                {version.name}{version.isCurrent ? " (Active)" : ""}
                                             </option>
                                         ))}
                                     </select>

@@ -170,7 +170,6 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
         1 +
         1 +
         Number(ticket?.status === "DONE") +
-        Number(ticket?.type === "BUG") +
         Number(ticket?.parent !== undefined);
     // Sprint always ends its row, so Teams starts on the row below.
     const sprintFieldClassName = `${styles.field}${
@@ -234,6 +233,13 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
                             </p>
                         </div>
 
+                        {ticket.type === "BUG" && (
+                            <div className={styles.field}>
+                                <label>Found in version</label>
+                                <p className={styles.fieldValue}>{foundVersionLabel}</p>
+                            </div>
+                        )}
+
                         <div className={`${styles.field} ${styles.descriptionField}`}>
                             <label>Description</label>
                             <p className={`${styles.descriptionValue} ${!ticket.description ? styles.placeholder : ""}`}>
@@ -271,13 +277,6 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
                                 {formatLabel(ticket.status.replace(/_/g, " "))}
                             </p>
                         </div>
-
-                        {ticket.type === "BUG" && (
-                            <div className={styles.field}>
-                                <label>Found in version</label>
-                                <p className={styles.fieldValue}>{foundVersionLabel}</p>
-                            </div>
-                        )}
 
                         {ticket.status === "DONE" && (
                             <div className={styles.field}>

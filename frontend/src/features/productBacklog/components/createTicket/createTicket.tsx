@@ -71,6 +71,11 @@ export default function CreateTicket({
         };
     }, [isOpen, ticketType]);
 
+    // Until another version is picked, a bug gets the active one.
+    const foundInVersion = foundIn || String(
+        productVersions.find((version) => version.isCurrent)?.id ?? ""
+    );
+
     const resetForm = () => {
         setTicketType("STORY");
         setPriorityLevel("");
@@ -146,8 +151,8 @@ export default function CreateTicket({
                     ? { estimate_points: Number(estimatePoints) }
                     : {}),
                 priority_level: priorityLevel as PriorityLevel,
-                ...(ticketType === "BUG" && foundIn
-                    ? { found_in: Number(foundIn) }
+                ...(ticketType === "BUG" && foundInVersion
+                    ? { found_in: Number(foundInVersion) }
                     : {}),
             };
 
@@ -374,20 +379,22 @@ export default function CreateTicket({
                                 </label>
                                 <select
                                     id="ticket-found-in"
-                                    value={foundIn}
+                                    value={foundInVersion}
                                     onChange={(event) =>
                                         setFoundIn(event.target.value)
                                     }
                                     disabled={isLoadingVersions}
                                 >
-                                    <option value="">
-                                        {isLoadingVersions
-                                            ? "Loading versions..."
-                                            : "Active version (default)"}
-                                    </option>
+                                    {productVersions.length === 0 && (
+                                        <option value="">
+                                            {isLoadingVersions
+                                                ? "Loading versions..."
+                                                : "Versions unavailable"}
+                                        </option>
+                                    )}
                                     {productVersions.map((version) => (
                                         <option key={version.id} value={version.id}>
-                                            {version.name}
+                                            {version.name}{version.isCurrent ? " (Active)" : ""}
                                         </option>
                                     ))}
                                 </select>
