@@ -22,10 +22,13 @@ export interface ApiBoardTicket {
     status: BoardTicketStatus;
     sprint: number | null;
     completed_in_version?: number | null;
+    completed_in_version_name?: string | null;
     found_in?: number | null;
+    found_in_name?: string | null;
     assignees: number[];
     teams: number[];
     created_by: number;
+    created_by_name?: string;
     created_at: string;
     updated_at: string;
     // in how many ended sprints the ticket was left unfinished
@@ -43,8 +46,9 @@ export interface BoardTicket {
     description: string;
     estimatePoints: number | null;
     parent: number | null;
-    completedInVersion?: number | null;
+    completedInVersionName?: string | null;
     foundIn?: number | null;
+    foundInName?: string | null;
     parentTitle: string | null;
     parentType: BoardTicketType | null;
     priority_level?: BoardPriorityLevel | null;
@@ -53,7 +57,7 @@ export interface BoardTicket {
     assignee: string;
     teamIds: number[];
     teamNames: string[];
-    createdById: number;
+    createdByName?: string;
     status: BoardTicketStatus;
     carriedOverCount: number;
     fromHistory: boolean;

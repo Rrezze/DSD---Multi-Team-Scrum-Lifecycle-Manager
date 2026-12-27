@@ -28,11 +28,11 @@ describe("teamBoardsData", () => {
 
     it("maps the completed version ID into the board ticket model", () => {
         const ticket = mapApiTicketToBoardTicket(
-            { ...ticketsFixture[8], completed_in_version: 12 },
+            { ...ticketsFixture[8], completed_in_version_name: "Spring Release" },
             teamsFixture,
             usersFixture
         );
 
-        expect(ticket.completedInVersion).toBe(12);
+        expect(ticket.completedInVersionName).toBe("Spring Release");
     });
 });

@@ -1,6 +1,6 @@
 import type { ApiSprint } from "../../../sprintPlanning/sprintPlanningTypes";
 import type { BacklogTicket } from "../../productBacklogTypes";
-import LoadingSpinner from "../loadingSpinner/loadingSpinner";
+import LoadingSpinner from "../../../../components/loadingSpinner/loadingSpinner";
 import Notification from "../../../../components/notification/notification";
 import SharedEditTicket from "../../../../components/ticketEdit/editTicket";
 

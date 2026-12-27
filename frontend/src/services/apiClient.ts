@@ -1,3 +1,4 @@
+import { trackAction } from "./pendingActions";
 import { readSessionUser } from "../features/authentication/authenticationSession";
 
 /**
@@ -47,10 +48,14 @@ async function apiRequest(
 }
 
 /**
- * Exposes the shared API request function.
+ * Exposes the shared API request function. Everything that changes data
+ * (all but GET) also shows the shared spinner while it runs.
  */
 const apiClient = {
-    request: apiRequest,
+    request: (endpoint: string, options: RequestInit = {}) =>
+        (options.method ?? "GET") === "GET"
+            ? apiRequest(endpoint, options)
+            : trackAction(apiRequest(endpoint, options)),
 };
 
 export default apiClient;

@@ -3,7 +3,7 @@ import type { ApiTeam } from "../../../teams/teamsTypes";
 import type { BacklogTicket } from "../../productBacklogTypes";
 import styles from "../../productBacklog.module.css";
 import ProductBacklogTable from "../productBacklogTable/productBacklogTable";
-import LoadingSpinner from "../../components/loadingSpinner/loadingSpinner";
+import LoadingSpinner from "../../../../components/loadingSpinner/loadingSpinner";
 
 interface ProductBacklogContentProps {
     tickets: BacklogTicket[];
@@ -12,7 +12,7 @@ interface ProductBacklogContentProps {
     archiveMode: boolean;
     canReorder: boolean;
     isLoadingTickets: boolean;
-    showTicketsLoading: boolean;
+    isFirstLoad: boolean;
     ticketFetchError: string;
     allTicketsFetchError: string;
     teamFetchError: string;
@@ -28,7 +28,7 @@ export default function ProductBacklogContent({
     archiveMode,
     canReorder,
     isLoadingTickets,
-    showTicketsLoading,
+    isFirstLoad,
     ticketFetchError,
     allTicketsFetchError,
     teamFetchError,
@@ -52,20 +52,8 @@ export default function ProductBacklogContent({
     );
 
     const renderContent = () => {
-        if (isLoadingTickets) {
-            return showTicketsLoading ? (
-                <LoadingSpinner
-                    label={
-                        archiveMode
-                            ? "Loading archived tickets..."
-                            : "Loading backlog tickets..."
-                    }
-                    showLabel
-                />
-            ) : null;
-        }
-
-        if (ticketFetchError) {
+        // While filtering, the old table stays until the new tickets arrive.
+        if (isFirstLoad || ticketFetchError) {
             return null;
         }
 
@@ -106,7 +94,17 @@ export default function ProductBacklogContent({
                     ))}
                 </div>
             )}
-
+            {isLoadingTickets && (
+                <LoadingSpinner
+                    page
+                    quick={!isFirstLoad}
+                    label={
+                        archiveMode
+                            ? "Loading archived tickets..."
+                            : "Loading backlog tickets..."
+                    }
+                />
+            )}
             {renderContent()}
         </>
     );

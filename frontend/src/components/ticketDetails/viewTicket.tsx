@@ -1,11 +1,7 @@
 
-import { useEffect, useState } from "react";
 import Modal from "../modal/Modal";
 import modalStyles from "../modal/Modal.module.css";
 import Button from "../button/Button";
-import { getProductVersion } from "../../features/settings/settingsApi";
-import { getUser } from "../../features/users/usersApi";
-import { getUserName } from "../../features/users/usersTypes";
 import type {
     PriorityLevel,
     TicketType,
@@ -23,8 +19,8 @@ export interface TicketDetailsData {
     description: string | null;
     estimate_points: number | null;
     status: string;
-    completed_in_version?: number | null;
-    found_in?: number | null;
+    completed_in_version_name?: string | null;
+    found_in_name?: string | null;
     teams: number[];
     // null in the product backlog
     sprint?: number | null;
@@ -34,7 +30,7 @@ export interface TicketDetailsData {
     parentType?: TicketType | null;
     assigneeNames?: string[];
     teamNames?: string[];
-    created_by?: number;
+    created_by_name?: string;
 }
 
 interface TicketDetailsProps<TTicket extends TicketDetailsData> {
@@ -71,98 +67,6 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
     onClose,
     onEdit
 }: TicketDetailsProps<TTicket>) {
-    const [doneVersionLabel, setDoneVersionLabel] = useState("-");
-    const [foundVersionLabel, setFoundVersionLabel] = useState("-");
-    const [createdByLabel, setCreatedByLabel] = useState("-");
-    const createdById = ticket?.created_by ?? null;
-    const completedVersionId = ticket?.status === "DONE"
-        ? ticket.completed_in_version ?? null
-        : null;
-    const foundVersionId = ticket?.type === "BUG"
-        ? ticket.found_in ?? null
-        : null;
-
-    useEffect(() => {
-        let cancelled = false;
-        if (completedVersionId === null) {
-            setDoneVersionLabel("-");
-            return;
-        }
-
-        setDoneVersionLabel("Loading version...");
-        void getProductVersion(completedVersionId)
-            .then((version) => {
-                if (cancelled) return;
-                setDoneVersionLabel(version.name || `Version #${version.id}`);
-            })
-            .catch((error: unknown) => {
-                if (cancelled) return;
-                setDoneVersionLabel(
-                    error instanceof Error
-                        ? `Version unavailable: ${error.message}`
-                        : "Version unavailable."
-                );
-            });
-
-        return () => {
-            cancelled = true;
-        };
-    }, [completedVersionId]);
-
-    useEffect(() => {
-        let cancelled = false;
-        if (foundVersionId === null) {
-            setFoundVersionLabel("-");
-            return;
-        }
-
-        setFoundVersionLabel("Loading version...");
-        void getProductVersion(foundVersionId)
-            .then((version) => {
-                if (cancelled) return;
-                setFoundVersionLabel(version.name || `Version #${version.id}`);
-            })
-            .catch((error: unknown) => {
-                if (cancelled) return;
-                setFoundVersionLabel(
-                    error instanceof Error
-                        ? `Version unavailable: ${error.message}`
-                        : "Version unavailable."
-                );
-            });
-
-        return () => {
-            cancelled = true;
-        };
-    }, [foundVersionId]);
-
-    useEffect(() => {
-        let cancelled = false;
-        if (createdById === null) {
-            setCreatedByLabel("-");
-            return;
-        }
-
-        setCreatedByLabel("Loading user...");
-        void getUser(createdById)
-            .then((user) => {
-                if (cancelled) return;
-                setCreatedByLabel(getUserName(user));
-            })
-            .catch((error: unknown) => {
-                if (cancelled) return;
-                setCreatedByLabel(
-                    error instanceof Error
-                        ? `User unavailable: ${error.message}`
-                        : "User unavailable."
-                );
-            });
-
-        return () => {
-            cancelled = true;
-        };
-    }, [createdById]);
-
     const showSprint = ticket?.sprint !== undefined;
     // Fields between Description and Sprint, in rows of two.
     const fieldsBeforeSprint =
@@ -229,14 +133,16 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
                         <div className={styles.field}>
                             <label>Created by</label>
                             <p className={styles.fieldValue}>
-                                {createdByLabel}
+                                {ticket.created_by_name ?? "-"}
                             </p>
                         </div>
 
                         {ticket.type === "BUG" && (
                             <div className={styles.field}>
                                 <label>Found in version</label>
-                                <p className={styles.fieldValue}>{foundVersionLabel}</p>
+                                <p className={styles.fieldValue}>
+                                    {ticket.found_in_name ?? "-"}
+                                </p>
                             </div>
                         )}
 
@@ -281,7 +187,9 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
                         {ticket.status === "DONE" && (
                             <div className={styles.field}>
                                 <label>Done in Version</label>
-                                <p className={styles.fieldValue}>{doneVersionLabel}</p>
+                                <p className={styles.fieldValue}>
+                                    {ticket.completed_in_version_name ?? "-"}
+                                </p>
                             </div>
                         )}
 

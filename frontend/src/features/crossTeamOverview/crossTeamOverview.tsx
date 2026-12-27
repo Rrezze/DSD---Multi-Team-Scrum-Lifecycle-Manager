@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import Button from "../../components/button/Button";
 import Dropdown from "../../components/dropdown/dropdown";
+import LoadingSpinner from "../../components/loadingSpinner/loadingSpinner";
 import { useAuth } from "../authentication/authContext";
 import SharedTickets from "./components/sharedTickets/sharedTickets";
 import SprintSummary from "./components/sprintSummary/sprintSummary";
@@ -15,7 +16,7 @@ export default function CrossTeamOverview() {
     const navigate = useNavigate();
     const focusHeading = useLocation().state?.fromLogin === true;
     const headingRef = useRef<HTMLHeadingElement>(null);
-    const { sprints, sprint, overview, error, retry, showLoading, isUpdating, showUpdating, selectSprint } = useCrossTeamOverview();
+    const { sprints, sprint, overview, error, retry, isLoading, isUpdating, selectSprint } = useCrossTeamOverview();
 
     useEffect(() => {
         document.title = "Cross-Team Overview | Multi-Team Scrum";
@@ -23,7 +24,7 @@ export default function CrossTeamOverview() {
     }, [focusHeading]);
 
     return (
-        <div className={styles.page}>
+        <div className={`${styles.page} ${isLoading ? "page-loading" : ""}`}>
             <header className={styles.header}>
                 <h1 ref={headingRef} tabIndex={-1}>Cross-Team Overview</h1>
                 {sprints && sprint && (
@@ -37,32 +38,32 @@ export default function CrossTeamOverview() {
                     />
                 )}
             </header>
+            {(isLoading || (isUpdating && !error)) && (
+                <LoadingSpinner page quick={!isLoading} label="Loading sprint overview..." />
+            )}
             {error ? (
                 <div className={styles.empty} role="alert">
                     <p>{error}</p>
                     <Button variant="secondary" onClick={retry}>Retry</Button>
                 </div>
             ) : overview ? (
-                <>
-                    {isUpdating && <p role="status" className={styles.updating} data-visible={showUpdating}>Updating sprint overview...</p>}
-                    <div className={styles.content} aria-busy={isUpdating} inert={isUpdating} data-updating={showUpdating}>
-                        <SprintSummary sprint={overview} />
-                        <TeamProgress
-                            key={`teams-${overview.id}`}
-                            sprintId={overview.id}
-                            teams={overview.teams}
-                            upcoming={overview.status === "Upcoming"}
-                        />
-                        <SharedTickets
-                            key={overview.id}
-                            tickets={overview.tickets}
-                            teams={overview.teams}
-                            finished={overview.status === "Finished"}
-                            isUpdating={isUpdating}
-                        />
-                    </div>
-                </>
-            ) : sprints?.length === 0 ? (
+                <div className={styles.content} aria-busy={isUpdating} inert={isUpdating}>
+                    <SprintSummary sprint={overview} />
+                    <TeamProgress
+                        key={`teams-${overview.id}`}
+                        sprintId={overview.id}
+                        teams={overview.teams}
+                        upcoming={overview.status === "Upcoming"}
+                    />
+                    <SharedTickets
+                        key={overview.id}
+                        tickets={overview.tickets}
+                        teams={overview.teams}
+                        finished={overview.status === "Finished"}
+                        isUpdating={isUpdating}
+                    />
+                </div>
+            ) : sprints?.length === 0 && (
                 <section className={styles.empty}>
                     <h2>No sprints yet</h2>
                     <p className="page-description">Team progress will appear here once a sprint is created.</p>
@@ -70,7 +71,7 @@ export default function CrossTeamOverview() {
                         <Button onClick={() => navigate("/sprints")}>Create sprint</Button>
                     )}
                 </section>
-            ) : showLoading && <p role="status">Loading sprint overview...</p>}
+            )}
         </div>
     );
 }

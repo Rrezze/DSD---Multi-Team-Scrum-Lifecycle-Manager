@@ -20,7 +20,8 @@ import RefineCapacityDialog from "./components/refineCapacityDialog/refineCapaci
 import MemberPool from "../../components/memberPool/memberPool";
 import Notification from "../../components/notification/notification";
 import Button from "../../components/button/Button";
-import useDelayedFlag from "../../hooks/useDelayedFlag";
+import LoadingSpinner from "../../components/loadingSpinner/loadingSpinner";
+import { trackAction } from "../../services/pendingActions";
 
 import {
     getTeams,
@@ -212,7 +213,6 @@ export default function Teams() {
     // True while another sprint is loading: the previous sprint stays on
     // the page (locked) until the new data arrives, so nothing flashes.
     const [isSwitchingSprint, setIsSwitchingSprint] = useState(false);
-    const showSwitchingDim = useDelayedFlag(isSwitchingSprint);
 
     // Stores all application users.
     const [users, setUsers] = useState<User[]>([]);
@@ -341,6 +341,9 @@ export default function Teams() {
     // The sprint whose teams are on the page: reloading the same sprint
     // happens in the background, keeping the teams on the page.
     const loadedSprintIdRef = useRef<number | null>(null);
+    // The same as state, so the header text and buttons change together with
+    // the teams and not before them.
+    const [shownSprintId, setShownSprintId] = useState<number | null>(null);
 
     useEffect(() => {
         if (!isSprintListLoaded) return;
@@ -399,6 +402,7 @@ export default function Teams() {
                 });
                 setTeams(sprintTeams);
                 loadedSprintIdRef.current = selectedSprintId;
+                setShownSprintId(selectedSprintId);
                 // Keep the selected team if it's in this sprint too.
                 setSelectedTeamId((currentId) =>
                     sprintTeams.some((team) => team.id === currentId)
@@ -471,7 +475,7 @@ export default function Teams() {
     // Teams of a sprint that has ended can't be changed (the backend refuses it),
     // so the page is read-only like for Developers.
     const isSprintFinished =
-        selectedSprint !== null && selectedSprint.status === "Finished";
+        sprints.find((sprint) => sprint.id === shownSprintId)?.status === "Finished";
     const isReadOnly = !canManageTeams || isSprintFinished;
 
     // A Product Owner sees all teams
@@ -1067,7 +1071,7 @@ const handleCreateTeam = async (teamData: {
 // Open the Add Team to Sprint modal with the teams not in this sprint.
 const openAddTeamToSprint = async () => {
     try {
-        const allTeams = await getTeams({ includeInactive: true });
+        const allTeams = await trackAction(getTeams({ includeInactive: true }));
         const inSprint = new Set(teams.map((team) => team.id));
         setAddableTeams(allTeams.filter((team) => !inSprint.has(team.id)));
     } catch (error) {
@@ -1208,7 +1212,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
 
 
     return (
-        <main className={styles.teamsPage}>
+        <main className={`${styles.teamsPage} ${isLoading ? "page-loading" : ""}`}>
             {/* Page heading and actions */}
             <header className={styles.pageHeader}>
                 <div className="page-title">
@@ -1289,6 +1293,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                     durationMs={notification.durationMs}
                 />
             )}
+            {(isLoading || isSwitchingSprint) && <LoadingSpinner page quick={!isLoading} label="Loading teams..." />}
             {!isLoading && selectedSprintId === null && (
                 <p className={styles.loadingMessage} role="status">
                     No sprints available. Create a sprint to view team members.
@@ -1310,7 +1315,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                         isDeveloper ? styles.developerLayout : ""
                     } ${isProductOwner ? styles.productOwnerLayout : ""} ${
                         isSwitchingSprint ? styles.switchingSprint : ""
-                    } ${showSwitchingDim ? styles.switchingSprintSlow : ""}`}
+                    }`}
                     aria-busy={isSwitchingSprint}
                 >
                     <TeamList

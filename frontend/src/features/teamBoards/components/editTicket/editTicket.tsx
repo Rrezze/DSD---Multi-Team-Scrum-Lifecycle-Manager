@@ -306,7 +306,6 @@ export default function EditTicket({
             parentLabel="Parent ticket"
             priorityRequiredMessage="Priority is required."
             submitLabel="Save"
-            submittingLabel="Saving..."
             additionalFields={additionalFields}
             onClose={onClose}
             onSave={handleSave}

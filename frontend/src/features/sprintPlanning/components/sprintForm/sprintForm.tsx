@@ -308,7 +308,7 @@ export default function SprintForm({
                         Cancel
                     </Button>
                     <Button type="submit" disabled={isSaving}>
-                        {isSaving ? "Saving..." : sprint ? "Save changes" : "Create sprint"}
+                        {sprint ? "Save changes" : "Create sprint"}
                     </Button>
                 </footer>
             </form>

@@ -41,6 +41,20 @@ class TicketDetailApiTests(APITestCase):
         self.assertEqual(response.data["parent"], self.epic.pk)
         self.assertEqual(response.data["status"], "TODO")
 
+    def test_ticket_has_the_names_of_its_creator_and_versions(self):
+        bug = self.make_ticket(
+            "Bug", 3, type=Ticket.Type.BUG, status=Ticket.Status.DONE,
+            found_in=self.current_version, completed_in_version=self.current_version,
+        )
+        data = self.client.get(self.url(bug.pk)).data
+        self.assertEqual(data["created_by_name"], str(self.po))
+        self.assertEqual(data["found_in_name"], self.current_version.name)
+        self.assertEqual(data["completed_in_version_name"], self.current_version.name)
+
+        data = self.client.get(self.url(self.story.pk)).data
+        self.assertIsNone(data["found_in_name"])
+        self.assertIsNone(data["completed_in_version_name"])
+
     def test_ticket_in_a_sprint_can_be_viewed(self):
         sprint = Sprint.objects.create(name="Sprint 1", start_date="2026-11-02",
                                        end_date="2026-11-15")

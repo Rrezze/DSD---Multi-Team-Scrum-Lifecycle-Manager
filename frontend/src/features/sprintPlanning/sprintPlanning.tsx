@@ -10,7 +10,7 @@ import TeamAssignment from "./components/teamAssignment/teamAssignment";
 import useSprintPlanning from "./useSprintPlanning";
 import { toApiSprint } from "./sprintPlanningUtils";
 import styles from "./sprintPlanning.module.css";
-import useDelayedFlag from "../../hooks/useDelayedFlag";
+import LoadingSpinner from "../../components/loadingSpinner/loadingSpinner";
 
 export default function SprintPlanning({
     initialSprintId = null,
@@ -22,9 +22,14 @@ export default function SprintPlanning({
     const planning = useSprintPlanning(initialSprintId, initialViewMode);
     const { data, view, actions, permissions } = planning;
     const sprint = data.sprint;
-    const showSprintsLoading = useDelayedFlag(data.isSprintsLoading);
     const showOverview = view.viewMode === "overview"
         || (!sprint && !data.isSprintsLoading && permissions.canCreateSprint);
+    // The list of sprints and the overview, or the tickets of the opened sprint.
+    const isLoading = showOverview
+        ? !data.isOverviewLoaded
+        : sprint
+            ? !data.isSprintPlanLoaded && !data.error
+            : data.isSprintsLoading;
 
     const openTeamAssignment = (ticketId: number, teamIds: number[]) => {
         if (!permissions.canEditTicketTeams) return;
@@ -34,7 +39,8 @@ export default function SprintPlanning({
     };
 
     return (
-        <main className={styles.page}>
+        <main className={`${styles.page} ${isLoading ? "page-loading" : ""}`}>
+            {isLoading && <LoadingSpinner page label="Loading sprint planning..." />}
             {data.notification && (
                 <Notification
                     key={`${data.notification.type}-${data.notification.message}`}
@@ -53,6 +59,7 @@ export default function SprintPlanning({
 
             {showOverview ? (
                 <SprintPlanningOverview
+                    isLoaded={data.isOverviewLoaded}
                     tickets={data.overviewBacklogTickets}
                     availableEstimateValues={data.availableEstimateValues}
                     sprints={data.sprints}
@@ -86,6 +93,10 @@ export default function SprintPlanning({
                     onRemoveTeamAssignment={actions.removeTeamAssignment}
                     onMoveTicket={actions.moveTicket}
                 />
+            ) : isLoading ? (
+                <div className="page-title">
+                    <h1>Sprint Planning</h1>
+                </div>
             ) : sprint ? (
                 <SprintPlanningDetails
                     sprint={sprint}
@@ -126,10 +137,6 @@ export default function SprintPlanning({
                     onEditSprint={actions.openEditForm}
                     onDeleteSprint={actions.openDeleteDialog}
                 />
-            ) : data.isSprintsLoading ? (
-                showSprintsLoading
-                    ? <p className={styles.emptyState}>Loading sprints...</p>
-                    : null
             ) : (
                 <p className={styles.emptyState}>
                     {permissions.canCreateSprint

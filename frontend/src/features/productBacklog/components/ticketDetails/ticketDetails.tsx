@@ -1,7 +1,7 @@
 import type { ApiSprint } from "../../../sprintPlanning/sprintPlanningTypes";
 import type { ApiTeam } from "../../../teams/teamsTypes";
 import type { BacklogTicket } from "../../productBacklogTypes";
-import LoadingSpinner from "../loadingSpinner/loadingSpinner";
+import LoadingSpinner from "../../../../components/loadingSpinner/loadingSpinner";
 import Notification from "../../../../components/notification/notification";
 import SharedViewTicket from "../../../../components/ticketDetails/viewTicket";
 
@@ -44,7 +44,8 @@ export default function TicketDetails({
                     onEdit={onEdit}
                 />
             )}
-            {isLoading && (
+            {/* With a ticket the window is already open, so it refreshes quietly. */}
+            {isLoading && !ticket && (
                 <LoadingSpinner overlay label="Loading ticket details..." />
             )}
         </>

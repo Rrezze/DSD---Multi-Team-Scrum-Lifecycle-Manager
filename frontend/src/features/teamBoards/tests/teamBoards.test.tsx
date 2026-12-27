@@ -62,6 +62,20 @@ describe("Team Boards", () => {
         sessionStorage.clear();
     });
 
+    it("shows the loading spinner while the board loads", async () => {
+        // Slow response, then the usual handler answers.
+        server.use(http.get(API_ENDPOINTS.SPRINTS, async () => { await delay(600); }));
+        renderTeamBoards();
+
+        expect(await screen.findByText("Loading team board...")).toBeInTheDocument();
+        expect(screen.queryByText("No teams found")).not.toBeInTheDocument();
+        expect(screen.queryByText("No sprints found")).not.toBeInTheDocument();
+        await waitFor(() =>
+            expect(screen.queryByText("Loading team board...")).not.toBeInTheDocument()
+        );
+        expect(screen.getByText("Fix token refresh error")).toBeInTheDocument();
+    });
+
     it("renders the team board columns and sprint summary", async () => {
         renderTeamBoards();
 
@@ -580,7 +594,7 @@ describe("Team Boards", () => {
         expect(screen.queryByText("Team members")).not.toBeInTheDocument();
     });
 
-    it("clears the previous sprint board while fetching another sprint", async () => {
+    it("keeps the previous sprint board until another sprint is loaded", async () => {
         let refreshStarted = false;
 
         server.use(
@@ -607,12 +621,12 @@ describe("Team Boards", () => {
             target: { value: "4" },
         });
         expect(screen.getByRole("region", { name: "To Do" })).toBe(todoColumn);
-        expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
+        expect(screen.getByText("Fix token refresh error")).toBeInTheDocument();
         await waitFor(() => expect(refreshStarted).toBe(true));
 
         expect(screen.getByText("21 / 37")).toBeInTheDocument();
         expect(screen.getByText("0 / 21")).toBeInTheDocument();
-        expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
+        expect(screen.getByText("Fix token refresh error")).toBeInTheDocument();
 
         await screen.findByRole("button", {
             name: "#201 Add service health dashboard, 8 points",
@@ -654,10 +668,10 @@ describe("Team Boards", () => {
         });
 
         expect(screen.getByRole("region", { name: "To Do" })).toBe(todoColumn);
-        expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
         expect(await screen.findByRole("alert")).toHaveTextContent(
             "Unable to load the selected team board."
         );
+        expect(screen.queryByText("Fix token refresh error")).not.toBeInTheDocument();
     });
 
     it("shows an empty placeholder in each column when the selected board has no tickets", async () => {

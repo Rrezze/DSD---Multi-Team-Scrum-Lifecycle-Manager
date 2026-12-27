@@ -18,7 +18,7 @@ import {
 
 import "@testing-library/jest-dom/vitest";
 
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
@@ -241,6 +241,18 @@ describe("Teams", () => {
     afterEach(() => {
         vi.restoreAllMocks();
         vi.useRealTimers();
+    });
+
+    it("shows the loading spinner while the teams load", async () => {
+        // Slow response, then the usual handler answers.
+        server.use(http.get(API_ENDPOINTS.TEAMS, async () => { await delay(600); }));
+        render(<Teams />, { wrapper: AuthProvider });
+
+        expect(await screen.findByText("Loading teams...")).toBeInTheDocument();
+        await waitFor(() =>
+            expect(screen.queryByText("Loading teams...")).not.toBeInTheDocument()
+        );
+        expect(screen.getByRole("heading", { name: teamOne.name })).toBeInTheDocument();
     });
 
     /* ---------------------------------------------------------------------- */

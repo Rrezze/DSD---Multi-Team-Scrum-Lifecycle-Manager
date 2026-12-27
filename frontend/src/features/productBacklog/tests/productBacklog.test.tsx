@@ -160,27 +160,17 @@ describe("ProductBacklog", () => {
 
             expect(screen.queryByText("Priority")).not.toBeInTheDocument();
         });
-
-        it("shows a completed version using the version details returned by the API", async () => {
-            server.use(
-                http.get(API_ENDPOINTS.VERSION_DETAIL(12), () =>
-                    HttpResponse.json({
-                        id: 12,
-                        name: "Spring Release",
-                        description: "",
-                        is_current: false,
-                        start_date: "2026-03-01",
-                        end_date: "2026-03-31",
-                        created_at: "2026-03-01T10:00:00Z",
-                    })
-                )
-            );
+        
+        it("shows the creator and the versions that come with the ticket", () => {
             render(
                 <ViewTicket
                     ticket={{
                         ...backlogTickets[0],
+                        type: "BUG",
                         status: "DONE",
-                        completed_in_version: 12,
+                        created_by_name: "Ana Horvat",
+                        found_in_name: "Winter Release",
+                        completed_in_version_name: "Spring Release",
                     }}
                     teams={[]}
                     onClose={() => { }}
@@ -188,8 +178,10 @@ describe("ProductBacklog", () => {
                 />
             );
 
-            expect(screen.getByText("Done in Version")).toBeVisible();
-            expect(await screen.findByText("Spring Release")).toBeVisible();
+            // No loading: everything is there as soon as the window opens.
+            expect(screen.getByText("Ana Horvat")).toBeVisible();
+            expect(screen.getByText("Winter Release")).toBeVisible();
+            expect(screen.getByText("Spring Release")).toBeVisible();
         });
 
         it("shows a bug's found in version next to who created it", () => {
@@ -1561,13 +1553,16 @@ describe("ProductBacklog", () => {
 
     describe("Ticket details", () => {
 
-        it("shows a loading overlay while fetching fresh ticket details", async () => {
+        it("opens the ticket right away and refreshes it without a loading overlay", async () => {
             server.use(
                 http.get(
                     API_ENDPOINTS.TICKET_DETAIL(backlogTickets[0].id),
                     async () => {
                         await delay(600);
-                        return HttpResponse.json(backlogTickets[0]);
+                        return HttpResponse.json({
+                            ...backlogTickets[0],
+                            title: "Fresh title",
+                        });
                     }
                 )
             );
@@ -1577,13 +1572,9 @@ describe("ProductBacklog", () => {
 
             const dialog = screen.getByRole("dialog");
             expect(dialog).toBeInTheDocument();
-            expect(await screen.findByText("Loading ticket details...")).toBeInTheDocument();
-
-            await waitFor(() => {
-                expect(
-                    screen.queryByText("Loading ticket details...")
-                ).not.toBeInTheDocument();
-            });
+            await delay(500);
+            expect(screen.queryByText("Loading ticket details...")).not.toBeInTheDocument();
+            expect(await within(dialog).findByText("Fresh title")).toBeInTheDocument();
         });
 
         it("displays an error message when loading ticket details fails", async () => {

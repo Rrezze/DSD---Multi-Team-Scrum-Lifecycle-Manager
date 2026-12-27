@@ -18,6 +18,7 @@ import modalStyles from "../modal/Modal.module.css";
 import { updateTicket } from "../../features/productBacklog/productBacklogApi";
 import { truncateBacklogTitle } from "../../features/productBacklog/productBacklogUtils";
 import { getTeams } from "../../features/teams/teamsApi";
+import LoadingSpinner from "../loadingSpinner/loadingSpinner";
 import { getProductVersions } from "../../features/settings/settingsApi";
 import type { ProductVersion } from "../../features/settings/settingsTypes";
 import type {
@@ -97,7 +98,6 @@ interface EditTicketProps {
     parentLabel?: string;
     priorityRequiredMessage?: string;
     submitLabel?: string;
-    submittingLabel?: string;
     additionalFields?: ReactNode;
     additionalValidationError?: string;
     onSave?: (ticketId: number, payload: EditTicketFormPayload) => Promise<void>;
@@ -124,7 +124,6 @@ export default function EditTicket({
     parentLabel = "Parent Ticket",
     priorityRequiredMessage = "Priority level is required.",
     submitLabel = "Save Changes",
-    submittingLabel = "Saving...",
     additionalFields,
     additionalValidationError,
     onSave,
@@ -642,13 +641,10 @@ export default function EditTicket({
                                             setFoundIn(event.target.value)
                                         }
                                         disabled={isLoadingVersions}
+                                        hidden={isLoadingVersions && productVersions.length === 0}
                                     >
                                         {productVersions.length === 0 && (
-                                            <option value="">
-                                                {isLoadingVersions
-                                                    ? "Loading versions..."
-                                                    : "Versions unavailable"}
-                                            </option>
+                                            <option value="">Versions unavailable</option>
                                         )}
                                         {productVersions.map((version) => (
                                             <option key={version.id} value={version.id}>
@@ -656,6 +652,11 @@ export default function EditTicket({
                                             </option>
                                         ))}
                                     </select>
+                                    {isLoadingVersions && productVersions.length === 0 && (
+                                        <div style={{ minHeight: 43, display: "flex", alignItems: "center" }}>
+                                            <LoadingSpinner label="Loading versions..." />
+                                        </div>
+                                    )}
                                 </div>
                             )}
 
@@ -898,7 +899,11 @@ export default function EditTicket({
                                 <div className={`${styles.formGroup} ${styles.fullWidth}`}>
                                     <label>Assigned Teams</label>
 
-                                    {isLoadingTeams ? null : teamsError ? (
+                                    {isLoadingTeams ? (
+                                        <div className={styles.teamList} style={{ minHeight: 62, alignItems: "center", justifyContent: "center" }}>
+                                            <LoadingSpinner label="Loading teams..." />
+                                        </div>
+                                    ) : teamsError ? (
                                         <p role="alert" className={styles.error}>
                                             {teamsError}
                                         </p>
@@ -996,9 +1001,7 @@ export default function EditTicket({
                                     || !!additionalValidationError
                                 }
                             >
-                                {isSubmitting
-                                    ? submittingLabel
-                                    : submitLabel}
+                                {submitLabel}
                             </Button>
                         </footer>
                 </form>

@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import { deleteTicket, getTicketDetail } from "./productBacklogApi";
 import type { BacklogTicket, TicketDetailMode } from "./productBacklogTypes";
 import useDelayedFlag from "../../hooks/useDelayedFlag";
+import { trackAction } from "../../services/pendingActions";
 
 interface UseBacklogModalsOptions {
   onRefreshTickets: () => void;
@@ -47,25 +48,28 @@ export default function useBacklogModals({
       const isEdit = mode === "edit";
       const requestId = ++detailRequest.current;
 
-      setDetailMode(mode);
-      // Populates with old data while waiting to fetch new data
-      setSelectedTicket(isEdit ? null : ticket);
-      // Populates with old data while waiting to fetch new data
-      setTicketToEdit(isEdit ? ticket : null);
       setTicketDetailsError("");
-      setIsLoadingTicketDetails(true);
-
-      if (isEdit) {
+      if (!isEdit) {
+        setDetailMode(mode);
+        // Populates with old data while waiting to fetch new data
+        setSelectedTicket(ticket);
+        setTicketToEdit(null);
+        setIsLoadingTicketDetails(true);
+      } else {
         // EDIT only: refresh allTickets parent list for select
         onRefreshParentTickets();
       }
 
       try {
         // Fetches fresh ticket details
-        const ticketDetail = await getTicketDetail(ticket.id);
+        // EDIT: the ticket window stays open under the spinner until then
+        const request = getTicketDetail(ticket.id);
+        const ticketDetail = await (isEdit ? trackAction(request) : request);
         if (detailRequest.current === requestId) {
           if (isEdit) {
+            setSelectedTicket(null);
             setTicketToEdit(ticketDetail);
+            setDetailMode("edit");
           } else {
             setSelectedTicket(ticketDetail);
           }

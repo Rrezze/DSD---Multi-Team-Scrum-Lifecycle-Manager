@@ -26,6 +26,7 @@ import {
     toSprintDraft,
     getTeamName,
 } from "./sprintPlanningUtils";
+import { trackAction } from "../../services/pendingActions";
 
 // This hook coordinates Sprint Planning's data, UI state, and actions.
 // It keeps the page component focused on rendering the overview or selected sprint,
@@ -82,12 +83,21 @@ export default function useSprintPlanning(
     // Stores only the tickets returned by the Overview filter endpoint.
     // The original tickets state remains available for planning operations.
     const [overviewTickets, setOverviewTickets] = useState<BacklogTicket[]>([]);
+    // True after the first answer (also a failed one), so empty messages
+    // don't show before the tickets arrive.
+    const [isBacklogLoaded, setIsBacklogLoaded] = useState(false);
+    const [areSprintTicketsLoaded, setAreSprintTicketsLoaded] = useState(false);
     const overviewRequestId = useRef(0);
     const [overviewRefreshKey, setOverviewRefreshKey] = useState(0);
     const [teams, setTeams] = useState<PlanningTeam[]>([]);
+    // The sprint whose teams and capacities are in `teams`. null: the teams
+    // of the overview, which come without capacities.
+    const [teamsSprintId, setTeamsSprintId] = useState<number | null>(null);
+    const latestPlanningSprintId = useRef<number | null>(null);
     // Every team, deleted ones included: only for the names shown on tickets.
     // `teams` has just the teams of one sprint.
     const [allTeams, setAllTeams] = useState<ApiTeam[]>([]);
+    const [areAllTeamsLoaded, setAreAllTeamsLoaded] = useState(false);
     const [sprints, setSprints] = useState<SprintDraft[]>([]);
     const [selectedSprintId, setSelectedSprintId] = useState<number | null>(
         () => initialViewMode === "overview" ? null : initialSprintId ?? getStoredSelectionForRole(role)
@@ -142,11 +152,15 @@ export default function useSprintPlanning(
 
     // Load the shared backlog and team list alongside this sprint's planned tickets.
     const loadPlanningData = useCallback(async (sprintId: number) => {
+        latestPlanningSprintId.current = sprintId;
         setError("");
         try {
             const data = await getSprintPlanningData(sprintId);
+            // Another sprint was opened meanwhile.
+            if (latestPlanningSprintId.current !== sprintId) return;
             setTickets(data.tickets);
             setTeams(data.teams);
+            setTeamsSprintId(sprintId);
             // Index plans by sprint so switching views does not discard already loaded sprint data.
             setPlannedBySprint((current) => ({
                 ...current,
@@ -156,6 +170,7 @@ export default function useSprintPlanning(
                 })),
             }));
         } catch (loadError) {
+            if (latestPlanningSprintId.current !== sprintId) return;
             setError(
                 loadError instanceof Error
                     ? loadError.message
@@ -201,7 +216,6 @@ export default function useSprintPlanning(
             return;
         }
 
-        setDeveloperTeamBySprint({});
         try {
             const memberships = await Promise.all(sprints.map(async (item) => {
                 const userTeams = await getUserSprintTeams(user.id, item.id);
@@ -211,7 +225,10 @@ export default function useSprintPlanning(
             setDeveloperTeamBySprint(Object.fromEntries(memberships));
         } catch (loadError) {
             if (developerTeamsRequestId.current !== requestId) return;
-            setDeveloperTeamBySprint({});
+            // No team in any sprint, so the page doesn't wait for it forever.
+            setDeveloperTeamBySprint(
+                Object.fromEntries(sprints.map((item) => [item.id, null]))
+            );
             setError(
                 loadError instanceof Error
                     ? loadError.message
@@ -227,6 +244,8 @@ export default function useSprintPlanning(
             setError(
                 loadError instanceof Error ? loadError.message : "Failed to load teams."
             );
+        } finally {
+            setAreAllTeamsLoaded(true);
         }
     }, []);
 
@@ -247,23 +266,36 @@ export default function useSprintPlanning(
 
         const activeSprint =
             sprints.find((s) => s.status === "Active") ?? sprints[0] ?? null;
+        // A sprint was opened before the overview finished loading.
+        let cancelled = false;
 
         void getSprintOverviewData(activeSprint?.id ?? null)
             .then((data) => {
+                if (cancelled) return;
                 setTickets(data.backlogTickets);
                 setPlannedBySprint(data.plannedBySprint);
                 setTeams(data.teams);
+                setTeamsSprintId(null);
             })
             .catch((loadError) => {
+                if (cancelled) return;
                 setError(
                     loadError instanceof Error
                         ? loadError.message
                         : "Failed to load sprint overview."
                 );
+            })
+            .finally(() => {
+                if (!cancelled) setAreSprintTicketsLoaded(true);
             });
+
+        return () => {
+            cancelled = true;
+        };
     }, [sprints, viewMode]);
     // Fetch filtered backlog tickets from the backend for the Overview.
-    // A short delay prevents a request on every individual search keystroke.
+    // A short delay prevents a request on every individual search keystroke
+    // (not needed for the first load).
     useEffect(() => {
         if (viewMode !== "overview" || sprints.length === 0) return;
 
@@ -293,8 +325,11 @@ export default function useSprintPlanning(
                             ? loadError.message
                             : "Failed to load filtered backlog tickets."
                     );
+                })
+                .finally(() => {
+                    if (overviewRequestId.current === requestId) setIsBacklogLoaded(true);
                 });
-        }, 300);
+        }, isBacklogLoaded ? 300 : 0);
 
         return () => {
             window.clearTimeout(timeoutId);
@@ -383,7 +418,15 @@ export default function useSprintPlanning(
     // The selected sprint's tickets and teams have arrived from the backend,
     // so empty states and points can be shown (before that they'd be wrong).
     const isSprintPlanLoaded =
-        selectedSprintId !== null && plannedBySprint[selectedSprintId] !== undefined;
+        selectedSprintId !== null && plannedBySprint[selectedSprintId] !== undefined
+        && teamsSprintId === selectedSprintId
+        && areAllTeamsLoaded
+        // A developer only sees their team's tickets, so wait for the team too.
+        && (!isDeveloper || developerTeamBySprint[selectedSprintId] !== undefined);
+    // The same for the overview: the backlog and the tickets of the sprints.
+    const isOverviewLoaded = sprints.length === 0
+        ? !isSprintsLoading
+        : isBacklogLoaded && areSprintTicketsLoaded && areAllTeamsLoaded;
     const selectedDeveloperTeamId = selectedSprintId === null
         ? null
         : developerTeamBySprint[selectedSprintId] ?? null;
@@ -490,7 +533,7 @@ export default function useSprintPlanning(
         setNotification(null);
 
         try {
-            const latestTicket = await getSprintPlanningTicket(ticket.id);
+            const latestTicket = await trackAction(getSprintPlanningTicket(ticket.id));
 
             // Ignore the response if another ticket was selected while loading.
             if (ticketDetailRequestId.current !== requestId) return;
@@ -516,7 +559,7 @@ export default function useSprintPlanning(
         setNotification(null);
 
         try {
-            const latestTicket = await getSprintPlanningTicket(ticket.id);
+            const latestTicket = await trackAction(getSprintPlanningTicket(ticket.id));
 
             // Ignore the response if another ticket was selected while loading.
             if (ticketDetailRequestId.current !== requestId) return;
@@ -841,6 +884,7 @@ export default function useSprintPlanning(
             ),
             isSprintsLoading,
             isSprintPlanLoaded,
+            isOverviewLoaded,
             error,
             notification,
             setNotification,

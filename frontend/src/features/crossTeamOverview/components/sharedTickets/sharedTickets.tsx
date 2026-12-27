@@ -6,6 +6,7 @@ import TicketCard, {
     ticketCardStyles,
 } from "../../../../components/ticketCard/ticketCard";
 import TicketDetails from "../../../../components/ticketDetails/viewTicket";
+import { trackAction } from "../../../../services/pendingActions";
 import type { OverviewTeam, OverviewTicket } from "../../crossTeamOverviewTypes";
 import styles from "./sharedTickets.module.css";
 
@@ -32,7 +33,7 @@ export default function SharedTickets({ tickets, teams, finished, isUpdating }: 
 
         setOpeningId(ticket.id);
         try {
-            setSelected(await getTicketDetail(ticket.id));
+            setSelected(await trackAction(getTicketDetail(ticket.id)));
         } catch (reason) {
             setError(reason instanceof Error ? reason.message : "Failed to load ticket details.");
         } finally {

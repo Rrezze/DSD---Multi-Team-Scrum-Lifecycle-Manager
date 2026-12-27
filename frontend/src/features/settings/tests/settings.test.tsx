@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { beforeEach, describe, expect, it } from "vitest";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
@@ -39,6 +39,18 @@ describe("Settings", () => {
         sessionStorage.clear();
         server.resetHandlers();
         server.use(...createSettingsHandlers());
+    });
+
+    it("shows the loading spinner while the versions load", async () => {
+        // Slow response, then the usual handler answers.
+        server.use(http.get(API_ENDPOINTS.VERSIONS, async () => { await delay(600); }));
+        renderSettings();
+
+        expect(await screen.findByText("Loading settings...")).toBeInTheDocument();
+        await waitFor(() =>
+            expect(screen.queryByText("Loading settings...")).not.toBeInTheDocument()
+        );
+        expect(screen.getByText("MVP")).toBeInTheDocument();
     });
 
     it("shows product versions and creates a new version", async () => {
