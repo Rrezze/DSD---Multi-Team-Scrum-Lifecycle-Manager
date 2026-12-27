@@ -116,24 +116,26 @@ export default function VersionModal({
                     {modalHeader}
                     <div className={`${styles.viewBody} ${modalStyles.scrollArea}`}>
                         <div className={styles.field}>
-                            <span>Name</span>
-                            <span className={styles.readOnlyValue}>{name}</span>
+                            <span className={styles.fieldLabel}>Name</span>
+                            <p className={styles.readOnlyValue}>{name}</p>
                         </div>
                         <div className={styles.dateGrid}>
                             <div className={styles.field}>
-                                <span>Start date</span>
-                                <span className={styles.readOnlyValue}>{formatDate(startDate)}</span>
+                                <span className={styles.fieldLabel}>Start date</span>
+                                <p className={styles.readOnlyValue}>{formatDate(startDate)}</p>
                             </div>
                             <div className={styles.field}>
-                                <span>Release date</span>
-                                <span className={styles.readOnlyValue}>
+                                <span className={styles.fieldLabel}>Release date</span>
+                                <p className={styles.readOnlyValue}>
                                     {releaseDate ? formatDate(releaseDate) : "Not set"}
-                                </span>
+                                </p>
                             </div>
                         </div>
                         <div className={styles.field}>
-                            <span>Description</span>
-                            <p className={styles.descriptionValue}>{description}</p>
+                            <span className={styles.fieldLabel}>Description</span>
+                            <p className={`${styles.descriptionValue} ${!description ? styles.placeholder : ""}`}>
+                                {description || "No description provided."}
+                            </p>
                         </div>
                     </div>
                     <footer className={modalStyles.footer}>
@@ -167,11 +169,14 @@ export default function VersionModal({
                             <span>set as current</span>
                         </label>
                         <div className={styles.field}>
-                            <label htmlFor="version-name">Name</label>
+                            <label htmlFor="version-name">
+                                Name <span className={styles.required}>*</span>
+                            </label>
                             <input
                                 id="version-name"
                                 type="text"
                                 value={name}
+                                required
                                 maxLength={100}
                                 onChange={(event) => setName(event.target.value)}
                                 aria-invalid={Boolean(errors.name)}
@@ -186,11 +191,14 @@ export default function VersionModal({
 
                         <div className={styles.dateGrid}>
                             <div className={styles.field}>
-                                <label htmlFor="version-start-date">Start date</label>
+                                <label htmlFor="version-start-date">
+                                    Start date <span className={styles.required}>*</span>
+                                </label>
                                 <input
                                     id="version-start-date"
                                     type="date"
                                     value={startDate}
+                                    required
                                     onChange={(event) => setStartDate(event.target.value)}
                                     aria-invalid={Boolean(errors.startDate)}
                                     aria-describedby={errors.startDate ? "version-start-date-error" : undefined}

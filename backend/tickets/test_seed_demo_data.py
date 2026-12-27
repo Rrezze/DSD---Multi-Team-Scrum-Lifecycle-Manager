@@ -7,6 +7,7 @@ from rest_framework.test import APITestCase
 
 from sprints.models import Sprint
 from teams.models import Team, TeamMembership, TeamSprint
+from versions.models import Version
 
 from .demo_data import EMAIL_DOMAIN, PEOPLE, TEAMS, demo_tickets
 from .models import SprintHistory, Ticket
@@ -57,6 +58,15 @@ class SeedDemoDataTests(APITestCase):
         tickets = demo_tickets()
         self.assertGreater(tickets.count(), 100)
         self.assertEqual(set(tickets.values_list("type", flat=True)), set(Ticket.Type.values))
+        active_version = Version.objects.get(is_current=True)
+        self.assertFalse(
+            tickets.filter(type=Ticket.Type.BUG, found_in__isnull=True).exists()
+        )
+        self.assertFalse(
+            tickets.filter(type=Ticket.Type.BUG)
+            .exclude(found_in=active_version)
+            .exists()
+        )
         self.assertEqual(
             set(tickets.values_list("status", flat=True)), set(Ticket.Status.values)
         )

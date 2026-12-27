@@ -11,9 +11,12 @@ interface SprintPlanningDetailsProps {
     plannedTickets: PlannedTicket[];
     activeTeams: PlanningTeam[];
     availableTeams: PlanningTeam[];
+    allTeams: { id: number; name: string }[];
     canViewTeamDetails: boolean;
     canManageSprints: boolean;
     canEditTeams: boolean;
+    // Their teams can't be changed until the save is done.
+    savingTicketIds: number[];
     canTogglePlanning: boolean;
     canDeleteSprint: boolean;
     planningLocked: boolean;
@@ -35,7 +38,7 @@ interface SprintPlanningDetailsProps {
     onOpenFilter: () => void;
     onViewTicket: (ticket: BacklogTicket) => void;
     onOpenTeamAssignment: (ticketId: number, teamIds: number[]) => void;
-    onRemoveTeamAssignment: (ticketId: number, teamId: number, teamIds: number[]) => void;
+    onRemoveTeamAssignment: (ticketId: number, teamId: number) => void;
     onEditSprint: () => void;
     onDeleteSprint: () => void;
 }
@@ -46,9 +49,11 @@ export default function SprintPlanningDetails({
     plannedTickets,
     activeTeams,
     availableTeams,
+    allTeams,
     canViewTeamDetails,
     canManageSprints,
     canEditTeams,
+    savingTicketIds,
     canTogglePlanning,
     canDeleteSprint,
     planningLocked,
@@ -111,7 +116,9 @@ export default function SprintPlanningDetails({
                     plannedTickets={plannedTickets}
                     isLoaded={isLoaded}
                     availableTeams={availableTeams}
+                    allTeams={allTeams}
                     canEditTeams={canEditTeams}
+                    savingTicketIds={savingTicketIds}
                     planningLocked={planningLocked}
                     statusFilter={backlogStatusFilter}
                     filterOpen={backlogFilterOpen}

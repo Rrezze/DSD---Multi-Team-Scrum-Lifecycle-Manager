@@ -26,6 +26,7 @@ export interface CreateTicketPayload {
     estimate_points?: number;
     parent: number | null;
     priority_level?: PriorityLevel;
+    found_in?: number;
 }
 
 /**
@@ -52,6 +53,7 @@ export interface BacklogTicket {
     estimate_points: number | null;
     parent: number | null;
     completed_in_version?: number | null;
+    found_in?: number | null;
     priority: number;
     priority_level?: PriorityLevel | null;
     status: string;
@@ -75,4 +77,5 @@ export interface UpdateTicketPayload {
     sprint?: number | null;
     teams?: number[];
     priority_level?: PriorityLevel;
+    found_in?: number | null;
 }

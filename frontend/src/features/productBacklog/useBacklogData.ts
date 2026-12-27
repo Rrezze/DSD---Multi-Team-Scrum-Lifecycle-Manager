@@ -4,7 +4,10 @@ import { trackAction } from "../../services/pendingActions";
 import { getTeams } from "../teams/teamsApi";
 import type { ApiTeam } from "../teams/teamsTypes";
 import { getBacklogTickets } from "./productBacklogApi";
+import { getSprints } from "../sprintPlanning/sprintPlanningApi";
+import type { ApiSprint } from "../sprintPlanning/sprintPlanningTypes";
 import type { BacklogTicket } from "./productBacklogTypes";
+
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -34,6 +37,10 @@ export default function useBacklogData({
   // Mutable counters shared between all renders
   const ticketRequest = useRef(0);
   const allTicketsRequest = useRef(0);
+
+  const [sprints, setSprints] = useState<ApiSprint[]>([]);
+  const [isLoadingSprints, setIsLoadingSprints] = useState(true);
+  const [sprintFetchError, setSprintFetchError] = useState("");
 
   const [isLoadingTeams, setIsLoadingTeams] = useState(true);
   const [teamFetchError, setTeamFetchError] = useState("");
@@ -253,6 +260,30 @@ export default function useBacklogData({
     };
   }, []);
 
+  // Fires only on mount. Finished sprints are included: a Done ticket can be in one
+  useEffect(() => {
+    let isMounted = true;
+
+    void (async () => {
+      try {
+        const data = await getSprints();
+        if (isMounted) setSprints(data);
+      } catch (error) {
+        if (isMounted) {
+          setSprintFetchError(
+            error instanceof Error ? error.message : "Failed to load sprints."
+          );
+        }
+      } finally {
+        if (isMounted) setIsLoadingSprints(false);
+      }
+    })();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   // Callback to refresh tickets after creating, editing or deleting one.
   // The old list stays on the page and the save spinner stays on until the
   // new list is there. After an error there is no old list (showLoading).
@@ -302,6 +333,9 @@ export default function useBacklogData({
     isFirstLoad: !hasLoadedTickets || isLoadingTeams,
     ticketFetchError,
     allTicketsFetchError,
+    sprints,
+    isLoadingSprints,
+    sprintFetchError,
     refreshTickets,
     refreshParentTickets,
     retryTickets: () => refreshTickets(true),

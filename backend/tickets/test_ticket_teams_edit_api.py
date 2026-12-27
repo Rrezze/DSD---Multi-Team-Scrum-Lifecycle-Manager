@@ -10,6 +10,7 @@ from .models import Ticket
 class TicketTeamsEditApiTests(APITestCase):
     def setUp(self):
         po = get_user_model().objects.get(username="po")
+        self.client.credentials(HTTP_X_USER_ID=str(po.pk))
         self.ticket = Ticket.objects.create(
             type=Ticket.Type.STORY, title="Story", priority=1, created_by=po
         )

@@ -13,11 +13,13 @@ from versions.models import Version
 from teams.models import Team, delete_teams_if_unused
 
 from .models import SprintHistory, Ticket
-from .serializers import ReorderBacklogSerializer, TicketSerializer, TicketUpdateSerializer
-
-# Created by the users.0002_create_default_po migration.
-# Used as the ticket creator until authentication is added.
-DEFAULT_PO_USERNAME = "po"
+from .running import running_warnings
+from .serializers import (
+    ReorderBacklogSerializer,
+    TicketPatchResponseSerializer,
+    TicketSerializer,
+    TicketUpdateSerializer,
+)
 
 
 def split_values(params, name):
@@ -79,7 +81,18 @@ def split_values(params, name):
                 description="Only tickets estimated at most this many points.",
             ),
         ]
-    )
+    ),
+    post=extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "X-User-Id", OpenApiTypes.INT,
+                location=OpenApiParameter.HEADER,
+                required=True,
+                description="ID of the user who creates the ticket, saved as created_by. "
+                            "Without the ID of an active user, the request returns 400.",
+            ),
+        ]
+    ),
 )
 class TicketListCreateView(generics.ListCreateAPIView):
     """Product backlog and sprint tickets.
@@ -104,7 +117,9 @@ class TicketListCreateView(generics.ListCreateAPIView):
 
     POST creates a ticket. It goes to the bottom of the backlog
     (priority = last + 1), starts in TODO, is not in a sprint and is created
-    by the default PO.
+    by the user from the required X-User-Id header. For bugs, found_in may
+    identify the product version where the bug was found; if omitted, the
+    active version is used.
     """
 
     serializer_class = TicketSerializer
@@ -246,26 +261,50 @@ class TicketListCreateView(generics.ListCreateAPIView):
         return result
 
     def perform_create(self, serializer):
-        creator = get_user_model().objects.get(username=DEFAULT_PO_USERNAME)
+        user_id = self.request.headers.get("X-User-Id")
+        if user_id is None:
+            raise ValidationError({"X-User-Id": "User information not provided."})
+        else:
+            try:
+                user_id = int(user_id)
+            except ValueError:
+                raise ValidationError({"X-User-Id": "Must be a valid user ID."})
+
+            creator = get_user_model().objects.filter(pk=user_id, is_active=True).first()
+            if creator is None:
+                raise ValidationError({"X-User-Id": "User not found or inactive."})
+
         with transaction.atomic():
             last = Ticket.objects.aggregate(m=Max("priority"))["m"]
             serializer.save(priority=(last or 0) + 1, created_by=creator)
 
 
+@extend_schema_view(
+    patch=extend_schema(
+        request=TicketUpdateSerializer, responses=TicketPatchResponseSerializer
+    ),
+)
 class TicketDetailView(generics.RetrieveUpdateDestroyAPIView):
     """One ticket.
 
-    GET returns the ticket. PATCH edits it: type, title, description,
-    estimate_points, parent, priority_level,status, sprint, teams and assignees can be
+    GET returns the ticket. PATCH edits it: type, title, description, found_in,
+    estimate_points, parent, priority_level, status, sprint, teams and assignees can be
     changed (teams: [] puts the ticket back in the shared pool, assignees: []
     removes everyone, only active Developers can be assigned, sprint: null puts it
     back at its previous position in the product backlog). A ticket can't be
-    moved into a sprint that has already ended. Backlog order is managed by
+    moved into or out of a sprint that has already ended. In a sprint, only
+    teams of that sprint and Developers of the ticket's teams can be added;
+    moving the ticket or changing its teams removes the ones that no longer
+    fit, and other changes keep them. Backlog order is managed by
     reordering and preserved when tickets return from a sprint.
     DELETE removes the ticket and all its children (e.g. an epic with its
     stories and their tasks) and returns 204.
     A deleted team is kept while tickets use it: when a PATCH or DELETE takes
     it off its last ticket, and it's in no sprint, it's deleted for good.
+    The PATCH response also has running_warnings: a warning for each team of
+    the ticket that now has too many tickets In Progress or In QA in the
+    sprint (PB-27, see GET /teams/running/). It's only filled when the status,
+    sprint or teams changed, and the change is never blocked.
     """
 
     queryset = Ticket.objects.all()
@@ -299,6 +338,7 @@ class TicketDetailView(generics.RetrieveUpdateDestroyAPIView):
         with transaction.atomic():
             was_done = serializer.instance.status == Ticket.Status.DONE
             before = set(serializer.instance.teams.values_list("pk", flat=True))
+            old_status, old_sprint = serializer.instance.status, serializer.instance.sprint_id
             ticket = serializer.save()
             if not was_done and ticket.status == Ticket.Status.DONE:
                 ticket.completed_in_version = (
@@ -312,6 +352,22 @@ class TicketDetailView(generics.RetrieveUpdateDestroyAPIView):
                 ticket.save(update_fields=["completed_in_version"])
             after = set(ticket.teams.values_list("pk", flat=True))
             delete_teams_if_unused(before - after)
+        self.updated_ticket = ticket
+        # only a change that can make a team run more tickets gets a warning
+        self.running_changed = (
+            ticket.status != old_status
+            or ticket.sprint_id != old_sprint
+            or after != before
+        )
+
+    def update(self, request, *args, **kwargs):
+        # PB-27: say when the ticket's team now has too many tickets running.
+        # Only a warning, the change itself is saved either way.
+        response = super().update(request, *args, **kwargs)
+        response.data["running_warnings"] = (
+            running_warnings(self.updated_ticket) if self.running_changed else []
+        )
+        return response
 
 
 class BacklogReorderView(generics.GenericAPIView):

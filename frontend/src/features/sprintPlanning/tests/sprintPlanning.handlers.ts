@@ -1,20 +1,20 @@
 import { http, HttpResponse } from "msw";
 
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
-import { backlogTickets } from "../../productBacklog/tests/productBacklog.fixtures";
 import type {
     BacklogTicket,
     PriorityLevel,
 } from "../../productBacklog/productBacklogTypes";
-import type { ApiTeam, ApiTeamCapacity } from "../../teams/teamsApi";
+import type { ApiMembership, ApiTeam, ApiTeamCapacity } from "../../teams/teamsApi";
 import type { ApiSprint, SprintPayload } from "../sprintPlanningTypes";
-import { sprintFixtures } from "./sprintPlanning.fixtures";
+import { backlogTickets, sprintFixtures } from "./sprintPlanning.fixtures";
 
 interface SprintPlanningHandlerOptions {
     sprints?: ApiSprint[];
     teams?: ApiTeam[];
     capacities?: ApiTeamCapacity[];
     tickets?: BacklogTicket[];
+    memberships?: ApiMembership[];
     userTeamsBySprint?: Record<number, number | null>;
     onTicketPatch?: (
         ticketId: number,
@@ -27,6 +27,7 @@ export function createSprintPlanningHandlers({
     teams = [],
     capacities = [],
     tickets: initialTickets = backlogTickets,
+    memberships = [],
     userTeamsBySprint = {},
     onTicketPatch,
 }: SprintPlanningHandlerOptions = {}) {
@@ -168,6 +169,12 @@ export function createSprintPlanningHandlers({
             };
             tickets = tickets.map((item) => item.id === ticketId ? updatedTicket : item);
             return HttpResponse.json(updatedTicket);
+        }),
+        http.get("/api/memberships/", ({ request }) => {
+            const sprintId = Number(new URL(request.url).searchParams.get("sprint"));
+            return HttpResponse.json(
+                memberships.filter((membership) => membership.sprint === sprintId)
+            );
         }),
         http.get(API_ENDPOINTS.TEAMS, () => HttpResponse.json(teams)),
         http.get(`${API_ENDPOINTS.USERS}:userId/teams/`, ({ request }) => {

@@ -162,6 +162,18 @@ class TeamCapacitySerializer(serializers.Serializer):
     refined_capacity_points = serializers.IntegerField(allow_null=True)
 
 
+class TeamRunningSerializer(serializers.Serializer):
+    """Read-only: a team's running tickets in one sprint (PB-27, S5-08)."""
+
+    team = serializers.IntegerField()
+    team_name = serializers.CharField()
+    members = serializers.IntegerField()
+    running_tickets = serializers.IntegerField()
+    max_running_tickets = serializers.IntegerField()
+    too_many_running = serializers.BooleanField()
+    warning = serializers.CharField(allow_blank=True)
+
+
 class RefinedCapacitySerializer(serializers.Serializer):
     """Body of PUT /teams/<id>/capacity/ (S4-18).
 

@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { beforeEach, describe, expect, it } from "vitest";
-import { fireEvent, render, screen, within  } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { http, HttpResponse } from "msw";
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
@@ -17,7 +17,10 @@ function openRoute(path: string) {
 describe("Login session routing", () => {
     beforeEach(() => {
         sessionStorage.clear();
-        server.use(http.get(API_ENDPOINTS.TEAMS, () => HttpResponse.json([])));
+        server.use(
+            http.get(API_ENDPOINTS.TEAMS, () => HttpResponse.json([])),
+            http.get(API_ENDPOINTS.SPRINTS, () => HttpResponse.json([]))
+        );
     });
 
     it("shows the shared sidebar after login and across navigation without a workspace header", async () => {
@@ -31,7 +34,7 @@ describe("Login session routing", () => {
         expect(screen.queryByRole("button", { name: "Log out" })).toBeNull();
         fireEvent.change(username, { target: { value: loginUser.username } });
         fireEvent.click(screen.getByRole("button", { name: "Log in" }));
-        await screen.findByRole("heading", { name: "Product Backlog" });
+        await screen.findByRole("heading", { name: "Cross-Team Overview" });
         const sidebar = screen.getByRole("complementary");
         fireEvent.click(screen.getByRole("link", { name: "Teams" }));
         expect(screen.queryByRole("banner", { name: "Workspace" })).toBeNull();
@@ -41,6 +44,42 @@ describe("Login session routing", () => {
         expect(within(sidebar).getByText("Ana Dev", { exact: true })).toBeVisible();
         fireEvent.click(screen.getByRole("button", { name: "Log out" }));
         expect(await screen.findByRole("textbox", { name: "Username" })).toBeVisible();
+    });
+
+    it.each(["PRODUCT_OWNER", "DEVELOPER", "ENGINEERING_MANAGER"] as const)(
+        "opens Cross-Team Overview after login for %s and keeps the sidebar order",
+        async (role) => {
+            server.use(http.post(API_ENDPOINTS.LOGIN, () => HttpResponse.json({ ...loginUser, role })));
+            openRoute("/");
+            const username = await screen.findByRole("textbox", { name: "Username" });
+            fireEvent.change(username, { target: { value: loginUser.username } });
+            fireEvent.click(screen.getByRole("button", { name: "Log in" }));
+            const heading = await screen.findByRole("heading", { name: "Cross-Team Overview" });
+            await waitFor(() => expect(heading).toHaveFocus());
+            const links = within(screen.getByRole("navigation")).getAllByRole("link");
+            expect(links.map(link => link.getAttribute("aria-label"))).toEqual([
+                "Cross-Team Overview", "Product Backlog", "Sprint Planning", "Team Boards", "Teams",
+                ...(role === "DEVELOPER" ? [] : ["Users"]),
+            ]);
+            expect(links[0]).toHaveAttribute("aria-current", "page");
+            fireEvent.click(links[1]);
+            expect(await screen.findByRole("heading", { name: "Product Backlog" })).toBeVisible();
+        }
+    );
+
+    it.each(["PRODUCT_OWNER", "DEVELOPER", "ENGINEERING_MANAGER"] as const)(
+        "opens Cross-Team Overview at the root for a restored %s session",
+        async (role) => {
+            saveSessionUser({ ...loginUser, role });
+            openRoute("/");
+            expect(await screen.findByRole("heading", { name: "Cross-Team Overview" })).toBeVisible();
+            expect(screen.getByRole("link", { name: "Cross-Team Overview" })).toHaveAttribute("aria-current", "page");
+        }
+    );
+
+    it("protects the Cross-Team Overview from unauthenticated users", async () => {
+        openRoute("/overview");
+        expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeVisible();
     });
 
     it.each([
@@ -86,7 +125,7 @@ describe("Login session routing", () => {
             canDeleteTickets: true,
             canManageTeams: role === "ENGINEERING_MANAGER",
             canCreateSprints: role === "PRODUCT_OWNER",
-            canPlanSprints: role !== "ENGINEERING_MANAGER",
+            canPlanSprints: true,
             canMoveTeamBoardTickets: role === "DEVELOPER",
         });
         page.unmount();
@@ -96,10 +135,10 @@ describe("Login session routing", () => {
         expect(Boolean(screen.queryAllByRole("button", { name: /Drag ticket/ }).length)).toBe(reorder);
     });
 
-    it("sends a developer who opens /users directly back to the Product Backlog", async () => {
+    it("sends a developer who opens /users directly back to Cross-Team Overview", async () => {
         saveSessionUser(loginUser);
         openRoute("/users");
-        expect(await screen.findByRole("heading", { name: "Product Backlog" })).toBeVisible();
+        expect(await screen.findByRole("heading", { name: "Cross-Team Overview" })).toBeVisible();
         expect(screen.queryByRole("heading", { name: "Users" })).toBeNull();
     });
 
@@ -109,7 +148,7 @@ describe("Login session routing", () => {
         const sidebar = screen.getByRole("complementary");
         expect(await within(sidebar).findByText("Ana Dev", { exact: true })).toBeVisible();
         expect(screen.queryByRole("banner", { name: "Workspace" })).toBeNull();
-        expect(screen.getByRole("heading", { name: "Product Backlog" })).toBeVisible();
+        expect(screen.getByRole("heading", { name: "Cross-Team Overview" })).toBeVisible();
         fireEvent.click(screen.getByRole("button", { name: "Log out" }));
         expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeVisible();
         expect(sessionStorage.getItem("scrumflow.user")).toBeNull();

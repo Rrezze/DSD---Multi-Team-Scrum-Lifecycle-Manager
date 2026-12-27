@@ -10,6 +10,7 @@ import BoardColumn, { boardColumns } from "./components/boardColumn/boardColumn"
 import TicketDetails from "./components/ticketDetails/ticketDetails";
 import EditTicket from "./components/editTicket/editTicket";
 import {
+    getRunningWarning,
     getTeamBoardTickets,
     getTeamBoardTicket,
     updateTeamBoardTicket,
@@ -35,7 +36,15 @@ import { LockIcon } from "../../components/icons/Icons";
 import LoadingSpinner from "../../components/loadingSpinner/loadingSpinner";
 import { trackAction } from "../../services/pendingActions";
 
-export default function TeamBoards() {
+interface TeamBoardsProps {
+    initialSprintId?: number | null;
+    initialTeamId?: number | null;
+}
+
+export default function TeamBoards({
+    initialSprintId = null,
+    initialTeamId = null,
+}: TeamBoardsProps) {
     const { user, permissions } = useAuth();
     const canMoveTeamBoardTickets = permissions.canMoveTeamBoardTickets;
     const [apiTeams, setApiTeams] = useState<ApiTeam[]>([]);
@@ -72,6 +81,7 @@ export default function TeamBoards() {
     const isFirstLoad = isBoardLoading && lastLoadedBoard === null;
     const [loadError, setLoadError] = useState("");
     const [statusError, setStatusError] = useState("");
+    const [runningWarning, setRunningWarning] = useState("");
     const [parentError, setParentError] = useState("");
     const error = loadError || statusError || parentError;
     const [resolvedParentTicket, setResolvedParentTicket] =
@@ -82,8 +92,8 @@ export default function TeamBoards() {
     const [teamLookupSprintId, setTeamLookupSprintId] = useState<number | null>(null);
     // The sprint whose teams are in apiTeams (teams are per sprint, TEAM-5a).
     const [teamsSprintId, setTeamsSprintId] = useState<number | null>(null);
-    const selectedSprintIdRef = useRef<number | null>(null);
-    const selectedTeamIdRef = useRef<number | null>(null);
+    const selectedSprintIdRef = useRef<number | null>(initialSprintId);
+    const selectedTeamIdRef = useRef<number | null>(initialTeamId);
     const usersRef = useRef<ApiUser[]>([]);
     const allTeamsRef = useRef<ApiTeam[]>([]);
     usersRef.current = users;
@@ -215,15 +225,6 @@ export default function TeamBoards() {
                 const sprintTeams = await getTeams({ sprint: sprintId });
                 if (cancelled) return;
                 setApiTeams(sprintTeams);
-                // Keep the chosen team if it's in this sprint too.
-                const currentTeamId = selectedTeamIdRef.current;
-                const nextTeamId = sprintTeams.some(
-                    (team) => team.id === currentTeamId
-                )
-                    ? currentTeamId
-                    : sprintTeams[0]?.id ?? null;
-                selectedTeamIdRef.current = nextTeamId;
-                setSelectedTeamId(nextTeamId);
                 setTeamsSprintId(sprintId);
             } catch (loadError) {
                 if (cancelled) return;
@@ -270,10 +271,6 @@ export default function TeamBoards() {
 
                 const team = teams[0] ?? null;
                 setUserSprintTeam(team);
-                if (team) {
-                    selectedTeamIdRef.current = team.id;
-                    setSelectedTeamId(team.id);
-                }
                 setTeamLookupSprintId(sprintId);
                 if (!team) setIsLoading(false);
             } catch (loadError) {
@@ -296,6 +293,25 @@ export default function TeamBoards() {
             cancelled = true;
         };
     }, [isBaseDataLoaded, isDeveloper, refreshKey, selectedSprintId, user?.id]);
+
+    // The teams of the selected sprint, and for a developer also their own one.
+    const areTeamsLoaded =
+        selectedSprintId !== null &&
+        teamsSprintId === selectedSprintId &&
+        (!isDeveloper || teamLookupSprintId === selectedSprintId);
+
+    // Keep the selected team if it's in this sprint too. Otherwise open the
+    // developer's own team, or the first one (S5-U9).
+    useEffect(() => {
+        if (!areTeamsLoaded) return;
+        const nextTeam =
+            apiTeams.find((team) => team.id === selectedTeamIdRef.current) ??
+            apiTeams.find((team) => team.id === userSprintTeam?.id) ??
+            apiTeams[0];
+        if (!nextTeam) return;
+        selectedTeamIdRef.current = nextTeam.id;
+        setSelectedTeamId(nextTeam.id);
+    }, [apiTeams, areTeamsLoaded, userSprintTeam]);
 
     const selectedTeam: BoardTeam | null = useMemo(() => {
         const team = apiTeams.find((item) => item.id === selectedTeamId) ?? null;
@@ -337,12 +353,13 @@ export default function TeamBoards() {
             isRefreshingBaseData ||
             !isBaseDataLoaded ||
             selectedSprintId === null ||
-            teamsSprintId !== selectedSprintId ||
-            (isDeveloper && teamLookupSprintId !== selectedSprintId)
+            !areTeamsLoaded
         ) {
             return;
         }
         if (selectedTeam === null) {
+            // The team to open is being chosen (see above).
+            if (apiTeams.length > 0) return;
             setMemberships([]);
             setCapacities([]);
             setTickets([]);
@@ -361,16 +378,19 @@ export default function TeamBoards() {
             setStatusError("");
 
             try {
-                const [loadedMemberships, loadedCapacities, apiTickets] =
+                const [loadedMemberships, loadedCapacities, apiTickets, loadedWarning] =
                     await Promise.all([
                         getMemberships(undefined, sprintId),
                         getTeamCapacities(sprintId),
                         getTeamBoardTickets(teamId, sprintId),
+                        // Only a warning: the board still works without it.
+                        getRunningWarning(teamId, sprintId).catch(() => ""),
                     ]);
                 if (cancelled) return;
 
                 setMemberships(loadedMemberships);
                 setCapacities(loadedCapacities);
+                setRunningWarning(loadedWarning);
                 setTickets(
                     apiTickets.map((ticket) =>
                         mapApiTicketToBoardTicket(
@@ -505,6 +525,21 @@ export default function TeamBoards() {
         ];
     }, [allTeams, resolvedParentTicket, tickets, users]);
 
+    // After a status change the team can go over or back under its limit (SPR-9).
+    const refreshRunningWarning = async (teamId: number, sprintId: number) => {
+        try {
+            const warning = await getRunningWarning(teamId, sprintId);
+            if (
+                selectedTeamIdRef.current === teamId &&
+                selectedSprintIdRef.current === sprintId
+            ) {
+                setRunningWarning(warning);
+            }
+        } catch {
+            // Only a warning: the status change itself is already saved.
+        }
+    };
+
     const updateTicketStatus = async (
         ticketId: number,
         status: BoardTicketStatus
@@ -559,6 +594,9 @@ export default function TeamBoards() {
                 next[ticketIndex] = updatedBoardTicket;
                 return next;
             });
+            if (originTeamId !== null && originSprintId !== null) {
+                void refreshRunningWarning(originTeamId, originSprintId);
+            }
         } catch (updateError) {
             if (
                 selectedSprintIdRef.current !== originSprintId ||
@@ -598,6 +636,7 @@ export default function TeamBoards() {
         setTickets([]);
         setMemberships([]);
         setCapacities([]);
+        setRunningWarning("");
         setHasLoadedBoard(false);
         setIsLoading(true);
         setLoadError("");
@@ -612,12 +651,10 @@ export default function TeamBoards() {
         if (sprintId === selectedSprintId) return;
         clearBoardForSelectionChange();
         selectedSprintIdRef.current = sprintId;
-        selectedTeamIdRef.current = null;
         setSelectedSprintId(sprintId);
         setTeamsSprintId(null);
         setTeamLookupSprintId(null);
         setUserSprintTeam(null);
-        setSelectedTeamId(null);
     };
 
     const handleTeamChange = (teamId: number) => {
@@ -892,7 +929,9 @@ export default function TeamBoards() {
                         </span>
                     </section>
                 )}
-
+                {selectedTeam && !isFinishedSprint && runningWarning && (
+                    <p className={styles.runningWarning} role="status"><strong>Warning:</strong> {runningWarning}</p>
+                )}
                 {error && <p className={styles.error} role="alert">{error}</p>}
                 {isBoardLoading && <LoadingSpinner page quick={!isFirstLoad} label="Loading team board..." />}
                 {/* {!isLoading && !loadError && isDeveloper && selectedSprint && teamLookupSprintId === selectedSprintId && !selectedTeam && (
@@ -937,6 +976,7 @@ export default function TeamBoards() {
                 <TicketDetails
                     ticket={isEditingTicket ? null : ticketWithParentTitle}
                     teams={allTeams}
+                    sprint={selectedSprint}
                     canEdit={canMoveTickets}
                     onClose={() => {
                         setSelectedTicketId(null);

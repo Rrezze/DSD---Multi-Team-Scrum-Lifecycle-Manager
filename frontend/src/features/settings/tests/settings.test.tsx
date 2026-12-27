@@ -90,13 +90,13 @@ describe("Settings", () => {
         fireEvent.click(screen.getByRole("button", { name: "+ Create Version" }));
         expect(await screen.findByRole("heading", { name: "Create Version" })).toBeVisible();
 
-        fireEvent.change(screen.getByLabelText("Name"), {
+        fireEvent.change(screen.getByLabelText("Name *"), {
             target: { value: "Release 1" },
         });
         fireEvent.change(screen.getByLabelText("Description"), {
             target: { value: "Release 1 notes" },
         });
-        fireEvent.change(within(screen.getByRole("dialog")).getByLabelText("Start date"), {
+        fireEvent.change(within(screen.getByRole("dialog")).getByLabelText("Start date *"), {
             target: { value: "2027-01-01" },
         });
         fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -116,7 +116,7 @@ describe("Settings", () => {
         const dialog = screen.getByRole("dialog");
         expect(within(dialog).getByText("Name is required.")).toBeVisible();
         expect(within(dialog).getByText("Start date is required.")).toBeVisible();
-        expect(screen.getByLabelText("Name")).toHaveAttribute("aria-invalid", "true");
+        expect(screen.getByLabelText("Name *")).toHaveAttribute("aria-invalid", "true");
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
@@ -127,7 +127,7 @@ describe("Settings", () => {
         fireEvent.click(screen.getByRole("button", { name: "+ Create Version" }));
 
         const dialog = screen.getByRole("dialog");
-        const startDate = within(dialog).getByLabelText("Start date");
+        const startDate = within(dialog).getByLabelText("Start date *");
         const releaseDate = within(dialog).getByLabelText("Release date");
         expect(releaseDate).toBeDisabled();
 
@@ -135,7 +135,7 @@ describe("Settings", () => {
         expect(releaseDate).toBeEnabled();
         expect(releaseDate).toHaveAttribute("min", "2027-02-02");
 
-        fireEvent.change(within(dialog).getByLabelText("Name"), {
+        fireEvent.change(within(dialog).getByLabelText("Name *"), {
             target: { value: "Invalid release" },
         });
         fireEvent.change(releaseDate, { target: { value: "2027-02-01" } });
@@ -311,7 +311,7 @@ describe("Settings", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "Edit Version" }));
         expect(await screen.findByRole("heading", { name: "Edit Version" })).toBeVisible();
-        expect(screen.getByLabelText("Name")).toHaveValue("MVP");
+        expect(screen.getByLabelText("Name *")).toHaveValue("MVP");
         expect(screen.getByLabelText("Description")).toBeVisible();
         expect(screen.queryByRole("button", { name: "Close modal" })).not.toBeInTheDocument();
     });
@@ -325,7 +325,7 @@ describe("Settings", () => {
         expect(await within(viewDialog).findByText("MVP release notes.")).toBeVisible();
 
         fireEvent.click(within(viewDialog).getByRole("button", { name: "Edit Version" }));
-        fireEvent.change(screen.getByLabelText("Name"), {
+        fireEvent.change(screen.getByLabelText("Name *"), {
             target: { value: "Unsaved MVP name" },
         });
         fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -380,7 +380,7 @@ describe("Settings", () => {
         expect(currentCheckbox).toBeChecked();
         expect(currentCheckbox).toBeDisabled();
 
-        fireEvent.change(within(dialog).getByLabelText("Name"), {
+        fireEvent.change(within(dialog).getByLabelText("Name *"), {
             target: { value: "Final release" },
         });
         fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));

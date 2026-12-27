@@ -1,6 +1,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+    cleanup,
     fireEvent,
     render,
     screen,
@@ -22,6 +23,8 @@ import modalStyles from "../../../components/modal/Modal.module.css";
 import buttonStyles from "../../../components/button/Button.module.css";
 import { server } from "../../../tests/mocks/server";
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
+import { sprintFixtures } from "../../sprintPlanning/tests/sprintPlanning.fixtures";
+import { teamOne, teamTwo } from "../../teams/tests/teams.fixtures";
 import { backlogTickets } from "./productBacklog.fixtures";
 
 describe("reorderBacklogTicketsToDropIndex", () => {
@@ -90,10 +93,9 @@ describe("ProductBacklog", () => {
 
         fireEvent.change(
             within(screen.getByRole("dialog")).getByLabelText(/^Priority/),
-            {
-                target: { value: "HIGH" },
-            }
+            { target: { value: "HIGH" } }
         );
+
     };
 
     describe("Shared ticket components", () => {
@@ -188,6 +190,23 @@ describe("ProductBacklog", () => {
 
             expect(screen.getByText("Done in Version")).toBeVisible();
             expect(await screen.findByText("Spring Release")).toBeVisible();
+        });
+
+        it("shows a bug's found in version next to who created it", () => {
+            render(
+                <ViewTicket
+                    ticket={{ ...backlogTickets[0], type: "BUG", found_in: 1 }}
+                    teams={[]}
+                    onClose={() => { }}
+                    onEdit={() => { }}
+                />
+            );
+
+            const createdBy = screen.getByText("Created by").parentElement;
+            const foundIn = screen.getByText("Found in version").parentElement;
+            const description = screen.getByText("Description").parentElement;
+            expect(createdBy?.nextElementSibling).toBe(foundIn);
+            expect(foundIn?.nextElementSibling).toBe(description);
         });
 
         it("shows a dash for a completed ticket without a version", () => {
@@ -294,6 +313,310 @@ describe("ProductBacklog", () => {
             expect(priority?.nextElementSibling).toBe(estimate);
             expect(estimate?.nextElementSibling).toBe(status);
             expect(status?.nextElementSibling).toBe(parent);
+        });
+
+        describe("Found in version in Edit Ticket", () => {
+            const version = {
+                description: "",
+                start_date: "2026-01-01",
+                end_date: null,
+                created_at: "2026-01-01T00:00:00Z",
+            };
+            const changeType = (type: string) =>
+                fireEvent.change(screen.getByLabelText("Ticket Type"), {
+                    target: { value: type },
+                });
+
+            beforeEach(() => {
+                server.use(
+                    http.get(API_ENDPOINTS.VERSIONS, () =>
+                        HttpResponse.json([
+                            { ...version, id: 1, name: "Version 1", is_current: false },
+                            { ...version, id: 2, name: "Version 2", is_current: true },
+                        ])
+                    )
+                );
+            });
+
+            it("lists only real versions and keeps the bug's own one", async () => {
+                render(
+                    <EditTicket
+                        ticket={{ ...backlogTickets[0], type: "BUG", found_in: 1 }}
+                        tickets={backlogTickets}
+                        onClose={() => { }}
+                    />
+                );
+
+                await screen.findByRole("option", { name: "Version 1" });
+                const foundIn = screen.getByLabelText("Found in version");
+                expect(
+                    within(foundIn).getAllByRole("option").map((option) => option.textContent)
+                ).toEqual(["Version 1", "Version 2 (Active)"]);
+                expect(foundIn).toHaveDisplayValue("Version 1");
+
+                changeType("TASK");
+                changeType("BUG");
+                expect(screen.getByLabelText("Found in version"))
+                    .toHaveDisplayValue("Version 1");
+            });
+
+            it("selects the active version when a ticket is changed to a bug", async () => {
+                let receivedPayload: unknown;
+                server.use(
+                    http.patch("/api/tickets/:ticketId/", async ({ request }) => {
+                        receivedPayload = await request.json();
+                        return HttpResponse.json(backlogTickets[0]);
+                    })
+                );
+                render(
+                    <EditTicket
+                        ticket={backlogTickets[0]}
+                        tickets={backlogTickets}
+                        onClose={() => { }}
+                    />
+                );
+
+                changeType("BUG");
+                await screen.findByRole("option", { name: "Version 2 (Active)" });
+                expect(screen.getByLabelText("Found in version"))
+                    .toHaveDisplayValue("Version 2 (Active)");
+                fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+                await waitFor(() => expect(receivedPayload).toMatchObject({
+                    type: "BUG",
+                    found_in: 2,
+                }));
+            });
+        });
+    });
+
+    describe("Ticket sprint", () => {
+        // teamOne is in every sprint, teamTwo only in Sprint 5
+        const openTicket = async (sprint: number | null, teams = [teamOne.id]) => {
+            const ticket = { ...backlogTickets[0], sprint, teams, assignees: [] };
+            const patches: Record<string, unknown>[] = [];
+            const teamSprints: (string | null)[] = [];
+            server.use(
+                http.get(API_ENDPOINTS.SPRINTS, () => HttpResponse.json(sprintFixtures)),
+                http.get(API_ENDPOINTS.TICKETS, () => HttpResponse.json([ticket])),
+                http.get(API_ENDPOINTS.TICKET_DETAIL(1), () => HttpResponse.json(ticket)),
+                http.get(API_ENDPOINTS.TEAMS, ({ request }) => {
+                    const sprintId = new URL(request.url).searchParams.get("sprint");
+                    teamSprints.push(sprintId);
+                    return HttpResponse.json(
+                        sprintId === null || sprintId === "5" ? [teamOne, teamTwo] : [teamOne]
+                    );
+                }),
+                http.patch(API_ENDPOINTS.TICKET_DETAIL(1), async ({ request }) => {
+                    patches.push(await request.json() as Record<string, unknown>);
+                    return HttpResponse.json(ticket);
+                })
+            );
+            // any user can move a ticket (SPR-2)
+            saveSessionUser({ ...loginUser, role: "DEVELOPER" });
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+            fireEvent.click(await screen.findByText(ticket.title));
+            await screen.findByRole("heading", { name: "View Ticket #1" });
+            return { patches, teamSprints };
+        };
+
+        const openEdit = async () => {
+            fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
+            const select = await screen.findByRole("combobox", { name: "Sprint" });
+            // the select waits for the sprints and the teams
+            await screen.findByRole("checkbox", { name: teamOne.name });
+            return select;
+        };
+
+        const chooseSprint = async (select: HTMLElement, name: RegExp) => {
+            await waitFor(() => expect(select).toBeEnabled());
+            fireEvent.click(select);
+            fireEvent.click(screen.getByRole("option", { name }));
+        };
+
+        const save = () =>
+            fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+        it.each([
+            [5, "Sprint 5"],
+            [3, "Sprint 3"],
+            [null, "No sprint"],
+        ])("shows sprint %s above the teams in View Ticket", async (sprint, name) => {
+            await openTicket(sprint);
+
+            const field = screen.getByText("Sprint", { exact: true }).parentElement!;
+            expect(await within(field).findByText(name)).toBeVisible();
+            const teamsField = screen.getByText("Teams", { exact: true }).parentElement;
+            expect(field.nextElementSibling).toBe(teamsField);
+            expect(field).toHaveClass(viewTicketStyles.fullWidth);
+            expect(teamsField).toHaveClass(viewTicketStyles.fullWidth);
+        });
+
+        it("moves a ticket into a sprint and offers only sprints that haven't finished", async () => {
+            const { patches, teamSprints } = await openTicket(null);
+            const select = await openEdit();
+            expect(select).toHaveTextContent("No sprint");
+            expect(select.closest("form")).not.toBeNull();
+            expect(
+                screen.getByText("Sprint", { exact: true }).parentElement?.nextElementSibling
+            ).toBe(screen.getByText("Assigned Teams").parentElement);
+
+            await waitFor(() => expect(select).toBeEnabled());
+            fireEvent.click(select);
+            expect(
+                screen.getAllByRole("option")
+                    .map((option) => option.textContent)
+                    .filter((text) => /sprint/i.test(text ?? ""))
+                    .map((text) => text?.match(/^(No sprint|Sprint \d)/)?.[0])
+            ).toEqual(["No sprint", "Sprint 5", "Sprint 6", "Sprint 7"]);
+            fireEvent.click(screen.getByRole("option", { name: /^Sprint 6/ }));
+            await waitFor(() => expect(select).toHaveTextContent("Sprint 6"));
+            // the team list follows the selected sprint
+            await waitFor(() => expect(teamSprints.at(-1)).toBe("6"));
+
+            save();
+            await waitFor(() => expect(patches).toHaveLength(1));
+            expect(patches[0]).toHaveProperty("sprint", 6);
+        });
+
+        it("moves a ticket back to the product backlog", async () => {
+            const { patches } = await openTicket(5);
+            const select = await openEdit();
+            expect(select).toHaveTextContent("Sprint 5");
+
+            await chooseSprint(select, /^No sprint$/);
+            await waitFor(() => expect(select).toHaveTextContent("No sprint"));
+            save();
+
+            await waitFor(() => expect(patches).toHaveLength(1));
+            expect(patches[0]).toHaveProperty("sprint", null);
+        });
+
+        it("doesn't send the sprint when it wasn't changed", async () => {
+            const { patches } = await openTicket(5);
+            await openEdit();
+            save();
+
+            await waitFor(() => expect(patches).toHaveLength(1));
+            expect(patches[0]).not.toHaveProperty("sprint");
+        });
+
+        it("doesn't let a ticket leave a finished sprint", async () => {
+            await openTicket(3);
+            const select = await openEdit();
+
+            expect(select).toBeDisabled();
+            expect(select).toHaveTextContent("Sprint 3");
+            expect(select).toHaveAccessibleDescription(
+                "This sprint has finished, so the ticket can't be moved."
+            );
+        });
+
+        it("shows the error of the server when the move is refused", async () => {
+            await openTicket(null);
+            server.use(
+                http.patch(API_ENDPOINTS.TICKET_DETAIL(1), () =>
+                    HttpResponse.json(
+                        { sprint: ["This sprint has already ended."] },
+                        { status: 400 }
+                    )
+                )
+            );
+            const select = await openEdit();
+            await chooseSprint(select, /^Sprint 5/);
+            await waitFor(() => expect(select).toHaveTextContent("Sprint 5"));
+            save();
+
+            expect(await screen.findByText(/This sprint has already ended\./)).toBeVisible();
+            expect(screen.getByRole("combobox", { name: "Sprint" }))
+                .toHaveTextContent("Sprint 5");
+        });
+
+        it("removes the teams that aren't in the new sprint, after a warning", async () => {
+            const { patches } = await openTicket(5, [teamOne.id, teamTwo.id]);
+            const select = await openEdit();
+            await chooseSprint(select, /^Sprint 6/);
+
+            const warning = await screen.findByRole("dialog", { name: "Change sprint?" });
+            expect(warning).toHaveTextContent("not in Sprint 6");
+            expect(within(warning).getAllByRole("listitem").map((item) => item.textContent))
+                .toEqual([teamTwo.name]);
+            // nothing changes before the confirmation
+            expect(select).toHaveTextContent("Sprint 5");
+            fireEvent.click(within(warning).getByRole("button", { name: "Change Sprint" }));
+
+            expect(warning).not.toBeInTheDocument();
+            await waitFor(() => expect(select).toHaveTextContent("Sprint 6"));
+            expect(screen.getByRole("checkbox", { name: teamOne.name })).toBeChecked();
+            expect(screen.queryByRole("checkbox", { name: teamTwo.name }))
+                .not.toBeInTheDocument();
+            save();
+            await waitFor(() => expect(patches).toHaveLength(1));
+            expect(patches[0]).toMatchObject({ sprint: 6, teams: [teamOne.id] });
+        });
+
+        it("keeps the sprint and the teams when the warning is cancelled", async () => {
+            const { patches } = await openTicket(5, [teamOne.id, teamTwo.id]);
+            const select = await openEdit();
+            await chooseSprint(select, /^Sprint 6/);
+            const warning = await screen.findByRole("dialog", { name: "Change sprint?" });
+            fireEvent.click(within(warning).getByRole("button", { name: "Cancel" }));
+
+            await waitFor(() => expect(select).toBeEnabled());
+            expect(select).toHaveTextContent("Sprint 5");
+            expect(screen.getByRole("checkbox", { name: teamTwo.name })).toBeChecked();
+            save();
+            await waitFor(() => expect(patches).toHaveLength(1));
+            expect(patches[0]).toHaveProperty("teams", [teamOne.id, teamTwo.id]);
+            expect(patches[0]).not.toHaveProperty("sprint");
+        });
+
+        it("doesn't warn when every team is in the new sprint, and lists its teams", async () => {
+            await openTicket(6);
+            const select = await openEdit();
+            expect(screen.queryByRole("checkbox", { name: teamTwo.name }))
+                .not.toBeInTheDocument();
+            await chooseSprint(select, /^No sprint$/);
+
+            // without a sprint, any active team can be picked
+            expect(await screen.findByRole("checkbox", { name: teamTwo.name }))
+                .not.toBeChecked();
+            expect(screen.getByRole("checkbox", { name: teamOne.name })).toBeChecked();
+            expect(screen.queryByRole("dialog", { name: "Change sprint?" }))
+                .not.toBeInTheDocument();
+        });
+
+        it("keeps the sprint when the teams of the new one can't be loaded", async () => {
+            await openTicket(5);
+            const select = await openEdit();
+            server.use(
+                http.get(API_ENDPOINTS.TEAMS, () =>
+                    HttpResponse.json({ detail: "Teams unavailable" }, { status: 400 })
+                )
+            );
+            await chooseSprint(select, /^Sprint 6/);
+
+            expect(await screen.findByText(/Teams unavailable/)).toBeVisible();
+            expect(select).toHaveTextContent("Sprint 5");
+            expect(select).toBeEnabled();
+        });
+
+        it("disables the select when the sprints can't be loaded", async () => {
+            await openTicket(null);
+            // reopen the page with a failing sprint list
+            cleanup();
+            server.use(
+                http.get(API_ENDPOINTS.SPRINTS, () =>
+                    HttpResponse.json({ detail: "Sprints unavailable" }, { status: 500 })
+                )
+            );
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+            fireEvent.click(await screen.findByText("Implement login"));
+            await screen.findByRole("heading", { name: "View Ticket #1" });
+
+            const select = await openEdit();
+            await waitFor(() => expect(select).toHaveAccessibleDescription(/.+/));
+            expect(select).toBeDisabled();
         });
     });
 
@@ -993,6 +1316,146 @@ describe("ProductBacklog", () => {
             }
         );
 
+        it("creates a ticket with only a type, title and priority", async () => {
+            let receivedPayload: unknown;
+
+            server.use(
+                http.post("/api/tickets/", async ({ request }) => {
+                    receivedPayload = await request.json();
+                    return HttpResponse.json(
+                        { id: 1, title: "Implement login" },
+                        { status: 201 }
+                    );
+                })
+            );
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            openModal();
+            fireEvent.change(within(screen.getByRole("dialog")).getByLabelText(/^Ticket type\s*\*/i), {
+                target: { value: "BUG" },
+            });
+            fireEvent.change(within(screen.getByRole("dialog")).getByLabelText(/^Priority/), {
+                target: { value: "HIGH" },
+            });
+            fireEvent.change(screen.getByLabelText(/Ticket title/i), {
+                target: { value: "Implement login" },
+            });
+            fireEvent.click(
+                screen.getByRole("button", { name: "Create ticket" })
+            );
+
+            await waitFor(() => {
+                expect(receivedPayload).toMatchObject({
+                    type: "BUG",
+                    title: "Implement login",
+                    parent: null,
+                });
+            });
+            expect(receivedPayload).not.toHaveProperty("estimate_points");
+            expect(receivedPayload).toHaveProperty("priority_level", "HIGH");
+        });
+
+        it("sends the selected version when creating a bug", async () => {
+            let receivedPayload: unknown;
+            const version = {
+                start_date: "2026-01-01",
+                end_date: null,
+                description: "",
+                created_at: "2026-01-01T00:00:00Z",
+            };
+
+            server.use(
+                http.get(API_ENDPOINTS.VERSIONS, () =>
+                    HttpResponse.json([
+                        { ...version, id: 1, name: "Version 1", is_current: true },
+                        { ...version, id: 2, name: "Version 2", is_current: false },
+                    ])
+                ),
+                http.post("/api/tickets/", async ({ request }) => {
+                    receivedPayload = await request.json();
+                    return HttpResponse.json(
+                        { id: 1, title: "Implement login" },
+                        { status: 201 }
+                    );
+                })
+            );
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            openModal();
+            fillValidForm();
+            const dialog = within(screen.getByRole("dialog"));
+            fireEvent.change(dialog.getByLabelText(/^Ticket type/), {
+                target: { value: "BUG" },
+            });
+            const foundIn = dialog.getByLabelText("Found in version");
+            // The versions are only loaded after Bug is selected.
+            await within(foundIn).findByRole("option", { name: "Version 2" });
+            fireEvent.change(foundIn, { target: { value: "2" } });
+            fireEvent.click(
+                screen.getByRole("button", { name: "Create ticket" })
+            );
+
+            await waitFor(() => {
+                expect(receivedPayload).toMatchObject({
+                    type: "BUG",
+                    found_in: 2,
+                });
+            });
+        });
+
+        it.each([
+            ["preselects the active version, listed once, for a new bug", true],
+            ["creates a bug without a version when the versions can't be loaded", false],
+        ])("%s", async (_name, versionsLoad) => {
+            let receivedPayload: unknown;
+            const version = {
+                start_date: "2026-01-01",
+                end_date: null,
+                description: "",
+                created_at: "2026-01-01T00:00:00Z",
+            };
+            server.use(
+                http.get(API_ENDPOINTS.VERSIONS, () => versionsLoad
+                    ? HttpResponse.json([
+                        { ...version, id: 1, name: "Version 1", is_current: false },
+                        { ...version, id: 2, name: "Version 2", is_current: true },
+                    ])
+                    : HttpResponse.json({ detail: "Error" }, { status: 500 })
+                ),
+                http.post("/api/tickets/", async ({ request }) => {
+                    receivedPayload = await request.json();
+                    return HttpResponse.json(
+                        { id: 1, title: "Implement login" },
+                        { status: 201 }
+                    );
+                })
+            );
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            openModal();
+            fillValidForm();
+            const dialog = within(screen.getByRole("dialog"));
+            fireEvent.change(dialog.getByLabelText(/^Ticket type/), {
+                target: { value: "BUG" },
+            });
+            const foundIn = dialog.getByLabelText("Found in version");
+            await waitFor(() => expect(foundIn).toBeEnabled());
+            expect(
+                within(foundIn).getAllByRole("option").map((option) => option.textContent)
+            ).toEqual(versionsLoad ? ["Version 1", "Version 2 (Active)"] : ["Versions unavailable"]);
+            expect(foundIn).toHaveDisplayValue(
+                versionsLoad ? "Version 2 (Active)" : "Versions unavailable"
+            );
+            fireEvent.click(screen.getByRole("button", { name: "Create ticket" }));
+
+            await waitFor(() => expect(receivedPayload).toMatchObject({ type: "BUG" }));
+            if (versionsLoad) {
+                expect(receivedPayload).toHaveProperty("found_in", 2);
+            } else {
+                expect(receivedPayload).not.toHaveProperty("found_in");
+            }
+        });
+
         it("should display a success notification after successful creation", async () => {
             render(<ProductBacklog />, { wrapper: AuthProvider });
 
@@ -1527,22 +1990,27 @@ describe("ProductBacklog", () => {
 
     describe("Modal behaviour", () => {
 
-        it("shows the three supported priority levels on Create Ticket", () => {
+        it("keeps priority visible and unchanged when bug is selected", () => {
             render(<ProductBacklog />, { wrapper: AuthProvider });
 
             openModal();
 
-            const prioritySelect = within(screen.getByRole("dialog"))
+            const priority = within(screen.getByRole("dialog"))
                 .getByLabelText(/^Priority/);
+            fireEvent.change(priority, { target: { value: "LOW" } });
+            fireEvent.change(within(screen.getByRole("dialog")).getByLabelText(/^Ticket type\s*\*/i), {
+                target: { value: "BUG" },
+            });
             expect(
-                within(prioritySelect).getAllByRole("option")
-                    .filter((option) => option.getAttribute("value") !== "")
-                    .map((option) => [option.textContent, option.getAttribute("value")])
-            ).toEqual([
-                ["High", "HIGH"],
-                ["Medium", "MEDIUM"],
-                ["Low", "LOW"],
-            ]);
+                within(screen.getByRole("dialog"))
+                    .getByLabelText(/^Priority/)
+            ).toHaveValue("LOW");
+
+            const foundIn = within(screen.getByRole("dialog"))
+                .getByLabelText("Found in version");
+            const parent = within(screen.getByRole("dialog"))
+                .getByLabelText("Parent ticket");
+            expect(parent.parentElement?.nextElementSibling).toBe(foundIn.parentElement);
         });
 
         it("should open the modal when Create Ticket is clicked", () => {
@@ -1687,7 +2155,7 @@ describe("ProductBacklog", () => {
 
     describe("Form validation", () => {
 
-        it("requires a ticket title and priority but allows an empty estimate", () => {
+        it("requires a ticket title but allows an empty estimate", () => {
             render(<ProductBacklog />, { wrapper: AuthProvider });
 
             openModal();
@@ -1698,9 +2166,6 @@ describe("ProductBacklog", () => {
 
             expect(
                 screen.getByText("Title is required.")
-            ).toBeInTheDocument();
-            expect(
-                screen.getByText("Priority level is required.")
             ).toBeInTheDocument();
             expect(
                 screen.queryByText("Estimate points are required.")
@@ -1733,6 +2198,34 @@ describe("ProductBacklog", () => {
                     "Estimate must be a positive whole number."
                 )
             ).toBeInTheDocument();
+        });
+
+        it("should reject text as an estimate instead of creating a ticket without one", () => {
+            render(<ProductBacklog />, { wrapper: AuthProvider });
+
+            openModal();
+            fillValidForm();
+
+            // For text in a number field the browser gives an empty value and
+            // sets badInput. jsdom doesn't do that by itself.
+            const estimate = screen.getByLabelText(/Estimate points/i);
+            fireEvent.change(estimate, { target: { value: "" } });
+            Object.defineProperty(estimate, "validity", {
+                value: { badInput: true },
+            });
+
+            fireEvent.click(
+                screen.getByRole("button", { name: "Create ticket" })
+            );
+
+            expect(
+                screen.getByText(
+                    "Estimate must be a positive whole number."
+                )
+            ).toBeInTheDocument();
+            expect(
+                screen.getByRole("button", { name: "Create ticket" })
+            ).toBeEnabled();
         });
 
     });
