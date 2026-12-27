@@ -3,6 +3,7 @@
     flex: 1 1 0;
     min-height: 0;
     overflow: auto;
+    scrollbar-gutter: stable;
     border: 1px solid var(--color-border);
     border-radius: 10px;
     background: var(--color-surface);
@@ -10,15 +11,25 @@
 
 .table {
     width: 100%;
+    min-width: 1100px;
     border-collapse: separate;
     border-spacing: 0;
-    table-layout: auto;
+    table-layout: fixed;
     text-align: left;
 }
 
+/* Fixed widths, so the columns don't move when searching or filtering.
+   Title and Parent share the rest. */
+.table th:nth-child(1) { width: 108px; }  /* ID */
+.table th:nth-child(2) { width: 84px; }   /* Type */
+.table th:nth-child(4) { width: 104px; }  /* Priority */
+.table th:nth-child(6) { width: 12%; }    /* Team */
+.table th:nth-child(7) { width: 84px; }   /* Points */
+.table th:nth-child(8) { width: 136px; }  /* Status */
+.table th:nth-child(9) { width: 80px; }   /* Actions */
+
 .table thead th.actionsCell,
 .table tbody td.actionsCell {
-    width: 1%;
     padding: 4px 12px;
     text-align: center;
 }
@@ -68,6 +79,8 @@
     border-bottom: 1px solid var(--color-border);
     color: var(--color-text-tertiary);
     font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
     vertical-align: middle;
 }

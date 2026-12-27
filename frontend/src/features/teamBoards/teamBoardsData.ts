@@ -79,6 +79,7 @@ export function mapApiTicketToBoardTicket(
         estimatePoints: ticket.estimate_points,
         parent: ticket.parent,
         completedInVersionName: ticket.completed_in_version_name,
+        foundIn: ticket.found_in,
         foundInName: ticket.found_in_name,
         parentTitle: null,
         parentType: null,
