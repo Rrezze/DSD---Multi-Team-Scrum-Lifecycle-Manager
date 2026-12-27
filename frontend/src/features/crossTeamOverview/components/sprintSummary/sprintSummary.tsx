@@ -26,16 +26,23 @@ export default function SprintSummary({ sprint }: { sprint: SprintOverview }) {
                 In progress
                 <strong>{sprint.inProgress} pts</strong>
             </div>
-            <Link
-                to="/sprints?view=overview"
-                className={styles.metric}
-                title="Open Sprint Planning Overview"
-                aria-label={`Unassigned: ${unassignedSummary}`}
-            >
-                Unassigned
-                <strong>{unassignedSummary}</strong>
-                <ArrowDownIcon size={17} />
-            </Link>
+            {finished ? (
+                <div className={`${styles.metric} ${styles.unassigned}`}>
+                    Unassigned
+                    <strong>{unassignedSummary}</strong>
+                </div>
+            ) : (
+                <Link
+                    to="/sprints?view=overview"
+                    className={`${styles.metric} ${styles.unassigned}`}
+                    title="Open Sprint Planning Overview"
+                    aria-label={`Unassigned: ${unassignedSummary}`}
+                >
+                    Unassigned
+                    <strong>{unassignedSummary}</strong>
+                    <ArrowDownIcon size={17} />
+                </Link>
+            )}
         </section>
     );
 }

@@ -241,7 +241,10 @@ describe("Cross-Team Overview", () => {
         const unassigned = history.getByRole("button", { name: /Unassigned history.*Unassigned.*Moved to Sprint 6/ });
         expect(unassigned).toBeVisible();
         expect(history.getByRole("button", { name: /Completed history.*DONE/ })).toBeVisible();
-        expect(screen.getByRole("link", { name: /Unassigned/i })).toHaveAttribute("href", "/sprints?view=overview");
+        // Sprint Planning doesn't list finished sprints, so there is nothing to open.
+        const workload = within(screen.getByRole("region", { name: "Sprint workload" }));
+        expect(workload.getByText("Unassigned")).toBeVisible();
+        expect(workload.queryByRole("link", { name: /Unassigned/i })).not.toBeInTheDocument();
         fireEvent.click(history.getByText("Moved to Sprint 5"));
         expect(history.getByText("Back to backlog")).toBeVisible();
         const dialog = within(screen.getByRole("dialog"));

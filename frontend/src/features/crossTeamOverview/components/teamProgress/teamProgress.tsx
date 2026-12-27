@@ -11,7 +11,7 @@ interface TeamProgressProps {
 
 export default function TeamProgress({ teams, upcoming, sprintId }: TeamProgressProps) {
     return (
-        <section>
+        <section className={styles.section}>
             <h2 className={styles.title}>
                 {upcoming ? "Team load" : "Team progress"}
                 <span>{upcoming ? "Planned/Capacity" : "Done/Planned"}</span>

@@ -48,6 +48,7 @@ export default function CrossTeamOverview() {
                     <div className={styles.content} aria-busy={isUpdating} inert={isUpdating} data-updating={showUpdating}>
                         <SprintSummary sprint={overview} />
                         <TeamProgress
+                            key={`teams-${overview.id}`}
                             sprintId={overview.id}
                             teams={overview.teams}
                             upcoming={overview.status === "Upcoming"}

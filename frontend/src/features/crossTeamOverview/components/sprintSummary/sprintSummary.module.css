@@ -1,5 +1,6 @@
 .summary {
     display: grid;
+    flex-shrink: 0;
     grid-template-columns: 2.8fr 1fr 1fr 1.25fr;
     align-items: center;
     background: var(--color-surface);
@@ -69,7 +70,7 @@
     color: var(--color-text-primary);
 }
 
-a.metric {
+.metric.unassigned {
     grid-template-columns: minmax(0, 1fr) 18px;
     background: var(--color-primary-surface);
     border-radius: 8px;
@@ -78,18 +79,18 @@ a.metric {
     padding-block: 10px;
 }
 
-a.metric strong {
+.metric.unassigned strong {
     grid-column: 1;
     font-size: 15px;
     color: inherit;
 }
 
-a.metric svg {
+.metric.unassigned svg {
     transform: rotate(-90deg);
     align-self: center;
 }
 
-a.metric:hover {
+a.unassigned:hover {
     border-color: var(--color-primary);
 }
 
@@ -102,5 +103,5 @@ a.metric:hover {
 
 @container (max-width: 450px) {
     .summary { grid-template-columns: 1fr 1fr; }
-    a.metric { grid-column: 1 / -1; }
+    .metric.unassigned { grid-column: 1 / -1; }
 }

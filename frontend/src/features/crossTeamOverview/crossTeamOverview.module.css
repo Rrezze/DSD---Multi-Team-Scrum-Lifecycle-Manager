@@ -1,5 +1,6 @@
 .page {
     height: 100%;
+    /* Only scrolls when the window is too short for the fixed parts. */
     overflow-y: auto;
     display: flex;
     flex-direction: column;
@@ -10,6 +11,7 @@
 
 .header {
     display: flex;
+    flex-shrink: 0;
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
@@ -45,9 +47,10 @@
 .content {
     display: flex;
     flex-direction: column;
-    flex: 1 0 auto;
+    flex: 1 1 0;
     gap: 16px;
     min-width: 0;
+    min-height: 0;
 }
 
 .content[data-updating="true"] {
