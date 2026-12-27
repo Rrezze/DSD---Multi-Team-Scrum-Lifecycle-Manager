@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { render, fireEvent, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import Login from "../components/login/authentication";
+import { LoginRoute } from "../sessionRoutes";
 import { AuthProvider } from "../authContext";
 import { readSessionUser } from "../authenticationSession";
 
@@ -10,8 +10,8 @@ function openLogin() {
     render(
         <MemoryRouter initialEntries={["/login"]}>
             <Routes>
-                <Route path="/login" element={<Login />} />
-                <Route path="/productbacklog" element={<h1>Product Backlog</h1>} />
+                <Route path="/login" element={<LoginRoute />} />
+                <Route path="/overview" element={<h1>Cross-Team Overview</h1>} />
             </Routes>
         </MemoryRouter>,
         { wrapper: AuthProvider }
@@ -39,11 +39,11 @@ describe("Login", () => {
         expect(screen.getByRole("button", { name: "Log in" })).toBeEnabled();
     });
 
-    it("saves the returned identity for this tab and navigates to the backlog", async () => {
+    it("saves the returned identity for this tab and navigates to Cross-Team Overview", async () => {
         const field = openLogin();
         fireEvent.change(field, { target: { value: "ana" } });
         fireEvent.click(screen.getByRole("button", { name: "Log in" }));
-        expect(await screen.findByRole("heading", { name: "Product Backlog" })).toBeVisible();
+        expect(await screen.findByRole("heading", { name: "Cross-Team Overview" })).toBeVisible();
         expect(JSON.parse(sessionStorage.getItem("scrumflow.user")!)).toEqual({
             id: 1,
             username: "ana", name: "Ana Dev", role: "DEVELOPER",

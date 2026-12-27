@@ -15,17 +15,6 @@ import Settings from "./features/settings/settings";
 
 import { MainLayout } from "./layouts/mainLayout/mainLayout";
 
-// Preserve the Product Backlog heading behaviour after login.
-function BacklogPage() {
-    const location = useLocation();
-
-    return (
-        <ProductBacklog
-            focusHeading={location.state?.fromLogin === true}
-        />
-    );
-}
-
 function routeId(params: URLSearchParams, name: string) {
     const id = Number(params.get(name));
     return Number.isSafeInteger(id) && id > 0 ? id : null;
@@ -75,11 +64,11 @@ export const routes = [
                 children: [
                     {
                         index: true,
-                        element: <Navigate to="/productbacklog" replace />,
+                        element: <Navigate to="/overview" replace />,
                     },
                     {
                         path: "productbacklog",
-                        element: <BacklogPage />,
+                        element: <ProductBacklog />,
                     },
                     {
                         path: "users",

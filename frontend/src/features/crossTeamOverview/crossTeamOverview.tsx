@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import Button from "../../components/button/Button";
 import Dropdown from "../../components/dropdown/dropdown";
@@ -13,16 +13,19 @@ import styles from "./crossTeamOverview.module.css";
 export default function CrossTeamOverview() {
     const { permissions } = useAuth();
     const navigate = useNavigate();
+    const focusHeading = useLocation().state?.fromLogin === true;
+    const headingRef = useRef<HTMLHeadingElement>(null);
     const { sprints, sprint, overview, error, retry, showLoading, isUpdating, showUpdating, selectSprint } = useCrossTeamOverview();
 
     useEffect(() => {
         document.title = "Cross-Team Overview | Multi-Team Scrum";
-    }, []);
+        if (focusHeading) headingRef.current?.focus();
+    }, [focusHeading]);
 
     return (
         <div className={styles.page}>
             <header className={styles.header}>
-                <h1>Cross-Team Overview</h1>
+                <h1 ref={headingRef} tabIndex={-1}>Cross-Team Overview</h1>
                 {sprints && sprint && (
                     <Dropdown
                         label="Sprint"

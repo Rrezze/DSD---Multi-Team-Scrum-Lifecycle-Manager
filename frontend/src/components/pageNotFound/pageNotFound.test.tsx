@@ -23,8 +23,8 @@ describe("PageNotFound route", () => {
         expect(screen.getByText("404")).toBeInTheDocument();
         expect(screen.getByRole("complementary")).toBeInTheDocument();
         expect(
-            screen.getByRole("link", { name: "Back to product backlog" })
-        ).toHaveAttribute("href", "/productbacklog");
+            screen.getByRole("link", { name: "Back to Cross-Team Overview" })
+        ).toHaveAttribute("href", "/overview");
 
         router.dispose();
     });

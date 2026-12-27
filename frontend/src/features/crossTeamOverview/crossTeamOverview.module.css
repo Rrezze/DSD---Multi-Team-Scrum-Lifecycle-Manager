@@ -75,3 +75,7 @@
     clip-path: inset(50%);
     white-space: nowrap;
 }
+
+.header h1:focus {
+    outline: none;
+}
