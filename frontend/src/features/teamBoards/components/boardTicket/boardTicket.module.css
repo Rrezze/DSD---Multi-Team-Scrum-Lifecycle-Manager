@@ -81,3 +81,34 @@
     color: var(--color-success);
     box-shadow: 0 0 0 2px var(--color-success-surface);
 }
+
+/* a ticket that left a finished sprint unfinished: shown as it was, read only */
+.fromHistory.fromHistory {
+    border-style: dashed;
+    background: var(--color-surface-subtle);
+}
+
+.historyTitle {
+    color: var(--color-text-muted);
+}
+
+.movedTo {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--color-text-muted);
+    font-size: 11px;
+}
+
+.carriedOver {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    width: fit-content;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: 10px;
+    font-weight: 600;
+}

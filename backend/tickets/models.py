@@ -76,11 +76,66 @@ class Ticket(models.Model):
         related_name="tickets",
     )
 
+    completed_in_version = models.ForeignKey(
+        "versions.Version",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="completed_tickets",
+    )
+    found_in = models.ForeignKey(
+        "versions.Version",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="found_tickets",
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["priority", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(type="BUG", found_in__isnull=False)
+                    | (~models.Q(type="BUG") & models.Q(found_in__isnull=True))
+                ),
+                name="bug_requires_found_in_version",
+            ),
+        ]
 
     def __str__(self):
         return f"[{self.type}] {self.title}"
+
+
+class SprintHistory(models.Model):
+    """A ticket that was not done when its sprint ended (S5-01).
+
+    When a sprint ends, its unfinished tickets move on to the next sprint (or
+    back to the product backlog). This row keeps where the ticket was: its
+    status and teams at the end of that sprint, so the past sprint's team
+    board still shows it as it was. The other details come from the ticket.
+    """
+
+    ticket = models.ForeignKey(
+        Ticket, on_delete=models.CASCADE, related_name="sprint_history"
+    )
+    sprint = models.ForeignKey(
+        "sprints.Sprint", on_delete=models.CASCADE, related_name="history"
+    )
+    status = models.CharField(max_length=16, choices=Ticket.Status.choices)
+    teams = models.ManyToManyField("teams.Team", blank=True, related_name="+")
+    moved_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["sprint__start_date", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["ticket", "sprint"], name="one_history_row_per_ticket_and_sprint"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.ticket} in {self.sprint} ({self.status})"

@@ -65,6 +65,7 @@ export default function EditTicket({
                     status: ticket.status,
                     teams: ticket.teamIds,
                     priority_level: ticket.priority_level,
+                    found_in: ticket.foundIn,
                 }
                 : null,
         [ticket]
@@ -128,17 +129,21 @@ export default function EditTicket({
             name: user ? getUserName(user) : `User #${id}`,
         };
     });
-    const invalidAssignees = selectedAssignees.filter(
-        (assignee) => !availableAssigneeIds.has(assignee.id)
+    const haveTeamsChanged = ticket !== null && (
+        teamIds.length !== ticket.teamIds.length ||
+        teamIds.some((id) => !ticket.teamIds.includes(id))
+    );
+    // Changing the teams removes the assignees who aren't in them (UC-12).
+    // Otherwise the ticket keeps the ones it already had, e.g. a Developer who
+    // changed team.
+    const removedAssignees = selectedAssignees.filter(
+        ({ id }) =>
+            !availableAssigneeIds.has(id) &&
+            (haveTeamsChanged || !ticket?.assigneeIds.includes(id))
     );
     const assigneesToAdd = availableAssignees.filter(
         (user) => !assigneeIds.includes(user.id)
     );
-    const additionalValidationError = invalidAssignees.length
-        ? `Remove ineligible assignees before saving: ${invalidAssignees
-            .map(({ name }) => name)
-            .join(", ")}. They must be active Developers who belong to a selected team for this sprint.`
-        : undefined;
 
     const handleAddTeam = (teamId: string) => {
         if (teamId) {
@@ -247,6 +252,13 @@ export default function EditTicket({
                     </select>
                 </div>
             </div>
+            {removedAssignees.length > 0 && (
+                <p className={styles.removalWarning} role="status">
+                    {removedAssignees.map(({ name }) => name).join(", ")} will be removed
+                    from the ticket when you save, because they are not in its teams for
+                    this sprint.
+                </p>
+            )}
         </>
     );
 
@@ -272,8 +284,11 @@ export default function EditTicket({
             description: payload.description,
             estimate_points: payload.estimate_points,
             parent: payload.type === "EPIC" ? null : payload.parent,
-            assignees: assigneeIds,
+            assignees: assigneeIds.filter(
+                (id) => !removedAssignees.some((assignee) => assignee.id === id)
+            ),
             teams: teamIds,
+            found_in: payload.found_in,
         });
     };
 
@@ -291,9 +306,7 @@ export default function EditTicket({
             parentLabel="Parent ticket"
             priorityRequiredMessage="Priority is required."
             submitLabel="Save"
-            submittingLabel="Saving..."
             additionalFields={additionalFields}
-            additionalValidationError={additionalValidationError}
             onClose={onClose}
             onSave={handleSave}
         />

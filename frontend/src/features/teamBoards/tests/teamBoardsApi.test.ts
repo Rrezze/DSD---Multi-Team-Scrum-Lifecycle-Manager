@@ -4,6 +4,7 @@ import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
 import {
     deleteTeamBoardTicket,
+    getRunningWarning,
     getTeamBoardTicket,
     getTeamBoardTickets,
     updateTeamBoardTicket,
@@ -32,6 +33,24 @@ describe("teamBoardsApi", () => {
         expect(receivedUrl?.searchParams.get("sprint")).toBe("5");
     });
 
+    it("fetches the running tickets warning of a team in a sprint", async () => {
+        let receivedUrl: URL | undefined;
+        server.use(
+            http.get(`${API_ENDPOINTS.TEAMS}running/`, ({ request }) => {
+                receivedUrl = new URL(request.url);
+                return HttpResponse.json([
+                    { team: 10, warning: "You have 5 people and 8 tickets running" },
+                ]);
+            })
+        );
+
+        await expect(getRunningWarning(10, 5)).resolves.toBe(
+            "You have 5 people and 8 tickets running"
+        );
+        expect(receivedUrl?.searchParams.get("team")).toBe("10");
+        expect(receivedUrl?.searchParams.get("sprint")).toBe("5");
+    });
+
     it("rejects malformed ticket responses", async () => {
         server.use(
             http.get(API_ENDPOINTS.TICKETS, () =>
@@ -47,11 +66,18 @@ describe("teamBoardsApi", () => {
     it("fetches a parent ticket by ID", async () => {
         server.use(
             http.get(API_ENDPOINTS.TICKET_DETAIL(233), () =>
-                HttpResponse.json(ticketsFixture[0])
+                HttpResponse.json({
+                    ...ticketsFixture[0],
+                    status: "DONE",
+                    completed_in_version: 12,
+                })
             )
         );
 
-        await expect(getTeamBoardTicket(233)).resolves.toEqual(ticketsFixture[0]);
+        await expect(getTeamBoardTicket(233)).resolves.toMatchObject({
+            status: "DONE",
+            completed_in_version: 12,
+        });
     });
 
     it("rejects an incomplete parent ticket response", async () => {

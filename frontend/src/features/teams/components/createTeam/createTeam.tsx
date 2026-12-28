@@ -423,7 +423,7 @@ export default function CreateTeam({
                             type="submit"
                             disabled={isSubmitting}
                         >
-                            {isSubmitting ? "Creating..." : "Create Team"}
+                            Create Team
                         </Button>
                     </footer>
                 </form>

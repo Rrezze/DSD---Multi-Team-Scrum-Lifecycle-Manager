@@ -86,7 +86,7 @@ export default function DeleteTeamDialog({
                             onConfirm(applyToFollowing ? "following" : "sprint")
                         }
                     >
-                        {isDeleting ? "Deleting..." : "Delete team"}
+                        Delete team
                     </Button>
                 </footer>
             </div>

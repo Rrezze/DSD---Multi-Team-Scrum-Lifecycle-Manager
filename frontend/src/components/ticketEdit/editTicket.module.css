@@ -104,6 +104,12 @@
     font-size: 12px;
 }
 
+.fieldHint {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
 .apiError {
     margin-top: 22px;
     padding: 12px 14px;
@@ -120,6 +126,7 @@
 }
 
 @media (max-width: 600px) {
+
     .formGrid,
     .additionalFields {
         grid-template-columns: 1fr;

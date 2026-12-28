@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import modalStyles from "../../../components/modal/Modal.module.css";
 import "@testing-library/jest-dom/vitest";
 import { beforeEach, describe, expect, it } from "vitest";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
 import { server } from "../../../tests/mocks/server";
@@ -68,6 +68,18 @@ function dateOffset(offset: number) {
 }
 
 describe("Users", () => {
+    it("shows the loading spinner while the users load", async () => {
+        // Slow response, then the usual handler answers.
+        server.use(http.get(API_ENDPOINTS.USERS, async () => { await delay(600); }));
+        render(<Users />, { wrapper: AuthProvider });
+
+        expect(await screen.findByText("Loading users...")).toBeInTheDocument();
+        await waitFor(() =>
+            expect(screen.queryByText("Loading users...")).not.toBeInTheDocument()
+        );
+        expect(screen.getByText("No users have been added yet.")).toBeInTheDocument();
+    });
+    
     it("lets the PO view users and their absences but not change them", async () => {
         saveSessionUser({ ...loginUser, role: "PRODUCT_OWNER" });
         server.use(

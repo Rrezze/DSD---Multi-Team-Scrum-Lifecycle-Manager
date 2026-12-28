@@ -8,16 +8,28 @@ import SprintPlanningOverview from "./components/sprintPlanningOverview/sprintPl
 import SprintForm from "./components/sprintForm/sprintForm";
 import TeamAssignment from "./components/teamAssignment/teamAssignment";
 import useSprintPlanning from "./useSprintPlanning";
+import { toApiSprint } from "./sprintPlanningUtils";
 import styles from "./sprintPlanning.module.css";
-import useDelayedFlag from "../../hooks/useDelayedFlag";
+import LoadingSpinner from "../../components/loadingSpinner/loadingSpinner";
 
-export default function SprintPlanning() {
-    const planning = useSprintPlanning();
+export default function SprintPlanning({
+    initialSprintId = null,
+    initialViewMode,
+}: {
+    initialSprintId?: number | null;
+    initialViewMode?: "overview" | "planning";
+}) {
+    const planning = useSprintPlanning(initialSprintId, initialViewMode);
     const { data, view, actions, permissions } = planning;
     const sprint = data.sprint;
-    const showSprintsLoading = useDelayedFlag(data.isSprintsLoading);
     const showOverview = view.viewMode === "overview"
         || (!sprint && !data.isSprintsLoading && permissions.canCreateSprint);
+    // The list of sprints and the overview, or the tickets of the opened sprint.
+    const isLoading = showOverview
+        ? !data.isOverviewLoaded
+        : sprint
+            ? !data.isSprintPlanLoaded && !data.error
+            : data.isSprintsLoading;
 
     const openTeamAssignment = (ticketId: number, teamIds: number[]) => {
         if (!permissions.canEditTicketTeams) return;
@@ -27,7 +39,8 @@ export default function SprintPlanning() {
     };
 
     return (
-        <main className={styles.page}>
+        <main className={`${styles.page} ${isLoading ? "page-loading" : ""}`}>
+            {isLoading && <LoadingSpinner page label="Loading sprint planning..." />}
             {data.notification && (
                 <Notification
                     key={`${data.notification.type}-${data.notification.message}`}
@@ -46,14 +59,16 @@ export default function SprintPlanning() {
 
             {showOverview ? (
                 <SprintPlanningOverview
+                    isLoaded={data.isOverviewLoaded}
                     tickets={data.overviewBacklogTickets}
                     availableEstimateValues={data.availableEstimateValues}
                     sprints={data.sprints}
-                    teams={data.teams}
+                    allTeams={data.allTeams}
                     plannedBySprint={data.overviewPlannedBySprint}
                     canCreateSprint={permissions.canCreateSprint}
                     canPlanSprint={permissions.canPlanSprint}
                     canEditTeams={permissions.canEditTicketTeams}
+                    savingTicketIds={data.savingTicketIds}
                     planningLockedBySprint={data.planningLockedBySprint}
                     search={view.search}
                     onSearchChange={view.setSearch}
@@ -78,6 +93,10 @@ export default function SprintPlanning() {
                     onRemoveTeamAssignment={actions.removeTeamAssignment}
                     onMoveTicket={actions.moveTicket}
                 />
+            ) : isLoading ? (
+                <div className="page-title">
+                    <h1>Sprint Planning</h1>
+                </div>
             ) : sprint ? (
                 <SprintPlanningDetails
                     sprint={sprint}
@@ -85,9 +104,11 @@ export default function SprintPlanning() {
                     plannedTickets={data.visiblePlannedTickets}
                     activeTeams={data.activeTeams}
                     availableTeams={data.availableTeams}
+                    allTeams={data.allTeams}
                     canViewTeamDetails={permissions.canViewTeamDetails}
                     canManageSprints={permissions.canManageSprints}
                     canEditTeams={permissions.canEditTicketTeams}
+                    savingTicketIds={data.savingTicketIds}
                     canTogglePlanning={permissions.canTogglePlanning}
                     canDeleteSprint={data.canDeleteSprint}
                     planningLocked={data.planningLocked}
@@ -116,10 +137,6 @@ export default function SprintPlanning() {
                     onEditSprint={actions.openEditForm}
                     onDeleteSprint={actions.openDeleteDialog}
                 />
-            ) : data.isSprintsLoading ? (
-                showSprintsLoading
-                    ? <p className={styles.emptyState}>Loading sprints...</p>
-                    : null
             ) : (
                 <p className={styles.emptyState}>
                     {permissions.canCreateSprint
@@ -130,7 +147,8 @@ export default function SprintPlanning() {
 
             <ViewTicket
                 ticket={view.viewedTicket}
-                teams={data.availableTeams}
+                teams={data.allTeams}
+                sprints={data.sprints}
                 canEdit={permissions.canEditTickets}
                 showPriority
                 onClose={() => view.setViewedTicket(null)}
@@ -144,7 +162,12 @@ export default function SprintPlanning() {
                     ticket={view.ticketToEdit}
                     tickets={data.editingTickets}
                     showPriority
+                    showSprint
+                    sprints={data.sprints.map(toApiSprint)}
+                    isLoadingSprints={data.isSprintsLoading}
+                    getSprintMoveError={actions.getSprintMoveError}
                     showTeams={permissions.canEditTicketTeams}
+                    estimateRequired={false}
                     onClose={() => view.setTicketToEdit(null)}
                     onSuccess={(updatedTicket) => {
                         actions.updateTicketState(updatedTicket);
@@ -158,7 +181,8 @@ export default function SprintPlanning() {
 
             <TeamAssignment
                 isOpen={permissions.canEditTicketTeams && view.teamModalTicketId !== null}
-                teams={data.teams}
+                // In the overview only backlog tickets are assigned here, to any team.
+                teams={showOverview ? data.allTeams : data.teams}
                 selection={view.teamModalSelection}
                 onSelectionChange={view.setTeamModalSelection}
                 search={view.teamModalSearch}
@@ -166,6 +190,7 @@ export default function SprintPlanning() {
                 onClose={() => view.setTeamModalTicketId(null)}
                 onSave={actions.saveTeamAssignments}
             />
+            {data.removalWarning}
             <DeleteSprint
                 isOpen={view.isDeleteOpen && permissions.canManageSprints}
                 sprint={data.sprint}

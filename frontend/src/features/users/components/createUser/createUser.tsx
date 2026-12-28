@@ -246,7 +246,7 @@ export default function CreateUser({ onCreated }: CreateUserProps) {
                                 Cancel
                             </Button>
                             <Button type="submit" disabled={isSubmitting}>
-                                {isSubmitting ? "Creating..." : "Create User"}
+                                Create User
                             </Button>
                         </div>
                     </form>

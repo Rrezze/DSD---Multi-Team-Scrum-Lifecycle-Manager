@@ -37,8 +37,6 @@ export async function createTicket(
     }
 }
 
-
-
 interface BacklogTicketFilters {
     search?: string;
     type?: string;
@@ -46,7 +44,7 @@ interface BacklogTicketFilters {
     team?: string;
     priority_level?: PriorityLevel | string;
     sprint?: number;
-    includeSprintTickets?: boolean;
+    done?: boolean;
 }
 
 export async function getBacklogTickets(
@@ -76,8 +74,8 @@ export async function getBacklogTickets(
     if (filters.sprint !== undefined) {
         params.set("sprint", String(filters.sprint));
     }
-    if (filters.includeSprintTickets) {
-        params.set("include_sprint_tickets", "true");
+    if (filters.done !== undefined) {
+        params.set("done", String(filters.done));
     }
 
     const queryString = params.toString();

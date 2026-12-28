@@ -91,7 +91,7 @@ export default function DeleteUser({ user, onDeleted }: DeleteUserProps) {
                             disabled={isDeleting}
                             onClick={() => void handleDelete()}
                         >
-                            {isDeleting ? "Deleting..." : "Delete"}
+                            Delete
                         </Button>
                     </div>
 

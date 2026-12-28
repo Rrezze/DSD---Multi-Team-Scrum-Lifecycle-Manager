@@ -11,6 +11,8 @@ const API_ENDPOINTS = {
     USER_ABSENCES: (userId: number) => `/api/users/${userId}/absences/`,
     ABSENCES: "/api/absences/",
     ABSENCE_DETAIL: (absenceId: number) => `/api/absences/${absenceId}/`,
+    VERSIONS: "/api/versions/",
+    VERSION_DETAIL: (versionId: number) => `/api/versions/${versionId}/`,
 };
 
 export default API_ENDPOINTS;

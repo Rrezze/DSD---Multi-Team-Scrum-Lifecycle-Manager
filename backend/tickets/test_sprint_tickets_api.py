@@ -40,9 +40,13 @@ class SprintTicketsApiTests(APITestCase):
         self.assertEqual(self.titles(f"?sprint={self.sprint.pk}"),
                          ["only A", "A and B", "no team yet"])
 
-    def test_without_sprint_or_with_none_the_backlog_is_returned(self):
-        self.assertEqual(self.titles(), ["backlog"])
+    def test_with_sprint_none_only_the_backlog_is_returned(self):
         self.assertEqual(self.titles("?sprint=none"), ["backlog"])
+
+    def test_without_sprint_tickets_of_all_sprints_are_returned(self):
+        self.assertEqual(
+            self.titles(), ["backlog", "only A", "A and B", "no team yet", "next sprint"]
+        )
 
     def test_tickets_of_a_team_in_a_sprint(self):
         self.assertEqual(self.titles(f"?sprint={self.sprint.pk}&team={self.team_a.pk}"),

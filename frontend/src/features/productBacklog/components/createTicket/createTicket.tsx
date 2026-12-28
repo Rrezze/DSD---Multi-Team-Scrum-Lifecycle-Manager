@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import Button from "../../../../components/button/Button";
+import LoadingSpinner from "../../../../components/loadingSpinner/loadingSpinner";
 import Modal from "../../../../components/modal/Modal";
 import modalStyles from "../../../../components/modal/Modal.module.css";
 import Notification from "../../../../components/notification/notification";
@@ -12,8 +13,15 @@ import type {
     PriorityLevel,
     BacklogTicket,
 } from "../../productBacklogTypes";
+import {
+    getAllowedParentTypes,
+    PRIORITY_LEVEL_OPTIONS,
+    TICKET_TYPE_OPTIONS,
+} from "../../productBacklogUtils";
 import styles from "./createTicket.module.css";
 import { formatLabel } from "../../../../utils/stringUtils";
+import { getProductVersions } from "../../../settings/settingsApi";
+import type { ProductVersion } from "../../../settings/settingsTypes";
 
 interface CreateTicketProps {
     isOpen: boolean;
@@ -37,6 +45,37 @@ export default function CreateTicket({
     const [errors, setErrors] = useState<TicketFormErrors>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [apiError, setApiError] = useState("");
+    const [foundIn, setFoundIn] = useState("");
+    const [productVersions, setProductVersions] = useState<ProductVersion[]>([]);
+    const [isLoadingVersions, setIsLoadingVersions] = useState(false);
+    const titleTextarea = useRef<HTMLTextAreaElement>(null);
+    const estimateInput = useRef<HTMLInputElement>(null);
+
+    useEffect(() => {
+        if (!isOpen || ticketType !== "BUG") return;
+
+        let isMounted = true;
+        setIsLoadingVersions(true);
+        void getProductVersions()
+            .then((versions) => {
+                if (isMounted) setProductVersions(versions);
+            })
+            .catch(() => {
+                if (isMounted) setProductVersions([]);
+            })
+            .finally(() => {
+                if (isMounted) setIsLoadingVersions(false);
+            });
+
+        return () => {
+            isMounted = false;
+        };
+    }, [isOpen, ticketType]);
+
+    // Until another version is picked, a bug gets the active one.
+    const foundInVersion = foundIn || String(
+        productVersions.find((version) => version.isCurrent)?.id ?? ""
+    );
 
     const resetForm = () => {
         setTicketType("STORY");
@@ -45,8 +84,13 @@ export default function CreateTicket({
         setDescription("");
         setEstimatePoints("");
         setParent("");
+        setFoundIn("");
         setErrors({});
         setApiError("");
+
+        if (titleTextarea.current) {
+            titleTextarea.current.style.height = "auto";
+        }
     };
 
     const handleCloseModal = () => {
@@ -60,20 +104,25 @@ export default function CreateTicket({
         const newErrors: TicketFormErrors = {};
 
         if (!title.trim()) {
-            newErrors.title = "Ticket title is required.";
+            newErrors.title = "Title is required.";
         }
 
         if (!priorityLevel) {
             newErrors.priorityLevel = "Priority level is required.";
         }
 
-        if (estimatePoints.trim()) {
-            const estimate = Number(estimatePoints);
+        // The browser reports text in a number field as an empty value, only
+        // badInput shows that something was typed.
+        const estimateIsText = estimateInput.current?.validity.badInput;
+        const estimate = Number(estimatePoints);
 
-            if (!Number.isInteger(estimate) || estimate <= 0) {
-                newErrors.estimatePoints =
-                    "Estimate must be a positive whole number.";
-            }
+        if (
+            estimateIsText ||
+            (estimatePoints.trim() &&
+                (!Number.isInteger(estimate) || estimate <= 0))
+        ) {
+            newErrors.estimatePoints =
+                "Estimate must be a positive whole number.";
         }
 
         setErrors(newErrors);
@@ -102,7 +151,10 @@ export default function CreateTicket({
                 ...(estimatePoints.trim()
                     ? { estimate_points: Number(estimatePoints) }
                     : {}),
-                priority_level: priorityLevel,
+                priority_level: priorityLevel as PriorityLevel,
+                ...(ticketType === "BUG" && foundInVersion
+                    ? { found_in: Number(foundInVersion) }
+                    : {}),
             };
 
             await createTicket(ticketData);
@@ -120,12 +172,7 @@ export default function CreateTicket({
     };
 
     const showParentField = ticketType !== "EPIC";
-    const allowedParentTypes: TicketType[] =
-        ticketType === "STORY"
-            ? ["EPIC"]
-            : ticketType === "TASK" || ticketType === "BUG"
-                ? ["EPIC", "STORY"]
-                : [];
+    const allowedParentTypes = getAllowedParentTypes(ticketType);
 
     // Filter the available parent tickets.
     const availableParentTickets = tickets.filter((ticket) =>
@@ -159,51 +206,46 @@ export default function CreateTicket({
 
                 <div className={modalStyles.scrollArea}>
                     <div className={styles.formGrid}>
-                            <div className={styles.formGroup}>
-                                <label htmlFor="ticket-type">
-                                    Ticket type <span>*</span>
-                                </label>
+                        <div className={styles.formGroup}>
+                            <label htmlFor="ticket-type">
+                                Ticket type <span>*</span>
+                            </label>
 
-                                <select
-                                    id="ticket-type"
-                                    value={ticketType}
-                                    onChange={(event) => {
-                                        const newType = event.target.value as TicketType;
+                            <select
+                                id="ticket-type"
+                                value={ticketType}
+                                onChange={(event) => {
+                                    const newType = event.target.value as TicketType;
 
-                                        setTicketType(newType);
+                                    setTicketType(newType);
 
-                                        // Clear the selected parent if it is no longer valid.
-                                        const selectedParent = tickets.find(
-                                            (ticket) => ticket.id === Number(parent)
-                                        );
+                                    // Clear the selected parent if it is no longer valid.
+                                    const selectedParent = tickets.find(
+                                        (ticket) => ticket.id === Number(parent)
+                                    );
 
-                                        const allowedTypes: TicketType[] =
-                                            newType === "STORY"
-                                                ? ["EPIC"]
-                                                : newType === "TASK" || newType === "BUG"
-                                                    ? ["EPIC", "STORY"]
-                                                    : [];
+                                    const allowedTypes = getAllowedParentTypes(newType);
 
-                                        if (
-                                            newType === "EPIC" ||
-                                            (parent && (!selectedParent || !allowedTypes.includes(selectedParent.type)))
-                                        ) {
-                                            setParent("");
-                                        }
-                                    }}
-                                >
-                                    <option value="EPIC">Epic</option>
-                                    <option value="STORY">Story</option>
-                                    <option value="TASK">Task</option>
-                                    <option value="BUG">Bug</option>
-                                </select>
-                            </div>
+                                    if (
+                                        newType === "EPIC" ||
+                                        (parent && (!selectedParent || !allowedTypes.includes(selectedParent.type)))
+                                    ) {
+                                        setParent("");
+                                    }
+                                }}
+                            >
+                                {TICKET_TYPE_OPTIONS.map((option) => (
+                                    <option key={option.value} value={option.value}>
+                                        {option.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
 
-                            <div className={styles.formGroup}>
+                        <div className={styles.formGroup}>
                                 <label htmlFor="ticket-priority-level">
                                     Priority <span>*</span>
                                 </label>
-
                                 <select
                                     id="ticket-priority-level"
                                     value={priorityLevel}
@@ -221,11 +263,12 @@ export default function CreateTicket({
                                     }
                                 >
                                     <option value="">Select priority</option>
-                                    <option value="HIGH">High</option>
-                                    <option value="MEDIUM">Medium</option>
-                                    <option value="LOW">Low</option>
+                                    {PRIORITY_LEVEL_OPTIONS.map((option) => (
+                                        <option key={option.value} value={option.value}>
+                                            {option.label}
+                                        </option>
+                                    ))}
                                 </select>
-
                                 {errors.priorityLevel && (
                                     <small
                                         id="priority-level-error"
@@ -234,116 +277,150 @@ export default function CreateTicket({
                                         {errors.priorityLevel}
                                     </small>
                                 )}
-                            </div>
+                        </div>
 
-                            <div className={styles.formGroup}>
-                                <label htmlFor="ticket-estimate">
-                                    Estimate points
-                                </label>
+                        <div className={styles.formGroup}>
+                            <label htmlFor="ticket-estimate">
+                                Estimate points
+                            </label>
 
-                                <div className={styles.estimateWrapper}>
-                                    <input
-                                        id="ticket-estimate"
-                                        type="number"
-                                        min="1"
-                                        step="1"
-                                        placeholder="5"
-                                        value={estimatePoints}
-                                        onChange={(event) =>
-                                            setEstimatePoints(event.target.value)
-                                        }
-                                        aria-invalid={!!errors.estimatePoints}
-                                        aria-describedby={
-                                            errors.estimatePoints
-                                                ? "estimate-error"
-                                                : undefined
-                                        }
-                                    />
-                                    <span>pts</span>
-                                </div>
-
-                                {errors.estimatePoints && (
-                                    <small
-                                        id="estimate-error"
-                                        className={styles.error}
-                                    >
-                                        {errors.estimatePoints}
-                                    </small>
-                                )}
-                            </div>
-
-                            <div className={styles.formGroup}>
-                                <label htmlFor="ticket-title">
-                                    Ticket title <span>*</span>
-                                </label>
-
+                            <div className={styles.estimateWrapper}>
                                 <input
-                                    id="ticket-title"
-                                    type="text"
-                                    placeholder="What needs to be done?"
-                                    value={title}
+                                    id="ticket-estimate"
+                                    ref={estimateInput}
+                                    type="number"
+                                    min="1"
+                                    step="1"
+                                    placeholder="5"
+                                    value={estimatePoints}
                                     onChange={(event) =>
-                                        setTitle(event.target.value)
+                                        setEstimatePoints(event.target.value)
                                     }
-                                    aria-invalid={!!errors.title}
+                                    aria-invalid={!!errors.estimatePoints}
                                     aria-describedby={
-                                        errors.title ? "title-error" : undefined
+                                        errors.estimatePoints
+                                            ? "estimate-error"
+                                            : undefined
                                     }
                                 />
-
-                                {errors.title && (
-                                    <small
-                                        id="title-error"
-                                        className={styles.error}
-                                    >
-                                        {errors.title}
-                                    </small>
-                                )}
+                                <span>pts</span>
                             </div>
 
-                            {showParentField && (
-                                <div className={styles.formGroup}>
-                                    <label htmlFor="ticket-parent">
-                                        Parent ticket
-                                    </label>
-
-                                    <select
-                                        id="ticket-parent"
-                                        value={parent}
-                                        onChange={(event) => setParent(event.target.value)}
-                                    >
-                                        <option value="">No parent selected</option>
-
-                                        {availableParentTickets.map((ticket) => (
-                                            <option key={ticket.id} value={ticket.id}>
-                                                (#{ticket.id} - {formatLabel(ticket.type)}) {ticket.title}
-                                            </option>
-                                        ))}
-                                    </select>
-
-                                    <small>
-                                        Select an existing ticket as the parent, if applicable.
-                                    </small>
-                                </div>
+                            {errors.estimatePoints && (
+                                <small
+                                    id="estimate-error"
+                                    className={styles.error}
+                                >
+                                    {errors.estimatePoints}
+                                </small>
                             )}
+                        </div>
 
-                            <div
-                                className={`${styles.formGroup} ${styles.fullWidth}`}
-                            >
-                                <label htmlFor="ticket-description">
-                                    Description
+                        <div className={styles.formGroup}>
+                            <label htmlFor="ticket-title">
+                                Ticket title <span>*</span>
+                            </label>
+
+                            <textarea
+                                id="ticket-title"
+                                ref={titleTextarea}
+                                className={styles.titleTextarea}
+                                rows={1}
+                                placeholder="What needs to be done?"
+                                value={title}
+                                onChange={(event) => {
+                                    setTitle(event.target.value);
+                                    event.currentTarget.style.height = "auto";
+                                    event.currentTarget.style.height = `${event.currentTarget.scrollHeight}px`;
+                                }}
+                                aria-invalid={!!errors.title}
+                                aria-describedby={errors.title ? "title-error" : undefined}
+                            />
+
+                            {errors.title && (
+                                <small
+                                    id="title-error"
+                                    className={styles.error}
+                                >
+                                    {errors.title}
+                                </small>
+                            )}
+                        </div>
+
+                        {showParentField && (
+                            <div className={styles.formGroup}>
+                                <label htmlFor="ticket-parent">
+                                    Parent ticket
                                 </label>
 
-                                <textarea
-                                    id="ticket-description"
-                                    rows={5}
-                                    placeholder="Describe the work, requirements and acceptance criteria..."
-                                    value={description}
-                                    onChange={(event) =>
-                                        setDescription(event.target.value)
-                                    }
-                                />
+                                <select
+                                    id="ticket-parent"
+                                    value={parent}
+                                    onChange={(event) => setParent(event.target.value)}
+                                >
+                                    <option value="">No parent selected</option>
+
+                                    {availableParentTickets.map((ticket) => (
+                                        <option key={ticket.id} value={ticket.id}>
+                                            (#{ticket.id} - {formatLabel(ticket.type)}) {ticket.title}
+                                        </option>
+                                    ))}
+                                </select>
+
+                                <small>
+                                    Select an existing ticket as the parent, if applicable.
+                                </small>
                             </div>
+                        )}
+
+                        {ticketType === "BUG" && (
+                            <div className={styles.formGroup}>
+                                <label htmlFor="ticket-found-in">
+                                    Found in version
+                                </label>
+                                <select
+                                    id="ticket-found-in"
+                                    value={foundInVersion}
+                                    onChange={(event) =>
+                                        setFoundIn(event.target.value)
+                                    }
+                                    disabled={isLoadingVersions}
+                                    hidden={isLoadingVersions && productVersions.length === 0}
+                                >
+                                    {productVersions.length === 0 && (
+                                        <option value="">Versions unavailable</option>
+                                    )}
+                                    {productVersions.map((version) => (
+                                        <option key={version.id} value={version.id}>
+                                            {version.name}{version.isCurrent ? " (Active)" : ""}
+                                        </option>
+                                    ))}
+                                </select>
+                                {isLoadingVersions && productVersions.length === 0 && (
+                                    <div style={{ minHeight: 43, display: "flex", alignItems: "center" }}>
+                                        <LoadingSpinner label="Loading versions..." />
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        <div
+                            className={`${styles.formGroup} ${styles.fullWidth}`}
+                        >
+                            <label htmlFor="ticket-description">
+                                Description
+                            </label>
+
+                            <textarea
+                                id="ticket-description"
+                                rows={5}
+                                placeholder="Describe the work, requirements and acceptance criteria..."
+                                value={description}
+                                onChange={(event) =>
+                                    setDescription(event.target.value)
+                                }
+                            />
+                        </div>
                     </div>
                     <Notification
                         type="error"
@@ -366,7 +443,7 @@ export default function CreateTicket({
                         type="submit"
                         disabled={isSubmitting}
                     >
-                        {isSubmitting ? "Creating..." : "Create ticket"}
+                        Create ticket
                     </Button>
                 </footer>
             </form>

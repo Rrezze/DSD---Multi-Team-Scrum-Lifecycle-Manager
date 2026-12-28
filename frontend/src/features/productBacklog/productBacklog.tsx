@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import Notification from "../../components/notification/notification";
 import CreateTicket from "./components/createTicket/createTicket";
@@ -15,18 +15,26 @@ interface ProductBacklogProps {
     focusHeading?: boolean;
 }
 
-export default function ProductBacklog({
+interface ProductBacklogViewProps extends ProductBacklogProps {
+    archiveMode: boolean;
+    onToggleArchive: () => void;
+}
+
+function ProductBacklogView({
     focusHeading = false,
-}: ProductBacklogProps) {
-    const backlog = useProductBacklog();
+    archiveMode,
+    onToggleArchive,
+}: ProductBacklogViewProps) {
+    const backlog = useProductBacklog({ archiveMode });
     const heading = useRef<HTMLHeadingElement>(null);
 
-
     return (
-        <main className={styles.page}>
+        <main className={`${styles.page} ${backlog.isFirstLoad ? "page-loading" : ""}`}>
             <ProductBacklogHeader
                 headingRef={heading}
                 focusHeading={focusHeading}
+                archiveMode={archiveMode}
+                onToggleArchive={onToggleArchive}
                 onCreateTicket={backlog.openCreateTicket}
             />
 
@@ -36,6 +44,7 @@ export default function ProductBacklog({
             />
 
             <ProductBacklogFilters
+                archiveMode={archiveMode}
                 searchTerm={backlog.searchTerm}
                 selectedType={backlog.selectedType}
                 selectedStatus={backlog.selectedStatus}
@@ -55,27 +64,34 @@ export default function ProductBacklog({
                 tickets={backlog.tickets}
                 allTickets={backlog.allTickets}
                 teams={backlog.teams}
-                canReorder={backlog.canReorder}
-                isLoadingTickets={backlog.isLoadingTickets}
-                showTicketsLoading={backlog.showTicketsLoading}
+                archiveMode={archiveMode}
+                canReorder={!archiveMode && backlog.canReorder}
+                isLoadingTickets={backlog.isLoadingTickets || backlog.isFirstLoad}
+                isFirstLoad={backlog.isFirstLoad}
                 ticketFetchError={backlog.ticketFetchError}
                 allTicketsFetchError={backlog.allTicketsFetchError}
                 teamFetchError={backlog.teamFetchError}
-                onRetryTickets={() => void backlog.retryTickets()}
+                onRetryTickets={backlog.retryTickets}
                 onTicketClick={(ticket) => void backlog.openTicketDetails(ticket)}
-                onDelete={backlog.canDeleteTickets ? backlog.openDeleteTicket : undefined}
+                onDelete={
+                    backlog.canDeleteTickets
+                        ? backlog.openDeleteTicket
+                        : undefined
+                }
             />
 
-            {backlog.canDeleteTickets && backlog.ticketToDelete && (
-                <DeleteTicket
-                    ticket={backlog.ticketToDelete}
-                    onClose={backlog.closeDeleteTicket}
-                    onSuccess={() => {
+            <DeleteTicket
+                isOpen={backlog.canDeleteTickets && backlog.ticketToDelete !== null}
+                ticket={backlog.ticketToDelete}
+                isDeleting={backlog.isDeletingTicket}
+                error={backlog.deleteTicketError}
+                onClose={backlog.closeDeleteTicket}
+                onDelete={() => {
+                    void backlog.handleDeleteTicket(() => {
                         heading.current?.focus();
-                        backlog.handleTicketDeleted();
-                    }}
-                />
-            )}
+                    });
+                }}
+            />
 
             <CreateTicket
                 isOpen={backlog.isCreateTicketModalOpen}
@@ -88,24 +104,45 @@ export default function ProductBacklog({
                 <TicketDetails
                     ticket={backlog.selectedTicket}
                     teams={backlog.teams}
+                    sprints={backlog.sprints}
                     canEdit={backlog.canEditTickets}
-                    isLoading={backlog.isLoadingTicketDetails}
+                    isLoading={backlog.showTicketDetailsLoading}
                     error={backlog.ticketDetailsError}
                     onClose={backlog.closeTicketDetails}
                     onEdit={(ticket) => void backlog.openTicketEdit(ticket)}
                 />
             )}
 
-            {backlog.detailMode === "edit" && backlog.canEditTickets && (
+            {backlog.detailMode === "edit" && (
                 <EditTicket
                     ticket={backlog.ticketToEdit}
                     tickets={backlog.allTickets}
-                    isLoading={backlog.isLoadingTicketDetails}
+                    sprints={backlog.sprints}
+                    isLoadingSprints={backlog.isLoadingSprints}
+                    sprintsError={backlog.sprintFetchError}
+                    isLoading={backlog.showTicketDetailsLoading}
                     error={backlog.ticketDetailsError}
                     onClose={backlog.closeTicketDetails}
                     onSuccess={backlog.handleTicketUpdated}
                 />
             )}
         </main>
+    );
+}
+
+export default function ProductBacklog({
+    focusHeading = false,
+}: ProductBacklogProps) {
+    const [archiveMode, setArchiveMode] = useState(false);
+
+    return (
+        <ProductBacklogView
+            key={archiveMode ? "archive" : "backlog"}
+            focusHeading={focusHeading && !archiveMode}
+            archiveMode={archiveMode}
+            onToggleArchive={() =>
+                setArchiveMode((currentMode) => !currentMode)
+            }
+        />
     );
 }

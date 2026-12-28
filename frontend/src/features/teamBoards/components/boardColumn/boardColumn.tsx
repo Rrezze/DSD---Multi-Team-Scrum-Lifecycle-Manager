@@ -17,23 +17,27 @@ export const boardColumns: {
 interface BoardColumnProps {
     status: BoardTicketStatus;
     label: string;
+    isLoading: boolean;
     tickets: BoardTicket[];
     currentUserId: number | null;
     onTicketSelect: (ticket: BoardTicket) => void;
     onTicketDragStart: (ticketId: number) => void;
     onTicketDrop: (status: BoardTicketStatus) => void;
     canMoveTickets: boolean;
+    sprintNames?: Map<number, string>;
 }
 
 export default function BoardColumn({
     status,
     label,
+    isLoading,
     tickets,
     currentUserId,
     onTicketSelect,
     onTicketDragStart,
     onTicketDrop,
     canMoveTickets,
+    sprintNames,
 }: BoardColumnProps) {
     const handleDragOver = (event: DragEvent<HTMLElement>) => {
         if (!canMoveTickets) return;
@@ -45,7 +49,7 @@ export default function BoardColumn({
             title={label}
             count={tickets.length}
             countLabel="tickets"
-            emptyMessage={tickets.length === 0 ? "No tickets here" : undefined}
+            emptyMessage={!isLoading && tickets.length === 0 ? "No tickets here" : undefined}
             onDragOver={canMoveTickets ? handleDragOver : undefined}
             onDrop={canMoveTickets ? (event) => {
                 event.preventDefault();
@@ -59,7 +63,12 @@ export default function BoardColumn({
                     currentUserId={currentUserId}
                     onSelect={onTicketSelect}
                     onDragStart={onTicketDragStart}
-                    canMove={canMoveTickets}
+                    canMove={canMoveTickets && !ticket.fromHistory}
+                    movedToLabel={ticket.fromHistory
+                        ? ticket.movedToSprintId === null
+                            ? "Moved to backlog"
+                            : `Moved to ${sprintNames?.get(ticket.movedToSprintId) ?? "the next sprint"}`
+                        : null}
                 />
             ))}
         </Column>

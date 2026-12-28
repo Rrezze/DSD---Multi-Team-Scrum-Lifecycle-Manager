@@ -78,6 +78,9 @@ export function mapApiTicketToBoardTicket(
         priority_level: ticket.priority_level,
         estimatePoints: ticket.estimate_points,
         parent: ticket.parent,
+        completedInVersionName: ticket.completed_in_version_name,
+        foundIn: ticket.found_in,
+        foundInName: ticket.found_in_name,
         parentTitle: null,
         parentType: null,
         assigneeIds: ticket.assignees,
@@ -89,6 +92,10 @@ export function mapApiTicketToBoardTicket(
         teamNames: ticket.teams.map((id) =>
             teams.find((team) => team.id === id)?.name ?? `Team #${id}`
         ),
+        createdByName: ticket.created_by_name,
         status: ticket.status,
+        carriedOverCount: ticket.carried_over_count ?? 0,
+        fromHistory: ticket.from_history === true,
+        movedToSprintId: ticket.moved_to_sprint ?? null,
     };
 }

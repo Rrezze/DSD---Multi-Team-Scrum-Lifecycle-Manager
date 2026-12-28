@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 
 import { getMemberships, getTeamCapacities, getTeams, getUserSprintTeams } from "../teams/teamsApi";
 import type { ApiMembership, ApiTeamCapacity, ApiTeamShort } from "../teams/teamsApi";
@@ -10,6 +10,7 @@ import BoardColumn, { boardColumns } from "./components/boardColumn/boardColumn"
 import TicketDetails from "./components/ticketDetails/ticketDetails";
 import EditTicket from "./components/editTicket/editTicket";
 import {
+    getRunningWarning,
     getTeamBoardTickets,
     getTeamBoardTicket,
     updateTeamBoardTicket,
@@ -31,9 +32,19 @@ import type { ApiTeam } from "../teams/teamsTypes";
 import { useAuth } from "../authentication/authContext";
 import styles from "./teamBoards.module.css";
 import CapacityBar from "./components/capacityBar/capacityBar";
-import useDelayedFlag from "../../hooks/useDelayedFlag";
+import { LockIcon } from "../../components/icons/Icons";
+import LoadingSpinner from "../../components/loadingSpinner/loadingSpinner";
+import { trackAction } from "../../services/pendingActions";
 
-export default function TeamBoards() {
+interface TeamBoardsProps {
+    initialSprintId?: number | null;
+    initialTeamId?: number | null;
+}
+
+export default function TeamBoards({
+    initialSprintId = null,
+    initialTeamId = null,
+}: TeamBoardsProps) {
     const { user, permissions } = useAuth();
     const canMoveTeamBoardTickets = permissions.canMoveTeamBoardTickets;
     const [apiTeams, setApiTeams] = useState<ApiTeam[]>([]);
@@ -51,11 +62,27 @@ export default function TeamBoards() {
     const [refreshKey, setRefreshKey] = useState(0);
     const [draggedTicketId, setDraggedTicketId] = useState<number | null>(null);
     const [isBaseDataLoaded, setIsBaseDataLoaded] = useState(false);
+    const [isRefreshingBaseData, setIsRefreshingBaseData] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [hasLoadedBoard, setHasLoadedBoard] = useState(false);
-    const showBoardLoading = useDelayedFlag(isLoading && !hasLoadedBoard);
+    // What the board showed last. It stays on the page, locked, while another
+    // sprint or team loads, so everything changes at the same time.
+    const [lastLoadedBoard, setLastLoadedBoard] = useState<{
+        sprint: BoardSprint | null;
+        teams: ApiTeam[];
+        teamId: number | null;
+        tickets: BoardTicket[];
+        plannedPoints: number;
+        donePoints: number;
+        capacityPoints: number;
+        runningWarning: string;
+    } | null>(null);
+    const isBoardLoading = isLoading && !hasLoadedBoard;
+    // Later loads (another sprint or team) keep the header on the page.
+    const isFirstLoad = isBoardLoading && lastLoadedBoard === null;
     const [loadError, setLoadError] = useState("");
     const [statusError, setStatusError] = useState("");
+    const [runningWarning, setRunningWarning] = useState("");
     const [parentError, setParentError] = useState("");
     const error = loadError || statusError || parentError;
     const [resolvedParentTicket, setResolvedParentTicket] =
@@ -66,13 +93,48 @@ export default function TeamBoards() {
     const [teamLookupSprintId, setTeamLookupSprintId] = useState<number | null>(null);
     // The sprint whose teams are in apiTeams (teams are per sprint, TEAM-5a).
     const [teamsSprintId, setTeamsSprintId] = useState<number | null>(null);
-    const selectedSprintIdRef = useRef<number | null>(null);
-    const selectedTeamIdRef = useRef<number | null>(null);
+    const selectedSprintIdRef = useRef<number | null>(initialSprintId);
+    const selectedTeamIdRef = useRef<number | null>(initialTeamId);
+    const usersRef = useRef<ApiUser[]>([]);
+    const allTeamsRef = useRef<ApiTeam[]>([]);
+    usersRef.current = users;
+    allTeamsRef.current = allTeams;
+    const [isOpeningEdit, setIsOpeningEdit] = useState(false);
+
     const isDeveloper = user?.role === "DEVELOPER";
     const plannedPoints = useMemo(
         () => tickets.reduce((sum, ticket) => sum + (ticket.estimatePoints ?? 0), 0),
         [tickets]
     );
+
+    const refreshData = () => {
+        setIsRefreshingBaseData(true);
+        setIsLoading(true);
+        setTeamsSprintId(null);
+        setTeamLookupSprintId(null);
+        setRefreshKey((current) => current + 1);
+    };
+
+    const applyFreshTicket = useCallback((fresh: ApiBoardTicket): boolean => {
+        const teamId = selectedTeamIdRef.current;
+        const stillOnBoard =
+            fresh.sprint === selectedSprintIdRef.current &&
+            teamId !== null &&
+            fresh.teams.includes(teamId);
+        setTickets((current) => {
+            const index = current.findIndex((ticket) => ticket.id === fresh.id);
+            if (index < 0) return current;
+            if (!stillOnBoard) return current.filter((ticket) => ticket.id !== fresh.id);
+            const next = [...current];
+            next[index] = mapApiTicketToBoardTicket(
+                fresh,
+                allTeamsRef.current,
+                usersRef.current
+            );
+            return next;
+        });
+        return stillOnBoard;
+    }, []);
 
     useEffect(() => {
         let cancelled = false;
@@ -119,6 +181,7 @@ export default function TeamBoards() {
                 if (apiSprints.length === 0) setIsLoading(false);
             } catch (loadError) {
                 if (cancelled) return;
+                setLastLoadedBoard(null);
                 setLoadError(
                     loadError instanceof Error
                         ? loadError.message
@@ -126,6 +189,8 @@ export default function TeamBoards() {
                 );
                 setIsBaseDataLoaded(true);
                 setIsLoading(false);
+            } finally {
+                if (!cancelled) setIsRefreshingBaseData(false);
             }
         }
 
@@ -138,7 +203,7 @@ export default function TeamBoards() {
     useEffect(() => {
         const refreshOnReturn = () => {
             if (document.visibilityState === "visible") {
-                setRefreshKey((current) => current + 1);
+                refreshData();
             }
         };
 
@@ -161,18 +226,10 @@ export default function TeamBoards() {
                 const sprintTeams = await getTeams({ sprint: sprintId });
                 if (cancelled) return;
                 setApiTeams(sprintTeams);
-                // Keep the chosen team if it's in this sprint too.
-                const currentTeamId = selectedTeamIdRef.current;
-                const nextTeamId = sprintTeams.some(
-                    (team) => team.id === currentTeamId
-                )
-                    ? currentTeamId
-                    : sprintTeams[0]?.id ?? null;
-                selectedTeamIdRef.current = nextTeamId;
-                setSelectedTeamId(nextTeamId);
                 setTeamsSprintId(sprintId);
             } catch (loadError) {
                 if (cancelled) return;
+                setLastLoadedBoard(null);
                 setLoadError(
                     loadError instanceof Error
                         ? loadError.message
@@ -193,7 +250,8 @@ export default function TeamBoards() {
         if (selectedSprintId === null || !isDeveloper || !user) {
             setUserSprintTeam(null);
             setTeamLookupSprintId(null);
-            setIsLoading(false);
+            // With a sprint, the board is still loading its teams and tickets.
+            if (selectedSprintId === null) setIsLoading(false);
             return;
         }
         const sprintId = selectedSprintId;
@@ -214,15 +272,12 @@ export default function TeamBoards() {
 
                 const team = teams[0] ?? null;
                 setUserSprintTeam(team);
-                if (team) {
-                    selectedTeamIdRef.current = team.id;
-                    setSelectedTeamId(team.id);
-                }
                 setTeamLookupSprintId(sprintId);
                 if (!team) setIsLoading(false);
             } catch (loadError) {
                 if (cancelled) return;
 
+                setLastLoadedBoard(null);
                 setLoadError(
                     loadError instanceof Error
                         ? loadError.message
@@ -238,7 +293,26 @@ export default function TeamBoards() {
         return () => {
             cancelled = true;
         };
-    }, [isBaseDataLoaded, isDeveloper, selectedSprintId, user?.id]);
+    }, [isBaseDataLoaded, isDeveloper, refreshKey, selectedSprintId, user?.id]);
+
+    // The teams of the selected sprint, and for a developer also their own one.
+    const areTeamsLoaded =
+        selectedSprintId !== null &&
+        teamsSprintId === selectedSprintId &&
+        (!isDeveloper || teamLookupSprintId === selectedSprintId);
+
+    // Keep the selected team if it's in this sprint too. Otherwise open the
+    // developer's own team, or the first one (S5-U9).
+    useEffect(() => {
+        if (!areTeamsLoaded) return;
+        const nextTeam =
+            apiTeams.find((team) => team.id === selectedTeamIdRef.current) ??
+            apiTeams.find((team) => team.id === userSprintTeam?.id) ??
+            apiTeams[0];
+        if (!nextTeam) return;
+        selectedTeamIdRef.current = nextTeam.id;
+        setSelectedTeamId(nextTeam.id);
+    }, [apiTeams, areTeamsLoaded, userSprintTeam]);
 
     const selectedTeam: BoardTeam | null = useMemo(() => {
         const team = apiTeams.find((item) => item.id === selectedTeamId) ?? null;
@@ -261,21 +335,32 @@ export default function TeamBoards() {
     //         (teamLookupSprintId === selectedSprintId &&
     //             userSprintTeam?.id === selectedTeam?.id));
 
+    // A finished sprint is kept as it was: nothing on its board can change.
+    const isFinishedSprint =
+        sprints.find((sprint) => sprint.id === selectedSprintId)?.state === "Finished";
+    const sprintNames = useMemo(
+        () => new Map(sprints.map((sprint) => [sprint.id, sprint.name])),
+        [sprints]
+    );
+
     const canMoveTickets =
         canMoveTeamBoardTickets &&
+        !isFinishedSprint &&
         teamLookupSprintId === selectedSprintId &&
         userSprintTeam?.id === selectedTeam?.id;
 
     useEffect(() => {
         if (
+            isRefreshingBaseData ||
             !isBaseDataLoaded ||
             selectedSprintId === null ||
-            teamsSprintId !== selectedSprintId ||
-            (isDeveloper && teamLookupSprintId !== selectedSprintId)
+            !areTeamsLoaded
         ) {
             return;
         }
         if (selectedTeam === null) {
+            // The team to open is being chosen (see above).
+            if (apiTeams.length > 0) return;
             setMemberships([]);
             setCapacities([]);
             setTickets([]);
@@ -294,28 +379,32 @@ export default function TeamBoards() {
             setStatusError("");
 
             try {
-                const [loadedMemberships, loadedCapacities, apiTickets] =
+                const [loadedMemberships, loadedCapacities, apiTickets, loadedWarning] =
                     await Promise.all([
                         getMemberships(undefined, sprintId),
                         getTeamCapacities(sprintId),
                         getTeamBoardTickets(teamId, sprintId),
+                        // Only a warning: the board still works without it.
+                        getRunningWarning(teamId, sprintId).catch(() => ""),
                     ]);
                 if (cancelled) return;
 
                 setMemberships(loadedMemberships);
                 setCapacities(loadedCapacities);
+                setRunningWarning(loadedWarning);
                 setTickets(
                     apiTickets.map((ticket) =>
                         mapApiTicketToBoardTicket(
                             ticket,
-                            allTeams,
-                            users
+                            allTeamsRef.current,
+                            usersRef.current
                         )
                     )
                 );
                 setHasLoadedBoard(true);
             } catch (loadError) {
                 if (cancelled) return;
+                setLastLoadedBoard(null);
                 setLoadError(
                     loadError instanceof Error
                         ? loadError.message
@@ -331,8 +420,6 @@ export default function TeamBoards() {
             cancelled = true;
         };
     }, [
-        apiTeams,
-        allTeams,
         isBaseDataLoaded,
         isDeveloper,
         selectedSprintId,
@@ -340,11 +427,20 @@ export default function TeamBoards() {
         teamsSprintId,
         selectedTeam?.id,
         refreshKey,
-        users,
+        isRefreshingBaseData,
     ]);
 
     const selectedSprint =
         sprints.find((sprint) => sprint.id === selectedSprintId) ?? null;
+    const previousBoard = hasLoadedBoard ? null : lastLoadedBoard;
+    const shownSprint = previousBoard ? previousBoard.sprint : selectedSprint;
+    const shownTickets = previousBoard ? previousBoard.tickets : tickets;
+    const shownWarning = previousBoard ? previousBoard.runningWarning : runningWarning;
+    // The dropdown the user just changed shows the new choice right away.
+    const isSwitchingSprint =
+        previousBoard !== null && previousBoard.sprint?.id !== selectedSprintId;
+    const shownTeams = isSwitchingSprint ? previousBoard.teams : apiTeams;
+    const shownTeamId = isSwitchingSprint ? previousBoard.teamId : selectedTeamId;
     const selectedTicket = tickets.find((ticket) => ticket.id === selectedTicketId) ?? null;
     const unresolvedParentId =
         selectedTicket?.parent !== null &&
@@ -382,6 +478,25 @@ export default function TeamBoards() {
         };
     }, [unresolvedParentId]);
 
+    // A ticket moved on from a finished sprint is shown as it was there, so
+    // it isn't refreshed from its current state.
+    const selectedIsHistory = selectedTicket?.fromHistory ?? false;
+
+    useEffect(() => {
+        if (selectedTicketId === null || isEditingTicket || selectedIsHistory) return;
+        let cancelled = false;
+
+        getTeamBoardTicket(selectedTicketId)
+            .then((fresh) => {
+                if (cancelled) return;
+                if (!applyFreshTicket(fresh)) setSelectedTicketId(null);
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, [selectedTicketId, isEditingTicket, selectedIsHistory, applyFreshTicket]);
+
     const ticketWithParentTitle = useMemo(
         () => {
             if (!selectedTicket) return null;
@@ -411,6 +526,21 @@ export default function TeamBoards() {
             mapApiTicketToBoardTicket(resolvedParentTicket, allTeams, users),
         ];
     }, [allTeams, resolvedParentTicket, tickets, users]);
+
+    // After a status change the team can go over or back under its limit (SPR-9).
+    const refreshRunningWarning = async (teamId: number, sprintId: number) => {
+        try {
+            const warning = await getRunningWarning(teamId, sprintId);
+            if (
+                selectedTeamIdRef.current === teamId &&
+                selectedSprintIdRef.current === sprintId
+            ) {
+                setRunningWarning(warning);
+            }
+        } catch {
+            // Only a warning: the status change itself is already saved.
+        }
+    };
 
     const updateTicketStatus = async (
         ticketId: number,
@@ -466,6 +596,9 @@ export default function TeamBoards() {
                 next[ticketIndex] = updatedBoardTicket;
                 return next;
             });
+            if (originTeamId !== null && originSprintId !== null) {
+                void refreshRunningWarning(originTeamId, originSprintId);
+            }
         } catch (updateError) {
             if (
                 selectedSprintIdRef.current !== originSprintId ||
@@ -505,6 +638,7 @@ export default function TeamBoards() {
         setTickets([]);
         setMemberships([]);
         setCapacities([]);
+        setRunningWarning("");
         setHasLoadedBoard(false);
         setIsLoading(true);
         setLoadError("");
@@ -519,13 +653,10 @@ export default function TeamBoards() {
         if (sprintId === selectedSprintId) return;
         clearBoardForSelectionChange();
         selectedSprintIdRef.current = sprintId;
-        selectedTeamIdRef.current = null;
         setSelectedSprintId(sprintId);
-        setApiTeams([]);
         setTeamsSprintId(null);
         setTeamLookupSprintId(null);
         setUserSprintTeam(null);
-        setSelectedTeamId(null);
     };
 
     const handleTeamChange = (teamId: number) => {
@@ -566,7 +697,29 @@ export default function TeamBoards() {
         });
         setSelectedTicketId(null);
         setIsEditingTicket(false);
-        setRefreshKey((current) => current + 1);
+        refreshData();
+    };
+
+    const handleEditClick = async () => {
+        if (selectedTicketId === null || isOpeningEdit) return;
+        setIsOpeningEdit(true);
+        try {
+            const fresh = await trackAction(getTeamBoardTicket(selectedTicketId));
+            if (!applyFreshTicket(fresh)) {
+                setSelectedTicketId(null);
+                setStatusError("This ticket was moved and is no longer on this board.");
+                return;
+            }
+            setIsEditingTicket(true);
+        } catch (editLoadError) {
+            setStatusError(
+                editLoadError instanceof Error
+                    ? editLoadError.message
+                    : "Failed to load the ticket."
+            );
+        } finally {
+            setIsOpeningEdit(false);
+        }
     };
 
     const donePointsByNow = tickets.reduce(
@@ -576,20 +729,69 @@ export default function TeamBoards() {
                 : 0),
         0
     );
+    const capacityPoints = selectedTeam?.availablePoints ?? 0;
+    const displayedMetrics = hasLoadedBoard
+        ? { plannedPoints, donePoints: donePointsByNow, capacityPoints }
+        : lastLoadedBoard;
+
+    useEffect(() => {
+        if (!hasLoadedBoard || isLoading) return;
+        setLastLoadedBoard({
+            sprint: selectedSprint,
+            teams: apiTeams,
+            teamId: selectedTeamId,
+            tickets,
+            plannedPoints,
+            donePoints: donePointsByNow,
+            capacityPoints,
+            runningWarning,
+        });
+    }, [
+        capacityPoints,
+        donePointsByNow,
+        hasLoadedBoard,
+        isLoading,
+        plannedPoints,
+        selectedSprint,
+        apiTeams,
+        selectedTeamId,
+        tickets,
+        runningWarning,
+    ]);
+
+    // Sprint report of a finished sprint: what was done and where the rest went.
+    const completedCount = shownTickets.filter((ticket) => ticket.status === "DONE").length;
+    const notCompletedCount = shownTickets.length - completedCount;
+    const movedToBacklogCount = shownTickets.filter(
+        (ticket) => ticket.fromHistory && ticket.movedToSprintId === null
+    ).length;
+    const movedToSprints = Array.from(
+        shownTickets.reduce((counts, ticket) => {
+            if (ticket.fromHistory && ticket.movedToSprintId !== null) {
+                const name = sprintNames.get(ticket.movedToSprintId) ?? "the next sprint";
+                counts.set(name, (counts.get(name) ?? 0) + 1);
+            }
+            return counts;
+        }, new Map<string, number>())
+    );
+    const movedSummary = [
+        ...movedToSprints.map(([name, count]) => `${count} to ${name}`),
+        ...(movedToBacklogCount ? [`${movedToBacklogCount} to backlog`] : []),
+    ].join(" · ");
 
     const truncate = (text: string, max = 22) =>
         text.length > max ? `${text.slice(0, max - 1)}…` : text;
 
     return (
-        <main className={styles.page}>
+        <main className={`${styles.page} ${isFirstLoad ? "page-loading" : ""} ${previousBoard ? styles.switching : ""}`}>
             <div className={styles.pageInner}>
                 <header className={styles.pageHeader}>
                     <div className={styles.teamHeader}>
                         <h1>Team Board</h1>
                         <div className={styles.selectors} >
-                            {apiTeams.length > 0 ? (
+                            {shownTeams.length > 0 ? (
                                 <select
-                                    value={selectedTeamId ?? ""}
+                                    value={shownTeamId ?? ""}
                                     onChange={(event) =>
                                         handleTeamChange(Number(event.target.value))
                                     }
@@ -598,7 +800,7 @@ export default function TeamBoards() {
                                     className={styles.teamSelector}
                                     title={selectedTeam?.name || ""}
                                 >
-                                    {apiTeams.map((team) => (
+                                    {shownTeams.map((team) => (
                                         <option key={team.id} value={team.id} title={team.name}>
                                             {truncate(team.name)}
                                         </option>
@@ -607,7 +809,7 @@ export default function TeamBoards() {
                             ) : (
                                 <div className={`${styles.selectorDisplay} ${styles.teamSelector}`}>
                                     <span className={styles.noElementFound}>
-                                        {isDeveloper && !userSprintTeam ? "Not assigned" : "No teams found"}
+                                        {isBoardLoading ? "" : isDeveloper && !userSprintTeam ? "Not assigned" : "No teams found"}
                                     </span>
                                 </div>
                             )}
@@ -634,14 +836,14 @@ export default function TeamBoards() {
                                     </select>
                                 ) : (
                                     <div className={`${styles.selectorDisplay} ${styles.teamSelector}`}>
-                                        <span className={styles.noElementFound}>No sprints found</span>
+                                        <span className={styles.noElementFound}>{isBoardLoading ? "" : "No sprints found"}</span>
                                     </div>
                                 )}
                             </div>
                             <div className={styles.sprintInfo}>
                                 <span className={styles.sprintDates}>
-                                    {selectedSprint
-                                        ? `${selectedSprint.startDate} – ${selectedSprint.endDate}`
+                                    {shownSprint
+                                        ? `${shownSprint.startDate} – ${shownSprint.endDate}`
                                         : isBaseDataLoaded ? "No dates available" : ""}
                                 </span>
                                 {/* <span className={styles.sprintDates}>
@@ -655,59 +857,87 @@ export default function TeamBoards() {
                                         "No dates available"
                                     )}
                                 </span> */}
-                                {selectedSprint && (
-                                    <span className={`${styles.sprintStatus} ${selectedSprint.state === "Active"
+                                {shownSprint && (
+                                    <span className={`${styles.sprintStatus} ${shownSprint.state === "Active"
                                         ? styles.active
-                                        : selectedSprint.state === "Finished"
+                                        : shownSprint.state === "Finished"
                                             ? styles.completed
                                             : styles.planning
                                         }`}>
-                                        {selectedSprint.state === "Active"
+                                        {shownSprint.state === "Active"
                                             ? "Active"
-                                            : selectedSprint.state === "Finished"
+                                            : shownSprint.state === "Finished"
                                                 ? "Finished"
-                                                : selectedSprint.state === "Planning"
+                                                : shownSprint.state === "Planning"
                                                     ? "Planning"
                                                     : "Unknown"}
                                     </span>
                                 )}
                             </div>
                         </div>
-                        <div className={styles.capacity}>
+                        <div className={styles.capacity} aria-busy={isLoading}>
                             <div className={styles.capacityHeader}>
                                 <span className={styles.capacityTitle}>Planned/Capacity</span>
                                 <span className={styles.capacityValue}>
-                                    {hasLoadedBoard
-                                        ? `${plannedPoints} / ${selectedTeam?.availablePoints || 0} pts`
-                                        : "–"}
+                                    <span>
+                                        {displayedMetrics
+                                            ? `${displayedMetrics.plannedPoints} / ${displayedMetrics.capacityPoints}`
+                                            : "- / -"}
+                                    </span>{" "}
+                                    <span>pts</span>
                                 </span>
                             </div>
                             <CapacityBar
-                                first={plannedPoints}
-                                second={selectedTeam?.availablePoints || 0}
+                                first={displayedMetrics?.plannedPoints ?? 0}
+                                second={displayedMetrics?.capacityPoints ?? 0}
                             />
                         </div>
-                        <div className={styles.capacity}>
+                        <div className={styles.capacity} aria-busy={isLoading}>
                             <div className={styles.capacityHeader}>
                                 <span className={styles.capacityTitle}>Done/Planned</span>
                                 <span className={styles.capacityValue}>
-                                    {hasLoadedBoard
-                                        ? `${donePointsByNow} / ${plannedPoints ?? 0} pts`
-                                        : "–"}
+                                    <span>
+                                        {displayedMetrics
+                                            ? `${displayedMetrics.donePoints} / ${displayedMetrics.plannedPoints}`
+                                            : "- / -"}
+                                    </span>{" "}
+                                    <span>pts</span>
                                 </span>
                             </div>
                             <CapacityBar
-                                first={donePointsByNow}
-                                second={plannedPoints ?? 0}
+                                first={displayedMetrics?.donePoints ?? 0}
+                                second={displayedMetrics?.plannedPoints ?? 0}
                             />
                         </div>
                     </div>
                 </header>
 
-                {error && <p className={styles.error} role="alert">{error}</p>}
-                {showBoardLoading && (
-                    <p className={styles.message} role="status">Loading team board...</p>
+                {shownSprint?.state === "Finished" && displayedMetrics && (
+                    <section className={styles.sprintReport} aria-label="Sprint report">
+                        <div className={styles.reportItem}>
+                            <span>Completed</span>
+                            <strong>
+                                {completedCount} of {shownTickets.length} {shownTickets.length === 1 ? "ticket" : "tickets"}
+                            </strong>
+                        </div>
+                        <div className={styles.reportItem}>
+                            <span>Not completed</span>
+                            <strong className={notCompletedCount ? styles.reportWarning : undefined}>
+                                {notCompletedCount} {notCompletedCount === 1 ? "ticket" : "tickets"}
+                            </strong>
+                            {movedSummary && <small>{movedSummary}</small>}
+                        </div>
+                        <span className={styles.readOnly}>
+                            <LockIcon size={13} />
+                            Read only
+                        </span>
+                    </section>
                 )}
+                {shownSprint?.state !== "Finished" && shownWarning && (
+                    <p className={styles.runningWarning} role="status"><strong>Warning:</strong> {shownWarning}</p>
+                )}
+                {error && <p className={styles.error} role="alert">{error}</p>}
+                {isBoardLoading && <LoadingSpinner page quick={!isFirstLoad} label="Loading team board..." />}
                 {/* {!isLoading && !loadError && isDeveloper && selectedSprint && teamLookupSprintId === selectedSprintId && !selectedTeam && (
                     <p className={styles.message} role="status">
                         You are not assigned to a team in this sprint.
@@ -720,7 +950,7 @@ export default function TeamBoards() {
                     <p className={styles.message} role="status">No sprints are available.</p>
                 )} */}
 
-                {selectedSprint && (hasLoadedBoard || (!isLoading && !loadError)) && (
+                {shownSprint && (
                     <ColumnGrid
                         ariaLabel={`${selectedTeam ? selectedTeam.name : 'No'} sprint board`}
                         ariaBusy={isLoading}
@@ -730,7 +960,8 @@ export default function TeamBoards() {
                                 key={column.status}
                                 status={column.status}
                                 label={column.label}
-                                tickets={tickets.filter(
+                                isLoading={isBoardLoading && !previousBoard}
+                                tickets={shownTickets.filter(
                                     (ticket) => ticket.status === column.status
                                 )}
                                 currentUserId={user?.id ?? null}
@@ -740,6 +971,7 @@ export default function TeamBoards() {
                                 onTicketDragStart={setDraggedTicketId}
                                 onTicketDrop={handleTicketDrop}
                                 canMoveTickets={canMoveTickets}
+                                sprintNames={sprintNames}
                             />
                         ))}
                     </ColumnGrid>
@@ -748,12 +980,13 @@ export default function TeamBoards() {
                 <TicketDetails
                     ticket={isEditingTicket ? null : ticketWithParentTitle}
                     teams={allTeams}
+                    sprint={selectedSprint}
                     canEdit={canMoveTickets}
                     onClose={() => {
                         setSelectedTicketId(null);
                         setIsEditingTicket(false);
                     }}
-                    onEdit={() => setIsEditingTicket(true)}
+                    onEdit={() => handleEditClick()}
                 />
                 <EditTicket
                     ticket={canMoveTickets && isEditingTicket ? ticketWithParentTitle : null}

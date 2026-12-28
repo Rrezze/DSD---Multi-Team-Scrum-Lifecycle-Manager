@@ -1,0 +1,83 @@
+.wrapper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  /* Small spinners inside a window also wait 400 ms, so they don't flash. */
+  animation: showSpinner 1ms 400ms backwards;
+}
+
+.overlay,
+.page {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1050;
+}
+
+.overlay {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+/* Never two dark backgrounds on top of each other. */
+:has(.overlay) ~ .overlay {
+  display: none;
+}
+
+/* The sidebar can still be used while a page loads. Shows only after 400 ms,
+   like useDelayedFlag, so fast pages don't flash it. */
+.page {
+  pointer-events: none;
+  visibility: visible;
+  animation: showSpinner 1ms 400ms backwards;
+}
+
+.quick {
+  animation-delay: 200ms;
+}
+
+@keyframes showSpinner {
+  from {
+    opacity: 0;
+  }
+}
+
+/* White box, so the spinner is visible on any background. */
+.overlay .wrapper,
+.page .wrapper {
+  padding: 1rem;
+  border-radius: 12px;
+  background: var(--color-surface);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
+  /* These two already have their own delay. */
+  animation: none;
+}
+
+.spinner {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 3px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

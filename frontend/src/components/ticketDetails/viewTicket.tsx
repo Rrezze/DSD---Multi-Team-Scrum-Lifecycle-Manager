@@ -19,18 +19,24 @@ export interface TicketDetailsData {
     description: string | null;
     estimate_points: number | null;
     status: string;
+    completed_in_version_name?: string | null;
+    found_in_name?: string | null;
     teams: number[];
+    // null in the product backlog
+    sprint?: number | null;
     priority_level?: PriorityLevel | null;
     parent?: number | null;
     parentTitle?: string | null;
     parentType?: TicketType | null;
     assigneeNames?: string[];
     teamNames?: string[];
+    created_by_name?: string;
 }
 
 interface TicketDetailsProps<TTicket extends TicketDetailsData> {
     ticket: TTicket | null;
     teams: ApiTeam[];
+    sprints?: { id: number; name: string }[];
     canEdit?: boolean;
     showPriority?: boolean;
     truncateTeamNames?: boolean;
@@ -52,6 +58,7 @@ function getInitials(name: string): string {
 export default function TicketDetails<TTicket extends TicketDetailsData>({
     ticket,
     teams,
+    sprints = [],
     canEdit = false,
     showPriority = false,
     truncateTeamNames = false,
@@ -60,16 +67,28 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
     onClose,
     onEdit
 }: TicketDetailsProps<TTicket>) {
-    const trailingFieldCount =
+    const showSprint = ticket?.sprint !== undefined;
+    // Fields between Description and Sprint, in rows of two.
+    const fieldsBeforeSprint =
         Number(showPriority) +
         1 +
         1 +
-        Number(ticket?.parent !== undefined) +
-        Number(ticket?.assigneeNames !== undefined) +
-        1;
-    const teamsFieldClassName = `${styles.field}${
-        trailingFieldCount % 2 === 1 ? ` ${styles.fullWidth}` : ""
+        Number(ticket?.status === "DONE") +
+        Number(ticket?.parent !== undefined);
+    // Sprint always ends its row, so Teams starts on the row below.
+    const sprintFieldClassName = `${styles.field}${
+        fieldsBeforeSprint % 2 === 0 ? ` ${styles.fullWidth}` : ""
     }`;
+    const fieldsBeforeTeams =
+        (showSprint ? 0 : fieldsBeforeSprint) +
+        Number(ticket?.assigneeNames !== undefined);
+    const teamsFieldClassName = `${styles.field}${
+        fieldsBeforeTeams % 2 === 0 ? ` ${styles.fullWidth}` : ""
+    }`;
+    const sprintName = ticket?.sprint == null
+        ? "No sprint"
+        : sprints.find((sprint) => sprint.id === ticket.sprint)?.name
+            ?? `Sprint #${ticket.sprint}`;
     const teamNames = ticket?.teams.map((teamId, index) =>
         ticket.teamNames?.[index]
             ?? teams.find((team) => team.id === teamId)?.name
@@ -111,6 +130,22 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
                             </p>
                         </div>
 
+                        <div className={styles.field}>
+                            <label>Created by</label>
+                            <p className={styles.fieldValue}>
+                                {ticket.created_by_name ?? "-"}
+                            </p>
+                        </div>
+
+                        {ticket.type === "BUG" && (
+                            <div className={styles.field}>
+                                <label>Found in version</label>
+                                <p className={styles.fieldValue}>
+                                    {ticket.found_in_name ?? "-"}
+                                </p>
+                            </div>
+                        )}
+
                         <div className={`${styles.field} ${styles.descriptionField}`}>
                             <label>Description</label>
                             <p className={`${styles.descriptionValue} ${!ticket.description ? styles.placeholder : ""}`}>
@@ -149,6 +184,15 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
                             </p>
                         </div>
 
+                        {ticket.status === "DONE" && (
+                            <div className={styles.field}>
+                                <label>Done in Version</label>
+                                <p className={styles.fieldValue}>
+                                    {ticket.completed_in_version_name ?? "-"}
+                                </p>
+                            </div>
+                        )}
+
                         {ticket.parent !== undefined && (
                             <div className={styles.field}>
                                 <label>Parent</label>
@@ -160,6 +204,13 @@ export default function TicketDetails<TTicket extends TicketDetailsData>({
                                             ticket.parentTitle ? ` · ${ticket.parentTitle}` : ""
                                         }`}
                                 </p>
+                            </div>
+                        )}
+
+                        {showSprint && (
+                            <div className={sprintFieldClassName}>
+                                <label>Sprint</label>
+                                <p className={styles.fieldValue}>{sprintName}</p>
                             </div>
                         )}
 

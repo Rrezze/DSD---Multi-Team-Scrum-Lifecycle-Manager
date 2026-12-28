@@ -1,27 +1,31 @@
-.container {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    padding: 28px;
+.deleteDialog {
     color: var(--color-text-primary);
 }
 
-.container p {
+.deleteBody {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 0;
+}
+
+.deleteText {
     margin: 0;
+    color: var(--color-text-primary);
     font-size: 14px;
     line-height: 1.5;
-    overflow-wrap: anywhere;
 }
 
-.error {
-    color: var(--color-danger-hover);
+.deleteError {
+    padding: 10px 12px;
+    margin: 0;
+    border: 1px solid var(--color-danger-surface);
+    border-radius: 8px;
+    background: #fffafa;
+    color: var(--color-danger);
+    font-size: 12px;
 }
 
-.footer {
-    display: flex;
-    flex-wrap: wrap;
+.deleteActions {
     justify-content: flex-end;
-    gap: 10px;
-    padding-top: 20px;
-    border-top: 1px solid var(--color-border-subtle);
 }

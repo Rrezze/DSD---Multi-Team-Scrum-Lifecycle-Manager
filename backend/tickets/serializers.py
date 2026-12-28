@@ -2,7 +2,10 @@ from datetime import date
 
 from rest_framework import serializers
 
+from teams.models import Team
+from teams.serializers import TeamRunningSerializer
 from users.models import User
+from versions.models import Version
 
 from .models import Ticket
 
@@ -18,9 +21,24 @@ ALLOWED_PARENT_TYPES = {
 class TicketSerializer(serializers.ModelSerializer):
     """Ticket as sent to and returned by the API.
 
-    The client only sends type, title, description, estimate_points, parent and priority_level.
-    Everything else is set by the backend and is read-only.
+    Bug tickets may specify the version they were found in; if omitted, the
+    active product version is used. Workflow fields are set by the backend.
     """
+
+    # in how many ended sprints the ticket was left unfinished (S5-01)
+    carried_over_count = serializers.SerializerMethodField()
+    found_in = serializers.PrimaryKeyRelatedField(
+        queryset=Version.objects.all(),
+        required=False,
+        allow_null=True,
+    )
+
+    # names shown in View Ticket, so it doesn't have to load them separately
+    created_by_name = serializers.CharField(source="created_by", read_only=True)
+    found_in_name = serializers.CharField(source="found_in", read_only=True, allow_null=True)
+    completed_in_version_name = serializers.CharField(
+        source="completed_in_version", read_only=True, allow_null=True
+    )
 
     class Meta:
         model = Ticket
@@ -37,9 +55,15 @@ class TicketSerializer(serializers.ModelSerializer):
             "sprint",
             "assignees",
             "teams",
+            "completed_in_version",
+            "completed_in_version_name",
+            "found_in",
+            "found_in_name",
             "created_by",
+            "created_by_name",
             "created_at",
             "updated_at",
+            "carried_over_count",
         ]
         read_only_fields = [
             "id",
@@ -48,10 +72,17 @@ class TicketSerializer(serializers.ModelSerializer):
             "sprint",
             "assignees",
             "teams",
+            "completed_in_version",
             "created_by",
             "created_at",
             "updated_at",
         ]
+        extra_kwargs = {"estimate_points": {"min_value": 1}}
+
+    def get_carried_over_count(self, ticket):
+        # the list view counts it in the query, other views ask for it here
+        count = getattr(ticket, "carried_over_count", None)
+        return count if count is not None else ticket.sprint_history.count()
 
     def validate(self, attrs):
         # On edit (PATCH) only the changed fields are sent, so missing ones
@@ -59,6 +90,22 @@ class TicketSerializer(serializers.ModelSerializer):
         ticket = self.instance
         ticket_type = attrs.get("type", ticket.type if ticket else None)
         parent = attrs["parent"] if "parent" in attrs else (ticket.parent if ticket else None)
+        found_in = attrs.get("found_in", ticket.found_in if ticket else None)
+
+        if ticket_type == Ticket.Type.BUG:
+            if found_in is None:
+                found_in = Version.objects.filter(is_current=True).first()
+                if found_in is None:
+                    raise serializers.ValidationError(
+                        {"found_in": "No active product version is available."}
+                    )
+                attrs["found_in"] = found_in
+        elif found_in is not None:
+            if "found_in" in attrs:
+                raise serializers.ValidationError(
+                    {"found_in": "Only bug tickets can have a found-in version."}
+                )
+            attrs["found_in"] = None
 
         if parent is not None:
             if ticket is not None and parent.pk == ticket.pk:
@@ -96,11 +143,61 @@ class TicketUpdateSerializer(TicketSerializer):
             if f not in ("status", "sprint", "teams", "assignees")
         ]
 
+    def validate(self, attrs):
+        """In a sprint, a ticket has teams of that sprint (BR-14) and Developers
+        of those teams (UC-12). Only what this change adds has to respect it: a
+        ticket can already have others, e.g. after a Developer changed team.
+        Moving the ticket or changing its teams removes what doesn't fit."""
+        attrs = super().validate(attrs)
+        ticket = self.instance
+        if not {"sprint", "teams", "assignees"} & attrs.keys():
+            return attrs
+        sprint = attrs.get("sprint", ticket.sprint)
+        if sprint is None:  # any team can be picked in the product backlog
+            return attrs
+
+        current_teams = set(ticket.teams.all())
+        teams = set(attrs.get("teams", current_teams))
+        sprint_teams = set(Team.objects.filter(team_sprints__sprint=sprint))
+        for team in teams - current_teams - sprint_teams:
+            raise serializers.ValidationError(
+                {"teams": [f'Team "{team.name}" is not in {sprint.name}.']}
+            )
+        if sprint != ticket.sprint and teams - sprint_teams:
+            teams &= sprint_teams
+            attrs["teams"] = list(teams)
+
+        current_assignees = set(ticket.assignees.all())
+        assignees = set(attrs.get("assignees", current_assignees))
+        eligible = set(
+            User.objects.filter(
+                is_active=True,
+                role=User.Role.DEVELOPER,
+                team_memberships__sprint=sprint,
+                team_memberships__team__in=teams,
+            )
+        )
+        for user in assignees - current_assignees - eligible:
+            raise serializers.ValidationError(
+                {"assignees": [f'"{user.username}" is not in a team of this ticket.']}
+            )
+        if (sprint != ticket.sprint or teams != current_teams) and assignees - eligible:
+            attrs["assignees"] = list(assignees & eligible)
+        return attrs
+
     def validate_sprint(self, sprint):
-        # null puts the ticket back in the product backlog. A ticket can't be
-        # moved into a sprint that has already ended, but it can stay in one.
+        # null puts the ticket back in the product backlog. A finished sprint
+        # can't be changed (BR-11): no ticket can be moved into it or out of it,
+        # but a ticket can stay in one.
         current = self.instance.sprint if self.instance else None
-        if sprint is not None and sprint != current and sprint.end_date < date.today():
+        if sprint == current:
+            return sprint
+        today = date.today()
+        if current is not None and current.end_date < today:
+            raise serializers.ValidationError(
+                "This ticket's sprint has finished, so it can't be moved."
+            )
+        if sprint is not None and sprint.end_date < today:
             raise serializers.ValidationError("This sprint has already ended.")
         return sprint
 
@@ -141,3 +238,15 @@ class ReorderBacklogSerializer(serializers.Serializer):
                 {"target_ticket_id": "Choose a different ticket as the target."}
             )
         return attrs
+
+
+class TicketPatchResponseSerializer(TicketUpdateSerializer):
+    """Only for the API docs: what PATCH /tickets/<id>/ returns. The edited
+    ticket plus running_warnings, a warning for each team of the ticket that
+    now has too many tickets In Progress or In QA (PB-27). Empty unless the
+    status, sprint or teams changed."""
+
+    running_warnings = TeamRunningSerializer(many=True, read_only=True)
+
+    class Meta(TicketUpdateSerializer.Meta):
+        fields = TicketUpdateSerializer.Meta.fields + ["running_warnings"]

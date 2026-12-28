@@ -10,6 +10,7 @@ URL = "/api/tickets/"
 class PriorityLevelApiTests(APITestCase):
     def setUp(self):
         self.po = get_user_model().objects.get(username="po")
+        self.client.credentials(HTTP_X_USER_ID=str(self.po.pk))
 
     def make_ticket(self, title, priority, **kwargs):
         data = {"type": Ticket.Type.STORY, "title": title, "priority": priority,

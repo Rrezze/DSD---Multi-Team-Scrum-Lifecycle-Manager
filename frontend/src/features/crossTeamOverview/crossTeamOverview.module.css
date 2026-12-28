@@ -1,0 +1,58 @@
+.page {
+    height: 100%;
+    /* Only scrolls when the window is too short for the fixed parts. */
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    container-type: inline-size;
+    position: relative;
+}
+
+.header {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.selector {
+    width: 146px;
+}
+
+.selector > button > span:first-child {
+    display: none;
+}
+
+.selector > button > span:nth-child(2) {
+    font-size: 12px;
+    font-weight: 650;
+    color: var(--color-text-heading);
+}
+
+.empty {
+    background: var(--color-surface);
+    border-radius: 12px;
+    border: 1px solid var(--color-border);
+    padding: 48px 16px;
+    text-align: center;
+}
+
+.empty button {
+    margin-top: 20px;
+}
+
+.content {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    gap: 16px;
+    min-width: 0;
+    min-height: 0;
+}
+
+.header h1:focus {
+    outline: none;
+}

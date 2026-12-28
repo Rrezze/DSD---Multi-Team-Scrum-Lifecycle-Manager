@@ -29,7 +29,7 @@ import {
 import styles from "./viewUser.module.css";
 import { CalendarIcon, EditIcon, TrashIcon } from "../../../../components/icons/Icons";
 import DeleteUser from "../deleteUser/deleteUser";
-import useDelayedFlag from "../../../../hooks/useDelayedFlag";
+import LoadingSpinner from "../../../../components/loadingSpinner/loadingSpinner";
 
 interface ViewUserProps {
     user: User | null;
@@ -102,16 +102,12 @@ export default function ViewUser({
     // Also true before the first request starts, so "No upcoming
     // unavailability periods." doesn't flash for a moment.
     const isAbsencesPending = isLoadingAbsences || user?.unavailabilitiesLoaded === false;
-    const showAbsencesLoading = useDelayedFlag(isAbsencesPending);
     const [absenceFetchError, setAbsenceFetchError] = useState("");
     const [absenceActionError, setAbsenceActionError] = useState("");
     const [absenceRetryCount, setAbsenceRetryCount] = useState(0);
     const [isSubmittingAbsence, setIsSubmittingAbsence] = useState(false);
     const [deletingAbsenceId, setDeletingAbsenceId] = useState<number | null>(null);
     const [isLoadingDetails, setIsLoadingDetails] = useState(false);
-    // Loading texts only show when loading is slow, so opening a user
-    // doesn't flash them.
-    const showDetailsLoading = useDelayedFlag(isLoadingDetails);
     const [detailsError, setDetailsError] = useState("");
     const [detailsRetryCount, setDetailsRetryCount] = useState(0);
     const today = getLocalDateValue();
@@ -430,9 +426,7 @@ export default function ViewUser({
                             </div>
 
                             {/* RHS */}
-                            {showDetailsLoading ? (
-                                <p className={styles.userFields}>Loading user...</p>
-                            ) : detailsError ? (
+                            {detailsError ? (
                                 <div className={styles.userFields} role="alert">
                                     <p>{detailsError}</p>
                                     <Button
@@ -523,8 +517,10 @@ export default function ViewUser({
                                         Retry
                                     </Button>
                                 </div>
-                            ) : isAbsencesPending ? (
-                                showAbsencesLoading ? <p>Loading unavailabilities...</p> : null
+                            ) : isAbsencesPending && !isUpdateModalOpen ? (
+                                <div className={styles.loadingPeriods}>
+                                    <LoadingSpinner label="Loading unavailabilities..." />
+                                </div>
                             ) : (
                                 <>
                                     {absenceActionError && !isUpdateModalOpen && (
@@ -564,7 +560,7 @@ export default function ViewUser({
 
             {/* Manage Availability Modal */}
             < Modal
-                isOpen={user !== null && isUpdateModalOpen && !isAbsencesPending && !absenceFetchError
+                isOpen={user !== null && isUpdateModalOpen && !absenceFetchError
                 }
                 onClose={() => {
                     setIsUpdateModalOpen(false);
@@ -721,7 +717,7 @@ export default function ViewUser({
                                     )}
                                     <Button
                                         type="submit"
-                                        disabled={isSubmittingAbsence}
+                                        disabled={isSubmittingAbsence || isAbsencesPending}
                                     >
                                         {editingPeriodId === null
                                             ? "+ Add Period"
@@ -762,6 +758,7 @@ export default function ViewUser({
                                                     type="button"
                                                     className={styles.periodAction}
                                                     aria-label={`Edit unavailability ${period.startDate} to ${period.endDate}`}
+                                                    disabled={isAbsencesPending}
                                                     onClick={() => {
                                                         setEditingPeriodId(period.id);
                                                         setStartDate(period.startDate);
@@ -778,7 +775,7 @@ export default function ViewUser({
                                                     type="button"
                                                     className={`${styles.periodAction} ${styles.deletePeriod}`}
                                                     aria-label={`Delete unavailability ${period.startDate} to ${period.endDate}`}
-                                                    disabled={deletingAbsenceId !== null}
+                                                    disabled={deletingAbsenceId !== null || isAbsencesPending}
                                                     onClick={() =>
                                                         void handleRemoveUnavailability(period.id)
                                                     }

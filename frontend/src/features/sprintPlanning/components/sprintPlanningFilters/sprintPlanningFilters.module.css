@@ -21,11 +21,16 @@
     font-size: 16px;
 }
 
+/* Only the fields scroll, so they can't cover Clear and Apply (S5-U7).
+   The padding keeps the focus outline of the fields visible. */
 .filterFields {
     display: flex;
     flex-direction: column;
     gap: 14px;
-    min-height: 0;
+    min-height: 120px;
+    margin: -3px -16px;
+    padding: 3px 16px;
+    overflow-y: auto;
 }
 
 .filterDropdown {

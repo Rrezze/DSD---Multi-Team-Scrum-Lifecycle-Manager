@@ -1,13 +1,14 @@
-import Modal from "../../../../components/modal/Modal";
-import modalStyles from "../../../../components/modal/Modal.module.css";
-import Button from "../../../../components/button/Button";
-import SharedViewTicket from "../../../../components/ticketDetails/viewTicket";
+import type { ApiSprint } from "../../../sprintPlanning/sprintPlanningTypes";
 import type { ApiTeam } from "../../../teams/teamsTypes";
 import type { BacklogTicket } from "../../productBacklogTypes";
+import LoadingSpinner from "../../../../components/loadingSpinner/loadingSpinner";
+import Notification from "../../../../components/notification/notification";
+import SharedViewTicket from "../../../../components/ticketDetails/viewTicket";
 
 interface TicketDetailsProps {
     ticket: BacklogTicket | null;
     teams: ApiTeam[];
+    sprints: ApiSprint[];
     canEdit: boolean;
     isLoading: boolean;
     error: string;
@@ -18,59 +19,35 @@ interface TicketDetailsProps {
 export default function TicketDetails({
     ticket,
     teams,
+    sprints,
     canEdit,
     isLoading,
     error,
     onClose,
     onEdit,
 }: TicketDetailsProps) {
-    if (isLoading || !ticket) {
-        return (
-            <Modal
-                isOpen
-                onClose={onClose}
-                labelledBy="ticket-details-status-title"
-                fixedLayout
-                showCloseButton={false}
-            >
-                <div className={modalStyles.content}>
-                    <header className={modalStyles.header}>
-                        <div className="form-title">
-                            <h2 id="ticket-details-status-title">
-                                Ticket Details
-                            </h2>
-                        </div>
-                    </header>
-                    <div className={modalStyles.scrollArea}>
-                        {isLoading ? (
-                            <p role="status">Loading ticket details...</p>
-                        ) : (
-                            <p role="alert">{error}</p>
-                        )}
-                    </div>
-                    <footer className={modalStyles.footer}>
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={onClose}
-                        >
-                            Cancel
-                        </Button>
-                    </footer>
-                </div>
-            </Modal>
-        );
+    if (!ticket && !isLoading) {
+        return <Notification type="error" message={error} />;
     }
 
     return (
-        <SharedViewTicket
-            ticket={ticket}
-            teams={teams}
-            canEdit={canEdit}
-            showPriority
-            truncateTeamNames
-            onClose={onClose}
-            onEdit={onEdit}
-        />
+        <>
+            {ticket && (
+                <SharedViewTicket
+                    ticket={ticket}
+                    teams={teams}
+                    sprints={sprints}
+                    canEdit={canEdit}
+                    showPriority
+                    truncateTeamNames
+                    onClose={onClose}
+                    onEdit={onEdit}
+                />
+            )}
+            {/* With a ticket the window is already open, so it refreshes quietly. */}
+            {isLoading && !ticket && (
+                <LoadingSpinner overlay label="Loading ticket details..." />
+            )}
+        </>
     );
 }

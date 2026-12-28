@@ -14,21 +14,25 @@ import {
     SearchIcon,
 } from "../../../../components/icons/Icons";
 import type { BacklogTicket } from "../../../productBacklog/productBacklogTypes";
-import type { PlannedTicket, PlanningTeam, SprintDraft } from "../../sprintPlanningTypes";
-import { formatSprintDate, isCurrentOrFutureSprint } from "../../sprintPlanningUtils";
+import type { PlannedTicket, SprintDraft } from "../../sprintPlanningTypes";
+import { formatSprintDate, getTeamName, isCurrentOrFutureSprint } from "../../sprintPlanningUtils";
 import { formatLabel } from "../../../../utils/stringUtils";
 import SprintPlanningFilters from "../sprintPlanningFilters/sprintPlanningFilters";
 import styles from "./sprintPlanningOverview.module.css";
 
 interface SprintPlanningOverviewProps {
+    // False until the tickets arrive, so empty messages don't show too early.
+    isLoaded: boolean;
     tickets: BacklogTicket[];
     availableEstimateValues: Array<number | null>;
     sprints: SprintDraft[];
-    teams: PlanningTeam[];
+    allTeams: { id: number; name: string }[];
     plannedBySprint: Record<number, PlannedTicket[]>;
     canCreateSprint: boolean;
     canPlanSprint: boolean;
     canEditTeams: boolean;
+    // Their teams can't be changed until the save is done.
+    savingTicketIds: number[];
     planningLockedBySprint: Record<number, boolean>;
     search: string;
     onSearchChange: (value: string) => void;
@@ -47,7 +51,7 @@ interface SprintPlanningOverviewProps {
     onSelectSprint: (sprintId: number) => void;
     onViewTicket: (ticket: BacklogTicket) => void;
     onAssignTeams: (ticket: BacklogTicket) => void;
-    onRemoveTeamAssignment: (ticketId: number, teamId: number, teamIds: number[]) => void;
+    onRemoveTeamAssignment: (ticketId: number, teamId: number) => void;
     onMoveTicket: (
         ticketId: number,
         destinationSprintId: number | null,
@@ -69,14 +73,16 @@ function readDraggedTicket(event: DragEvent<HTMLElement>) {
 }
 
 export default function SprintPlanningOverview({
+    isLoaded,
     tickets,
     availableEstimateValues,
     sprints,
-    teams,
+    allTeams,
     plannedBySprint,
     canCreateSprint,
     canPlanSprint,
     canEditTeams,
+    savingTicketIds,
     planningLockedBySprint,
     search,
     onSearchChange,
@@ -280,6 +286,7 @@ export default function SprintPlanningOverview({
                                                 className={styles.addTeamButton}
                                                 aria-label={`Add teams to ${ticket.title}`}
                                                 title="Assign teams"
+                                                disabled={savingTicketIds.includes(ticket.id)}
                                                 onClick={(event) => {
                                                     event.stopPropagation();
                                                     onAssignTeams(ticket);
@@ -290,8 +297,7 @@ export default function SprintPlanningOverview({
                                         )}
                                         {ticket.teams.length
                                             ? ticket.teams.map((teamId) => {
-                                                const teamName = teams.find((team) => team.id === teamId)?.name
-                                                    ?? `Team ${teamId}`;
+                                                const teamName = getTeamName(teamId, allTeams);
                                                 return (
                                                     <span className={styles.overviewTeamChip} key={teamId}>
                                                         <span className={styles.overviewTeamName} title={teamName}>
@@ -301,9 +307,10 @@ export default function SprintPlanningOverview({
                                                             <button
                                                                 type="button"
                                                                 aria-label={`Remove ${teamName} from ${ticket.title}`}
+                                                                disabled={savingTicketIds.includes(ticket.id)}
                                                                 onClick={(event) => {
                                                                     event.stopPropagation();
-                                                                    onRemoveTeamAssignment(ticket.id, teamId, ticket.teams);
+                                                                    onRemoveTeamAssignment(ticket.id, teamId);
                                                                 }}
                                                             >
                                                                 ×
@@ -322,7 +329,7 @@ export default function SprintPlanningOverview({
                                 </div>
                             </TicketCard>
                         ))}
-                        {!backlogTickets.length && (
+                        {isLoaded && !backlogTickets.length && (
                         <p className={styles.emptyState}>
                             {overviewFilterCount > 0 || search.trim().length > 0
                                 ? "No backlog tickets match these filters."
@@ -373,24 +380,26 @@ export default function SprintPlanningOverview({
                                 </button>
                             )}
                         </div>
-                        <label className={styles.sprintDateFilter}>
-                            <span>From</span>
-                            <input
-                                type="date"
-                                value={sprintDateFrom}
-                                onChange={(event) => setSprintDateFrom(event.target.value)}
-                                aria-label="Sprint range start date"
-                            />
-                        </label>
-                        <label className={styles.sprintDateFilter}>
-                            <span>To</span>
-                            <input
-                                type="date"
-                                value={sprintDateTo}
-                                onChange={(event) => setSprintDateTo(event.target.value)}
-                                aria-label="Sprint range end date"
-                            />
-                        </label>
+                        <div className={styles.sprintDateFilters}>
+                            <label className={styles.sprintDateFilter}>
+                                <span>From</span>
+                                <input
+                                    type="date"
+                                    value={sprintDateFrom}
+                                    onChange={(event) => setSprintDateFrom(event.target.value)}
+                                    aria-label="Sprint range start date"
+                                />
+                            </label>
+                            <label className={styles.sprintDateFilter}>
+                                <span>To</span>
+                                <input
+                                    type="date"
+                                    value={sprintDateTo}
+                                    onChange={(event) => setSprintDateTo(event.target.value)}
+                                    aria-label="Sprint range end date"
+                                />
+                            </label>
+                        </div>
                     </div>
                     {sprintDateRangeIsInvalid && (
                         <p className={styles.sprintDateError} role="alert">
@@ -410,7 +419,7 @@ export default function SprintPlanningOverview({
                                 title={sprint.name}
                                 className={styles.sprintColumn}
                                 ariaLabel={sprint.name}
-                                emptyMessage={planned.length === 0 ? "No tickets here" : undefined}
+                                emptyMessage={isLoaded && planned.length === 0 ? "No tickets here" : undefined}
                                 headerContent={
                                     <button
                                         type="button"
@@ -489,8 +498,7 @@ export default function SprintPlanningOverview({
                                             <div className={`${styles.overviewTicketTeams} ${styles.overviewSprintTicketTeams}`}>
                                                 {ticket.teams.length
                                                     ? ticket.teams.map((teamId) => {
-                                                        const teamName = teams.find((team) => team.id === teamId)?.name
-                                                            ?? `Team ${teamId}`;
+                                                        const teamName = getTeamName(teamId, allTeams);
                                                         return (
                                                             <span className={styles.overviewTeamChip} key={teamId}>
                                                                 <span className={styles.overviewTeamName} title={teamName}>
@@ -500,13 +508,10 @@ export default function SprintPlanningOverview({
                                                                     <button
                                                                         type="button"
                                                                         aria-label={`Remove ${teamName} from ${ticket.title}`}
+                                                                        disabled={savingTicketIds.includes(ticket.id)}
                                                                         onClick={(event) => {
                                                                             event.stopPropagation();
-                                                                            onRemoveTeamAssignment(
-                                                                                ticket.id,
-                                                                                teamId,
-                                                                                ticket.teams
-                                                                            );
+                                                                            onRemoveTeamAssignment(ticket.id, teamId);
                                                                         }}
                                                                     >
                                                                         ×
@@ -528,7 +533,7 @@ export default function SprintPlanningOverview({
                             </Column>
                         );
                         })}
-                        {!currentAndFutureSprints.length && (
+                        {isLoaded && !currentAndFutureSprints.length && (
                             <p className={styles.emptyState}>No current or future sprints.</p>
                         )}
                         {currentAndFutureSprints.length > 0

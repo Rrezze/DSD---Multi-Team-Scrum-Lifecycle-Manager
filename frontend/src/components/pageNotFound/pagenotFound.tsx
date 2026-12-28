@@ -10,7 +10,7 @@ export default function PageNotFound() {
             <p className={styles.statusCode}>404</p>
             <h1 id="page-not-found-title">Page not found</h1>
             <p>The page you are looking for doesn&apos;t exist or may have moved.</p>
-            <Link to="/productbacklog">Back to product backlog</Link>
+            <Link to="/overview">Back to Cross-Team Overview</Link>
         </section>
     );
 }

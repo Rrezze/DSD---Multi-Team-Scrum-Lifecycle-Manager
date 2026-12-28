@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
 
 import { server } from "../../../tests/mocks/server";
-import type { CreateTicketPayload, UpdateTicketPayload,} from "../productBacklogTypes";
+import type { CreateTicketPayload, UpdateTicketPayload, } from "../productBacklogTypes";
 import {
     createTicket,
     deleteTicket,
@@ -17,6 +17,10 @@ import {
     backlogTickets,
     reorderTicketRequest,
 } from "./productBacklog.fixtures";
+import {
+    clearSessionUser,
+    saveSessionUser,
+} from "../../authentication/authenticationSession";
 
 describe("deleteTicket", () => {
     it("accepts a 204 response without a body", async () => {
@@ -42,11 +46,11 @@ describe("createTicket", () => {
         description: "Implement user authentication",
         estimate_points: 5,
         parent: null,
-        priority_level: "HIGH",
     };
 
     beforeEach(() => {
         server.resetHandlers();
+        clearSessionUser();
     });
 
     it("sends a POST request with the correct ticket data", async () => {
@@ -69,6 +73,27 @@ describe("createTicket", () => {
 
         expect(receivedMethod).toBe("POST");
         expect(receivedPayload).toEqual(ticketData);
+    });
+
+    it("sends the current user's ID with API requests", async () => {
+        saveSessionUser({
+            id: 42,
+            username: "ana",
+            first_name: "Ana",
+            last_name: "Example",
+            role: "DEVELOPER",
+        });
+        let receivedUserId: string | null = null;
+        server.use(
+            http.post(API_ENDPOINTS.TICKETS, ({ request }) => {
+                receivedUserId = request.headers.get("X-User-Id");
+                return HttpResponse.json({ id: 1 }, { status: 201 });
+            })
+        );
+
+        await createTicket(ticketData);
+
+        expect(receivedUserId).toBe("42");
     });
 
     it("resolves when the ticket is created successfully", async () => {
@@ -184,7 +209,7 @@ describe("createTicket", () => {
         await expect(getBacklogTickets()).resolves.toEqual(expectedTickets);
     });
 
-    it("requests unfinished tickets that are assigned to sprints", async () => {
+    it("requests unfinished tickets when done is false", async () => {
         let receivedQuery = "";
         server.use(
             http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
@@ -193,9 +218,9 @@ describe("createTicket", () => {
             })
         );
 
-        await getBacklogTickets({ includeSprintTickets: true });
+        await getBacklogTickets({ done: false });
 
-        expect(receivedQuery).toBe("?include_sprint_tickets=true");
+        expect(receivedQuery).toBe("?done=false");
     });
 
     it("sends multiple ticket types in a single type filter", async () => {
@@ -261,7 +286,7 @@ describe("createTicket", () => {
             team: "3",
             priority_level: "MEDIUM",
             sprint: 4,
-            includeSprintTickets: true,
+            done: false,
         });
 
         expect(Object.fromEntries(receivedParams ?? [])).toEqual({
@@ -271,7 +296,7 @@ describe("createTicket", () => {
             priority_level: "MEDIUM",
             team: "3",
             sprint: "4",
-            include_sprint_tickets: "true",
+            done: "false",
         });
     });
 

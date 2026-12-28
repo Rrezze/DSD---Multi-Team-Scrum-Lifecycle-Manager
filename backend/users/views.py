@@ -22,7 +22,8 @@ class LoginView(APIView):
 
     Returns the user (name and role) so the frontend can save it and show
     or hide actions based on the role. There is no password or token for
-    now, and every API endpoint works without logging in.
+    now, and every API endpoint works without logging in. Only creating a
+    ticket needs the user's ID, in the X-User-Id header.
     """
 
     @extend_schema(request=LoginSerializer, responses=UserSerializer)

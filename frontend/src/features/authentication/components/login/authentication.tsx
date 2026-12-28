@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
 
 import Button from "../../../../components/button/Button";
 import { KanbanIcon, UserIcon } from "../../../../components/icons/Icons";
@@ -11,7 +10,6 @@ import styles from "./authentication.module.css";
 
 export default function Login() {
     const { signIn } = useAuth();
-    const navigate = useNavigate();
     const input = useRef<HTMLInputElement>(null);
     const [username, setUsername] = useState("");
     const [fieldError, setFieldError] = useState("");
@@ -36,7 +34,6 @@ export default function Login() {
         try {
             const user = await login(username);
             signIn(user);
-            navigate("/productbacklog", { replace: true, state: { fromLogin: true } });
         } catch (error) {
             setSubmitError(error instanceof Error ? error.message : "Unable to log in.");
         } finally {
@@ -90,7 +87,7 @@ export default function Login() {
                         </div>
                         {fieldError && <span id="username-error" role="alert" className={styles.error}>{fieldError}</span>}
                         <Button type="submit" className={styles.submit} disabled={isSubmitting}>
-                            {isSubmitting ? "Logging in…" : "Log in"}
+                            Log in
                         </Button>
                     </form>
                     <span role="status" className={styles.srOnly}>{isSubmitting ? "Checking username." : ""}</span>

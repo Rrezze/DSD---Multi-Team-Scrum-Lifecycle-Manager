@@ -17,6 +17,12 @@
     margin-bottom: 14px;
 }
 
+.headerActions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
 .createButton {
     background-color: var(--color-primary);
     color: white;

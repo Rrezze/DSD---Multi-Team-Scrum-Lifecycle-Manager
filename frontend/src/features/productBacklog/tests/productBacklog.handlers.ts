@@ -11,6 +11,19 @@ const reorderedBacklogTickets = backlogTickets
     }));
 
 export const productBacklogHandlers = [
+    http.get(API_ENDPOINTS.VERSIONS, () =>
+        HttpResponse.json([
+            {
+                id: 1,
+                name: "Version 1",
+                is_current: true,
+                start_date: "2026-01-01",
+                end_date: null,
+                description: "Current version",
+                created_at: "2026-01-01T00:00:00Z",
+            },
+        ])
+    ),
     http.get(API_ENDPOINTS.TICKETS, () => {
         return HttpResponse.json(backlogTickets, {
             status: 200,

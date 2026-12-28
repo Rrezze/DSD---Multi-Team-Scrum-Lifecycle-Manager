@@ -3,7 +3,9 @@ from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import Team, TeamMembership
+from tickets.models import Ticket
+
+from .models import Team, TeamMembership, TeamSprint
 from .test_sprint_fixtures import create_lifecycle_sprints
 
 User = get_user_model()
@@ -185,6 +187,7 @@ class TeamDeleteApiTests(APITestCase):
             self.future_sprint,
         ) = create_lifecycle_sprints()
         for sprint in (self.past_sprint, self.current_sprint, self.future_sprint):
+            TeamSprint.objects.create(sprint=sprint, team=self.team)
             TeamMembership.objects.create(sprint=sprint, team=self.team, user=self.user)
 
     def test_delete_deactivates_the_team(self):
@@ -206,6 +209,47 @@ class TeamDeleteApiTests(APITestCase):
         self.assertTrue(
             TeamMembership.objects.filter(team=other, sprint=self.current_sprint).exists()
         )
+
+    def new_team(self):
+        """A team only in the current and future sprints."""
+        team = Team.objects.create(name="Team New")
+        for sprint in (self.current_sprint, self.future_sprint):
+            TeamSprint.objects.create(sprint=sprint, team=team)
+        return team
+
+    def test_team_never_in_an_ended_sprint_is_deleted_completely(self):
+        team = self.new_team()
+        response = self.client.delete(f"/api/teams/{team.pk}/")
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Team.objects.filter(pk=team.pk).exists())
+
+    def test_team_in_an_ended_sprint_is_only_deactivated(self):
+        team = self.new_team()
+        TeamSprint.objects.create(sprint=self.past_sprint, team=team)
+        self.client.delete(f"/api/teams/{team.pk}/")
+        team.refresh_from_db()
+        self.assertFalse(team.is_active)
+
+    def test_team_with_a_member_in_an_ended_sprint_is_only_deactivated(self):
+        # No TeamSprint row in the past sprint, only a membership.
+        team = self.new_team()
+        bob = User.objects.create_user(username="bob")
+        TeamMembership.objects.create(sprint=self.past_sprint, team=team, user=bob)
+        self.client.delete(f"/api/teams/{team.pk}/")
+        team.refresh_from_db()
+        self.assertFalse(team.is_active)
+        self.assertTrue(team.team_memberships.filter(sprint=self.past_sprint).exists())
+
+    def test_team_with_a_done_ticket_is_only_deactivated(self):
+        team = self.new_team()
+        ticket = Ticket.objects.create(
+            type=Ticket.Type.STORY, title="A ticket", priority=1,
+            created_by=self.user, status=Ticket.Status.DONE,
+        )
+        ticket.teams.add(team)
+        self.client.delete(f"/api/teams/{team.pk}/")
+        team.refresh_from_db()
+        self.assertFalse(team.is_active)
 
     def test_delete_unknown_team_is_404(self):
         response = self.client.delete("/api/teams/9999/")

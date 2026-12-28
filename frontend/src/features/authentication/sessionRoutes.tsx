@@ -6,7 +6,7 @@ import Login from "./components/login/authentication";
 
 export function LoginRoute() {
     const { user } = useAuth();
-    return user ? <Navigate to="/productbacklog" replace /> : <Login />;
+    return user ? <Navigate to="/overview" replace state={{ fromLogin: true }} /> : <Login />;
 }
 
 export function ProtectedRoute() {
@@ -14,7 +14,7 @@ export function ProtectedRoute() {
     return user ? <Outlet /> : <Navigate to="/login" replace />;
 }
 
-// Sends users without the given permission back to the Product Backlog,
+// Sends users without the given permission back to Cross-Team Overview,
 // e.g. a developer typing /users in the address bar.
 export function RequirePermission({
     permission,
@@ -24,5 +24,5 @@ export function RequirePermission({
     children: ReactNode;
 }) {
     const { permissions } = useAuth();
-    return permissions[permission] ? <>{children}</> : <Navigate to="/productbacklog" replace />;
+    return permissions[permission] ? <>{children}</> : <Navigate to="/overview" replace />;
 }

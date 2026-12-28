@@ -17,6 +17,19 @@ export function resetTeamBoardsApiState() {
 }
 
 export const teamBoardsHandlers = [
+    http.get(API_ENDPOINTS.VERSIONS, () =>
+        HttpResponse.json([
+            {
+                id: 1,
+                name: "Version 1",
+                is_current: true,
+                start_date: "2026-01-01",
+                end_date: null,
+                description: "Current version",
+                created_at: "2026-01-01T00:00:00Z",
+            },
+        ])
+    ),
     http.get(API_ENDPOINTS.TEAMS, () =>
         HttpResponse.json(teamsFixture)
     ),
@@ -51,6 +64,8 @@ export const teamBoardsHandlers = [
             membershipsFixture.filter((membership) => membership.sprint === sprint)
         );
     }),
+
+    http.get(`${API_ENDPOINTS.TEAMS}running/`, () => HttpResponse.json([])),
 
     http.get(`${API_ENDPOINTS.TEAMS}capacity/`, ({ request }) => {
         const sprint = new URL(request.url).searchParams.get("sprint");

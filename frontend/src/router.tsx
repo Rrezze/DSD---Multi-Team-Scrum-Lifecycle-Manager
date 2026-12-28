@@ -5,21 +5,41 @@ import PageNotFound from "./components/pageNotFound/pagenotFound";
 import { AuthProvider } from "./features/authentication/authContext";
 import { LoginRoute, ProtectedRoute, RequirePermission } from "./features/authentication/sessionRoutes";
 
+import CrossTeamOverview from "./features/crossTeamOverview/crossTeamOverview";
 import ProductBacklog from "./features/productBacklog/productBacklog";
 import SprintPlanning from "./features/sprintPlanning/sprintPlanning";
 import Teams from "./features/teams/teams";
 import Users from "./features/users/users";
 import TeamBoards from "./features/teamBoards/teamBoards";
+import Settings from "./features/settings/settings";
 
 import { MainLayout } from "./layouts/mainLayout/mainLayout";
 
-// Preserve the Product Backlog heading behaviour after login.
-function BacklogPage() {
-    const location = useLocation();
+function routeId(params: URLSearchParams, name: string) {
+    const id = Number(params.get(name));
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
 
+function SprintPlanningPage() {
+    const { search } = useLocation();
+    const params = new URLSearchParams(search);
     return (
-        <ProductBacklog
-            focusHeading={location.state?.fromLogin === true}
+        <SprintPlanning
+            key={search}
+            initialSprintId={routeId(params, "sprint")}
+            initialViewMode={params.get("view") === "overview" ? "overview" : undefined}
+        />
+    );
+}
+
+function TeamBoardsPage() {
+    const { search } = useLocation();
+    const params = new URLSearchParams(search);
+    return (
+        <TeamBoards
+            key={search}
+            initialSprintId={routeId(params, "sprint")}
+            initialTeamId={routeId(params, "team")}
         />
     );
 }
@@ -44,11 +64,11 @@ export const routes = [
                 children: [
                     {
                         index: true,
-                        element: <Navigate to="/productbacklog" replace />,
+                        element: <Navigate to="/overview" replace />,
                     },
                     {
                         path: "productbacklog",
-                        element: <BacklogPage />,
+                        element: <ProductBacklog />,
                     },
                     {
                         path: "users",
@@ -60,7 +80,7 @@ export const routes = [
                     },
                     {
                         path: "sprints",
-                        element: <SprintPlanning />,
+                        element: <SprintPlanningPage />,
                     },
                     {
                         path: "teams",
@@ -68,7 +88,15 @@ export const routes = [
                     },
                     {
                         path: "boards",
-                        element: <TeamBoards />,
+                        element: <TeamBoardsPage />,
+                    },
+                    {
+                        path: "overview",
+                        element: <CrossTeamOverview />,
+                    },
+                    {
+                        path: "settings",
+                        element: <Settings />,
                     },
                     {
                         path: "*",

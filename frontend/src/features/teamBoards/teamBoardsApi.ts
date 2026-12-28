@@ -19,6 +19,7 @@ export interface UpdateTeamBoardTicketPayload {
     parent: number | null;
     assignees: number[];
     teams: number[];
+    found_in?: number | null;
 }
 
 const ticketTypes = ["EPIC", "STORY", "TASK", "BUG"] as const satisfies readonly BoardTicketType[];
@@ -80,11 +81,37 @@ function isApiBoardTicket(value: unknown): value is ApiBoardTicket {
             || isOneOf(ticket.priority_level, priorityLevels))
         && isOneOf(ticket.status, ticketStatuses)
         && (typeof ticket.sprint === "number" || ticket.sprint === null)
+        && (ticket.completed_in_version === undefined
+            || typeof ticket.completed_in_version === "number"
+            || ticket.completed_in_version === null)
+        && (ticket.found_in === undefined
+            || typeof ticket.found_in === "number"
+            || ticket.found_in === null)
         && isNumberArray(ticket.assignees)
         && isNumberArray(ticket.teams)
         && typeof ticket.created_by === "number"
         && typeof ticket.created_at === "string"
         && typeof ticket.updated_at === "string";
+}
+
+/** The warning when a team has too many tickets running (SPR-9), or "" if it doesn't. */
+export async function getRunningWarning(
+    teamId: number,
+    sprintId: number
+): Promise<string> {
+    const params = new URLSearchParams({
+        team: String(teamId),
+        sprint: String(sprintId),
+    });
+    const response = await apiClient.request(
+        `${API_ENDPOINTS.TEAMS}running/?${params.toString()}`,
+        { method: "GET" }
+    );
+    const data = await readResponseData(response);
+    throwForError(data, response);
+
+    const [running] = data as { warning: string }[];
+    return running?.warning ?? "";
 }
 
 export async function getTeamBoardTickets(

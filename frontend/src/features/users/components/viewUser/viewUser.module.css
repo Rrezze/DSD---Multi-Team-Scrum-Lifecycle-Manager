@@ -210,6 +210,14 @@
     gap: 10px;
 }
 
+.loadingPeriods {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 120px;
+}
+
 .unavailHeader {
     flex-shrink: 0;
     display: flex;

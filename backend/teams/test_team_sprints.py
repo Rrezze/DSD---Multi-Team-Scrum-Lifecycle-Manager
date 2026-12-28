@@ -80,8 +80,10 @@ class TeamSprintApiTests(APITestCase):
             "apply_to": "following",
         }, format="json")
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        for sprint in (self.current, self.future, self.later):
-            self.assertEqual(self.team_names(sprint), ["Team A"])
+        self.assertEqual(self.team_names(self.current), ["Team A"])
+        # Only that sprint, also with following.
+        self.assertEqual(self.team_names(self.future), [])
+        self.assertEqual(self.team_names(self.later), [])
 
     # Deleting a team
 
@@ -154,10 +156,13 @@ class TeamSprintApiTests(APITestCase):
         self.client.delete(f"/api/memberships/{membership.pk}/")
         self.assertEqual(self.team_names(self.current), ["Team A"])
 
-    def test_new_sprint_copies_the_teams_of_the_sprint_before(self):
+    def test_new_sprint_starts_with_the_teams_in_new_sprints(self):
         self.team_in(self.later, name="Team A")
         empty = Team.objects.create(name="Team Empty")
         TeamSprint.objects.create(team=empty, sprint=self.later)
+        # In the sprint before, but not in new sprints.
+        one_sprint = Team.objects.create(name="Team One Sprint", in_new_sprints=False)
+        TeamSprint.objects.create(team=one_sprint, sprint=self.later)
 
         start = self.later.end_date + timedelta(days=1)
         response = self.client.post("/api/sprints/", {

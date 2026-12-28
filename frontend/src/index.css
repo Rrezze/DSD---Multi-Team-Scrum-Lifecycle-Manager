@@ -59,6 +59,26 @@ h3 {
     letter-spacing: -0.02em;
 }
 
+/* While a page loads, only its title and the loading spinner show. The rest
+   is already in place but hidden, so everything appears at the same time. */
+.page-loading {
+    visibility: hidden;
+}
+
+/* The title waits 400 ms, like the spinner. A page that loads faster appears
+   all at once, instead of the title first and the rest later. */
+.page-loading h1,
+.page-loading .page-title {
+    visibility: visible;
+    animation: show-page-title 1ms 400ms backwards;
+}
+
+@keyframes show-page-title {
+    from {
+        opacity: 0;
+    }
+}
+
 .page-title {
     display: flex;
     flex-direction: column;

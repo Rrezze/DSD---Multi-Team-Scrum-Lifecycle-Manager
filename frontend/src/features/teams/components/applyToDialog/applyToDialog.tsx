@@ -1,8 +1,8 @@
 /**
  * Apply To Dialog
  *
- * Asks whether a team membership change applies only to the
- * selected sprint or also to the sprints after it.
+ * Asks whether a change (a new team or a team membership) applies
+ * only to the selected sprint or also to the sprints after it.
  */
 
 import type { ReactNode } from "react";
@@ -16,6 +16,8 @@ interface ApplyToDialogProps {
     // The change, e.g. "Add <b>Sara</b> to <b>Team O</b>".
     title: ReactNode;
     sprintName: string;
+    // Replaces the default "Should this change apply only to..." question.
+    question?: ReactNode;
     // Optional warning under the question, e.g. about a refined capacity.
     warning?: ReactNode;
     onChoose: (applyTo: ApplyTo) => void;
@@ -25,6 +27,7 @@ interface ApplyToDialogProps {
 export default function ApplyToDialog({
     title,
     sprintName,
+    question,
     warning,
     onChoose,
     onCancel,
@@ -46,8 +49,12 @@ export default function ApplyToDialog({
 
                 <div className={modalStyles.scrollArea}>
                     <p>
-                        Should this change apply only to <strong>{sprintName}</strong>,
-                        or also to all the sprints after it?
+                        {question ?? (
+                            <>
+                                Should this change apply only to <strong>{sprintName}</strong>,
+                                or also to all the sprints after it?
+                            </>
+                        )}
                     </p>
                     {warning && (
                         <p className={styles.warning} role="note">
