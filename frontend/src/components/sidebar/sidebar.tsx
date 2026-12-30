@@ -1,3 +1,4 @@
+import { useState } from "react";
 import Button from "../button/Button";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../features/authentication/authContext";
@@ -7,6 +8,8 @@ import {
     KanbanIcon,
     ListIcon,
     LogOutIcon,
+    PanelCloseIcon,
+    PanelOpenIcon,
     SettingsIcon,
     TrendingUpIcon,
     UserCircleIcon,
@@ -48,9 +51,23 @@ const navigationItems = [
     },
 ];
 
-export function Sidebar() {
+interface SidebarProps {
+    isOpen: boolean;
+    onToggle: () => void;
+}
+
+export function Sidebar({ isOpen, onToggle }: SidebarProps) {
     const { user, permissions, signOut } = useAuth();
     const navigate = useNavigate();
+    // While collapsed, hovering the button shows the full menu over the page.
+    const [isPeeking, setIsPeeking] = useState(false);
+    const toggleLabel = isOpen ? "Collapse menu" : "Keep menu open";
+
+    function handleToggle() {
+        setIsPeeking(false);
+        // Calls the parent's toggle function, which must update the isOpen prop.
+        onToggle();
+    }
 
     function handleLogout() {
         signOut();
@@ -58,13 +75,30 @@ export function Sidebar() {
     }
 
     return (
-        <aside className={styles.sidebar}>
+        <aside
+            className={`${styles.sidebar} ${isPeeking ? styles.peeking : ""}`}
+            // Stop peeking when the cursor leaves the sidenav
+            onMouseLeave={() => setIsPeeking(false)}
+        >
             <div className={styles["sidebar-top"]}>
                 <div className={styles["sidebar-brand"]}>
+                    <button
+                        type="button"
+                        className={styles["sidebar-toggle"]}
+                        aria-expanded={isOpen}
+                        aria-label={toggleLabel}
+                        title={toggleLabel}
+                        onClick={handleToggle}
+                        // Peeking allowed only when navbar is closed
+                        onMouseEnter={() => setIsPeeking(!isOpen)}
+                    >
+                        {isOpen ? <PanelCloseIcon size={18} /> : <PanelOpenIcon size={18} />}
+                    </button>
+                    {/* Replaces the button on small screens, where the menu is always icons only. */}
                     <div className={styles["sidebar-logo"]}>
                         <KanbanIcon size={20} strokeWidth={2} />
                     </div>
-                    <div>
+                    <div className={styles["sidebar-title"]}>
                         <strong>Multi-Team Scrum</strong>
                         <span>Lifecycle Manager</span>
                     </div>
@@ -80,6 +114,7 @@ export function Sidebar() {
                                         key={item.path}
                                         to={item.path}
                                         aria-label={item.label}
+                                        title={item.label}
                                         end={item.path === "/"}
                                         className={({ isActive }) =>
                                             `${styles["sidebar-link"]} ${isActive ? styles.active : ""}`

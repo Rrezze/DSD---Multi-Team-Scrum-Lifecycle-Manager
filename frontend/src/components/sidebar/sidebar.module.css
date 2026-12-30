@@ -1,4 +1,6 @@
 .sidebar {
+    /* The icon-only styles at the end of this file follow this width. */
+    container-type: inline-size;
     height: 100%;
     grid-column: 1;
     grid-row: 1;
@@ -7,7 +9,15 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
+    overflow-x: hidden;
     overflow-y: auto;
+}
+
+/* Over the page content, under the modals (z-index 1000). */
+.sidebar.peeking {
+    z-index: 900;
+    width: 228px;
+    box-shadow: 8px 0 28px rgb(15 23 42 / 30%);
 }
 
 .sidebar-top {
@@ -21,16 +31,40 @@
     width: 100%;
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 20px 12px;
+    gap: 10px;
+    height: 73px;
+    padding: 0 14px;
     border-bottom: 1px solid #292d42;
+}
+
+.sidebar-toggle {
+    width: 36px;
+    height: 36px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: #252944;
+    color: white;
+    cursor: pointer;
+}
+
+.sidebar-toggle:hover {
+    background: #343a5e;
+}
+
+.sidebar-toggle:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
 }
 
 .sidebar-logo {
     width: 32px;
     height: 32px;
     flex: none;
-    display: grid;
+    display: none;
     place-items: center;
     background: #5154ed;
     color: white;
@@ -129,11 +163,27 @@
 }
 
 @media (max-width: 900px) {
+    .sidebar.peeking {
+        width: 100%;
+        box-shadow: none;
+    }
+
     .sidebar-brand {
         justify-content: center;
     }
 
-    .sidebar-brand>div:last-child,
+    .sidebar-toggle {
+        display: none;
+    }
+
+    .sidebar-logo {
+        display: grid;
+    }
+}
+
+/* Icons only: collapsed by the user, or on a small screen. */
+@container (max-width: 100px) {
+    .sidebar-title,
     .sidebar-link>span:last-child {
         display: none;
     }

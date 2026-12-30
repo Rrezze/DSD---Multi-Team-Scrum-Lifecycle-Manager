@@ -1,10 +1,43 @@
+import { useState } from "react";
 import { Outlet } from "react-router-dom";
 import { Sidebar } from "../../components/sidebar/sidebar";
 import { useAuth } from "../../features/authentication/authContext";
 import styles from "./mainLayout.module.css";
 
+const SIDEBAR_STORAGE_KEY = "scrumflow.sidebar";
+
+// Initial sidebar status: open, unless it was saved as collapsed.
+// Navbar keeps the same status after a refresh.
+function readSidebarOpen() {
+    try {
+        return sessionStorage.getItem(SIDEBAR_STORAGE_KEY) !== "collapsed";
+    } catch {
+        return true;
+    }
+}
+
+// Saves the sidebar status in sessionStorage. It does not change the sidebar.
+function saveSidebarOpen(isOpen: boolean) {
+    try {
+        sessionStorage.setItem(SIDEBAR_STORAGE_KEY, isOpen ? "open" : "collapsed");
+    } catch {
+        // Without browser storage the sidebar still works, it is just not remembered.
+        return;
+    }
+}
+
 export function MainLayout() {
     const { user } = useAuth();
+    const [isSidebarOpen, setIsSidebarOpen] = useState(readSidebarOpen);
+
+    function toggleSidebar() {
+        // Next sidebar status
+        const nextIsOpen = !isSidebarOpen;
+        // New status is applied at the next render.
+        setIsSidebarOpen(nextIsOpen);
+        // Saves the new status in the session storage
+        saveSidebarOpen(nextIsOpen);
+    }
 
     // Logged-out pages (the login screen) take the whole window, no sidebar.
     if (!user) {
@@ -12,8 +45,8 @@ export function MainLayout() {
     }
 
     return (
-        <div className={styles["app-layout"]}>
-            <Sidebar />
+        <div className={`${styles["app-layout"]} ${isSidebarOpen ? "" : styles.collapsed}`}>
+            <Sidebar isOpen={isSidebarOpen} onToggle={toggleSidebar} />
             <div className={styles.workspace}>
                 <main className={styles["page-content"]}>
                     <Outlet />

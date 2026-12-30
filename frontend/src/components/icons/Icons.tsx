@@ -136,6 +136,26 @@ export function KanbanIcon(props: IconProps) {
   );
 }
 
+export function PanelCloseIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <rect width="16" height="16" x="4" y="4" />
+      <path d="M9 4v16" />
+      <path d="m16 9-3 3 3 3" />
+    </BaseIcon>
+  );
+}
+
+export function PanelOpenIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <rect width="16" height="16" x="4" y="4" />
+      <path d="M9 4v16" />
+      <path d="m13 9 3 3-3 3" />
+    </BaseIcon>
+  );
+}
+
 export function ListIcon(props: IconProps) {
   return (
     <BaseIcon {...props}>
