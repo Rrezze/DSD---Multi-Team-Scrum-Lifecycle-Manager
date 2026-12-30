@@ -46,7 +46,7 @@ describe("Login session routing", () => {
         expect(await screen.findByRole("textbox", { name: "Username" })).toBeVisible();
     });
 
-    it.each(["PRODUCT_OWNER", "DEVELOPER", "ENGINEERING_MANAGER"] as const)(
+    it.each(["ADMIN", "PRODUCT_OWNER", "DEVELOPER", "ENGINEERING_MANAGER"] as const)(
         "opens Cross-Team Overview after login for %s and keeps the sidebar order",
         async (role) => {
             server.use(http.post(API_ENDPOINTS.LOGIN, () => HttpResponse.json({ ...loginUser, role })));
@@ -67,7 +67,7 @@ describe("Login session routing", () => {
         }
     );
 
-    it.each(["PRODUCT_OWNER", "DEVELOPER", "ENGINEERING_MANAGER"] as const)(
+    it.each(["ADMIN", "PRODUCT_OWNER", "DEVELOPER", "ENGINEERING_MANAGER"] as const)(
         "opens Cross-Team Overview at the root for a restored %s session",
         async (role) => {
             saveSessionUser({ ...loginUser, role });
@@ -97,6 +97,7 @@ describe("Login session routing", () => {
     );
 
     it.each([
+        ["ADMIN", false],
         ["PRODUCT_OWNER", true],
         ["ENGINEERING_MANAGER", false],
         ["DEVELOPER", false],

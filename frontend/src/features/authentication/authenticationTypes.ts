@@ -5,7 +5,7 @@ export interface LoginUser {
     username: string;
     first_name: string;
     last_name: string;
-    role: "PRODUCT_OWNER" | "DEVELOPER" | "ENGINEERING_MANAGER";
+    role: "ADMIN" | "PRODUCT_OWNER" | "DEVELOPER" | "ENGINEERING_MANAGER";
 }
 
 export interface SessionUser {
@@ -17,5 +17,5 @@ export interface SessionUser {
 }
 
 export function isUserRole(value: unknown): value is LoginUser["role"] {
-    return value === "PRODUCT_OWNER" || value === "DEVELOPER" || value === "ENGINEERING_MANAGER";
+    return value === "ADMIN" || value === "PRODUCT_OWNER" || value === "DEVELOPER" || value === "ENGINEERING_MANAGER";
 }
