@@ -35,12 +35,18 @@ function ProductBacklogView({
                     focusHeading={focusHeading}
                     archiveMode={archiveMode}
                     onToggleArchive={onToggleArchive}
+                    isRefreshing={backlog.isRefreshing}
+                    onRefresh={() => void backlog.refreshNow()}
                     onCreateTicket={backlog.openCreateTicket}
                 />
 
                 <Notification
                     type="success"
                     message={backlog.successMessage}
+                />
+                <Notification
+                    type="error"
+                    message={backlog.refreshError}
                 />
 
                 <ProductBacklogFilters
@@ -72,6 +78,7 @@ function ProductBacklogView({
                     allTicketsFetchError={backlog.allTicketsFetchError}
                     teamFetchError={backlog.teamFetchError}
                     onRetryTickets={backlog.retryTickets}
+                    onReordered={backlog.showReorderedTickets}
                     selectedTicketId={backlog.selectedTicket?.id}
                     onTicketClick={(ticket) => void backlog.openTicketDetails(ticket)}
                     onDelete={
@@ -105,6 +112,9 @@ function ProductBacklogView({
             {backlog.selectedTicket && (
                 <TicketDrawer
                     ticket={backlog.selectedTicket}
+                    detail={backlog.ticketDetail}
+                    teams={backlog.teams}
+                    sprints={backlog.sprints}
                     mode={backlog.detailMode}
                     error={backlog.ticketDetailsError}
                     closeOnEscape={

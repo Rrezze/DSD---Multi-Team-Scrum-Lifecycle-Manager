@@ -18,6 +18,7 @@ interface ProductBacklogContentProps {
     teamFetchError: string;
     selectedTicketId?: number;
     onRetryTickets: () => void;
+    onReordered: (tickets: BacklogTicket[]) => void;
     onDelete?: (ticket: BacklogTicket) => void;
     onTicketClick: (ticket: BacklogTicket) => void;
 }
@@ -35,6 +36,7 @@ export default function ProductBacklogContent({
     teamFetchError,
     selectedTicketId,
     onRetryTickets,
+    onReordered,
     onDelete,
     onTicketClick,
 }: ProductBacklogContentProps) {
@@ -63,6 +65,7 @@ export default function ProductBacklogContent({
             <ProductBacklogTable
                 canReorder={canReorder}
                 tickets={tickets}
+                onReordered={onReordered}
                 parentTickets={allTickets}
                 teams={teams}
                 emptyMessage={

@@ -20,6 +20,7 @@ import styles from "./productBacklogTable.module.css";
 
 interface ProductBacklogTableProps {
     tickets: BacklogTicket[];
+    onReordered?: (tickets: BacklogTicket[]) => void;
     canReorder: boolean;
     parentTickets: BacklogTicket[];
     teams: ApiTeam[];
@@ -225,6 +226,7 @@ function SortableTicketRow({
 
 export default function ProductBacklogTable({
     tickets,
+    onReordered,
     canReorder,
     parentTickets,
     teams,
@@ -245,7 +247,7 @@ export default function ProductBacklogTable({
         handleDragStart,
         handleDragEnd,
         handleDragCancel,
-    } = useBacklogTableReorder({ tickets, canReorder });
+    } = useBacklogTableReorder({ tickets, canReorder, onReordered });
 
     // Creates a hashmap with parents for direct O(1) access 
     const parentTicketsById = React.useMemo(

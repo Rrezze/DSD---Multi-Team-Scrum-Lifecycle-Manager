@@ -1,15 +1,22 @@
 import { useEffect } from "react";
 
 import type { BacklogTicket, TicketDetailMode } from "../../productBacklogTypes";
+import type { ApiSprint } from "../../../sprintPlanning/sprintPlanningTypes";
+import type { ApiTeam } from "../../../teams/teamsTypes";
 import Button from "../../../../components/button/Button";
 import { EditIcon, PanelRightCloseIcon, TrashIcon } from "../../../../components/icons/Icons";
+import LoadingSpinner from "../../../../components/loadingSpinner/loadingSpinner";
 import { useTuckedSidebar } from "../../../../layouts/mainLayout/sidebarContext";
 import TicketEditBody from "./ticketEditBody";
 import TicketViewBody from "./ticketViewBody";
 import styles from "./ticketDrawer.module.css";
 
 interface TicketDrawerProps {
+    // The clicked row, known before the details arrive
     ticket: BacklogTicket;
+    detail: BacklogTicket | null;
+    teams: ApiTeam[];
+    sprints: ApiSprint[];
     mode: TicketDetailMode;
     error: string;
     // False while a pop-up is open over the page
@@ -23,6 +30,9 @@ interface TicketDrawerProps {
 
 export default function TicketDrawer({
     ticket,
+    detail,
+    teams,
+    sprints,
     mode,
     error,
     closeOnEscape,
@@ -49,50 +59,68 @@ export default function TicketDrawer({
     return (
         <aside className={styles.drawer} aria-labelledby="ticket-drawer-title">
             <header className={styles.header}>
-                <h2 id="ticket-drawer-title" className={styles.title}>
-                    {isEditing ? "Edit" : "View"} Ticket
-                </h2>
-                {!isEditing && onEdit && (
-                    <Button
-                        type="button"
-                        className={styles.iconButton}
-                        aria-label="Edit Ticket"
-                        title="Edit Ticket"
-                        onClick={() => onEdit(ticket)}
-                    >
-                        <EditIcon size={18} />
-                    </Button>
-                )}
-                {!isEditing && onDelete && (
+                <div className={styles.titleRow}>
+                    <h2 id="ticket-drawer-title" className={styles.title}>
+                        {isEditing ? "Edit" : "View"} Ticket #{ticket.id}
+                    </h2>
+                    {!isEditing && onEdit && (
+                        <Button
+                            type="button"
+                            className={styles.iconButton}
+                            aria-label="Edit Ticket"
+                            title="Edit Ticket"
+                            onClick={() => onEdit(ticket)}
+                        >
+                            <EditIcon size={18} />
+                        </Button>
+                    )}
+                    {!isEditing && onDelete && (
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            className={`${styles.iconButton} ${styles.deleteButton}`}
+                            aria-label={`Delete ticket #${ticket.id}`}
+                            title="Delete ticket"
+                            onClick={() => onDelete(detail ?? ticket)}
+                        >
+                            <TrashIcon size={18} />
+                        </Button>
+                    )}
                     <Button
                         type="button"
                         variant="secondary"
-                        className={`${styles.iconButton} ${styles.deleteButton}`}
-                        aria-label={`Delete ticket #${ticket.id}`}
-                        title="Delete ticket"
-                        onClick={() => onDelete(ticket)}
+                        className={`${styles.iconButton} ${styles.hideButton}`}
+                        aria-label="Hide ticket details"
+                        title="Hide"
+                        onClick={onClose}
                     >
-                        <TrashIcon size={18} />
+                        <PanelRightCloseIcon size={18} />
                     </Button>
+                </div>
+                {detail && (
+                    <p className={styles.creator}>
+                        Created by: {detail.created_by_name ?? "-"}
+                    </p>
                 )}
-                <Button
-                    type="button"
-                    variant="secondary"
-                    className={`${styles.iconButton} ${styles.hideButton}`}
-                    aria-label="Hide ticket details"
-                    title="Hide"
-                    onClick={onClose}
-                >
-                    <PanelRightCloseIcon size={18} />
-                </Button>
             </header>
 
             {error && <p className={styles.error} role="alert">{error}</p>}
 
             {/* A new key starts every ticket from the top. */}
-            {isEditing
-                ? <TicketEditBody key={ticket.id} onCancel={onCancelEdit} />
-                : <TicketViewBody key={ticket.id} />}
+            {isEditing && <TicketEditBody key={ticket.id} onCancel={onCancelEdit} />}
+            {!isEditing && detail && (
+                <TicketViewBody
+                    key={ticket.id}
+                    ticket={detail}
+                    teams={teams}
+                    sprints={sprints}
+                />
+            )}
+            {!isEditing && !detail && !error && (
+                <div className={styles.loading}>
+                    <LoadingSpinner label="Loading ticket details..." />
+                </div>
+            )}
         </aside>
     );
 }

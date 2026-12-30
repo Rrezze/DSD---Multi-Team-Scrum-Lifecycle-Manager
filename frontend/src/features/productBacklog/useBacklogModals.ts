@@ -1,21 +1,26 @@
 import { useCallback, useRef, useState } from "react";
 
-import { deleteTicket, getTicketDetail } from "./productBacklogApi";
+import { deleteTicket, getTicketDetail, TicketNotFoundError } from "./productBacklogApi";
 import type { BacklogTicket, TicketDetailMode } from "./productBacklogTypes";
 import { trackAction } from "../../services/pendingActions";
 
 interface UseBacklogModalsOptions {
   onRefreshTickets: () => void;
   onRefreshParentTickets: () => void;
+  onTicketLoaded: (ticket: BacklogTicket) => void;
 }
 
 export default function useBacklogModals({
   onRefreshTickets,
   onRefreshParentTickets,
+  onTicketLoaded,
 }: UseBacklogModalsOptions) {
 
-  // The ticket in the drawer: null while the drawer is closed
+  // The row of the ticket in the drawer: null while the drawer is closed
   const [selectedTicket, setSelectedTicket] =
+    useState<BacklogTicket | null>(null);
+  // Its details from the server: null until they arrive
+  const [ticketDetail, setTicketDetail] =
     useState<BacklogTicket | null>(null);
   const [detailMode, setDetailMode] =
     useState<TicketDetailMode>("view");
@@ -32,6 +37,7 @@ export default function useBacklogModals({
   const closeTicketDetails = useCallback(() => {
     ++detailRequest.current;
     setSelectedTicket(null);
+    setTicketDetail(null);
     setTicketDetailsError("");
   }, []);
 
@@ -46,8 +52,9 @@ export default function useBacklogModals({
       setTicketDetailsError("");
       if (!isEdit) {
         setDetailMode(mode);
-        // Populates with old data while waiting to fetch new data
         setSelectedTicket(ticket);
+        // Another ticket starts empty, the same one stays visible while it refreshes
+        setTicketDetail((current) => (current?.id === ticket.id ? current : null));
       } else {
         // EDIT only: refresh allTickets parent list for select
         onRefreshParentTickets();
@@ -57,24 +64,37 @@ export default function useBacklogModals({
         // Fetches fresh ticket details
         // EDIT: the drawer stays read-only until then, so the form never starts from old data
         const request = getTicketDetail(ticket.id);
-        const ticketDetail = await (isEdit ? trackAction(request) : request);
+        const freshDetail = await (isEdit ? trackAction(request) : request);
         if (detailRequest.current === requestId) {
-          setSelectedTicket(ticketDetail);
+          setTicketDetail(freshDetail);
           setDetailMode(mode);
+          // The table must not contradict the drawer
+          onTicketLoaded(freshDetail);
         }
       } catch (error) {
         if (detailRequest.current === requestId) {
-          // The drawer keeps the data it has and shows the error
+          // The drawer shows the error, above the details if it already had them
           setTicketDetailsError(
             error instanceof Error
               ? error.message
               : "Failed to load ticket details."
           );
+          // Its row is still in the table: the new list doesn't have it
+          if (error instanceof TicketNotFoundError) onRefreshTickets();
         }
       }
     },
-    [onRefreshParentTickets]
+    [onRefreshParentTickets, onRefreshTickets, onTicketLoaded]
   );
+
+  // After a reload of the list, the open ticket takes its data from there.
+  // Not in edit mode: the form must not change while the user types.
+  const syncTicketDetail = useCallback((tickets: BacklogTicket[]) => {
+    if (detailMode === "edit") return;
+    setTicketDetail((current) =>
+      current && (tickets.find(({ id }) => id === current.id) ?? current)
+    );
+  }, [detailMode]);
 
   const openTicketDetails = useCallback(
     (ticket: BacklogTicket) => loadTicket(ticket, "view"),
@@ -155,6 +175,7 @@ export default function useBacklogModals({
   return {
     detailMode,
     selectedTicket,
+    ticketDetail,
     ticketToDelete,
     ticketDetailsError,
     isCreateTicketModalOpen,
@@ -163,6 +184,7 @@ export default function useBacklogModals({
     deleteTicketError,
     openCreateTicket,
     closeCreateTicket,
+    syncTicketDetail,
     openTicketDetails,
     openTicketEdit,
     closeTicketDetails,

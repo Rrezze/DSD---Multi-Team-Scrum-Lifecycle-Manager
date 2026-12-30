@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { trackAction } from "../../services/pendingActions";
 import { getTeams } from "../teams/teamsApi";
@@ -37,6 +37,7 @@ export default function useBacklogData({
   // Mutable counters shared between all renders
   const ticketRequest = useRef(0);
   const allTicketsRequest = useRef(0);
+  const reloadRequest = useRef(0);
 
   const [sprints, setSprints] = useState<ApiSprint[]>([]);
   const [isLoadingSprints, setIsLoadingSprints] = useState(true);
@@ -77,6 +78,22 @@ export default function useBacklogData({
     selectedPriorityLevel.length > 0 ||
     selectedTeam.length > 0;
 
+  const activeFilters = useMemo(() => ({
+    search: debouncedSearchTerm,
+    type: selectedType.join(",") || undefined,
+    status: archiveMode ? undefined : selectedStatus.join(",") || undefined,
+    priority_level: selectedPriorityLevel.join(",") || undefined,
+    team: selectedTeam.join(",") || undefined,
+    done: archiveMode,
+  }), [
+    debouncedSearchTerm,
+    selectedType,
+    selectedStatus,
+    selectedPriorityLevel,
+    selectedTeam,
+    archiveMode,
+  ]);
+
   /**
    * Memoized fetch for filtered tickets: used to update tickets list when filters or search changes
    * Recreated only when one of the active filter dependencies changes
@@ -93,14 +110,7 @@ export default function useBacklogData({
       setTicketFetchError("");
 
       // Fetches data from backend, sending filters
-      const data = await getBacklogTickets({
-        search: debouncedSearchTerm,
-        type: selectedType.join(",") || undefined,
-        status: archiveMode ? undefined : selectedStatus.join(",") || undefined,
-        priority_level: selectedPriorityLevel.join(",") || undefined,
-        team: selectedTeam.join(",") || undefined,
-        done: archiveMode,
-      });
+      const data = await getBacklogTickets(activeFilters);
 
       if (ticketRequest.current === requestId) {
         // Updates ticket using only data from last request. Older results are discarded
@@ -123,14 +133,7 @@ export default function useBacklogData({
         setIsLoadingTickets(false);
       }
     }
-  }, [
-    debouncedSearchTerm,
-    selectedType,
-    selectedStatus,
-    selectedPriorityLevel,
-    selectedTeam,
-    archiveMode,
-  ]);
+  }, [activeFilters, archiveMode]);
 
   /**
   * Memoized fetch for unfiltered tickets: used to update the full list of tickets used in parents assignment
@@ -312,6 +315,49 @@ export default function useBacklogData({
     fetchUnfilteredBacklog
   ]);
 
+  // Callback to reload the lists in the background, with the current filters:
+  // no spinner, and after an error (thrown) the page keeps what it has.
+  // Returns the unfiltered tickets, or null if the result was already too old.
+  const reloadTickets = useCallback(async () => {
+    const reloadId = ++reloadRequest.current;
+    const ticketRequestId = ticketRequest.current;
+    const allRequestId = allTicketsRequest.current;
+
+    const [all, filtered] = await Promise.all([
+      getBacklogTickets({ done: archiveMode }),
+      hasActiveFilters ? getBacklogTickets(activeFilters) : null,
+    ]);
+    if (reloadRequest.current !== reloadId) return null;
+
+    // Skipped if the same list was requested again in the meantime (new filter, saved ticket)
+    if (allTicketsRequest.current === allRequestId) {
+      setAllTickets(all);
+      setAllTicketsFetchError("");
+    }
+    if (ticketRequest.current === ticketRequestId) {
+      setTickets(filtered ?? all);
+      setTicketFetchError("");
+      setHasLoadedTickets(true);
+    }
+    return all;
+  }, [activeFilters, archiveMode, hasActiveFilters]);
+
+  // Callback to keep the new order that the table saved after a drag
+  const showReorderedTickets = useCallback((reordered: BacklogTicket[]) => {
+    // A reload that started before the drag has the old order
+    ++reloadRequest.current;
+    setTickets(reordered);
+  }, []);
+
+  // Callback to show the latest data of one ticket in its row, without loading the list
+  const updateTicketRow = useCallback((fresh: BacklogTicket) => {
+    const update = (current: BacklogTicket[]) =>
+      current.map((ticket) => (ticket.id === fresh.id ? fresh : ticket));
+    setTickets(update);
+    // The rows of its children take the parent title from here
+    setAllTickets(update);
+  }, []);
+
   return {
     tickets,
     allTickets,
@@ -338,6 +384,9 @@ export default function useBacklogData({
     sprintFetchError,
     refreshTickets,
     refreshParentTickets,
+    updateTicketRow,
+    reloadTickets,
+    showReorderedTickets,
     retryTickets: () => refreshTickets(true),
   };
 }

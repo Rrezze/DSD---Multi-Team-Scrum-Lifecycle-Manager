@@ -25,6 +25,49 @@
     margin-bottom: 14px;
 }
 
+.titleRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.refreshButton {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+}
+
+.refreshButton:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text-primary);
+}
+
+.refreshButton:focus-visible {
+    outline: 3px solid rgb(37 99 235 / 25%);
+}
+
+.refreshButton:disabled {
+    cursor: default;
+}
+
+.turning svg {
+    animation: turn 0.7s linear infinite;
+}
+
+@keyframes turn {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 .headerActions {
     display: flex;
     align-items: center;

@@ -4,10 +4,12 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { http, HttpResponse } from "msw";
 
+import TicketDrawer from "./ticketDrawer";
 import API_ENDPOINTS from "../../../../constants/apiEndPoints";
 import { routes } from "../../../../router";
 import { server } from "../../../../tests/mocks/server";
 import { saveSessionUser } from "../../../authentication/authenticationSession";
+import { sprintFixtures } from "../../../sprintPlanning/tests/sprintPlanning.fixtures";
 import { loginUser } from "../../../authentication/tests/authentication.fixtures";
 import { backlogTickets } from "../../tests/productBacklog.fixtures";
 
@@ -18,12 +20,8 @@ const COMPACT_COLUMNS = ["ID", "TYPE", "TITLE", "PRIORITY", "PTS", "STATUS"];
 const table = () => screen.getByRole("table");
 const row = (title: string) => within(table()).getByText(title).closest("tr")!;
 const columns = () => screen.getAllByRole("columnheader").map((column) => column.textContent);
-// The read-only drawer. The title has no ID: the delete button tells which ticket is open.
-function drawer(id: number) {
-    const viewing = screen.getByRole("complementary", { name: "View Ticket" });
-    within(viewing).getByRole("button", { name: `Delete ticket #${id}` });
-    return viewing;
-}
+// The read-only drawer
+const drawer = (id: number) => screen.getByRole("complementary", { name: `View Ticket #${id}` });
 const pressEscape = () => fireEvent.keyDown(document.body, { key: "Escape" });
 
 function expectClosed() {
@@ -48,7 +46,7 @@ async function openDrawer() {
     return router;
 }
 
-describe("Ticket drawer (S6-09b)", () => {
+describe("Ticket drawer (S6-09b, S6-10)", () => {
     beforeEach(() => {
         sessionStorage.clear();
         saveSessionUser({ ...loginUser, role: "PRODUCT_OWNER" });
@@ -81,6 +79,134 @@ describe("Ticket drawer (S6-09b)", () => {
         expect(columns()).toEqual(COMPACT_COLUMNS);
         expect(row(login.title).cells).toHaveLength(COMPACT_COLUMNS.length);
         expect(screen.getByRole("button", { name: "Keep menu open" })).toBeVisible();
+    });
+
+    it("shows a spinner, and not the data of the row, until the ticket arrives", async () => {
+        let answer = () => {};
+        const answered = new Promise<void>((resolve) => { answer = resolve; });
+        server.use(http.get(API_ENDPOINTS.TICKET_DETAIL(login.id), async () => {
+            await answered;
+            return HttpResponse.json({ ...login, title: "Fresh title", created_by_name: "Ana Horvat" });
+        }));
+        await openDrawer();
+
+        expect(within(drawer(login.id)).getByRole("status")).toHaveTextContent("Loading ticket details...");
+        expect(within(drawer(login.id)).queryByText(login.title)).toBeNull();
+
+        answer();
+        expect(await within(drawer(login.id)).findByText("Fresh title")).toBeVisible();
+        expect(within(drawer(login.id)).getByText("Created by: Ana Horvat")).toBeVisible();
+        expect(within(drawer(login.id)).queryByRole("status")).toBeNull();
+
+        // the next ticket never shows the fields of the previous one
+        fireEvent.click(row(pipeline.title));
+        expect(within(drawer(pipeline.id)).queryByText("Fresh title")).toBeNull();
+        expect(await within(drawer(pipeline.id)).findByText(pipeline.title)).toBeVisible();
+    });
+
+    it.each([
+        [5, "Sprint 5"],
+        [3, "Sprint 3"],
+        [null, "No sprint"],
+    ])("shows sprint %s, the priority and the teams", async (sprint, name) => {
+        const teams = [
+            { id: 1, name: "T".repeat(60), description: "", is_active: true },
+            { id: 2, name: "Legacy Team", description: "", is_active: false },
+        ];
+        server.use(
+            http.get(API_ENDPOINTS.SPRINTS, () => HttpResponse.json(sprintFixtures)),
+            http.get(API_ENDPOINTS.TEAMS, () => HttpResponse.json(teams)),
+            http.get(API_ENDPOINTS.TICKET_DETAIL(login.id), () =>
+                HttpResponse.json({ ...login, sprint, teams: [1, 2] })
+            )
+        );
+        await openDrawer();
+        const details = within(drawer(login.id));
+
+        expect((await details.findByText("Assigned Sprint")).parentElement).toHaveTextContent(name);
+        expect(details.getByText("Priority").parentElement).toHaveTextContent("High");
+        // the names are cut together, the full ones are in the tooltip
+        expect(details.getByText(`${"T".repeat(40)}...`))
+            .toHaveAttribute("title", `${"T".repeat(60)}, Legacy Team`);
+    });
+
+    it("shows only the error when the ticket can't be loaded, and tries again from the row", async () => {
+        server.use(http.get(API_ENDPOINTS.TICKET_DETAIL(login.id), () =>
+            HttpResponse.json({ detail: "Unable to load ticket details." }, { status: 500 })
+        ));
+        await openDrawer();
+
+        expect(await within(drawer(login.id)).findByRole("alert"))
+            .toHaveTextContent("Unable to load ticket details.");
+        expect(within(drawer(login.id)).queryByRole("status")).toBeNull();
+        expect(within(drawer(login.id)).queryByText("Title")).toBeNull();
+
+        server.use(http.get(API_ENDPOINTS.TICKET_DETAIL(login.id), () => HttpResponse.json(login)));
+        fireEvent.click(row(login.title));
+        expect(await within(drawer(login.id)).findByText(login.title)).toBeVisible();
+        expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("shows the latest data in the row too, and in the rows of its children", async () => {
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, () =>
+                HttpResponse.json([login, { ...pipeline, parent: login.id }])
+            ),
+            http.get(API_ENDPOINTS.TICKET_DETAIL(login.id), () =>
+                HttpResponse.json({ ...login, title: "Fresh title" })
+            )
+        );
+        await openDrawer();
+        expect(await within(table()).findByText("Fresh title")).toBeVisible();
+        expect(within(table()).queryByText(login.title)).toBeNull();
+
+        pressEscape();
+        expect(row(pipeline.title)).toHaveTextContent("Fresh title");
+    });
+
+    it("removes the row of a ticket that someone else deleted", async () => {
+        await openBacklog();
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, () => HttpResponse.json([pipeline])),
+            http.get(API_ENDPOINTS.TICKET_DETAIL(login.id), () =>
+                HttpResponse.json({ detail: "No Ticket matches the given query." }, { status: 404 })
+            )
+        );
+        fireEvent.click(row(login.title));
+
+        expect(await within(drawer(login.id)).findByRole("alert"))
+            .toHaveTextContent("No Ticket matches the given query. It may have been deleted.");
+        await waitFor(() => expect(within(table()).queryByText(login.title)).toBeNull());
+        expect(row(pipeline.title)).toBeVisible();
+    });
+
+    it.each(["DEVELOPER", "PRODUCT_OWNER", "ENGINEERING_MANAGER"] as const)(
+        "offers Edit and Delete to %s (BL-9)",
+        async (role) => {
+            saveSessionUser({ ...loginUser, role });
+            await openDrawer();
+            expect(within(drawer(login.id)).getByRole("button", { name: "Edit Ticket" })).toBeVisible();
+            expect(within(drawer(login.id)).getByRole("button", { name: "Delete ticket #1" })).toBeVisible();
+        }
+    );
+
+    it("hides Edit and Delete without the permission", () => {
+        render(
+            <TicketDrawer
+                ticket={login}
+                detail={login}
+                teams={[]}
+                sprints={[]}
+                mode="view"
+                error=""
+                closeOnEscape
+                onClose={() => { }}
+                onCancelEdit={() => { }}
+            />
+        );
+        expect(within(drawer(login.id)).getAllByRole("button")).toEqual([
+            screen.getByRole("button", { name: "Hide ticket details" }),
+        ]);
     });
 
     it("shows another ticket when its row is clicked", async () => {
@@ -172,7 +298,7 @@ describe("Ticket drawer (S6-09b)", () => {
         expect(requests()).toBe(1);
         fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
 
-        const editing = await screen.findByRole("complementary", { name: "Edit Ticket" });
+        const editing = await screen.findByRole("complementary", { name: "Edit Ticket #1" });
         expect(requests()).toBe(2);
         expect(within(editing).queryByRole("button", { name: "Edit Ticket" })).toBeNull();
         expect(within(editing).queryByRole("button", { name: "Delete ticket #1" })).toBeNull();
@@ -185,7 +311,7 @@ describe("Ticket drawer (S6-09b)", () => {
     it("shows another ticket read-only when its row is clicked while editing", async () => {
         await openDrawer();
         fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
-        await screen.findByRole("complementary", { name: "Edit Ticket" });
+        await screen.findByRole("complementary", { name: "Edit Ticket #1" });
         fireEvent.click(row(pipeline.title));
         expect(drawer(pipeline.id)).toBeVisible();
     });
@@ -213,14 +339,16 @@ describe("Ticket drawer (S6-09b)", () => {
         expect(drawer(pipeline.id)).toBeVisible();
     });
 
-    it("stays read-only and shows the error when the ticket can't be loaded for editing", async () => {
+    it("keeps the details and shows the error when the ticket can't be loaded for editing", async () => {
         await openDrawer();
+        await within(drawer(login.id)).findByText(login.title);
         server.use(http.get(API_ENDPOINTS.TICKET_DETAIL(login.id), () =>
             HttpResponse.json({ detail: "Unable to load ticket details." }, { status: 500 })
         ));
         fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
         expect(await within(drawer(login.id)).findByRole("alert"))
             .toHaveTextContent("Unable to load ticket details.");
+        expect(within(drawer(login.id)).getByText(login.title)).toBeVisible();
     });
 
     it("closes after deleting its ticket", async () => {
@@ -232,5 +360,26 @@ describe("Ticket drawer (S6-09b)", () => {
         fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete ticket" }));
         expect(await screen.findByText("Ticket deleted successfully!")).toBeVisible();
         expectClosed();
+    });
+
+    it("shows the reloaded data of the open ticket, but not while it is being edited", async () => {
+        const rename = (title: string) => server.use(http.get(API_ENDPOINTS.TICKETS, () =>
+            HttpResponse.json([{ ...login, title }, pipeline])
+        ));
+        await openDrawer();
+        await within(drawer(login.id)).findByText(login.title);
+        rename("Renamed");
+        fireEvent.click(screen.getByRole("button", { name: "Refresh tickets" }));
+        expect(await within(drawer(login.id)).findByText("Renamed")).toBeVisible();
+        expect(row("Renamed")).toHaveAttribute("aria-current", "true");
+
+        fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
+        await screen.findByRole("complementary", { name: "Edit Ticket #1" });
+        rename("Renamed again");
+        fireEvent.click(screen.getByRole("button", { name: "Refresh tickets" }));
+        await within(table()).findByText("Renamed again");
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        // the data loaded for the form
+        expect(within(drawer(login.id)).getByText(login.title)).toBeVisible();
     });
 });

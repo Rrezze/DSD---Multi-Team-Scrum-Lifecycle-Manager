@@ -16,7 +16,6 @@ import { saveSessionUser } from "../../authentication/authenticationSession";
 import { loginUser } from "../../authentication/tests/authentication.fixtures";
 import ProductBacklog from "../productBacklog";
 import { reorderBacklogTicketsToDropIndex } from "../productBacklogUtils";
-import viewTicketStyles from "../../../components/ticketDetails/viewTicket.module.css";
 import modalStyles from "../../../components/modal/Modal.module.css";
 import buttonStyles from "../../../components/button/Button.module.css";
 import { server } from "../../../tests/mocks/server";
@@ -96,7 +95,7 @@ describe("ProductBacklog", () => {
 
     };
 
-    // S6-10 and S6-11: back when the drawer has the fields and the form
+    // S6-11: back when the drawer has the form
     describe.skip("Ticket sprint", () => {
         // teamOne is in every sprint, teamTwo only in Sprint 5
         const openTicket = async (sprint: number | null, teams = [teamOne.id]) => {
@@ -143,21 +142,6 @@ describe("ProductBacklog", () => {
 
         const save = () =>
             fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
-
-        it.each([
-            [5, "Sprint 5"],
-            [3, "Sprint 3"],
-            [null, "No sprint"],
-        ])("shows sprint %s above the teams in View Ticket", async (sprint, name) => {
-            await openTicket(sprint);
-
-            const field = screen.getByText("Assigned Sprint").parentElement!;
-            expect(await within(field).findByText(name)).toBeVisible();
-            const teamsField = screen.getByText("Assigned Teams").parentElement;
-            expect(field.nextElementSibling).toBe(teamsField);
-            expect(field.closest("details")).toHaveClass(viewTicketStyles.fullWidth);
-            expect(teamsField?.closest("details")).toBe(field.closest("details"));
-        });
 
         it("moves a ticket into a sprint and offers only sprints that haven't finished", async () => {
             const { patches, teamSprints } = await openTicket(null);
@@ -1255,31 +1239,6 @@ describe("ProductBacklog", () => {
 
     describe("Ticket details", () => {
 
-        // S6-10: back when the drawer shows the fields
-        it.skip("opens the ticket right away and refreshes it without a loading overlay", async () => {
-            server.use(
-                http.get(
-                    API_ENDPOINTS.TICKET_DETAIL(backlogTickets[0].id),
-                    async () => {
-                        await delay(600);
-                        return HttpResponse.json({
-                            ...backlogTickets[0],
-                            title: "Fresh title",
-                        });
-                    }
-                )
-            );
-
-            render(<ProductBacklog />, { wrapper: AuthProvider });
-            fireEvent.click(await screen.findByText("Implement login"));
-
-            const dialog = screen.getByRole("dialog");
-            expect(dialog).toBeInTheDocument();
-            await delay(500);
-            expect(screen.queryByText("Loading ticket details...")).not.toBeInTheDocument();
-            expect(await within(dialog).findByText("Fresh title")).toBeInTheDocument();
-        });
-
         it("displays an error message when loading ticket details fails", async () => {
             server.use(
                 http.get(
@@ -1298,44 +1257,6 @@ describe("ProductBacklog", () => {
             expect(await screen.findByRole("alert")).toHaveTextContent(
                 "Unable to load ticket details."
             );
-        });
-
-        // S6-10: back when the drawer shows the fields
-        it.skip("ignores a stale ticket detail response when another ticket is opened right after", async () => {
-            server.use(
-                http.get(
-                    API_ENDPOINTS.TICKET_DETAIL(backlogTickets[0].id),
-                    async () => {
-                        await delay(100);
-                        return HttpResponse.json({
-                            ...backlogTickets[0],
-                            description: "Stale first ticket description",
-                        });
-                    }
-                ),
-                http.get(
-                    API_ENDPOINTS.TICKET_DETAIL(backlogTickets[1].id),
-                    () =>
-                        HttpResponse.json({
-                            ...backlogTickets[1],
-                            description: "Fresh second ticket description",
-                        })
-                )
-            );
-
-            render(<ProductBacklog />, { wrapper: AuthProvider });
-            fireEvent.click(await screen.findByText("Implement login"));
-            fireEvent.click(screen.getByText("Set up CI pipeline"));
-
-            await screen.findByRole("heading", { name: "View Ticket #2" });
-            expect(
-                await screen.findByText("Fresh second ticket description")
-            ).toBeInTheDocument();
-
-            await delay(120);
-            expect(
-                screen.queryByText("Stale first ticket description")
-            ).not.toBeInTheDocument();
         });
 
         it("fetches ticket details when opening view and edit", async () => {
@@ -1366,52 +1287,8 @@ describe("ProductBacklog", () => {
             await waitFor(() => expect(detailRequestCount).toBe(2));
         });
 
-        // S6-10: back when the drawer shows the fields
-        it.skip("should open a selected ticket's details and close the dialog", async () => {
-            render(<ProductBacklog />, { wrapper: AuthProvider });
-
-            fireEvent.click(await screen.findByText("Implement login"));
-
-            await screen.findByRole("heading", { name: "View Ticket #1" });
-            const dialog = screen.getByRole("dialog");
-            expect(dialog).toHaveTextContent("Ticket #1");
-            expect(dialog).toHaveClass(modalStyles.fixedLayout);
-            expect(
-                within(dialog).queryByRole("button", { name: "Close modal" })
-            ).not.toBeInTheDocument();
-            const detailsFooter = dialog.querySelector<HTMLElement>(
-                `.${modalStyles.footer}`
-            );
-            if (!detailsFooter) {
-                throw new Error("The details modal footer was not rendered.");
-            }
-            expect(
-                within(detailsFooter).getByRole("button", { name: "Cancel" })
-            ).toHaveClass(buttonStyles.secondary);
-            expect(
-                screen.getByRole("heading", {
-                    name: "View Ticket #1",
-                })
-            ).toBeInTheDocument();
-            expect(dialog).toHaveTextContent("Implement login");
-            const titleField = screen.queryByRole("textbox", { name: "Title" });
-            expect(titleField).not.toBeInTheDocument();
-            expect(dialog).toHaveTextContent(
-                "Implement user authentication"
-            );
-            expect(dialog).toHaveTextContent("Story");
-            expect(dialog).toHaveTextContent("Priority");
-            expect(dialog).toHaveTextContent("High");
-            expect(
-                screen.queryByRole("button", { name: "Edit Ticket" })
-            ).toBeInTheDocument();
-
-            fireEvent.click(dialog.parentElement!);
-            expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-        });
-
         // S6-11: back when the drawer has the form
-        it.skip("shows assigned team names in the view and edit dialogs", async () => {
+        it.skip("shows assigned team names in the edit form", async () => {
             server.use(
                 http.get(API_ENDPOINTS.TEAMS, ({ request }) => {
                     const teams = [
@@ -1443,10 +1320,6 @@ describe("ProductBacklog", () => {
             fireEvent.click(await screen.findByText("Implement login"));
 
             await screen.findByRole("heading", { name: "View Ticket #1" });
-            const detailsDialog = screen.getByRole("dialog");
-            expect(detailsDialog).toHaveTextContent("Platform Team");
-            expect(detailsDialog).not.toHaveTextContent("Team #1");
-            expect(screen.queryByText("Team #1")).not.toBeInTheDocument();
 
             fireEvent.click(
                 await screen.findByRole("button", { name: "Edit Ticket" })
@@ -1479,11 +1352,9 @@ describe("ProductBacklog", () => {
         });
 
         // S6-11: back when the drawer has the form
-        it.skip("truncates long team names in the view and edit dialogs", async () => {
+        it.skip("truncates long team names in the edit form", async () => {
             const firstTeamName = "T".repeat(60);
             const secondTeamName = "L".repeat(60);
-            const fullTeamNames = `${firstTeamName}, ${secondTeamName}`;
-            const visibleTeamNames = `${"T".repeat(40)}...`;
             const ticket = { ...backlogTickets[0], teams: [1, 2] };
             server.use(
                 http.get(API_ENDPOINTS.TICKETS, () =>
@@ -1516,12 +1387,6 @@ describe("ProductBacklog", () => {
             fireEvent.click(await screen.findByText("Implement login"));
 
             await screen.findByRole("heading", { name: "View Ticket #1" });
-            const detailsDialog = screen.getByRole("dialog");
-            const detailsTeamNames = await within(detailsDialog).findByText(
-                visibleTeamNames
-            );
-            expect(detailsTeamNames).toHaveAttribute("title", fullTeamNames);
-            expect(detailsTeamNames).toHaveAttribute("aria-label", fullTeamNames);
 
             fireEvent.click(
                 await screen.findByRole("button", { name: "Edit Ticket" })
