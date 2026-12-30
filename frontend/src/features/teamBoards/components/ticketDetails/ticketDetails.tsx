@@ -36,9 +36,9 @@ export default function TicketDetails({
             teamNames: ticket.teamNames,
             priority_level: ticket.priority_level,
             parent: ticket.parent,
-            parentTitle: ticket.parentTitle,
-            parentType: ticket.parentType,
-            assigneeNames: ticket.assigneeNames,
+            parent_title: ticket.parentTitle,
+            parent_type: ticket.parentType,
+            assignee_names: ticket.assigneeNames,
             created_by_name: ticket.createdByName,
         }
         : null;

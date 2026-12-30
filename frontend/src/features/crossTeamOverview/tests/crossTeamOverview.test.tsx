@@ -136,6 +136,8 @@ describe("Cross-Team Overview", () => {
         expect(dialog.getByText("Priority")).toBeVisible();
         expect(dialog.getByText("High")).toBeVisible();
         expect(dialog.getByText("Platform")).toBeVisible();
+        // the name of the sprint, not its ID ("Sprint #5")
+        expect(dialog.getByText("Sprint 5")).toBeVisible();
         expect(dialog.queryByText("Edit Ticket")).toBeNull();
         fireEvent.click(dialog.getByText("Cancel"));
         expect(screen.queryByRole("dialog")).toBeNull();

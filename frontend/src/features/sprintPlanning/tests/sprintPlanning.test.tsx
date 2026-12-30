@@ -954,7 +954,7 @@ describe("Sprint Planning", () => {
         expect(screen.queryByText("Assignees", { exact: true })).not.toBeInTheDocument();
         expect(
             screen.getByLabelText("Status").parentElement?.nextElementSibling
-        ).toBe(screen.getByLabelText("Parent Ticket").parentElement);
+        ).toBe(screen.getByLabelText("Parent").parentElement);
     });
 
     it.each(allRoles)("lets %s edit a ticket and its teams (BL-2, BL-8)", async (role) => {
@@ -1261,9 +1261,9 @@ describe("Sprint Planning", () => {
                 fireEvent.click(await screen.findByText(ticket.title));
                 const details = await screen.findByRole("dialog", { name: /View Ticket/ });
                 const sprintField = within(details)
-                    .getByText("Sprint", { exact: true }).parentElement;
+                    .getByText("Assigned Sprint").parentElement;
                 fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
-                const select = await screen.findByRole("combobox", { name: "Sprint" });
+                const select = await screen.findByRole("combobox", { name: "Assigned Sprint" });
                 await screen.findByDisplayValue(ticket.title);
                 await waitFor(() => expect(select).toBeEnabled());
                 return { select, sprintField };

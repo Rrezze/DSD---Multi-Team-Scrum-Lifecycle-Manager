@@ -26,8 +26,7 @@
     font-weight: 600;
 }
 
-.fieldValue,
-.descriptionValue {
+.fieldValue {
     width: 100%;
     min-width: 0;
     min-height: 43px;
@@ -49,51 +48,60 @@
     align-items: center;
 }
 
-.priorityBadge {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 3px 7px;
-    border-radius: 9px;
-    font-size: 10px;
-    font-weight: 600;
-    line-height: 1.2;
-    white-space: nowrap;
+/* As tall as the two lines of the title in Edit Ticket */
+.titleValue {
+    align-items: flex-start;
+    min-height: 63px;
+    line-height: 1.5;
 }
 
-.priorityBadge::before {
-    width: 6px;
-    height: 6px;
-    flex: 0 0 6px;
-    border-radius: 50%;
-    background: currentColor;
-    content: "";
-}
-
-.high {
-    background: #FFEDD5;
-    color: #C2410C;
-}
-
-.medium {
-    background: #F5E6D3;
-    color: #79502D;
-}
-
-.low {
-    background: #CCFBF1;
-    color: #0F766E;
-}
-
-.descriptionField,
 .fullWidth {
     grid-column: 1 / -1;
 }
 
-.descriptionValue {
-    min-height: 110px;
+/* Description and Sprint: they open and close, open by default */
+.accordion {
+    min-width: 0;
+    border: 1px solid var(--color-border-control);
+    border-radius: 10px;
+    background: var(--color-surface);
+}
+
+.accordion summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 10px;
     color: var(--color-text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.accordion summary:focus-visible {
+    outline: 3px solid rgb(37 99 235 / 20%);
+}
+
+.accordion[open] summary svg {
+    transform: rotate(180deg);
+}
+
+.accordionFields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding: 4px 14px 14px;
+}
+
+.descriptionValue {
+    margin: 0;
+    padding: 0 14px 14px;
+    color: var(--color-text-primary);
+    font-size: 13px;
     line-height: 1.5;
+    overflow-wrap: anywhere;
     white-space: pre-wrap;
 }
 
@@ -120,10 +128,10 @@
     align-items: center;
     min-height: 40px;
     padding: 8px 16px;
-    border: 1px solid var(--color-primary-border);
+    border: 1px solid var(--color-border-control);
     border-radius: 8px;
-    background: var(--color-primary-surface);
-    color: var(--color-primary-hover);
+    background: var(--color-surface-subtle);
+    color: var(--color-text-secondary);
     font-size: 13px;
     font-weight: 600;
 }
@@ -134,10 +142,10 @@
     gap: 8px;
     min-height: 40px;
     padding: 8px 16px;
-    border: 1px solid var(--color-primary-border);
+    border: 1px solid var(--color-border-control);
     border-radius: 8px;
-    background: var(--color-primary-surface);
-    color: var(--color-primary-hover);
+    background: var(--color-surface-subtle);
+    color: var(--color-text-secondary);
     font-size: 13px;
     font-weight: 600;
 }
@@ -162,7 +170,6 @@
         gap: 18px;
     }
 
-    .descriptionField,
     .fullWidth {
         grid-column: auto;
     }

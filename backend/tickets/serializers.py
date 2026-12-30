@@ -39,6 +39,11 @@ class TicketSerializer(serializers.ModelSerializer):
     completed_in_version_name = serializers.CharField(
         source="completed_in_version", read_only=True, allow_null=True
     )
+    assignee_names = serializers.StringRelatedField(
+        source="assignees", many=True, read_only=True
+    )
+    parent_title = serializers.CharField(source="parent.title", read_only=True, allow_null=True)
+    parent_type = serializers.CharField(source="parent.type", read_only=True, allow_null=True)
 
     class Meta:
         model = Ticket
@@ -49,11 +54,14 @@ class TicketSerializer(serializers.ModelSerializer):
             "description",
             "estimate_points",
             "parent",
+            "parent_title",
+            "parent_type",
             "priority",
             "priority_level",
             "status",
             "sprint",
             "assignees",
+            "assignee_names",
             "teams",
             "completed_in_version",
             "completed_in_version_name",

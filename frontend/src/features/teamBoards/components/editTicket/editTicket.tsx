@@ -168,7 +168,7 @@ export default function EditTicket({
     const additionalFields = (
         <>
             <div className={styles.field}>
-                <label>Teams</label>
+                <label>Assigned Teams</label>
                 <div className={styles.chipBox}>
                     {teamIds.map((id) => {
                         const name =
@@ -302,8 +302,6 @@ export default function EditTicket({
             statusOptions={sharedStatusOptions}
             showTeams={false}
             estimateRequired={false}
-            estimateLabel="Estimate (optional)"
-            parentLabel="Parent ticket"
             priorityRequiredMessage="Priority is required."
             submitLabel="Save"
             additionalFields={additionalFields}

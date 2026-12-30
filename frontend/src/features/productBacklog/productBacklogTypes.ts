@@ -52,6 +52,8 @@ export interface BacklogTicket {
     description: string;
     estimate_points: number | null;
     parent: number | null;
+    parent_title?: string | null;
+    parent_type?: TicketType | null;
     completed_in_version?: number | null;
     completed_in_version_name?: string | null;
     found_in?: number | null;   
@@ -61,6 +63,7 @@ export interface BacklogTicket {
     status: string;
     sprint: number | null;
     assignees: number[];
+    assignee_names?: string[];
     teams: number[];
     created_by: number;
     created_by_name?: string;

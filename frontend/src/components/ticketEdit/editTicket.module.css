@@ -17,14 +17,6 @@
     gap: 22px 18px;
 }
 
-.additionalFields {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 22px 18px;
-    min-width: 0;
-}
-
 .formGroup {
     display: flex;
     flex-direction: column;
@@ -88,13 +80,68 @@
 }
 
 .formGroup textarea {
-    min-height: 110px;
+    line-height: 1.5;
+}
+
+/* Description and Sprint: they open and close, open by default */
+.accordion {
+    min-width: 0;
+    border: 1px solid var(--color-border-control);
+    border-radius: 10px;
+    background: var(--color-surface);
+}
+
+.accordion summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 10px;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.accordion summary:focus-visible {
+    outline: 3px solid rgb(37 99 235 / 20%);
+}
+
+.accordion[open] summary svg {
+    transform: rotate(180deg);
+}
+
+.accordionFields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding: 4px 14px 14px;
+}
+
+.accordion:has(> textarea:focus) {
+    border-color: var(--color-primary);
+}
+
+.accordion > textarea {
+    display: block;
+    width: 100%;
+    min-height: 60px;
+    box-sizing: border-box;
+    padding: 0 14px 14px;
+    border: 0;
+    border-radius: 0 0 10px 10px;
+    outline: none;
+    background: transparent;
+    color: var(--color-text-primary);
+    font: inherit;
+    font-size: 13px;
     line-height: 1.5;
     resize: vertical;
 }
 
 .formGroup textarea.titleTextarea {
-    min-height: 43px;
+    min-height: 63px;
     overflow-y: hidden;
     resize: none;
 }
@@ -127,13 +174,11 @@
 
 @media (max-width: 600px) {
 
-    .formGrid,
-    .additionalFields {
+    .formGrid {
         grid-template-columns: 1fr;
     }
 
-    .fullWidth,
-    .additionalFields {
+    .fullWidth {
         grid-column: auto;
     }
 

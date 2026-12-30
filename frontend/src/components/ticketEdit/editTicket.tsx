@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import Button from "../button/Button";
+import { ChevronDownIcon } from "../icons/Icons";
 import Modal from "../modal/Modal";
 import { getRemovedAssigneeNames } from "../removalWarning/removedAssignees";
 import useRemovalWarning from "../removalWarning/useRemovalWarning";
@@ -16,7 +17,7 @@ import SprintSelect from "../sprintSelect/sprintSelect";
 import modalStyles from "../modal/Modal.module.css";
 
 import { updateTicket } from "../../features/productBacklog/productBacklogApi";
-import { truncateBacklogTitle } from "../../features/productBacklog/productBacklogUtils";
+import { getStatusLabel, truncateBacklogTitle } from "../../features/productBacklog/productBacklogUtils";
 import { getTeams } from "../../features/teams/teamsApi";
 import LoadingSpinner from "../loadingSpinner/loadingSpinner";
 import { getProductVersions } from "../../features/settings/settingsApi";
@@ -94,8 +95,6 @@ interface EditTicketProps {
     showTeams?: boolean;
     truncateTeamNames?: boolean;
     estimateRequired?: boolean;
-    estimateLabel?: string;
-    parentLabel?: string;
     priorityRequiredMessage?: string;
     submitLabel?: string;
     additionalFields?: ReactNode;
@@ -120,8 +119,6 @@ export default function EditTicket({
     showTeams = true,
     truncateTeamNames = false,
     estimateRequired = true,
-    estimateLabel,
-    parentLabel = "Parent Ticket",
     priorityRequiredMessage = "Priority level is required.",
     submitLabel = "Save Changes",
     additionalFields,
@@ -579,7 +576,7 @@ export default function EditTicket({
                         <div className={styles.formGrid}>
 
                             {/* Title */}
-                            <div className={`${styles.formGroup}`}>
+                            <div className={`${styles.formGroup} ${styles.fullWidth}`}>
                                 <label htmlFor="edit-title">
                                     Title <span>*</span>
                                 </label>
@@ -596,7 +593,7 @@ export default function EditTicket({
                                         event.currentTarget.style.height =
                                             `${event.currentTarget.scrollHeight}px`;
                                     }}
-                                    rows={1}
+                                    rows={2}
                                     placeholder="Enter ticket title"
                                 />
 
@@ -608,9 +605,9 @@ export default function EditTicket({
                             </div>
 
                             {/* Ticket Type */}
-                            <div className={styles.formGroup}>
+                            <div className={`${styles.formGroup} ${ticketType === "BUG" ? "" : styles.fullWidth}`}>
                                 <label htmlFor="edit-type">
-                                    Ticket Type
+                                    Type <span>*</span>
                                 </label>
 
                                 <select
@@ -632,7 +629,7 @@ export default function EditTicket({
                             {ticketType === "BUG" && (
                                 <div className={styles.formGroup}>
                                     <label htmlFor="edit-found-in">
-                                        Found in version
+                                        Found in Version
                                     </label>
                                     <select
                                         id="edit-found-in"
@@ -659,23 +656,6 @@ export default function EditTicket({
                                     )}
                                 </div>
                             )}
-
-                            {/* Description */}
-                            <div className={`${styles.formGroup} ${styles.fullWidth}`}>
-                                <label htmlFor="edit-description">
-                                    Description
-                                </label>
-
-                                <textarea
-                                    id="edit-description"
-                                    value={description}
-                                    onChange={(e) =>
-                                        setDescription(e.target.value)
-                                    }
-                                    placeholder="Describe the ticket..."
-                                    rows={4}
-                                />
-                            </div>
 
                             {showPriority && (
                                 <div className={styles.formGroup}>
@@ -718,9 +698,9 @@ export default function EditTicket({
                             )}
 
                             {/* Estimate Points */}
-                            <div className={styles.formGroup}>
+                            <div className={`${styles.formGroup} ${showPriority ? "" : styles.fullWidth}`}>
                                 <label htmlFor="edit-estimate">
-                                    {estimateLabel ?? "Estimate Points"}
+                                    Estimate Points
                                     {estimateRequired && <span> *</span>}
                                 </label>
 
@@ -745,9 +725,7 @@ export default function EditTicket({
 
                             {showStatus && (
                                 <div
-                                    className={`${styles.formGroup} ${styles.statusField} ${
-                                        !showParentField ? styles.fullWidth : ""
-                                    }`}
+                                    className={`${styles.formGroup} ${styles.statusField} ${styles.fullWidth}`}
                                     title="Editable only in Team Boards"
                                 >
                                     <label htmlFor="edit-status">Status</label>
@@ -791,7 +769,7 @@ export default function EditTicket({
                                         <input
                                             id="edit-status"
                                             type="text"
-                                            value={formatLabel(ticket.status.replace(/_/g, " "))}
+                                            value={getStatusLabel(ticket.status)}
                                             disabled
                                         />
                                     )}
@@ -800,15 +778,9 @@ export default function EditTicket({
 
                             {/* Parent Ticket */}
                             {showParentField && (
-                                <div
-                                    className={`${styles.formGroup} ${
-                                        hasAdditionalFields && !showStatus
-                                            ? styles.fullWidth
-                                            : ""
-                                    }`}
-                                >
+                                <div className={`${styles.formGroup} ${styles.fullWidth}`}>
                                     <label htmlFor="edit-parent">
-                                        {parentLabel}
+                                        Parent
                                     </label>
 
                                     <select
@@ -848,130 +820,155 @@ export default function EditTicket({
                                 </div>
                             )}
 
-                            {/* Sprint */}
-                            {showSprint && (
-                                <div className={`${styles.formGroup} ${styles.fullWidth}`}>
-                                    <label htmlFor="edit-sprint">Sprint</label>
-                                    <SprintSelect<number | null>
-                                        id="edit-sprint"
-                                        label="Sprint"
-                                        sprints={isSprintLocked ? sprints : selectableSprints}
-                                        value={selectedSprintId}
-                                        placeholder={
-                                            selectedSprintId === null
-                                                ? "No sprint"
-                                                : `Sprint #${selectedSprintId}`
-                                        }
-                                        emptyOptionLabel="No sprint"
-                                        disabled={
-                                            isLoadingSprints
-                                            || !!sprintsError
-                                            || isSprintLocked
-                                            || isLoadingTeams
-                                            || isChangingSprint
-                                        }
-                                        fullWidth
-                                        describedBy={
-                                            sprintMessage || isSprintLocked
-                                                ? "edit-sprint-message"
-                                                : undefined
-                                        }
-                                        onChange={(sprintId) => void handleSprintChange(sprintId)}
-                                    />
-                                    {sprintMessage ? (
-                                        <p
-                                            id="edit-sprint-message"
-                                            role="alert"
-                                            className={styles.error}
-                                        >
-                                            {sprintMessage}
-                                        </p>
-                                    ) : isSprintLocked && (
-                                        <p id="edit-sprint-message" className={styles.fieldHint}>
-                                            This sprint has finished, so the ticket can't be moved.
-                                        </p>
-                                    )}
-                                </div>
-                            )}
+                            {/* Description */}
+                            <details className={`${styles.accordion} ${styles.fullWidth}`} open>
+                                <summary>
+                                    Description
+                                    <ChevronDownIcon size={16} />
+                                </summary>
 
-                            {/* Assigned Teams - Multiple Team Selection */}
-                            {showTeams && (
-                                <div className={`${styles.formGroup} ${styles.fullWidth}`}>
-                                    <label>Assigned Teams</label>
+                                <textarea
+                                    aria-label="Description"
+                                    value={description}
+                                    onChange={(e) =>
+                                        setDescription(e.target.value)
+                                    }
+                                    placeholder="Describe the ticket..."
+                                    rows={7}
+                                />
+                            </details>
 
-                                    {isLoadingTeams ? (
-                                        <div className={styles.teamList} style={{ minHeight: 62, alignItems: "center", justifyContent: "center" }}>
-                                            <LoadingSpinner label="Loading teams..." />
-                                        </div>
-                                    ) : teamsError ? (
-                                        <p role="alert" className={styles.error}>
-                                            {teamsError}
-                                        </p>
-                                    ) : availableTeams.length === 0 ? (
-                                        <p className={styles.noTeams}>
-                                            No teams available.
-                                        </p>
-                                    ) : (
-                                        <div className={styles.teamList}>
-                                            {availableTeams.map((team) => {
-                                                const isSelected = selectedTeamIds.includes(team.id);
-
-                                                // An inactive team can remain assigned,
-                                                // but cannot be newly selected.
-                                                // While the sprint changes, the teams shown are
-                                                // still those of the old one.
-                                                const isDisabled = isChangingSprint
-                                                    || (!team.is_active && !isSelected);
-
-                                                return (
-                                                    <label
-                                                        key={team.id}
-                                                        className={styles.teamBadge}
+                            {/* Sprint: where the ticket is assigned */}
+                            {(showSprint || showTeams || hasAdditionalFields) && (
+                                <details className={`${styles.accordion} ${styles.fullWidth}`} open>
+                                    <summary>
+                                        Sprint
+                                        <ChevronDownIcon size={16} />
+                                    </summary>
+                                    <div className={styles.accordionFields}>
+                                        {/* Assigned Sprint */}
+                                        {showSprint && (
+                                            <div className={styles.formGroup}>
+                                                <label htmlFor="edit-sprint">Assigned Sprint</label>
+                                                <SprintSelect<number | null>
+                                                    id="edit-sprint"
+                                                    label="Assigned Sprint"
+                                                    sprints={isSprintLocked ? sprints : selectableSprints}
+                                                    value={selectedSprintId}
+                                                    placeholder={
+                                                        selectedSprintId === null
+                                                            ? "No sprint"
+                                                            : `Sprint #${selectedSprintId}`
+                                                    }
+                                                    emptyOptionLabel="No sprint"
+                                                    disabled={
+                                                        isLoadingSprints
+                                                        || !!sprintsError
+                                                        || isSprintLocked
+                                                        || isLoadingTeams
+                                                        || isChangingSprint
+                                                    }
+                                                    fullWidth
+                                                    describedBy={
+                                                        sprintMessage || isSprintLocked
+                                                            ? "edit-sprint-message"
+                                                            : undefined
+                                                    }
+                                                    onChange={(sprintId) => void handleSprintChange(sprintId)}
+                                                />
+                                                {sprintMessage ? (
+                                                    <p
+                                                        id="edit-sprint-message"
+                                                        role="alert"
+                                                        className={styles.error}
                                                     >
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={isSelected}
-                                                            disabled={isDisabled}
-                                                            aria-label={
-                                                                truncateTeamNames
-                                                                    ? `${team.name}${!team.is_active ? " (Inactive)" : ""}`
-                                                                    : undefined
-                                                            }
-                                                            onChange={(e) => {
-                                                                setSelectedTeamIds((currentTeams) =>
-                                                                    e.target.checked
-                                                                        ? [...currentTeams, team.id]
-                                                                        : currentTeams.filter(
-                                                                            (id) => id !== team.id
-                                                                        )
-                                                                );
-                                                            }}
-                                                        />
+                                                        {sprintMessage}
+                                                    </p>
+                                                ) : isSprintLocked && (
+                                                    <p id="edit-sprint-message" className={styles.fieldHint}>
+                                                        This sprint has finished, so the ticket can't be moved.
+                                                    </p>
+                                                )}
+                                            </div>
+                                        )}
 
-                                                        <span
-                                                            title={truncateTeamNames ? team.name : undefined}
-                                                            aria-label={truncateTeamNames ? team.name : undefined}
-                                                        >
-                                                            {truncateTeamNames
-                                                                ? truncateBacklogTitle(team.name, 40)
-                                                                : team.name}
-                                                        </span>
+                                        {/* Assigned Teams - Multiple Team Selection */}
+                                        {showTeams && (
+                                            <div className={styles.formGroup}>
+                                                <label>Assigned Teams</label>
 
-                                                        {!team.is_active && (
-                                                            <span>(Inactive)</span>
-                                                        )}
-                                                    </label>
-                                                );
-                                            })}
-                                        </div>
-                                    )}
-                                </div>
-                            )}
+                                                {isLoadingTeams ? (
+                                                    <div className={styles.teamList} style={{ minHeight: 62, alignItems: "center", justifyContent: "center" }}>
+                                                        <LoadingSpinner label="Loading teams..." />
+                                                    </div>
+                                                ) : teamsError ? (
+                                                    <p role="alert" className={styles.error}>
+                                                        {teamsError}
+                                                    </p>
+                                                ) : availableTeams.length === 0 ? (
+                                                    <p className={styles.noTeams}>
+                                                        No teams available.
+                                                    </p>
+                                                ) : (
+                                                    <div className={styles.teamList}>
+                                                        {availableTeams.map((team) => {
+                                                            const isSelected = selectedTeamIds.includes(team.id);
 
-                            {hasAdditionalFields && (
-                                <div className={styles.additionalFields}>
-                                    {additionalFields}
-                                </div>
+                                                            // An inactive team can remain assigned,
+                                                            // but cannot be newly selected.
+                                                            // While the sprint changes, the teams shown are
+                                                            // still those of the old one.
+                                                            const isDisabled = isChangingSprint
+                                                                || (!team.is_active && !isSelected);
+
+                                                            return (
+                                                                <label
+                                                                    key={team.id}
+                                                                    className={styles.teamBadge}
+                                                                >
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        checked={isSelected}
+                                                                        disabled={isDisabled}
+                                                                        aria-label={
+                                                                            truncateTeamNames
+                                                                                ? `${team.name}${!team.is_active ? " (Inactive)" : ""}`
+                                                                                : undefined
+                                                                        }
+                                                                        onChange={(e) => {
+                                                                            setSelectedTeamIds((currentTeams) =>
+                                                                                e.target.checked
+                                                                                    ? [...currentTeams, team.id]
+                                                                                    : currentTeams.filter(
+                                                                                        (id) => id !== team.id
+                                                                                    )
+                                                                            );
+                                                                        }}
+                                                                    />
+
+                                                                    <span
+                                                                        title={truncateTeamNames ? team.name : undefined}
+                                                                        aria-label={truncateTeamNames ? team.name : undefined}
+                                                                    >
+                                                                        {truncateTeamNames
+                                                                            ? truncateBacklogTitle(team.name, 40)
+                                                                            : team.name}
+                                                                    </span>
+
+                                                                    {!team.is_active && (
+                                                                        <span>(Inactive)</span>
+                                                                    )}
+                                                                </label>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {additionalFields}
+                                    </div>
+                                </details>
                             )}
                         </div>
 

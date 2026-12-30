@@ -206,9 +206,40 @@ export default function CreateTicket({
 
                 <div className={modalStyles.scrollArea}>
                     <div className={styles.formGrid}>
-                        <div className={styles.formGroup}>
+                        <div className={`${styles.formGroup} ${styles.fullWidth}`}>
+                            <label htmlFor="ticket-title">
+                                Title <span>*</span>
+                            </label>
+
+                            <textarea
+                                id="ticket-title"
+                                ref={titleTextarea}
+                                className={styles.titleTextarea}
+                                rows={2}
+                                placeholder="What needs to be done?"
+                                value={title}
+                                onChange={(event) => {
+                                    setTitle(event.target.value);
+                                    event.currentTarget.style.height = "auto";
+                                    event.currentTarget.style.height = `${event.currentTarget.scrollHeight}px`;
+                                }}
+                                aria-invalid={!!errors.title}
+                                aria-describedby={errors.title ? "title-error" : undefined}
+                            />
+
+                            {errors.title && (
+                                <small
+                                    id="title-error"
+                                    className={styles.error}
+                                >
+                                    {errors.title}
+                                </small>
+                            )}
+                        </div>
+
+                        <div className={`${styles.formGroup} ${ticketType === "BUG" ? "" : styles.fullWidth}`}>
                             <label htmlFor="ticket-type">
-                                Ticket type <span>*</span>
+                                Type <span>*</span>
                             </label>
 
                             <select
@@ -241,6 +272,37 @@ export default function CreateTicket({
                                 ))}
                             </select>
                         </div>
+
+                        {ticketType === "BUG" && (
+                            <div className={styles.formGroup}>
+                                <label htmlFor="ticket-found-in">
+                                    Found in Version
+                                </label>
+                                <select
+                                    id="ticket-found-in"
+                                    value={foundInVersion}
+                                    onChange={(event) =>
+                                        setFoundIn(event.target.value)
+                                    }
+                                    disabled={isLoadingVersions}
+                                    hidden={isLoadingVersions && productVersions.length === 0}
+                                >
+                                    {productVersions.length === 0 && (
+                                        <option value="">Versions unavailable</option>
+                                    )}
+                                    {productVersions.map((version) => (
+                                        <option key={version.id} value={version.id}>
+                                            {version.name}{version.isCurrent ? " (Active)" : ""}
+                                        </option>
+                                    ))}
+                                </select>
+                                {isLoadingVersions && productVersions.length === 0 && (
+                                    <div style={{ minHeight: 43, display: "flex", alignItems: "center" }}>
+                                        <LoadingSpinner label="Loading versions..." />
+                                    </div>
+                                )}
+                            </div>
+                        )}
 
                         <div className={styles.formGroup}>
                                 <label htmlFor="ticket-priority-level">
@@ -281,7 +343,7 @@ export default function CreateTicket({
 
                         <div className={styles.formGroup}>
                             <label htmlFor="ticket-estimate">
-                                Estimate points
+                                Estimate Points
                             </label>
 
                             <div className={styles.estimateWrapper}>
@@ -316,41 +378,10 @@ export default function CreateTicket({
                             )}
                         </div>
 
-                        <div className={styles.formGroup}>
-                            <label htmlFor="ticket-title">
-                                Ticket title <span>*</span>
-                            </label>
-
-                            <textarea
-                                id="ticket-title"
-                                ref={titleTextarea}
-                                className={styles.titleTextarea}
-                                rows={1}
-                                placeholder="What needs to be done?"
-                                value={title}
-                                onChange={(event) => {
-                                    setTitle(event.target.value);
-                                    event.currentTarget.style.height = "auto";
-                                    event.currentTarget.style.height = `${event.currentTarget.scrollHeight}px`;
-                                }}
-                                aria-invalid={!!errors.title}
-                                aria-describedby={errors.title ? "title-error" : undefined}
-                            />
-
-                            {errors.title && (
-                                <small
-                                    id="title-error"
-                                    className={styles.error}
-                                >
-                                    {errors.title}
-                                </small>
-                            )}
-                        </div>
-
                         {showParentField && (
-                            <div className={styles.formGroup}>
+                            <div className={`${styles.formGroup} ${styles.fullWidth}`}>
                                 <label htmlFor="ticket-parent">
-                                    Parent ticket
+                                    Parent
                                 </label>
 
                                 <select
@@ -370,37 +401,6 @@ export default function CreateTicket({
                                 <small>
                                     Select an existing ticket as the parent, if applicable.
                                 </small>
-                            </div>
-                        )}
-
-                        {ticketType === "BUG" && (
-                            <div className={styles.formGroup}>
-                                <label htmlFor="ticket-found-in">
-                                    Found in version
-                                </label>
-                                <select
-                                    id="ticket-found-in"
-                                    value={foundInVersion}
-                                    onChange={(event) =>
-                                        setFoundIn(event.target.value)
-                                    }
-                                    disabled={isLoadingVersions}
-                                    hidden={isLoadingVersions && productVersions.length === 0}
-                                >
-                                    {productVersions.length === 0 && (
-                                        <option value="">Versions unavailable</option>
-                                    )}
-                                    {productVersions.map((version) => (
-                                        <option key={version.id} value={version.id}>
-                                            {version.name}{version.isCurrent ? " (Active)" : ""}
-                                        </option>
-                                    ))}
-                                </select>
-                                {isLoadingVersions && productVersions.length === 0 && (
-                                    <div style={{ minHeight: 43, display: "flex", alignItems: "center" }}>
-                                        <LoadingSpinner label="Loading versions..." />
-                                    </div>
-                                )}
                             </div>
                         )}
 

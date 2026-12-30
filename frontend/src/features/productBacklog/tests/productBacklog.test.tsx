@@ -19,6 +19,7 @@ import { reorderBacklogTicketsToDropIndex } from "../productBacklogUtils";
 import ViewTicket from "../../../components/ticketDetails/viewTicket";
 import viewTicketStyles from "../../../components/ticketDetails/viewTicket.module.css";
 import EditTicket from "../../../components/ticketEdit/editTicket";
+import editTicketStyles from "../../../components/ticketEdit/editTicket.module.css";
 import modalStyles from "../../../components/modal/Modal.module.css";
 import buttonStyles from "../../../components/button/Button.module.css";
 import { server } from "../../../tests/mocks/server";
@@ -79,7 +80,7 @@ describe("ProductBacklog", () => {
      * Helper: Fills the ticket form with valid information.
      */
     const fillValidForm = () => {
-        fireEvent.change(screen.getByLabelText(/Ticket title/i), {
+        fireEvent.change(screen.getByLabelText(/^Title/), {
             target: { value: "Implement login" },
         });
 
@@ -87,7 +88,7 @@ describe("ProductBacklog", () => {
             target: { value: "Implement user authentication" },
         });
 
-        fireEvent.change(screen.getByLabelText(/Estimate points/i), {
+        fireEvent.change(screen.getByLabelText("Estimate Points"), {
             target: { value: "5" },
         });
 
@@ -98,7 +99,90 @@ describe("ProductBacklog", () => {
 
     };
 
+    // The field names of the open window, from top to bottom
+    const fieldLabels = () =>
+        Array.from(screen.getByRole("dialog").querySelectorAll("label, summary"))
+            .map((label) => label.textContent?.replace("*", "").trim());
+
     describe("Shared ticket components", () => {
+        it("shows every field in the agreed order in View Ticket", () => {
+            render(
+                <ViewTicket
+                    ticket={{
+                        ...backlogTickets[0],
+                        type: "BUG",
+                        status: "DONE",
+                        sprint: null,
+                        assignee_names: ["Ana Horvat"],
+                    }}
+                    teams={[]}
+                    showPriority
+                    onClose={() => { }}
+                    onEdit={() => { }}
+                />
+            );
+
+            expect(fieldLabels()).toEqual([
+                "Title", "Type", "Found in Version", "Priority", "Estimate Points",
+                "Status", "Done in Version", "Parent", "Description", "Sprint",
+                "Assigned Sprint", "Assigned Teams", "Assignees",
+            ]);
+            // next to a version, the field takes half of the row
+            for (const name of ["Type", "Status"]) {
+                expect(screen.getByText(name).parentElement)
+                    .not.toHaveClass(viewTicketStyles.fullWidth);
+            }
+        });
+
+        it("shows the names of the parent, the status and the assignees in View Ticket", () => {
+            const ticket = {
+                ...backlogTickets[0],
+                type: "TASK" as const,
+                status: "IN_QA",
+                parent: 14,
+                parent_type: "STORY" as const,
+                parent_title: "Edit my profile",
+            };
+            const view = (assignee_names: string[]) => (
+                <ViewTicket
+                    ticket={{ ...ticket, assignee_names }}
+                    teams={[]}
+                    onClose={() => { }}
+                    onEdit={() => { }}
+                />
+            );
+            const { rerender } = render(view(["Ana Horvat"]));
+
+            expect(screen.getByText("(#14 - Story) Edit my profile")).toBeVisible();
+            expect(screen.getByText("In QA")).toBeVisible();
+            expect(screen.getByText("Ana Horvat")).toBeVisible();
+
+            rerender(view([]));
+            expect(screen.getByText("Unassigned")).toBeVisible();
+        });
+
+        it("leaves no gaps in View Ticket when optional fields are missing", () => {
+            render(
+                <ViewTicket
+                    ticket={{ ...backlogTickets[0], type: "EPIC", parent: null, sprint: undefined }}
+                    teams={[]}
+                    showPriority
+                    onClose={() => { }}
+                    onEdit={() => { }}
+                />
+            );
+
+            // an epic can't have a parent
+            expect(fieldLabels()).toEqual([
+                "Title", "Type", "Priority", "Estimate Points", "Status", "Description",
+                "Sprint", "Assigned Teams",
+            ]);
+            for (const name of ["Type", "Status"]) {
+                expect(screen.getByText(name).parentElement)
+                    .toHaveClass(viewTicketStyles.fullWidth);
+            }
+        });
+
         it("pairs Priority with Estimate and keeps Description full-width", () => {
             render(
                 <ViewTicket
@@ -112,16 +196,16 @@ describe("ProductBacklog", () => {
 
             const priorityField = screen.getByText("Priority", { exact: true })
                 .parentElement;
-            const estimateField = screen.getByText("Estimate", { exact: true })
+            const estimateField = screen.getByText("Estimate Points")
                 .parentElement;
             const descriptionField = screen.getByText("Description", { exact: true })
-                .parentElement;
-            const teamsField = screen.getByText("Teams", { exact: true })
+                .closest("details");
+            const teamsField = screen.getByText("Assigned Teams")
                 .parentElement;
 
             expect(priorityField?.nextElementSibling).toBe(estimateField);
-            expect(descriptionField).toHaveClass(viewTicketStyles.descriptionField);
-            expect(teamsField).toHaveClass(viewTicketStyles.fullWidth);
+            expect(descriptionField).toHaveClass(viewTicketStyles.fullWidth);
+            expect(teamsField?.closest("details")).toHaveClass(viewTicketStyles.fullWidth);
         });
 
         it("reflows fields when Priority and Parent are unavailable", () => {
@@ -136,7 +220,7 @@ describe("ProductBacklog", () => {
                 />
             );
 
-            const estimateField = screen.getByText("Estimate", { exact: true })
+            const estimateField = screen.getByText("Estimate Points")
                 .parentElement;
             const statusField = screen.getByText("Status", { exact: true })
                 .parentElement;
@@ -179,26 +263,9 @@ describe("ProductBacklog", () => {
             );
 
             // No loading: everything is there as soon as the window opens.
-            expect(screen.getByText("Ana Horvat")).toBeVisible();
+            expect(screen.getByText("Created by: Ana Horvat")).toBeVisible();
             expect(screen.getByText("Winter Release")).toBeVisible();
             expect(screen.getByText("Spring Release")).toBeVisible();
-        });
-
-        it("shows a bug's found in version next to who created it", () => {
-            render(
-                <ViewTicket
-                    ticket={{ ...backlogTickets[0], type: "BUG", found_in: 1 }}
-                    teams={[]}
-                    onClose={() => { }}
-                    onEdit={() => { }}
-                />
-            );
-
-            const createdBy = screen.getByText("Created by").parentElement;
-            const foundIn = screen.getByText("Found in version").parentElement;
-            const description = screen.getByText("Description").parentElement;
-            expect(createdBy?.nextElementSibling).toBe(foundIn);
-            expect(foundIn?.nextElementSibling).toBe(description);
         });
 
         it("shows a dash for a completed ticket without a version", () => {
@@ -289,25 +356,69 @@ describe("ProductBacklog", () => {
                 />
             );
 
-            const title = screen.getByLabelText("Title *").parentElement;
-            const type = screen.getByLabelText("Ticket Type").parentElement;
-            const description = screen.getByLabelText("Description").parentElement;
-            const priority = screen.getByLabelText("Priority").parentElement;
-            const estimate = screen.getByLabelText("Estimate Points *").parentElement;
-            const status = screen.getByLabelText("Status").parentElement;
-            const parent = screen.getByLabelText("Parent Ticket").parentElement;
-
+            const type = screen.getByLabelText("Type *").parentElement;
             expect(screen.getByText("Assigned Teams")).toBeInTheDocument();
             expect(screen.queryByText("Assignees", { exact: true })).not.toBeInTheDocument();
-            expect(title?.nextElementSibling).toBe(type);
-            expect(type?.nextElementSibling).toBe(description);
-            expect(description?.nextElementSibling).toBe(priority);
-            expect(priority?.nextElementSibling).toBe(estimate);
-            expect(estimate?.nextElementSibling).toBe(status);
-            expect(status?.nextElementSibling).toBe(parent);
+            expect(fieldLabels()).toEqual([
+                "Title", "Type", "Priority", "Estimate Points", "Status",
+                "Parent", "Description", "Sprint", "Assigned Teams",
+            ]);
+            expect(type).toHaveClass(editTicketStyles.fullWidth);
+
+            fireEvent.change(screen.getByLabelText("Type *"), { target: { value: "BUG" } });
+            expect(fieldLabels().slice(0, 4)).toEqual([
+                "Title", "Type", "Found in Version", "Priority",
+            ]);
+            expect(type).not.toHaveClass(editTicketStyles.fullWidth);
         });
 
-        describe("Found in version in Edit Ticket", () => {
+        it("opens and closes the description in View Ticket", () => {
+            render(
+                <ViewTicket
+                    ticket={backlogTickets[0]}
+                    teams={[]}
+                    onClose={() => { }}
+                    onEdit={() => { }}
+                />
+            );
+
+            const text = screen.getByText(backlogTickets[0].description!);
+            expect(text).toBeVisible();
+            fireEvent.click(screen.getByText("Description"));
+            expect(text).not.toBeVisible();
+            fireEvent.click(screen.getByText("Description"));
+            expect(text).toBeVisible();
+        });
+
+        it("saves the edited description even when it is closed", async () => {
+            let receivedPayload: unknown;
+            server.use(
+                http.patch("/api/tickets/:ticketId/", async ({ request }) => {
+                    receivedPayload = await request.json();
+                    return HttpResponse.json(backlogTickets[0]);
+                })
+            );
+            render(
+                <EditTicket
+                    ticket={backlogTickets[0]}
+                    tickets={backlogTickets}
+                    onClose={() => { }}
+                />
+            );
+
+            const description = screen.getByLabelText("Description");
+            expect(description).toBeVisible();
+            fireEvent.change(description, { target: { value: "New description" } });
+            fireEvent.click(screen.getByText("Description"));
+            expect(description).not.toBeVisible();
+            fireEvent.click(await screen.findByRole("button", { name: "Save Changes" }));
+
+            await waitFor(() => expect(receivedPayload).toMatchObject({
+                description: "New description",
+            }));
+        });
+
+        describe("Found in Version in Edit Ticket", () => {
             const version = {
                 description: "",
                 start_date: "2026-01-01",
@@ -315,7 +426,7 @@ describe("ProductBacklog", () => {
                 created_at: "2026-01-01T00:00:00Z",
             };
             const changeType = (type: string) =>
-                fireEvent.change(screen.getByLabelText("Ticket Type"), {
+                fireEvent.change(screen.getByLabelText("Type *"), {
                     target: { value: type },
                 });
 
@@ -340,7 +451,7 @@ describe("ProductBacklog", () => {
                 );
 
                 await screen.findByRole("option", { name: "Version 1" });
-                const foundIn = screen.getByLabelText("Found in version");
+                const foundIn = screen.getByLabelText("Found in Version");
                 expect(
                     within(foundIn).getAllByRole("option").map((option) => option.textContent)
                 ).toEqual(["Version 1", "Version 2 (Active)"]);
@@ -348,7 +459,7 @@ describe("ProductBacklog", () => {
 
                 changeType("TASK");
                 changeType("BUG");
-                expect(screen.getByLabelText("Found in version"))
+                expect(screen.getByLabelText("Found in Version"))
                     .toHaveDisplayValue("Version 1");
             });
 
@@ -370,7 +481,7 @@ describe("ProductBacklog", () => {
 
                 changeType("BUG");
                 await screen.findByRole("option", { name: "Version 2 (Active)" });
-                expect(screen.getByLabelText("Found in version"))
+                expect(screen.getByLabelText("Found in Version"))
                     .toHaveDisplayValue("Version 2 (Active)");
                 fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 
@@ -414,7 +525,7 @@ describe("ProductBacklog", () => {
 
         const openEdit = async () => {
             fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
-            const select = await screen.findByRole("combobox", { name: "Sprint" });
+            const select = await screen.findByRole("combobox", { name: "Assigned Sprint" });
             // the select waits for the sprints and the teams
             await screen.findByRole("checkbox", { name: teamOne.name });
             return select;
@@ -436,12 +547,12 @@ describe("ProductBacklog", () => {
         ])("shows sprint %s above the teams in View Ticket", async (sprint, name) => {
             await openTicket(sprint);
 
-            const field = screen.getByText("Sprint", { exact: true }).parentElement!;
+            const field = screen.getByText("Assigned Sprint").parentElement!;
             expect(await within(field).findByText(name)).toBeVisible();
-            const teamsField = screen.getByText("Teams", { exact: true }).parentElement;
+            const teamsField = screen.getByText("Assigned Teams").parentElement;
             expect(field.nextElementSibling).toBe(teamsField);
-            expect(field).toHaveClass(viewTicketStyles.fullWidth);
-            expect(teamsField).toHaveClass(viewTicketStyles.fullWidth);
+            expect(field.closest("details")).toHaveClass(viewTicketStyles.fullWidth);
+            expect(teamsField?.closest("details")).toBe(field.closest("details"));
         });
 
         it("moves a ticket into a sprint and offers only sprints that haven't finished", async () => {
@@ -450,7 +561,7 @@ describe("ProductBacklog", () => {
             expect(select).toHaveTextContent("No sprint");
             expect(select.closest("form")).not.toBeNull();
             expect(
-                screen.getByText("Sprint", { exact: true }).parentElement?.nextElementSibling
+                screen.getByText("Assigned Sprint").parentElement?.nextElementSibling
             ).toBe(screen.getByText("Assigned Teams").parentElement);
 
             await waitFor(() => expect(select).toBeEnabled());
@@ -469,6 +580,23 @@ describe("ProductBacklog", () => {
             save();
             await waitFor(() => expect(patches).toHaveLength(1));
             expect(patches[0]).toHaveProperty("sprint", 6);
+        });
+
+        it("saves the sprint and the teams even when their section is closed", async () => {
+            const { patches } = await openTicket(null, []);
+            const select = await openEdit();
+            await chooseSprint(select, /^Sprint 5/);
+            await waitFor(() => expect(select).toHaveTextContent("Sprint 5"));
+            const team = await screen.findByRole("checkbox", { name: teamOne.name });
+            await waitFor(() => expect(team).toBeEnabled());
+            fireEvent.click(team);
+
+            fireEvent.click(within(screen.getByRole("dialog", { name: "Edit Ticket" })).getByText("Sprint"));
+            expect(select).not.toBeVisible();
+            save();
+
+            await waitFor(() => expect(patches).toHaveLength(1));
+            expect(patches[0]).toMatchObject({ sprint: 5, teams: [teamOne.id] });
         });
 
         it("moves a ticket back to the product backlog", async () => {
@@ -520,7 +648,7 @@ describe("ProductBacklog", () => {
             save();
 
             expect(await screen.findByText(/This sprint has already ended\./)).toBeVisible();
-            expect(screen.getByRole("combobox", { name: "Sprint" }))
+            expect(screen.getByRole("combobox", { name: "Assigned Sprint" }))
                 .toHaveTextContent("Sprint 5");
         });
 
@@ -1067,7 +1195,7 @@ describe("ProductBacklog", () => {
                 await screen.findByRole("button", { name: "Edit Ticket" })
             );
 
-            const parentField = await screen.findByLabelText("Parent Ticket");
+            const parentField = await screen.findByLabelText("Parent");
             const parentOption = parentField.querySelector(
                 `option[value="${parentTicket.id}"]`
             );
@@ -1260,7 +1388,7 @@ describe("ProductBacklog", () => {
             render(<ProductBacklog />, { wrapper: AuthProvider });
 
             openModal();
-            fireEvent.change(screen.getByLabelText(/Ticket title/i), {
+            fireEvent.change(screen.getByLabelText(/^Title/), {
                 target: { value: "Implement login" },
             });
             fireEvent.click(
@@ -1288,7 +1416,7 @@ describe("ProductBacklog", () => {
                 render(<ProductBacklog />, { wrapper: AuthProvider });
 
                 openModal();
-                fireEvent.change(screen.getByLabelText(/Ticket title/i), {
+                fireEvent.change(screen.getByLabelText(/^Title/), {
                     target: { value: "Implement login" },
                 });
                 fireEvent.change(
@@ -1323,13 +1451,13 @@ describe("ProductBacklog", () => {
             render(<ProductBacklog />, { wrapper: AuthProvider });
 
             openModal();
-            fireEvent.change(within(screen.getByRole("dialog")).getByLabelText(/^Ticket type\s*\*/i), {
+            fireEvent.change(within(screen.getByRole("dialog")).getByLabelText("Type *"), {
                 target: { value: "BUG" },
             });
             fireEvent.change(within(screen.getByRole("dialog")).getByLabelText(/^Priority/), {
                 target: { value: "HIGH" },
             });
-            fireEvent.change(screen.getByLabelText(/Ticket title/i), {
+            fireEvent.change(screen.getByLabelText(/^Title/), {
                 target: { value: "Implement login" },
             });
             fireEvent.click(
@@ -1376,10 +1504,10 @@ describe("ProductBacklog", () => {
             openModal();
             fillValidForm();
             const dialog = within(screen.getByRole("dialog"));
-            fireEvent.change(dialog.getByLabelText(/^Ticket type/), {
+            fireEvent.change(dialog.getByLabelText("Type *"), {
                 target: { value: "BUG" },
             });
-            const foundIn = dialog.getByLabelText("Found in version");
+            const foundIn = dialog.getByLabelText("Found in Version");
             // The versions are only loaded after Bug is selected.
             await within(foundIn).findByRole("option", { name: "Version 2" });
             fireEvent.change(foundIn, { target: { value: "2" } });
@@ -1427,10 +1555,10 @@ describe("ProductBacklog", () => {
             openModal();
             fillValidForm();
             const dialog = within(screen.getByRole("dialog"));
-            fireEvent.change(dialog.getByLabelText(/^Ticket type/), {
+            fireEvent.change(dialog.getByLabelText("Type *"), {
                 target: { value: "BUG" },
             });
-            const foundIn = dialog.getByLabelText("Found in version");
+            const foundIn = dialog.getByLabelText("Found in Version");
             await waitFor(() => expect(foundIn).toBeEnabled());
             expect(
                 within(foundIn).getAllByRole("option").map((option) => option.textContent)
@@ -1480,7 +1608,7 @@ describe("ProductBacklog", () => {
             openModal();
 
             expect(
-                screen.getByLabelText(/Ticket title/i)
+                screen.getByLabelText(/^Title/)
             ).toHaveValue("");
         });
 
@@ -1759,7 +1887,7 @@ describe("ProductBacklog", () => {
             if (!(titleTextarea instanceof HTMLTextAreaElement)) {
                 throw new Error("Expected the title field to be a textarea.");
             }
-            expect(titleTextarea).toHaveAttribute("rows", "1");
+            expect(titleTextarea).toHaveAttribute("rows", "2");
             expect(titleTextarea).toHaveValue("Implement login");
 
             Object.defineProperty(titleTextarea, "scrollHeight", {
@@ -1936,7 +2064,7 @@ describe("ProductBacklog", () => {
             await waitFor(() => expect(titleField).toHaveValue("Implement login"));
             const editDialog = screen.getByRole("dialog");
             const statusField = within(editDialog).getByLabelText("Status");
-            expect(statusField).toHaveValue("Todo");
+            expect(statusField).toHaveValue("To Do");
             expect(statusField).toBeDisabled();
             expect(statusField.parentElement).toHaveAttribute(
                 "title",
@@ -1990,7 +2118,7 @@ describe("ProductBacklog", () => {
             const priority = within(screen.getByRole("dialog"))
                 .getByLabelText(/^Priority/);
             fireEvent.change(priority, { target: { value: "LOW" } });
-            fireEvent.change(within(screen.getByRole("dialog")).getByLabelText(/^Ticket type\s*\*/i), {
+            fireEvent.change(within(screen.getByRole("dialog")).getByLabelText("Type *"), {
                 target: { value: "BUG" },
             });
             expect(
@@ -1998,11 +2126,10 @@ describe("ProductBacklog", () => {
                     .getByLabelText(/^Priority/)
             ).toHaveValue("LOW");
 
-            const foundIn = within(screen.getByRole("dialog"))
-                .getByLabelText("Found in version");
-            const parent = within(screen.getByRole("dialog"))
-                .getByLabelText("Parent ticket");
-            expect(parent.parentElement?.nextElementSibling).toBe(foundIn.parentElement);
+            expect(fieldLabels()).toEqual([
+                "Title", "Type", "Found in Version", "Priority",
+                "Estimate Points", "Parent", "Description",
+            ]);
         });
 
         it("should open the modal when Create Ticket is clicked", () => {
@@ -2063,7 +2190,7 @@ describe("ProductBacklog", () => {
             openModal();
 
             expect(
-                screen.getByLabelText(/Ticket title/i)
+                screen.getByLabelText(/^Title/)
             ).toHaveValue("");
 
             expect(
@@ -2071,7 +2198,7 @@ describe("ProductBacklog", () => {
             ).toHaveValue("");
 
             expect(
-                screen.getByLabelText(/Estimate points/i)
+                screen.getByLabelText("Estimate Points")
             ).toHaveValue(null);
             expect(
                 within(screen.getByRole("dialog"))
@@ -2085,12 +2212,12 @@ describe("ProductBacklog", () => {
             openModal();
 
             fireEvent.change(
-                screen.getByLabelText(/^Ticket type\s*\*/i),
+                screen.getByLabelText("Type *"),
                 { target: { value: "EPIC" } }
             );
 
             expect(
-                screen.queryByLabelText("Parent ticket")
+                screen.queryByLabelText("Parent")
             ).not.toBeInTheDocument();
         });
 
@@ -2129,7 +2256,7 @@ describe("ProductBacklog", () => {
 
             openModal();
 
-            const parentSelect = await screen.findByLabelText("Parent ticket");
+            const parentSelect = await screen.findByLabelText("Parent");
             await waitFor(() => {
                 expect(
                     within(parentSelect).getByRole("option", {
@@ -2169,7 +2296,7 @@ describe("ProductBacklog", () => {
 
             openModal();
 
-            fireEvent.change(screen.getByLabelText(/Ticket title/i), {
+            fireEvent.change(screen.getByLabelText(/^Title/), {
                 target: { value: "Implement login" },
             });
 
@@ -2177,7 +2304,7 @@ describe("ProductBacklog", () => {
                 target: { value: "Implement authentication" },
             });
 
-            fireEvent.change(screen.getByLabelText(/Estimate points/i), {
+            fireEvent.change(screen.getByLabelText("Estimate Points"), {
                 target: { value: "2.5" },
             });
 
@@ -2200,7 +2327,7 @@ describe("ProductBacklog", () => {
 
             // For text in a number field the browser gives an empty value and
             // sets badInput. jsdom doesn't do that by itself.
-            const estimate = screen.getByLabelText(/Estimate points/i);
+            const estimate = screen.getByLabelText("Estimate Points");
             fireEvent.change(estimate, { target: { value: "" } });
             Object.defineProperty(estimate, "validity", {
                 value: { badInput: true },
@@ -2272,7 +2399,7 @@ describe("ProductBacklog", () => {
             await screen.findByText("Server error", { exact: true });
 
             expect(
-                screen.getByLabelText(/Ticket title/i)
+                screen.getByLabelText(/^Title/)
             ).toHaveValue("Implement login");
 
             expect(
@@ -2280,7 +2407,7 @@ describe("ProductBacklog", () => {
             ).toHaveValue("Implement user authentication");
 
             expect(
-                screen.getByLabelText(/Estimate points/i)
+                screen.getByLabelText("Estimate Points")
             ).toHaveValue(5);
 
             expect(screen.getByRole("dialog")).toBeInTheDocument();

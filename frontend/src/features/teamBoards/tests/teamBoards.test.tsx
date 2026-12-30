@@ -717,12 +717,12 @@ describe("Team Boards", () => {
             name: "#233 Fix token refresh error, 3 points",
         }));
         const details = await screen.findByRole("dialog");
-        expect(within(details).getByText("Sprint", { exact: true }).parentElement)
+        expect(within(details).getByText("Assigned Sprint").parentElement)
             .toHaveTextContent(boardSprint);
 
         fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
         const editor = await screen.findByRole("dialog", { name: "Edit Ticket" });
-        expect(within(editor).queryByRole("combobox", { name: "Sprint" }))
+        expect(within(editor).queryByRole("combobox", { name: "Assigned Sprint" }))
             .not.toBeInTheDocument();
     });
 
@@ -748,8 +748,8 @@ describe("Team Boards", () => {
         expect(within(dialog).queryByLabelText("Status")).not.toBeInTheDocument();
         expect(within(dialog).getByText("Status")).toBeInTheDocument();
         expect(within(dialog).queryByLabelText("Status is read only")).not.toBeInTheDocument();
-        expect(within(dialog).getByText("Todo", { exact: true })).toBeInTheDocument();
-        expect(within(dialog).getByText("Found in version")).toBeInTheDocument();
+        expect(within(dialog).getByText("To Do", { exact: true })).toBeInTheDocument();
+        expect(within(dialog).getByText("Found in Version")).toBeInTheDocument();
         expect(within(dialog).getByText("Priority")).toBeInTheDocument();
         expect(within(dialog).getByText("High")).toBeInTheDocument();
         expect(within(dialog).getByText("No parent")).toBeInTheDocument();
@@ -767,7 +767,7 @@ describe("Team Boards", () => {
         const storyDialog = screen.getByRole("dialog");
         expect(
             within(storyDialog).getByText(
-                "EPIC #250 · Consolidate platform services"
+                "(#250 - Epic) Consolidate platform services"
             )
         ).toBeInTheDocument();
     });
@@ -1061,18 +1061,18 @@ describe("Team Boards", () => {
         ).toHaveClass(buttonStyles.secondary);
         expect(within(dialog).queryByRole("button", { name: "Delete Ticket" }))
             .not.toBeInTheDocument();
-        expect(within(dialog).getByLabelText("Estimate (optional)"))
+        expect(within(dialog).getByLabelText("Estimate Points"))
             .toBeInTheDocument();
-        expect(within(dialog).getByLabelText("Parent ticket"))
+        expect(within(dialog).getByLabelText("Parent"))
             .toHaveValue("");
-        const teamsField = within(dialog).getByText("Teams", { exact: true })
+        const teamsField = within(dialog).getByText("Assigned Teams")
             .parentElement;
         const assigneesField = within(dialog).getByText("Assignees", { exact: true })
             .parentElement;
-        expect(teamsField?.parentElement).toBe(assigneesField?.parentElement);
+        expect(teamsField?.nextElementSibling).toBe(assigneesField);
         const priority = within(dialog).getByLabelText("Priority");
         expect(priority).toHaveValue("HIGH");
-        expect(within(dialog).getByLabelText("Found in version")).toBeInTheDocument();
+        expect(within(dialog).getByLabelText("Found in Version")).toBeInTheDocument();
         const status = within(dialog).getByLabelText("Status");
         expect(status.tagName).toBe("SELECT");
         expect(status).toHaveValue("TODO");
@@ -1093,7 +1093,7 @@ describe("Team Boards", () => {
         ).toHaveValue("IN_PROGRESS");
         expect(
             status.parentElement?.nextElementSibling
-        ).toBe(within(dialog).getByLabelText("Parent ticket").parentElement);
+        ).toBe(within(dialog).getByLabelText("Parent").parentElement);
         fireEvent.change(priority, { target: { value: "LOW" } });
         fireEvent.change(status, { target: { value: "IN_PROGRESS" } });
         fireEvent.change(within(dialog).getByLabelText("Title *"), {
@@ -1132,7 +1132,7 @@ describe("Team Boards", () => {
         fireEvent.click(updatedCard);
         const details = await screen.findByRole("dialog");
         expect(within(details).getByText("Low")).toBeInTheDocument();
-        expect(within(details).getByText("In progress", { exact: true }))
+        expect(within(details).getByText("In Progress", { exact: true }))
             .toBeInTheDocument();
     });
 
@@ -1168,7 +1168,7 @@ describe("Team Boards", () => {
         const details = await screen.findByRole("dialog");
         expect(
             await within(details).findByText(
-                "STORY #201 · Add service health dashboard"
+                "(#201 - Story) Add service health dashboard"
             )
         ).toBeInTheDocument();
         fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
@@ -1176,10 +1176,10 @@ describe("Team Boards", () => {
         await waitFor(() => {
             expect(screen.getByLabelText("Title *"))
                 .toHaveValue("Fix token refresh error");
-            expect(screen.getByLabelText("Parent ticket")).toHaveValue("201");
+            expect(screen.getByLabelText("Parent")).toHaveValue("201");
         });
         const editor = screen.getByRole("dialog");
-        const parent = within(editor).getByLabelText("Parent ticket");
+        const parent = within(editor).getByLabelText("Parent");
         expect(parent).toHaveValue("201");
         expect(
             within(parent).getByRole("option", {
@@ -1248,7 +1248,7 @@ describe("Team Boards", () => {
         renderTeamBoards();
 
         const dialog = await openTicketEditor();
-        fireEvent.change(within(dialog).getByLabelText("Estimate (optional)"), {
+        fireEvent.change(within(dialog).getByLabelText("Estimate Points"), {
             target: { value: "" },
         });
         fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -1265,7 +1265,7 @@ describe("Team Boards", () => {
         renderTeamBoards();
 
         const dialog = await openTicketEditor();
-        const estimate = within(dialog).getByLabelText("Estimate (optional)");
+        const estimate = within(dialog).getByLabelText("Estimate Points");
         fireEvent.change(estimate, { target: { value: "0" } });
 
         // The browser doesn't submit an invalid field, and neither does the form.

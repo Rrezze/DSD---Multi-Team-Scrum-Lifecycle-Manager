@@ -61,7 +61,7 @@
 }
 
 .formGroup textarea.titleTextarea {
-    min-height: 43px;
+    min-height: 63px;
     overflow-y: hidden;
     resize: none;
 }
