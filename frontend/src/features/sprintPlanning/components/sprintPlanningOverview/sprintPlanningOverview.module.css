@@ -9,7 +9,7 @@
 .overviewGrid {
     display: grid;
     flex: 1 1 0;
-    grid-template-columns: var(--board-column-width, 200px) minmax(0, 1fr);
+    grid-template-columns: 270px minmax(0, 1fr);
     gap: 16px;
     min-width: 0;
     min-height: 0;
@@ -51,9 +51,10 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 0;
     min-height: 36px;
-    padding: 8px 12px;
+    width: 36px;
+    padding: 8px;
     border: 1px solid var(--color-border-control);
     border-radius: 8px;
     background: var(--color-surface);

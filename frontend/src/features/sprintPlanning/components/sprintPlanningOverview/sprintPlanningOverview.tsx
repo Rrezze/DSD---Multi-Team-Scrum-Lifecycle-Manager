@@ -201,6 +201,7 @@ export default function SprintPlanningOverview({
                             ref={filterButtonRef}
                             type="button"
                             className={styles.filterButton}
+                            aria-label="Filter backlog"
                             title={overviewFilterCount > 0
                                 ? `${overviewFilterCount} filters applied`
                                 : "Filter backlog"}
@@ -212,7 +213,6 @@ export default function SprintPlanningOverview({
                                     <span className={styles.filterCountBadge}>{overviewFilterCount}</span>
                                 )}
                             </span>
-                            Filters
                         </button>
                     </div>
                     <div className={`${styles.sprintSearchContainer} ${styles.panelSearchContainer}`}>
