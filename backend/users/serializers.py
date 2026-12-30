@@ -2,7 +2,13 @@ import re
 
 from rest_framework import serializers
 
-from .models import DEFAULT_EM_USERNAME, DEFAULT_PO_USERNAME, Absence, User
+from .models import (
+    DEFAULT_ADMIN_USERNAME,
+    DEFAULT_EM_USERNAME,
+    DEFAULT_PO_USERNAME,
+    Absence,
+    User,
+)
 
 
 # Usernames are short names like "ana.petrovic", not emails.
@@ -13,6 +19,7 @@ USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9._]+$")
 DEFAULT_ACCOUNTS = {
     DEFAULT_PO_USERNAME: (User.Role.PRODUCT_OWNER, "Product Owner"),
     DEFAULT_EM_USERNAME: (User.Role.ENGINEERING_MANAGER, "Engineering Manager"),
+    DEFAULT_ADMIN_USERNAME: (User.Role.ADMIN, "Admin"),
 }
 
 
@@ -52,7 +59,7 @@ class UserSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
-        # The default PO and EM can be renamed (first/last name, email), but
+        # The default PO, EM and Admin can be renamed (first/last name, email), but
         # their username and role must stay.
         user = self.instance
         if user is not None and user.username in DEFAULT_ACCOUNTS:

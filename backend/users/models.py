@@ -11,6 +11,10 @@ DEFAULT_PO_USERNAME = "po"
 # an EM account to log in with. Like the PO, it keeps its username and role.
 DEFAULT_EM_USERNAME = "em"
 
+# Created by the users.0009_create_default_admin migration, so there
+# is always an Admin account. Like the PO, it keeps its username and role.
+DEFAULT_ADMIN_USERNAME = "admin"
+
 
 class ActiveUserManager(UserManager):
     def get_by_natural_key(self, username):
@@ -32,6 +36,7 @@ class User(AbstractUser):
     objects = ActiveUserManager()
 
     class Role(models.TextChoices):
+        ADMIN = "ADMIN", "Admin"
         PRODUCT_OWNER = "PRODUCT_OWNER", "Product Owner"
         DEVELOPER = "DEVELOPER", "Developer"
         ENGINEERING_MANAGER = "ENGINEERING_MANAGER", "Engineering Manager"

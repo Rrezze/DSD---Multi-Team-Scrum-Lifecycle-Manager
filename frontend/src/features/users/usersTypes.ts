@@ -1,10 +1,12 @@
 export enum UserRole {
+    ADMIN = "ADMIN",
     PRODUCT_OWNER = "PRODUCT_OWNER",
     DEVELOPER = "DEVELOPER",
     ENGINEERING_MANAGER = "ENGINEERING_MANAGER",
 }
 
 export const USER_ROLE_OPTIONS = [
+    { value: UserRole.ADMIN, label: "Admin" },
     { value: UserRole.PRODUCT_OWNER, label: "Product Owner" },
     { value: UserRole.DEVELOPER, label: "Developer" },
     { value: UserRole.ENGINEERING_MANAGER, label: "Engineering Manager" },
@@ -113,7 +115,7 @@ export interface UnavailabilityPeriod {
 }
 
 // Default accounts created by the backend; they can't be deleted.
-export const DEFAULT_ACCOUNT_USERNAMES = ["po", "em"];
+export const DEFAULT_ACCOUNT_USERNAMES = ["po", "em", "admin"];
 
 export function getLocalDateValue(date: Date = new Date()) {
     const year = date.getFullYear();

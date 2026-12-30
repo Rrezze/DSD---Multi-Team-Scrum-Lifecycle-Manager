@@ -8,10 +8,10 @@ from seeds._common import S, T, Ticket, User, developer, run, sprints, team
 def build():
     finished, active, later = sprints(None)
     every = finished + [active] + later
-    for number in range(1, 59):             # plus po and em = 60 users
+    for number in range(1, 58):             # plus po, em and admin = 60 users
         developer(f"load.dev{number}")
     teams = [
-        team(f"Load team {n}", every, [f"load.dev{i}" for i in range(1, 59) if i % 10 == n % 10])
+        team(f"Load team {n}", every, [f"load.dev{i}" for i in range(1, 58) if i % 10 == n % 10])
         for n in range(1, 11)
     ]
     creator = User.objects.get(username="po")

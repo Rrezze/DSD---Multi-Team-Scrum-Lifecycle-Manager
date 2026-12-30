@@ -2,7 +2,7 @@
 
     docker compose exec backend python -m seeds.test_data_uc01
 
-A new database already has: po, em and the active "Default version".
+A new database already has: po, em, admin and the active "Default version".
 This adds what is missing: one Developer and one planned sprint.
 """
 import os

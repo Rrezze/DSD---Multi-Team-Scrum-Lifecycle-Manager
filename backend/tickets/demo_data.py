@@ -13,8 +13,8 @@ overlap another sprint is left out.
 
 Everything created here can be found again (see is_demo_* below), so
 `seed_demo_data --reset` deletes only this data and never anything else.
-Demo users have no password, like the default `po` and `em` users, who stay
-the Product Owner and the Engineering Manager.
+Demo users have no password, like the default `po`, `em` and `admin` users, who
+stay the Product Owner, the Engineering Manager and the Admin.
 """
 
 import random

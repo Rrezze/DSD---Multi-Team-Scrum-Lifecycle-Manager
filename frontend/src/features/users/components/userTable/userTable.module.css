@@ -198,6 +198,11 @@
     font-weight: 600;
 }
 
+.admin {
+    background: var(--color-ticket-bug-background);
+    color: var(--color-ticket-bug-text);
+}
+
 .productOwner {
     background: var(--color-ticket-epic-background);
     color: var(--color-ticket-epic-text);

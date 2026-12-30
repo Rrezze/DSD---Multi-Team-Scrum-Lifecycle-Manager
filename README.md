@@ -97,7 +97,7 @@ To get the same example data as everyone else (users, teams, sprints and tickets
 docker compose exec backend python manage.py seed_demo_data
 ```
 
-It creates 19 developers in four teams (the default `po` and `em` stay the Product Owner and the Engineering Manager), three finished sprints, the active one and two planned ones (placed around today), and around 140 tickets in every status, in the sprints and in the product backlog. The finished sprints already have moved and carried-over tickets.
+It creates 19 developers in four teams (the default `po`, `em` and `admin` stay the Product Owner, the Engineering Manager and the Admin), three finished sprints, the active one and two planned ones (placed around today), and around 140 tickets in every status, in the sprints and in the product backlog. The finished sprints already have moved and carried-over tickets.
 
 It only adds data and never changes your own. Running it again does nothing; to create it again from scratch:
 

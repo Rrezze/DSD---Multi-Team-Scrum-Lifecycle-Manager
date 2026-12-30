@@ -113,6 +113,7 @@ describe("Users", () => {
             ...listUsers([
                     { ...sampleAna, id: 1, username: "po", first_name: "Default", last_name: "PO" },
                     { ...sampleAna, id: 2, username: "em", first_name: "Default", last_name: "EM" },
+                    { ...sampleAna, id: 3, username: "admin", first_name: "Default", last_name: "Admin", role: UserRole.ADMIN },
                     { ...sampleAna, id: 7, username: "boss", first_name: "The", last_name: "Boss" },
                     { ...sampleAna, id: 8, username: "ana" },
                 ])
@@ -124,6 +125,8 @@ describe("Users", () => {
         expect(screen.getByRole("button", { name: "Delete ana" })).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Delete po" })).toBeNull();
         expect(screen.queryByRole("button", { name: "Delete em" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Delete admin" })).toBeNull();
+        expect(screen.getByRole("row", { name: "View Default Admin" })).toHaveTextContent("Admin");
         expect(screen.queryByRole("button", { name: "Delete boss" })).toBeNull();
     });
 

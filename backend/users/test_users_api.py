@@ -1,3 +1,6 @@
+from importlib import import_module
+
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -112,11 +115,12 @@ class ListUsersApiTests(APITestCase):
         return [u["username"] for u in response.data]
 
     def test_lists_active_users_ordered_by_username(self):
-        self.assertEqual(self.usernames(), ["ana", "em", "marko", "po"])
+        self.assertEqual(self.usernames(), ["admin", "ana", "em", "marko", "po"])
 
     def test_filter_by_role(self):
         self.assertEqual(self.usernames("?role=ENGINEERING_MANAGER"), ["em", "marko"])
         self.assertEqual(self.usernames("?role=PRODUCT_OWNER"), ["po"])
+        self.assertEqual(self.usernames("?role=ADMIN"), ["admin"])
 
     def test_unknown_role_filter(self):
         response = self.client.get(LIST + "?role=BOSS")
@@ -496,3 +500,73 @@ class DefaultEngineeringManagerApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.em.refresh_from_db()
         self.assertTrue(self.em.is_active)
+
+
+class DefaultAdminApiTests(APITestCase):
+    def setUp(self):
+        self.admin = User.objects.get(username="admin")
+
+    def patch(self, **data):
+        return self.client.patch(detail(self.admin), data, format="json")
+
+    def test_default_admin_exists(self):
+        self.assertEqual(self.admin.role, User.Role.ADMIN)
+        self.assertTrue(self.admin.is_active)
+        self.assertFalse(self.admin.has_usable_password())
+
+    def test_default_admin_can_log_in(self):
+        response = self.client.post("/api/auth/login/", {"username": "admin"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["role"], "ADMIN")
+
+    def test_default_admin_can_be_renamed(self):
+        response = self.patch(first_name="Ana", last_name="Petrovic")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_default_admin_username_and_role_cannot_change(self):
+        for field, value in (("username", "boss"), ("role", "DEVELOPER")):
+            with self.subTest(field=field):
+                response = self.patch(**{field: value})
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual([str(e) for e in response.data[field]],
+                                 [f"The default Admin's {field} can't be changed."])
+        self.admin.refresh_from_db()
+        self.assertEqual((self.admin.username, self.admin.role), ("admin", User.Role.ADMIN))
+
+    def test_default_admin_cannot_be_deleted(self):
+        response = self.client.delete(detail(self.admin))
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.is_active)
+
+    def test_another_user_can_be_an_admin(self):
+        response = self.client.post(LIST, {"username": "ana", "role": "ADMIN"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["role"], "ADMIN")
+
+
+class CreateDefaultAdminMigrationTests(APITestCase):
+    """The migration on a database that already has a user called admin."""
+
+    def setUp(self):
+        User.objects.filter(username="admin").delete()
+
+    def run_migration(self):
+        migration = import_module("users.migrations.0009_create_default_admin")
+        migration.create_default_admin(apps, None)
+
+    def test_active_user_becomes_the_admin(self):
+        existing = User.objects.create_user(username="Admin", password="secret-pass-1")
+        self.run_migration()
+        admin = User.objects.get(username__iexact="admin")
+        self.assertEqual((admin.pk, admin.username, admin.role),
+                         (existing.pk, "admin", User.Role.ADMIN))
+        self.assertTrue(admin.check_password("secret-pass-1"))
+
+    def test_deactivated_user_stays_as_it_is(self):
+        old = User.objects.create_user(username="admin", is_active=False)
+        self.run_migration()
+        old.refresh_from_db()
+        self.assertEqual((old.role, old.is_active), (User.Role.DEVELOPER, False))
+        self.assertEqual(User.objects.get(username="admin", is_active=True).role,
+                         User.Role.ADMIN)

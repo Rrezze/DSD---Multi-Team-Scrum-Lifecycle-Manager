@@ -75,6 +75,7 @@ function getPeriodDuration(period: UnavailabilityPeriod) {
 }
 
 const roleClassNames: Record<UserRole, string> = {
+    [UserRole.ADMIN]: "admin",
     [UserRole.PRODUCT_OWNER]: "productOwner",
     [UserRole.DEVELOPER]: "developer",
     [UserRole.ENGINEERING_MANAGER]: "engineeringManager",

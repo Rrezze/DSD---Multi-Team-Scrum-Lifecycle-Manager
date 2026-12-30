@@ -28,7 +28,7 @@ TWO_WEEKS = timedelta(days=14)
 def run(build):
     """Run build() in one transaction, on a new database only."""
     if (Team.objects.exists() or Ticket.objects.exists()
-            or User.objects.exclude(username__in=["po", "em"]).exists()):
+            or User.objects.exclude(username__in=["po", "em", "admin"]).exists()):
         raise SystemExit("The database is not empty. Run: docker compose down -v")
     with transaction.atomic():
         build()
