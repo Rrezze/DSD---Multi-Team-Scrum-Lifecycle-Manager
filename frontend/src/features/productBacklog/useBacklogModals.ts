@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 
-import { deleteTicket, getTicketDetail, TicketNotFoundError } from "./productBacklogApi";
-import type { BacklogTicket, TicketDetailMode } from "./productBacklogTypes";
+import { deleteTicket, getTicketDetail, TicketNotFoundError, updateTicket } from "./productBacklogApi";
+import type { BacklogTicket, TicketDetailMode, UpdateTicketPayload } from "./productBacklogTypes";
 import { trackAction } from "../../services/pendingActions";
 
 interface UseBacklogModalsOptions {
@@ -56,6 +56,8 @@ export default function useBacklogModals({
         // Another ticket starts empty, the same one stays visible while it refreshes
         setTicketDetail((current) => (current?.id === ticket.id ? current : null));
       } else {
+        // The same message shows again after every save
+        setSuccessMessage("");
         // EDIT only: refresh allTickets parent list for select
         onRefreshParentTickets();
       }
@@ -166,11 +168,20 @@ export default function useBacklogModals({
     ]
   );
 
-  const handleTicketUpdated = useCallback(() => {
-    setSuccessMessage("Ticket updated successfully!");
-    // Refresh tickets list
-    onRefreshTickets();
-  }, [onRefreshTickets]);
+  // If it fails, the error goes to the form, which stays open
+  const saveTicketEdit = useCallback(
+    async (ticketId: number, payload: UpdateTicketPayload) => {
+      // The answer is the whole ticket, so the details don't need another call
+      const savedTicket = await updateTicket(ticketId, payload);
+      setTicketDetail(savedTicket);
+      setDetailMode("view");
+      onTicketLoaded(savedTicket);
+      setSuccessMessage("Ticket updated successfully!");
+      // Refresh tickets list: the ticket may not match the filters anymore
+      onRefreshTickets();
+    },
+    [onRefreshTickets, onTicketLoaded]
+  );
 
   return {
     detailMode,
@@ -193,6 +204,6 @@ export default function useBacklogModals({
     closeDeleteTicket,
     handleDeleteTicket,
     handleTicketCreated,
-    handleTicketUpdated,
+    saveTicketEdit,
   };
 }

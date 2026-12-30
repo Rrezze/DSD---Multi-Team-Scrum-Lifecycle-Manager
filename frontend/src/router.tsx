@@ -3,7 +3,7 @@ import { createBrowserRouter, Navigate, useLocation } from "react-router-dom";
 
 import PageNotFound from "./components/pageNotFound/pagenotFound";
 import { AuthProvider } from "./features/authentication/authContext";
-import { LoginRoute, ProtectedRoute, RequirePermission } from "./features/authentication/sessionRoutes";
+import { LoginRoute, LogoutRoute, ProtectedRoute, RequirePermission } from "./features/authentication/sessionRoutes";
 
 import CrossTeamOverview from "./features/crossTeamOverview/crossTeamOverview";
 import ProductBacklog from "./features/productBacklog/productBacklog";
@@ -58,6 +58,10 @@ export const routes = [
             {
                 path: "login",
                 element: <LoginRoute />,
+            },
+            {
+                path: "logout",
+                element: <LogoutRoute />,
             },
             {
                 element: <ProtectedRoute />,

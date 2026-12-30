@@ -6,6 +6,7 @@ import type {
 import type { ApiTeam } from "../../features/teams/teamsTypes";
 import { getStatusLabel, truncateBacklogTitle } from "../../features/productBacklog/productBacklogUtils";
 
+import AssigneeList from "./assigneeList";
 import styles from "./ticketFields.module.css";
 import { formatLabel } from "../../utils/stringUtils";
 
@@ -41,15 +42,6 @@ export interface TicketFieldsOptions {
 
 interface TicketFieldsProps extends TicketFieldsOptions {
     ticket: TicketDetailsData;
-}
-
-function getInitials(name: string): string {
-    return name
-        .split(/\s+/)
-        .map((part) => part[0] ?? "")
-        .join("")
-        .slice(0, 2)
-        .toUpperCase();
 }
 
 /** The read-only fields of a ticket, for the pop-up (ViewTicket) and the backlog drawer. */
@@ -202,23 +194,7 @@ export default function TicketFields({
                     {ticket.assignee_names && (
                         <div className={styles.field}>
                             <label>Assignees</label>
-                            <div className={styles.assigneeList}>
-                                {ticket.assignee_names.length > 0 ? (
-                                    ticket.assignee_names.map((name, index) => (
-                                        <span
-                                            key={`${name}-${index}`}
-                                            className={styles.assigneeBadge}
-                                        >
-                                            <span className={styles.avatar} aria-hidden="true">
-                                                {getInitials(name)}
-                                            </span>
-                                            {name}
-                                        </span>
-                                    ))
-                                ) : (
-                                    <p className={styles.fieldValue}>Unassigned</p>
-                                )}
-                            </div>
+                            <AssigneeList names={ticket.assignee_names} />
                         </div>
                     )}
                 </div>

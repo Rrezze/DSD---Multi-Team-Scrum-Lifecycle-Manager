@@ -7,7 +7,7 @@ import Button from "../../../../components/button/Button";
 import { EditIcon, PanelRightCloseIcon, TrashIcon } from "../../../../components/icons/Icons";
 import LoadingSpinner from "../../../../components/loadingSpinner/loadingSpinner";
 import { useTuckedSidebar } from "../../../../layouts/mainLayout/sidebarContext";
-import TicketEditBody from "./ticketEditBody";
+import TicketEditBody, { type TicketEditOptions } from "./ticketEditBody";
 import TicketViewBody from "./ticketViewBody";
 import styles from "./ticketDrawer.module.css";
 
@@ -18,11 +18,11 @@ interface TicketDrawerProps {
     teams: ApiTeam[];
     sprints: ApiSprint[];
     mode: TicketDetailMode;
+    edit: TicketEditOptions;
     error: string;
     // False while a pop-up is open over the page
     closeOnEscape: boolean;
     onClose: () => void;
-    onCancelEdit: () => void;
     // Missing when the user can't do it
     onEdit?: (ticket: BacklogTicket) => void;
     onDelete?: (ticket: BacklogTicket) => void;
@@ -34,10 +34,10 @@ export default function TicketDrawer({
     teams,
     sprints,
     mode,
+    edit,
     error,
     closeOnEscape,
     onClose,
-    onCancelEdit,
     onEdit,
     onDelete,
 }: TicketDrawerProps) {
@@ -107,7 +107,14 @@ export default function TicketDrawer({
             {error && <p className={styles.error} role="alert">{error}</p>}
 
             {/* A new key starts every ticket from the top. */}
-            {isEditing && <TicketEditBody key={ticket.id} onCancel={onCancelEdit} />}
+            {isEditing && detail && (
+                <TicketEditBody
+                    key={ticket.id}
+                    {...edit}
+                    ticket={detail}
+                    sprints={sprints}
+                />
+            )}
             {!isEditing && detail && (
                 <TicketViewBody
                     key={ticket.id}

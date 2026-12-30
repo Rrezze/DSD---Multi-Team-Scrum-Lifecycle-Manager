@@ -57,7 +57,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ isOpen, onToggle }: SidebarProps) {
-    const { user, permissions, signOut } = useAuth();
+    const { user, permissions } = useAuth();
     const navigate = useNavigate();
     // While collapsed, hovering the button shows the full menu over the page.
     const [isPeeking, setIsPeeking] = useState(false);
@@ -67,11 +67,6 @@ export function Sidebar({ isOpen, onToggle }: SidebarProps) {
         setIsPeeking(false);
         // Calls the parent's toggle function, which must update the isOpen prop.
         onToggle();
-    }
-
-    function handleLogout() {
-        signOut();
-        navigate("/login", { replace: true });
     }
 
     return (
@@ -147,7 +142,7 @@ export function Sidebar({ isOpen, onToggle }: SidebarProps) {
                         type="button"
                         variant="secondary"
                         className={styles.footerButton}
-                        onClick={handleLogout}
+                        onClick={() => navigate("/logout", { replace: true })}
                         aria-label="Log out"
                         title="Log out"
                     >

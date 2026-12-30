@@ -4,7 +4,7 @@ import "@testing-library/jest-dom/vitest";
 import { http, HttpResponse } from "msw";
 
 import EditTicket from "./editTicket";
-import styles from "./editTicket.module.css";
+import styles from "./ticketForm.module.css";
 import API_ENDPOINTS from "../../constants/apiEndPoints";
 import { saveSessionUser } from "../../features/authentication/authenticationSession";
 import { loginUser } from "../../features/authentication/tests/authentication.fixtures";

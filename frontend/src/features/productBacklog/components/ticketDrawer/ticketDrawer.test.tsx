@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { http, HttpResponse } from "msw";
 
 import TicketDrawer from "./ticketDrawer";
+import { fieldLabels } from "../../../../tests/fieldLabels";
 import API_ENDPOINTS from "../../../../constants/apiEndPoints";
 import { routes } from "../../../../router";
 import { server } from "../../../../tests/mocks/server";
@@ -46,7 +47,7 @@ async function openDrawer() {
     return router;
 }
 
-describe("Ticket drawer (S6-09b, S6-10)", () => {
+describe("Ticket drawer (S6-09b, S6-10, S6-11)", () => {
     beforeEach(() => {
         sessionStorage.clear();
         saveSessionUser({ ...loginUser, role: "PRODUCT_OWNER" });
@@ -201,7 +202,14 @@ describe("Ticket drawer (S6-09b, S6-10)", () => {
                 error=""
                 closeOnEscape
                 onClose={() => { }}
-                onCancelEdit={() => { }}
+                edit={{
+                    tickets: [],
+                    isLoadingSprints: false,
+                    sprintsError: "",
+                    onSave: async () => { },
+                    onCancel: () => { },
+                    onStatusChange: () => { },
+                }}
             />
         );
         expect(within(drawer(login.id)).getAllByRole("button")).toEqual([
@@ -371,6 +379,7 @@ describe("Ticket drawer (S6-09b, S6-10)", () => {
         rename("Renamed");
         fireEvent.click(screen.getByRole("button", { name: "Refresh tickets" }));
         expect(await within(drawer(login.id)).findByText("Renamed")).toBeVisible();
+        await within(table()).findByText("Renamed");
         expect(row("Renamed")).toHaveAttribute("aria-current", "true");
 
         fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
@@ -381,5 +390,226 @@ describe("Ticket drawer (S6-09b, S6-10)", () => {
         fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
         // the data loaded for the form
         expect(within(drawer(login.id)).getByText(login.title)).toBeVisible();
+    });
+
+    describe("editing", () => {
+        const editing = () => screen.getByRole("complementary", { name: "Edit Ticket #1" });
+        const title = () => within(editing()).getByRole("textbox", { name: "Title *" });
+        const type = (text: string) => fireEvent.change(title(), { target: { value: text } });
+        const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+        const question = () => screen.queryByRole("dialog", { name: "Discard changes?" });
+
+        async function openEdit() {
+            const router = await openDrawer();
+            click("Edit Ticket");
+            await screen.findByRole("complementary", { name: "Edit Ticket #1" });
+            return router;
+        }
+
+        // Answers the PATCH only when told to
+        function holdSave() {
+            let answer = () => {};
+            const answered = new Promise<void>((resolve) => { answer = resolve; });
+            server.use(http.patch(API_ENDPOINTS.TICKET_DETAIL(login.id), async () => {
+                await answered;
+                return HttpResponse.json({ ...login, title: "SSO login" });
+            }));
+            return () => answer();
+        }
+
+        it("shows the form with the backlog fields, and the status and assignees read-only", async () => {
+            server.use(http.get(API_ENDPOINTS.TICKET_DETAIL(login.id), () =>
+                HttpResponse.json({
+                    ...login,
+                    assignee_names: ["Ana Horvat"],
+                    parent: 77,
+                    parent_title: "Archived epic",
+                    parent_type: "EPIC",
+                })
+            ));
+            await openEdit();
+
+            expect(screen.queryByRole("dialog")).toBeNull();
+            expect(fieldLabels(editing())).toEqual([
+                "Title", "Type", "Priority", "Estimate Points", "Status", "Parent",
+                "Description", "Sprint", "Assigned Sprint", "Assigned Teams", "Assignees",
+            ]);
+            const status = within(editing()).getByLabelText("Status");
+            expect(status).toHaveValue("To Do");
+            expect(status).toBeDisabled();
+            expect(status.parentElement).toHaveAttribute("title", "Editable only in Team Boards");
+            expect(within(editing()).getByText("Ana Horvat")).toBeVisible();
+            expect(within(editing()).queryByRole("button", { name: /assignee|Ana/ })).toBeNull();
+            // not in the list of the page
+            expect(within(editing()).getByLabelText("Parent"))
+                .toHaveDisplayValue("(#77 - Epic) Archived epic");
+            // Cancel and Save stay out of the part that scrolls
+            const save = within(editing()).getByRole("button", { name: "Save Changes" });
+            expect(save.closest("footer")?.parentElement).toBe(save.closest("form"));
+        });
+
+        it("saves, goes back to the details and updates the table, without loading the ticket again", async () => {
+            await openEdit();
+            const fetchSpy = vi.spyOn(globalThis, "fetch");
+            const saved = { ...login, title: "SSO login" };
+            let payload: unknown;
+            server.use(
+                http.patch(API_ENDPOINTS.TICKET_DETAIL(login.id), async ({ request }) => {
+                    payload = await request.json();
+                    return HttpResponse.json(saved);
+                }),
+                http.get(API_ENDPOINTS.TICKETS, () => HttpResponse.json([saved, pipeline]))
+            );
+            type("SSO login");
+            click("Save Changes");
+
+            expect(await screen.findByText("Ticket updated successfully!")).toBeVisible();
+            expect(within(drawer(login.id)).getByText("SSO login")).toBeVisible();
+            expect(row("SSO login")).toHaveAttribute("aria-current", "true");
+            expect(question()).toBeNull();
+            expect(payload).toMatchObject({ title: "SSO login" });
+            expect(payload).not.toHaveProperty("status");
+            const urls = fetchSpy.mock.calls
+                .filter(([, options]) => options?.method !== "PATCH").map(([url]) => url);
+            expect(urls).not.toContain(API_ENDPOINTS.TICKET_DETAIL(login.id));
+            expect(urls).toContain(`${API_ENDPOINTS.TICKETS}?done=false`);
+
+            // saved: nothing left to lose
+            pressEscape();
+            expectClosed();
+        });
+
+        it("keeps the form, the changes and the warning when the save fails", async () => {
+            await openEdit();
+            server.use(http.patch(API_ENDPOINTS.TICKET_DETAIL(login.id), () =>
+                HttpResponse.json({ detail: "Unable to save." }, { status: 500 })
+            ));
+            type("SSO login");
+            click("Save Changes");
+
+            expect(await within(editing()).findByRole("alert")).toHaveTextContent("Unable to save.");
+            expect(title()).toHaveValue("SSO login");
+            expect(row(login.title)).toBeVisible();
+            click("Cancel");
+            expect(question()).toBeVisible();
+        });
+
+        it("can't be closed while it saves", async () => {
+            await openEdit();
+            const answer = holdSave();
+            type("SSO login");
+            click("Save Changes");
+            pressEscape();
+            click("Cancel");
+            expect(editing()).toBeVisible();
+            expect(question()).toBeNull();
+
+            answer();
+            expect(await screen.findByText("Ticket updated successfully!")).toBeVisible();
+            expect(within(drawer(login.id)).getByText("SSO login")).toBeVisible();
+        });
+
+        // Every way to leave the form, and what is there afterwards
+        const showsDetails = async () => expect(drawer(login.id)).toBeVisible();
+        const isClosed = async () => {
+            await screen.findByText(login.title);
+            expectClosed();
+        };
+        const showsPage = (name: string) => async () => {
+            expect(await screen.findByRole("heading", { name })).toBeVisible();
+        };
+        const waysToLeave: [string, () => void, () => Promise<unknown>][] = [
+            ["Cancel", () => click("Cancel"), showsDetails],
+            ["Esc", pressEscape, isClosed],
+            ["the hide button", () => click("Hide ticket details"), isClosed],
+            ["another row", () => void fireEvent.click(row(pipeline.title)),
+                async () => expect(drawer(pipeline.id)).toBeVisible()],
+            ["Archive", () => click("Archive"), isClosed],
+            ["a link of the menu", () => void fireEvent.click(screen.getByRole("link", { name: "Teams" })),
+                showsPage("Teams")],
+            ["Log out", () => click("Log out"), showsPage("Welcome back")],
+        ];
+
+        // One that closes the drawer and one that changes page: the others work the same
+        const [, escape, , , , menuLink] = waysToLeave;
+        it.each([escape, menuLink])("leaves at once with %s when nothing changed", async (_, leave, expectLeft) => {
+            await openEdit();
+            // typed and undone: nothing to lose
+            type("Something else");
+            type(login.title);
+            leave();
+            expect(question()).toBeNull();
+            await expectLeft();
+        });
+
+        it.each(waysToLeave)("asks before leaving with %s when something changed", async (_, leave, expectLeft) => {
+            await openEdit();
+            type("Something else");
+            leave();
+            fireEvent.click(within(await screen.findByRole("dialog", { name: "Discard changes?" }))
+                .getByRole("button", { name: "Keep Editing" }));
+            expect(question()).toBeNull();
+            expect(title()).toHaveValue("Something else");
+
+            leave();
+            fireEvent.click(within(await screen.findByRole("dialog", { name: "Discard changes?" }))
+                .getByRole("button", { name: "Discard Changes" }));
+            await expectLeft();
+            expect(question()).toBeNull();
+            expect(screen.queryByDisplayValue("Something else")).toBeNull();
+        });
+
+        it("keeps editing when Esc is pressed in the question", async () => {
+            await openEdit();
+            type("Something else");
+            pressEscape();
+            expect(question()).toBeVisible();
+            expect(screen.getByRole("button", { name: "Keep Editing" })).toHaveFocus();
+            pressEscape();
+            expect(question()).toBeNull();
+            expect(title()).toHaveValue("Something else");
+        });
+
+        it("makes the browser ask before a reload only when something changed", async () => {
+            const reload = () => {
+                const event = new Event("beforeunload", { cancelable: true });
+                window.dispatchEvent(event);
+                return event.defaultPrevented;
+            };
+            await openEdit();
+            expect(reload()).toBe(false);
+            type("Something else");
+            expect(reload()).toBe(true);
+            type(login.title);
+            expect(reload()).toBe(false);
+        });
+
+        it("lets Esc close the sprint list first, and then the sprint warning", async () => {
+            server.use(
+                http.get(API_ENDPOINTS.SPRINTS, () => HttpResponse.json(sprintFixtures)),
+                // team 1 is in no sprint
+                http.get(API_ENDPOINTS.TEAMS, ({ request }) => HttpResponse.json(
+                    new URL(request.url).searchParams.has("sprint")
+                        ? []
+                        : [{ id: 1, name: "Platform", description: "", is_active: true }]
+                ))
+            );
+            await openEdit();
+            const select = within(editing()).getByRole("combobox", { name: "Assigned Sprint" });
+            await waitFor(() => expect(select).toBeEnabled());
+            fireEvent.click(select);
+            pressEscape();
+            expect(select).toHaveAttribute("aria-expanded", "false");
+            expect(editing()).toBeVisible();
+
+            fireEvent.click(select);
+            fireEvent.click(screen.getByRole("option", { name: /^Sprint 6/ }));
+            const warning = await screen.findByRole("dialog", { name: "Change sprint?" });
+            pressEscape();
+            expect(warning).not.toBeInTheDocument();
+            expect(question()).toBeNull();
+            expect(editing()).toBeVisible();
+            await waitFor(() => expect(select).toHaveTextContent("No sprint"));
+        });
     });
 });

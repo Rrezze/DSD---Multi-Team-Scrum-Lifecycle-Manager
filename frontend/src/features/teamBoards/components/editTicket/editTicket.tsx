@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 
 import SharedEditTicket from "../../../../components/ticketEdit/editTicket";
 import type {
     EditTicketData,
     EditTicketFormPayload,
     EditTicketStatusOption,
-} from "../../../../components/ticketEdit/editTicket";
+} from "../../../../components/ticketEdit/ticketForm";
 import type { ApiMembership } from "../../../teams/teamsApi";
 import type { ApiTeam } from "../../../teams/teamsTypes";
 import { UserRole, type ApiUser } from "../../../users/usersTypes";
@@ -88,7 +88,8 @@ export default function EditTicket({
         [statusOptions]
     );
 
-    useEffect(() => {
+    // Before the form is shown, so the teams don't appear after the other fields
+    useLayoutEffect(() => {
         if (!ticket) return;
         setTeamIds(ticket.teamIds);
         setAssigneeIds(ticket.assigneeIds);

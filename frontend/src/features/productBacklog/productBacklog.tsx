@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 
 import Notification from "../../components/notification/notification";
+import useUnsavedChanges from "../../components/unsavedChanges/useUnsavedChanges";
 import CreateTicket from "./components/createTicket/createTicket";
 import DeleteTicket from "./components/deleteTicket/deleteTicket";
 import ProductBacklogContent from "./components/productBacklogContent/productBacklogContent";
@@ -25,6 +26,8 @@ function ProductBacklogView({
     onToggleArchive,
 }: ProductBacklogViewProps) {
     const backlog = useProductBacklog({ archiveMode });
+    // Everything that closes the edit form goes through leave
+    const { leave, setFormStatus, discardWarning } = useUnsavedChanges();
     const heading = useRef<HTMLHeadingElement>(null);
 
     return (
@@ -34,7 +37,7 @@ function ProductBacklogView({
                     headingRef={heading}
                     focusHeading={focusHeading}
                     archiveMode={archiveMode}
-                    onToggleArchive={onToggleArchive}
+                    onToggleArchive={() => leave(onToggleArchive)}
                     isRefreshing={backlog.isRefreshing}
                     onRefresh={() => void backlog.refreshNow()}
                     onCreateTicket={backlog.openCreateTicket}
@@ -80,7 +83,9 @@ function ProductBacklogView({
                     onRetryTickets={backlog.retryTickets}
                     onReordered={backlog.showReorderedTickets}
                     selectedTicketId={backlog.selectedTicket?.id}
-                    onTicketClick={(ticket) => void backlog.openTicketDetails(ticket)}
+                    onTicketClick={(ticket) =>
+                        leave(() => void backlog.openTicketDetails(ticket))
+                    }
                     onDelete={
                         backlog.canDeleteTickets
                             ? backlog.openDeleteTicket
@@ -116,12 +121,19 @@ function ProductBacklogView({
                     teams={backlog.teams}
                     sprints={backlog.sprints}
                     mode={backlog.detailMode}
+                    edit={{
+                        tickets: backlog.allTickets,
+                        isLoadingSprints: backlog.isLoadingSprints,
+                        sprintsError: backlog.sprintFetchError,
+                        onSave: backlog.saveTicketEdit,
+                        onCancel: () => leave(backlog.closeTicketEdit),
+                        onStatusChange: setFormStatus,
+                    }}
                     error={backlog.ticketDetailsError}
                     closeOnEscape={
                         !backlog.ticketToDelete && !backlog.isCreateTicketModalOpen
                     }
-                    onClose={backlog.closeTicketDetails}
-                    onCancelEdit={backlog.closeTicketEdit}
+                    onClose={() => leave(backlog.closeTicketDetails)}
                     onEdit={
                         backlog.canEditTickets
                             ? (ticket) => void backlog.openTicketEdit(ticket)
@@ -134,6 +146,7 @@ function ProductBacklogView({
                     }
                 />
             )}
+            {discardWarning}
         </div>
     );
 }
