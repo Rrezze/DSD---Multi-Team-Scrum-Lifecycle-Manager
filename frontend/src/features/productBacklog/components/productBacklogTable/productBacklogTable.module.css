@@ -18,15 +18,20 @@
     text-align: left;
 }
 
+/* Next to the drawer: Parent, Team and Actions are hidden. */
+.compact {
+    min-width: 640px;
+}
+
 /* Fixed widths, so the columns don't move when searching or filtering.
    Title and Parent share the rest. */
-.table th:nth-child(1) { width: 108px; }  /* ID */
-.table th:nth-child(2) { width: 84px; }   /* Type */
-.table th:nth-child(4) { width: 104px; }  /* Priority */
-.table th:nth-child(6) { width: 12%; }    /* Team */
-.table th:nth-child(7) { width: 84px; }   /* Points */
-.table th:nth-child(8) { width: 136px; }  /* Status */
-.table th:nth-child(9) { width: 80px; }   /* Actions */
+.idColumn { width: 108px; }
+.typeColumn { width: 84px; }
+.priorityColumn { width: 104px; }
+.teamColumn { width: 12%; }
+.pointsColumn { width: 84px; }
+.statusColumn { width: 136px; }
+.actionsColumn { width: 80px; }
 
 .table thead th.actionsCell,
 .table tbody td.actionsCell {
@@ -95,6 +100,12 @@
 
 .clickableRow:hover {
     background-color: var(--color-surface-subtle);
+}
+
+/* The ticket in the drawer */
+.selectedRow,
+.selectedRow:hover {
+    background-color: var(--color-primary-border);
 }
 
 /* Ticket number and drag handle */

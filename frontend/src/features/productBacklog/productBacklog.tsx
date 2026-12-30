@@ -3,11 +3,10 @@ import { useRef, useState } from "react";
 import Notification from "../../components/notification/notification";
 import CreateTicket from "./components/createTicket/createTicket";
 import DeleteTicket from "./components/deleteTicket/deleteTicket";
-import EditTicket from "./components/editTicket/editTicket";
 import ProductBacklogContent from "./components/productBacklogContent/productBacklogContent";
 import ProductBacklogFilters from "./components/productBacklogFilters/productBacklogFilters";
 import ProductBacklogHeader from "./components/productBacklogHeader/productBacklogHeader";
-import TicketDetails from "./components/ticketDetails/ticketDetails";
+import TicketDrawer from "./components/ticketDrawer/ticketDrawer";
 import styles from "./productBacklog.module.css";
 import useProductBacklog from "./useProductBacklog";
 
@@ -29,104 +28,103 @@ function ProductBacklogView({
     const heading = useRef<HTMLHeadingElement>(null);
 
     return (
-        <main className={`${styles.page} ${backlog.isFirstLoad ? "page-loading" : ""}`}>
-            <ProductBacklogHeader
-                headingRef={heading}
-                focusHeading={focusHeading}
-                archiveMode={archiveMode}
-                onToggleArchive={onToggleArchive}
-                onCreateTicket={backlog.openCreateTicket}
-            />
+        <div className={styles.layout}>
+            <main className={`${styles.page} ${backlog.isFirstLoad ? "page-loading" : ""}`}>
+                <ProductBacklogHeader
+                    headingRef={heading}
+                    focusHeading={focusHeading}
+                    archiveMode={archiveMode}
+                    onToggleArchive={onToggleArchive}
+                    onCreateTicket={backlog.openCreateTicket}
+                />
 
-            <Notification
-                type="success"
-                message={backlog.successMessage}
-            />
+                <Notification
+                    type="success"
+                    message={backlog.successMessage}
+                />
 
-            <ProductBacklogFilters
-                archiveMode={archiveMode}
-                searchTerm={backlog.searchTerm}
-                selectedType={backlog.selectedType}
-                selectedStatus={backlog.selectedStatus}
-                selectedPriorityLevel={backlog.selectedPriorityLevel}
-                selectedTeam={backlog.selectedTeam}
-                teams={backlog.teams}
-                isLoadingTeams={backlog.isLoadingTeams}
-                teamFetchError={backlog.teamFetchError}
-                onSearchTermChange={backlog.setSearchTerm}
-                onTypeChange={backlog.setSelectedType}
-                onStatusChange={backlog.setSelectedStatus}
-                onPriorityLevelChange={backlog.setSelectedPriorityLevel}
-                onTeamChange={backlog.setSelectedTeam}
-            />
-
-            <ProductBacklogContent
-                tickets={backlog.tickets}
-                allTickets={backlog.allTickets}
-                teams={backlog.teams}
-                archiveMode={archiveMode}
-                canReorder={!archiveMode && backlog.canReorder}
-                isLoadingTickets={backlog.isLoadingTickets || backlog.isFirstLoad}
-                isFirstLoad={backlog.isFirstLoad}
-                ticketFetchError={backlog.ticketFetchError}
-                allTicketsFetchError={backlog.allTicketsFetchError}
-                teamFetchError={backlog.teamFetchError}
-                onRetryTickets={backlog.retryTickets}
-                onTicketClick={(ticket) => void backlog.openTicketDetails(ticket)}
-                onDelete={
-                    backlog.canDeleteTickets
-                        ? backlog.openDeleteTicket
-                        : undefined
-                }
-            />
-
-            <DeleteTicket
-                isOpen={backlog.canDeleteTickets && backlog.ticketToDelete !== null}
-                ticket={backlog.ticketToDelete}
-                isDeleting={backlog.isDeletingTicket}
-                error={backlog.deleteTicketError}
-                onClose={backlog.closeDeleteTicket}
-                onDelete={() => {
-                    void backlog.handleDeleteTicket(() => {
-                        heading.current?.focus();
-                    });
-                }}
-            />
-
-            <CreateTicket
-                isOpen={backlog.isCreateTicketModalOpen}
-                onClose={backlog.closeCreateTicket}
-                onSuccess={backlog.handleTicketCreated}
-                tickets={backlog.allTickets}
-            />
-
-            {backlog.detailMode === "view" && (
-                <TicketDetails
-                    ticket={backlog.selectedTicket}
+                <ProductBacklogFilters
+                    archiveMode={archiveMode}
+                    searchTerm={backlog.searchTerm}
+                    selectedType={backlog.selectedType}
+                    selectedStatus={backlog.selectedStatus}
+                    selectedPriorityLevel={backlog.selectedPriorityLevel}
+                    selectedTeam={backlog.selectedTeam}
                     teams={backlog.teams}
-                    sprints={backlog.sprints}
-                    canEdit={backlog.canEditTickets}
-                    isLoading={backlog.showTicketDetailsLoading}
-                    error={backlog.ticketDetailsError}
-                    onClose={backlog.closeTicketDetails}
-                    onEdit={(ticket) => void backlog.openTicketEdit(ticket)}
+                    isLoadingTeams={backlog.isLoadingTeams}
+                    teamFetchError={backlog.teamFetchError}
+                    onSearchTermChange={backlog.setSearchTerm}
+                    onTypeChange={backlog.setSelectedType}
+                    onStatusChange={backlog.setSelectedStatus}
+                    onPriorityLevelChange={backlog.setSelectedPriorityLevel}
+                    onTeamChange={backlog.setSelectedTeam}
                 />
-            )}
 
-            {backlog.detailMode === "edit" && (
-                <EditTicket
-                    ticket={backlog.ticketToEdit}
+                <ProductBacklogContent
+                    tickets={backlog.tickets}
+                    allTickets={backlog.allTickets}
+                    teams={backlog.teams}
+                    archiveMode={archiveMode}
+                    canReorder={!archiveMode && backlog.canReorder}
+                    isLoadingTickets={backlog.isLoadingTickets || backlog.isFirstLoad}
+                    isFirstLoad={backlog.isFirstLoad}
+                    ticketFetchError={backlog.ticketFetchError}
+                    allTicketsFetchError={backlog.allTicketsFetchError}
+                    teamFetchError={backlog.teamFetchError}
+                    onRetryTickets={backlog.retryTickets}
+                    selectedTicketId={backlog.selectedTicket?.id}
+                    onTicketClick={(ticket) => void backlog.openTicketDetails(ticket)}
+                    onDelete={
+                        backlog.canDeleteTickets
+                            ? backlog.openDeleteTicket
+                            : undefined
+                    }
+                />
+
+                <DeleteTicket
+                    isOpen={backlog.canDeleteTickets && backlog.ticketToDelete !== null}
+                    ticket={backlog.ticketToDelete}
+                    isDeleting={backlog.isDeletingTicket}
+                    error={backlog.deleteTicketError}
+                    onClose={backlog.closeDeleteTicket}
+                    onDelete={() => {
+                        void backlog.handleDeleteTicket(() => {
+                            heading.current?.focus();
+                        });
+                    }}
+                />
+
+                <CreateTicket
+                    isOpen={backlog.isCreateTicketModalOpen}
+                    onClose={backlog.closeCreateTicket}
+                    onSuccess={backlog.handleTicketCreated}
                     tickets={backlog.allTickets}
-                    sprints={backlog.sprints}
-                    isLoadingSprints={backlog.isLoadingSprints}
-                    sprintsError={backlog.sprintFetchError}
-                    isLoading={backlog.showTicketDetailsLoading}
+                />
+            </main>
+
+            {backlog.selectedTicket && (
+                <TicketDrawer
+                    ticket={backlog.selectedTicket}
+                    mode={backlog.detailMode}
                     error={backlog.ticketDetailsError}
+                    closeOnEscape={
+                        !backlog.ticketToDelete && !backlog.isCreateTicketModalOpen
+                    }
                     onClose={backlog.closeTicketDetails}
-                    onSuccess={backlog.handleTicketUpdated}
+                    onCancelEdit={backlog.closeTicketEdit}
+                    onEdit={
+                        backlog.canEditTickets
+                            ? (ticket) => void backlog.openTicketEdit(ticket)
+                            : undefined
+                    }
+                    onDelete={
+                        backlog.canDeleteTickets
+                            ? backlog.openDeleteTicket
+                            : undefined
+                    }
                 />
             )}
-        </main>
+        </div>
     );
 }
 

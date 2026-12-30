@@ -103,12 +103,12 @@ describe("Product backlog archive", () => {
 
         fireEvent.click(within(archiveTable).getByText("Completed ticket"));
         expect(
-            await screen.findByRole("heading", { name: "View Ticket #3" })
+            await screen.findByRole("heading", { name: "View Ticket" })
         ).toBeVisible();
         expect(
             screen.getByRole("button", { name: "Edit Ticket" })
         ).toBeVisible();
-        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        fireEvent.click(screen.getByRole("button", { name: "Hide ticket details" }));
 
         const search = screen.getByRole("textbox", {
             name: "Search tickets by title or description",

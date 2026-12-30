@@ -16,6 +16,7 @@ interface ProductBacklogContentProps {
     ticketFetchError: string;
     allTicketsFetchError: string;
     teamFetchError: string;
+    selectedTicketId?: number;
     onRetryTickets: () => void;
     onDelete?: (ticket: BacklogTicket) => void;
     onTicketClick: (ticket: BacklogTicket) => void;
@@ -32,6 +33,7 @@ export default function ProductBacklogContent({
     ticketFetchError,
     allTicketsFetchError,
     teamFetchError,
+    selectedTicketId,
     onRetryTickets,
     onDelete,
     onTicketClick,
@@ -68,6 +70,7 @@ export default function ProductBacklogContent({
                         ? "No completed tickets found in the archive."
                         : undefined
                 }
+                selectedTicketId={selectedTicketId}
                 onDelete={onDelete}
                 onTicketClick={onTicketClick}
             />

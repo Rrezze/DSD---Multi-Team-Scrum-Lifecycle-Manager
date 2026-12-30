@@ -76,7 +76,7 @@ export function Sidebar({ isOpen, onToggle }: SidebarProps) {
 
     return (
         <aside
-            className={`${styles.sidebar} ${isPeeking ? styles.peeking : ""}`}
+            className={`${styles.sidebar} ${isPeeking && !isOpen ? styles.peeking : ""}`}
             // Stop peeking when the cursor leaves the sidenav
             onMouseLeave={() => setIsPeeking(false)}
         >

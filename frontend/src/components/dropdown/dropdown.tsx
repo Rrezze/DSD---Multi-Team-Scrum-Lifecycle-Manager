@@ -71,6 +71,8 @@ export default function Dropdown(props: DropdownProps) {
         };
         const handleKeyDown = (event: KeyboardEvent) => {
             if (event.key === "Escape") {
+                // Only the options close, not also the ticket drawer.
+                event.preventDefault();
                 setIsExpanded(false);
             }
         };

@@ -1,0 +1,98 @@
+import { useEffect } from "react";
+
+import type { BacklogTicket, TicketDetailMode } from "../../productBacklogTypes";
+import Button from "../../../../components/button/Button";
+import { EditIcon, PanelRightCloseIcon, TrashIcon } from "../../../../components/icons/Icons";
+import { useTuckedSidebar } from "../../../../layouts/mainLayout/sidebarContext";
+import TicketEditBody from "./ticketEditBody";
+import TicketViewBody from "./ticketViewBody";
+import styles from "./ticketDrawer.module.css";
+
+interface TicketDrawerProps {
+    ticket: BacklogTicket;
+    mode: TicketDetailMode;
+    error: string;
+    // False while a pop-up is open over the page
+    closeOnEscape: boolean;
+    onClose: () => void;
+    onCancelEdit: () => void;
+    // Missing when the user can't do it
+    onEdit?: (ticket: BacklogTicket) => void;
+    onDelete?: (ticket: BacklogTicket) => void;
+}
+
+export default function TicketDrawer({
+    ticket,
+    mode,
+    error,
+    closeOnEscape,
+    onClose,
+    onCancelEdit,
+    onEdit,
+    onDelete,
+}: TicketDrawerProps) {
+    const isEditing = mode === "edit";
+    useTuckedSidebar(true);
+
+    useEffect(() => {
+        if (!closeOnEscape) return;
+
+        // On window, so it runs after the listeners on document: an open filter
+        // or a keyboard drag uses Esc first and marks it with preventDefault.
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape" && !event.defaultPrevented) onClose();
+        };
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [closeOnEscape, onClose]);
+
+    return (
+        <aside className={styles.drawer} aria-labelledby="ticket-drawer-title">
+            <header className={styles.header}>
+                <h2 id="ticket-drawer-title" className={styles.title}>
+                    {isEditing ? "Edit" : "View"} Ticket
+                </h2>
+                {!isEditing && onEdit && (
+                    <Button
+                        type="button"
+                        className={styles.iconButton}
+                        aria-label="Edit Ticket"
+                        title="Edit Ticket"
+                        onClick={() => onEdit(ticket)}
+                    >
+                        <EditIcon size={18} />
+                    </Button>
+                )}
+                {!isEditing && onDelete && (
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        className={`${styles.iconButton} ${styles.deleteButton}`}
+                        aria-label={`Delete ticket #${ticket.id}`}
+                        title="Delete ticket"
+                        onClick={() => onDelete(ticket)}
+                    >
+                        <TrashIcon size={18} />
+                    </Button>
+                )}
+                <Button
+                    type="button"
+                    variant="secondary"
+                    className={`${styles.iconButton} ${styles.hideButton}`}
+                    aria-label="Hide ticket details"
+                    title="Hide"
+                    onClick={onClose}
+                >
+                    <PanelRightCloseIcon size={18} />
+                </Button>
+            </header>
+
+            {error && <p className={styles.error} role="alert">{error}</p>}
+
+            {/* A new key starts every ticket from the top. */}
+            {isEditing
+                ? <TicketEditBody key={ticket.id} onCancel={onCancelEdit} />
+                : <TicketViewBody key={ticket.id} />}
+        </aside>
+    );
+}

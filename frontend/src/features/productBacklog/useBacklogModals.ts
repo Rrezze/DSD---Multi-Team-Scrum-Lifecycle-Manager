@@ -2,7 +2,6 @@ import { useCallback, useRef, useState } from "react";
 
 import { deleteTicket, getTicketDetail } from "./productBacklogApi";
 import type { BacklogTicket, TicketDetailMode } from "./productBacklogTypes";
-import useDelayedFlag from "../../hooks/useDelayedFlag";
 import { trackAction } from "../../services/pendingActions";
 
 interface UseBacklogModalsOptions {
@@ -15,19 +14,15 @@ export default function useBacklogModals({
   onRefreshParentTickets,
 }: UseBacklogModalsOptions) {
 
-  const [detailMode, setDetailMode] =
-    useState<TicketDetailMode>(null);
+  // The ticket in the drawer: null while the drawer is closed
   const [selectedTicket, setSelectedTicket] =
     useState<BacklogTicket | null>(null);
+  const [detailMode, setDetailMode] =
+    useState<TicketDetailMode>("view");
   const [ticketToDelete, setTicketToDelete] =
     useState<BacklogTicket | null>(null);
   const [isDeletingTicket, setIsDeletingTicket] = useState(false);
   const [deleteTicketError, setDeleteTicketError] = useState("");
-  const [ticketToEdit, setTicketToEdit] =
-    useState<BacklogTicket | null>(null);
-  const [isLoadingTicketDetails, setIsLoadingTicketDetails] =
-    useState(false);
-  const showTicketDetailsLoading = useDelayedFlag(isLoadingTicketDetails);
   const [ticketDetailsError, setTicketDetailsError] = useState("");
   const detailRequest = useRef(0);
 
@@ -36,14 +31,14 @@ export default function useBacklogModals({
 
   const closeTicketDetails = useCallback(() => {
     ++detailRequest.current;
-    setDetailMode(null);
     setSelectedTicket(null);
-    setTicketToEdit(null);
     setTicketDetailsError("");
-    setIsLoadingTicketDetails(false);
   }, []);
 
-  const openTicketModal = useCallback(
+  // Back to the read-only details
+  const closeTicketEdit = useCallback(() => setDetailMode("view"), []);
+
+  const loadTicket = useCallback(
     async (ticket: BacklogTicket, mode: "view" | "edit") => {
       const isEdit = mode === "edit";
       const requestId = ++detailRequest.current;
@@ -53,8 +48,6 @@ export default function useBacklogModals({
         setDetailMode(mode);
         // Populates with old data while waiting to fetch new data
         setSelectedTicket(ticket);
-        setTicketToEdit(null);
-        setIsLoadingTicketDetails(true);
       } else {
         // EDIT only: refresh allTickets parent list for select
         onRefreshParentTickets();
@@ -62,32 +55,21 @@ export default function useBacklogModals({
 
       try {
         // Fetches fresh ticket details
-        // EDIT: the ticket window stays open under the spinner until then
+        // EDIT: the drawer stays read-only until then, so the form never starts from old data
         const request = getTicketDetail(ticket.id);
         const ticketDetail = await (isEdit ? trackAction(request) : request);
         if (detailRequest.current === requestId) {
-          if (isEdit) {
-            setSelectedTicket(null);
-            setTicketToEdit(ticketDetail);
-            setDetailMode("edit");
-          } else {
-            setSelectedTicket(ticketDetail);
-          }
+          setSelectedTicket(ticketDetail);
+          setDetailMode(mode);
         }
       } catch (error) {
         if (detailRequest.current === requestId) {
-          // Empties the data in case of error
-          setSelectedTicket(null);
-          setTicketToEdit(null);
+          // The drawer keeps the data it has and shows the error
           setTicketDetailsError(
             error instanceof Error
               ? error.message
               : "Failed to load ticket details."
           );
-        }
-      } finally {
-        if (detailRequest.current === requestId) {
-          setIsLoadingTicketDetails(false);
         }
       }
     },
@@ -95,13 +77,13 @@ export default function useBacklogModals({
   );
 
   const openTicketDetails = useCallback(
-    (ticket: BacklogTicket) => openTicketModal(ticket, "view"),
-    [openTicketModal]
+    (ticket: BacklogTicket) => loadTicket(ticket, "view"),
+    [loadTicket]
   );
 
   const openTicketEdit = useCallback(
-    (ticket: BacklogTicket) => openTicketModal(ticket, "edit"),
-    [openTicketModal]
+    (ticket: BacklogTicket) => loadTicket(ticket, "edit"),
+    [loadTicket]
   );
 
   const openCreateTicket = useCallback(() => {
@@ -143,6 +125,8 @@ export default function useBacklogModals({
       try {
         await deleteTicket(ticketToDelete.id);
         setTicketToDelete(null);
+        // With the drawer open, only its own ticket can be deleted
+        closeTicketDetails();
         setSuccessMessage("Ticket deleted successfully!");
         onRefreshTickets();
         onSuccess?.();
@@ -157,6 +141,7 @@ export default function useBacklogModals({
     [
       ticketToDelete,
       isDeletingTicket,
+      closeTicketDetails,
       onRefreshTickets
     ]
   );
@@ -170,10 +155,7 @@ export default function useBacklogModals({
   return {
     detailMode,
     selectedTicket,
-    ticketToEdit,
     ticketToDelete,
-    isLoadingTicketDetails,
-    showTicketDetailsLoading,
     ticketDetailsError,
     isCreateTicketModalOpen,
     successMessage,
@@ -184,6 +166,7 @@ export default function useBacklogModals({
     openTicketDetails,
     openTicketEdit,
     closeTicketDetails,
+    closeTicketEdit,
     openDeleteTicket,
     closeDeleteTicket,
     handleDeleteTicket,
