@@ -70,6 +70,7 @@ export default function SprintPlanning({
                     canEditTeams={permissions.canEditTicketTeams}
                     savingTicketIds={data.savingTicketIds}
                     planningLockedBySprint={data.planningLockedBySprint}
+                    capacityBySprint={data.overviewCapacityBySprint}
                     search={view.search}
                     onSearchChange={view.setSearch}
                     typeFilter={view.overviewTypeFilter}

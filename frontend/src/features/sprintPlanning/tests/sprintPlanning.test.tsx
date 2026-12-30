@@ -1912,7 +1912,7 @@ describe("Sprint Planning", () => {
         const backlog = await screen.findByRole("region", { name: "Product Backlog" });
         // Wait for the tickets to load before filtering them.
         await within(backlog).findByText("Unestimated story");
-        fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
+        fireEvent.click(within(backlog).getByRole("button", { name: "Filter backlog" }));
         const filterDialog = screen.getByRole("dialog");
         openFilterDropdown(filterDialog, "Ticket type");
         fireEvent.click(within(filterDialog).getByRole("checkbox", { name: "Story" }));
@@ -1921,13 +1921,13 @@ describe("Sprint Planning", () => {
         fireEvent.click(within(filterDialog).getByRole("checkbox", { name: "5 points" }));
         fireEvent.click(within(filterDialog).getByRole("button", { name: "Apply" }));
 
-        expect(within(backlog).getByRole("button", { name: "Filters" }))
+        expect(within(backlog).getByRole("button", { name: "Filter backlog" }))
             .toHaveAttribute("title", "2 filters applied");
         expect(within(backlog).getByText("Implement login")).toBeInTheDocument();
         await waitFor(() => {
             expect(within(backlog).queryByText("Set up CI pipeline")).not.toBeInTheDocument();
         });
-        fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
+        fireEvent.click(within(backlog).getByRole("button", { name: "Filter backlog" }));
         const revisedFilters = screen.getByRole("dialog", { name: "Filter backlog" });
         openFilterDropdown(revisedFilters, "Estimate points");
         fireEvent.click(within(revisedFilters).getByRole("checkbox", { name: "5 points" }));
@@ -1968,20 +1968,20 @@ describe("Sprint Planning", () => {
         const backlog = await screen.findByRole("region", { name: "Product Backlog" });
         // Wait for the tickets to load before filtering them.
         await within(backlog).findByText("Low priority ticket");
-        fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
+        fireEvent.click(within(backlog).getByRole("button", { name: "Filter backlog" }));
         const filters = screen.getByRole("dialog", { name: "Filter backlog" });
         openFilterDropdown(filters, "Priority");
         fireEvent.click(within(filters).getByRole("checkbox", { name: "Low" }));
         fireEvent.click(within(filters).getByRole("button", { name: "Apply" }));
 
-        expect(within(backlog).getByRole("button", { name: "Filters" }))
+        expect(within(backlog).getByRole("button", { name: "Filter backlog" }))
             .toHaveAttribute("title", "1 filters applied");
         expect(within(backlog).getByText("Low priority ticket")).toBeInTheDocument();
         await waitFor(() => {
             expect(within(backlog).queryByText("Implement login")).not.toBeInTheDocument();
             expect(within(backlog).queryByText("Set up CI pipeline")).not.toBeInTheDocument();
         });
-        fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
+        fireEvent.click(within(backlog).getByRole("button", { name: "Filter backlog" }));
         const clearFilters = screen.getByRole("dialog", { name: "Filter backlog" });
         fireEvent.click(within(clearFilters).getByRole("button", { name: "Clear" }));
         fireEvent.click(within(clearFilters).getByRole("button", { name: "Apply" }));
@@ -2027,7 +2027,7 @@ describe("Sprint Planning", () => {
         const backlog = await screen.findByRole("region", { name: "Product Backlog" });
         // Wait for the tickets to load before filtering them.
         await within(backlog).findByText("To do ticket");
-        fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
+        fireEvent.click(within(backlog).getByRole("button", { name: "Filter backlog" }));
         const filters = screen.getByRole("dialog", { name: "Filter backlog" });
         openFilterDropdown(filters, "Status");
         fireEvent.click(within(filters).getByRole("checkbox", { name: "Waiting for QA" }));
@@ -2046,7 +2046,7 @@ describe("Sprint Planning", () => {
         await openOverview();
 
         const backlog = await screen.findByRole("region", { name: "Product Backlog" });
-        fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
+        fireEvent.click(within(backlog).getByRole("button", { name: "Filter backlog" }));
         const filterDialog = screen.getByRole("dialog", { name: "Filter backlog" });
         expect(backlog).not.toContainElement(filterDialog);
         expect(filterDialog.parentElement).toBe(document.body);
@@ -2076,7 +2076,7 @@ describe("Sprint Planning", () => {
             });
         try {
             const backlog = screen.getByRole("region", { name: "Product Backlog" });
-            fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
+            fireEvent.click(within(backlog).getByRole("button", { name: "Filter backlog" }));
 
             expect(screen.getByRole("dialog", { name: "Filter backlog" }))
                 .toHaveStyle({ left: "264px", width: "280px" });
@@ -2250,7 +2250,7 @@ describe("Sprint Planning", () => {
         fireEvent.click(within(screen.getByRole("region", { name: "Sprint 6" }))
             .getByRole("button", { name: /Sprint 6/ }));
 
-        fireEvent.click(screen.getByRole("button", { name: "Sprint options" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Sprint options" }));
         fireEvent.click(await screen.findByRole("button", { name: "Edit sprint" }));
         fireEvent.change(screen.getByRole("textbox", { name: /Sprint name/i }), {
             target: { value: "Sprint 6 Updated" },

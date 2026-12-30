@@ -103,6 +103,8 @@ export default function useSprintPlanning(
         () => initialViewMode === "overview" ? null : initialSprintId ?? getStoredSelectionForRole(role)
     );
     const [plannedBySprint, setPlannedBySprint] = useState<Record<number, PlannedTicket[]>>({});
+    const [overviewCapacityBySprint, setOverviewCapacityBySprint] =
+        useState<Record<number, number>>({});
     const [developerTeamBySprint, setDeveloperTeamBySprint] = useState<Record<number, number | null>>({});
     const developerTeamsRequestId = useRef(0);
     const [search, setSearch] = useState("");
@@ -269,11 +271,15 @@ export default function useSprintPlanning(
         // A sprint was opened before the overview finished loading.
         let cancelled = false;
 
-        void getSprintOverviewData(activeSprint?.id ?? null)
+        const currentAndFutureSprintIds = sprints
+            .filter(isCurrentOrFutureSprint)
+            .map((item) => item.id);
+        void getSprintOverviewData(activeSprint?.id ?? null, currentAndFutureSprintIds)
             .then((data) => {
                 if (cancelled) return;
                 setTickets(data.backlogTickets);
                 setPlannedBySprint(data.plannedBySprint);
+                setOverviewCapacityBySprint(data.capacityBySprint);
                 setTeams(data.teams);
                 setTeamsSprintId(null);
             })
@@ -934,6 +940,7 @@ export default function useSprintPlanning(
             setNotification,
             planningLocked,
             planningLockedBySprint,
+            overviewCapacityBySprint,
             selectedDeveloperTeamId,
             canDeleteSprint,
             isDeleting,

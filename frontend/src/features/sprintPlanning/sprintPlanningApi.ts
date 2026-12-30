@@ -249,10 +249,17 @@ export async function getSprintPlanningData(sprintId: number): Promise<SprintPla
     };
 }
 
-export async function getSprintOverviewData(activeSprintId: number | null) {
-    const [allTickets, apiTeams] = await Promise.all([
+export async function getSprintOverviewData(
+    activeSprintId: number | null,
+    sprintIds: number[]
+) {
+    const [allTickets, apiTeams, capacitiesBySprint] = await Promise.all([
         getBacklogTickets(),
         activeSprintId !== null ? getTeams({ sprint: activeSprintId }) : Promise.resolve([]),
+        Promise.all(sprintIds.map(async (sprintId) => [
+            sprintId,
+            await getTeamCapacities(sprintId),
+        ] as const)),
     ]);
 
     const teams: PlanningTeam[] = apiTeams.map((team) => ({
@@ -276,5 +283,15 @@ export async function getSprintOverviewData(activeSprintId: number | null) {
         });
     }
 
-    return { backlogTickets, plannedBySprint, teams };
+    const capacityBySprint = Object.fromEntries(
+        capacitiesBySprint.map(([sprintId, capacities]) => [
+            sprintId,
+            capacities.reduce(
+                (total, capacity) => total + (capacity.capacity_points ?? 0),
+                0
+            ),
+        ])
+    ) as Record<number, number>;
+
+    return { backlogTickets, plannedBySprint, teams, capacityBySprint };
 }

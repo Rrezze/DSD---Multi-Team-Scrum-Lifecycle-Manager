@@ -34,6 +34,7 @@ interface SprintPlanningOverviewProps {
     // Their teams can't be changed until the save is done.
     savingTicketIds: number[];
     planningLockedBySprint: Record<number, boolean>;
+    capacityBySprint: Record<number, number>;
     search: string;
     onSearchChange: (value: string) => void;
     typeFilter: string[];
@@ -84,6 +85,7 @@ export default function SprintPlanningOverview({
     canEditTeams,
     savingTicketIds,
     planningLockedBySprint,
+    capacityBySprint,
     search,
     onSearchChange,
     typeFilter,
@@ -411,6 +413,11 @@ export default function SprintPlanningOverview({
                     <div className={styles.sprintCarousel} aria-label="Sprint carousel">
                         {filteredSprints.map((sprint) => {
                         const planned = plannedBySprint[sprint.id] ?? [];
+                        const plannedPoints = planned.reduce(
+                            (total, item) => total + (item.ticket.estimate_points ?? 0),
+                            0
+                        );
+                        const capacity = capacityBySprint[sprint.id] ?? 0;
                         const planningLocked = planningLockedBySprint[sprint.id] === true;
                         const showSprintLifecycleStatus = sprint.status !== "Planning";
                         const canDragSprintTickets = canPlanSprint && !planningLocked;
@@ -432,18 +439,38 @@ export default function SprintPlanningOverview({
                                             <strong title={sprint.name}>{sprint.name}</strong>
                                             <span>{formatSprintDate(sprint.startDate)} - {formatSprintDate(sprint.endDate)}</span>
                                         </div>
+                                        <div className={styles.sprintCapacityMetric}>
+                                            <div>
+                                                <span>Planned/Capacity</span>
+                                                <strong className={plannedPoints > capacity ? styles.overCapacity : ""}>
+                                                    {isLoaded
+                                                        ? `${plannedPoints} / ${capacity} pts`
+                                                        : "–"}
+                                                </strong>
+                                            </div>
+                                            <div className={styles.sprintCapacityTrack}>
+                                                <span
+                                                    className={plannedPoints > capacity ? styles.overCapacityBar : ""}
+                                                    style={{
+                                                        width: `${capacity
+                                                            ? Math.min(plannedPoints / capacity * 100, 100)
+                                                            : plannedPoints ? 100 : 0}%`,
+                                                    }}
+                                                />
+                                            </div>
+                                        </div>
                                         <div className={styles.sprintColumnActions}>
                                             <div className={styles.sprintStatusChips}>
-                                                {showSprintLifecycleStatus && (
-                                                    <span className={`${styles.sprintStatusChip} ${styles.sprintLifecycleStatus}`}>
-                                                        {sprint.status}
-                                                    </span>
-                                                )}
                                                 <span className={`${styles.sprintStatusChip} ${planningLocked
                                                     ? styles.planningClosedStatus
                                                     : styles.planningOpenStatus}`}>
                                                     {planningLocked ? "Planning Closed" : "Planning"}
                                                 </span>
+                                                {showSprintLifecycleStatus && (
+                                                    <span className={`${styles.sprintStatusChip} ${styles.sprintLifecycleStatus}`}>
+                                                        {sprint.status}
+                                                    </span>
+                                                )}
                                             </div>
                                             <span aria-hidden="true">›</span>
                                         </div>
