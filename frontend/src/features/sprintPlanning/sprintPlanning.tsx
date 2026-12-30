@@ -134,6 +134,9 @@ export default function SprintPlanning({
                     onViewTicket={actions.openViewTicket}
                     onOpenTeamAssignment={openTeamAssignment}
                     onRemoveTeamAssignment={actions.removeTeamAssignment}
+                    onAssignTicketToTeam={actions.assignTicketToTeam}
+                    developerTeamId={data.selectedDeveloperTeamId}
+                    isDeveloper={permissions.isDeveloper}
                     onEditSprint={actions.openEditForm}
                     onDeleteSprint={actions.openDeleteDialog}
                 />

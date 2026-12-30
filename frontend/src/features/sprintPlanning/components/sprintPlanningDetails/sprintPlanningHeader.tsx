@@ -8,7 +8,6 @@ import styles from "./sprintPlanningDetails.module.css";
 interface SprintPlanningHeaderProps {
     sprint: SprintDraft;
     plannedTickets: PlannedTicket[];
-    totalCapacity: number;
     canManageSprints: boolean;
     canTogglePlanning: boolean;
     canDeleteSprint: boolean;
@@ -23,7 +22,6 @@ interface SprintPlanningHeaderProps {
 export default function SprintPlanningHeader({
     sprint,
     plannedTickets,
-    totalCapacity,
     isLoaded,
     canManageSprints,
     canTogglePlanning,
@@ -57,30 +55,63 @@ export default function SprintPlanningHeader({
                 ‹ Back to Planning Overview
             </button>
             <div className={styles.individualTitleRow}>
-                <div>
+                <div className={styles.sprintIdentity}>
                     <h1>{sprint.name}</h1>
                     <p>{formatSprintDate(sprint.startDate)} - {formatSprintDate(sprint.endDate)}</p>
+                    <div className={styles.headerStatusActions}>
+                        <span className={`${styles.planningState} ${planningLocked
+                            ? styles.planningStateClosed
+                            : styles.planningStateOpen}`}>
+                            {planningLocked ? "Planning Closed" : "Planning"}
+                        </span>
+                        {showSprintLifecycleStatus && (
+                            <span className={styles.sprintStatus}>{sprint.status}</span>
+                        )}
+                    </div>
                 </div>
-                <div className={styles.sprintActions}>
-                    {showSprintLifecycleStatus && (
-                        <span className={styles.sprintStatus}>{sprint.status}</span>
-                    )}
-                    <span className={`${styles.planningState} ${planningLocked
-                        ? styles.planningStateClosed
-                        : styles.planningStateOpen}`}>
-                        {planningLocked ? "Planning Closed" : "Planning"}
-                    </span>
-                    {canTogglePlanning && (
-                        <button
-                            type="button"
-                            className={planningLocked ? styles.openPlanning : styles.closePlanning}
-                            onClick={onTogglePlanning}
-                        >
-                            {planningLocked ? "Open Planning" : "Close Planning"}
-                        </button>
-                    )}
-                    {canManageSprints && (
-                        <div className={styles.menuWrap}>
+                <div className={styles.headerRight}>
+                    <div className={styles.sprintActions}>
+                        {!planningLocked && (
+                            <div className={styles.headerProgress}>
+                                <div className={styles.progressMetric}>
+                                    <span>Assigned/Planned</span>
+                                    <strong>
+                                        {isLoaded
+                                            ? `${formatPoints.format(assigned)} / ${formatPoints.format(planned)} pts`
+                                            : "–"}
+                                    </strong>
+                                </div>
+                                <div className={styles.progressTrack}>
+                                    <span style={{ width: getProgressWidth(assigned, planned) }} />
+                                </div>
+                            </div>
+                        )}
+                        {planningLocked && (
+                            <div className={styles.headerProgress}>
+                                <div className={styles.progressMetric}>
+                                    <span>Done/Planned</span>
+                                    <strong>
+                                        {isLoaded
+                                            ? `${formatPoints.format(completed)} / ${formatPoints.format(planned)} pts`
+                                            : "–"}
+                                    </strong>
+                                </div>
+                                <div className={styles.progressTrack}>
+                                    <span style={{ width: getProgressWidth(completed, planned) }} />
+                                </div>
+                            </div>
+                        )}
+                        {canTogglePlanning && (
+                            <button
+                                type="button"
+                                className={planningLocked ? styles.openPlanning : styles.closePlanning}
+                                onClick={onTogglePlanning}
+                            >
+                                {planningLocked ? "Open Planning" : "Close Planning"}
+                            </button>
+                        )}
+                        {canManageSprints && (
+                            <div className={styles.menuWrap}>
                             <button
                                 type="button"
                                 className={styles.moreButton}
@@ -121,57 +152,10 @@ export default function SprintPlanningHeader({
                                     )}
                                 </div>
                             )}
-                        </div>
-                    )}
-                </div>
-            </div>
-            {/* While planning is open the load matters, once it is closed the progress does. */}
-            <div className={styles.progressSummary}>
-                {!planningLocked && (
-                    <>
-                        <div>
-                            <div className={styles.progressMetric}>
-                                <span>Planned/Capacity</span>
-                                <strong>
-                                    {isLoaded
-                                        ? `${formatPoints.format(planned)} / ${formatPoints.format(totalCapacity)} pts`
-                                        : "–"}
-                                </strong>
                             </div>
-                            <div className={styles.progressTrack}>
-                                <span style={{ width: getProgressWidth(planned, totalCapacity) }} />
-                            </div>
-                        </div>
-                        <div>
-                            <div className={styles.progressMetric}>
-                                <span>Assigned/Planned</span>
-                                <strong>
-                                    {isLoaded
-                                        ? `${formatPoints.format(assigned)} / ${formatPoints.format(planned)} pts`
-                                        : "–"}
-                                </strong>
-                            </div>
-                            <div className={styles.progressTrack}>
-                                <span style={{ width: getProgressWidth(assigned, planned) }} />
-                            </div>
-                        </div>
-                    </>
-                )}
-                {planningLocked && (
-                    <div>
-                        <div className={styles.progressMetric}>
-                            <span>Done/Planned</span>
-                            <strong>
-                                {isLoaded
-                                    ? `${formatPoints.format(completed)} / ${formatPoints.format(planned)} pts`
-                                    : "–"}
-                            </strong>
-                        </div>
-                        <div className={styles.progressTrack}>
-                            <span style={{ width: getProgressWidth(completed, planned) }} />
-                        </div>
+                        )}
                     </div>
-                )}
+                </div>
             </div>
         </header>
     );

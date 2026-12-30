@@ -123,6 +123,17 @@
     flex-wrap: wrap;
 }
 
+.overviewCardMeta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.overviewCardMeta .points {
+    color: var(--color-text-primary);
+}
+
 .statusBadge {
     display: inline-flex;
     align-items: center;
@@ -237,7 +248,7 @@
 }
 
 .statusBadge {
-    margin-left: auto;
+    margin-left: 0;
 }
 
 .addTeamButton {

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { PlannedTicket, PlanningTeam, SprintDraft } from "../../sprintPlanningTypes";
 import type { BacklogTicket } from "../../../productBacklog/productBacklogTypes";
 import IndividualSprintHeader from "./sprintPlanningHeader";
@@ -39,6 +40,13 @@ interface SprintPlanningDetailsProps {
     onViewTicket: (ticket: BacklogTicket) => void;
     onOpenTeamAssignment: (ticketId: number, teamIds: number[]) => void;
     onRemoveTeamAssignment: (ticketId: number, teamId: number) => void;
+    onAssignTicketToTeam: (
+        ticketId: number,
+        targetTeamId: number,
+        sourceTeamId: number | null
+    ) => Promise<boolean>;
+    developerTeamId: number | null;
+    isDeveloper: boolean;
     onEditSprint: () => void;
     onDeleteSprint: () => void;
 }
@@ -76,13 +84,14 @@ export default function SprintPlanningDetails({
     onViewTicket,
     onOpenTeamAssignment,
     onRemoveTeamAssignment,
+    onAssignTicketToTeam,
+    developerTeamId,
+    isDeveloper,
     onEditSprint,
     onDeleteSprint,
 }: SprintPlanningDetailsProps) {
-    const totalCapacity = activeTeams.reduce(
-        (total, team) => total + (team.capacity_points ?? 0),
-        0
-    );
+    const [isBacklogCollapsed, setIsBacklogCollapsed] = useState(false);
+    const [draggedTicketId, setDraggedTicketId] = useState<number | null>(null);
 
     return (
         <>
@@ -90,7 +99,6 @@ export default function SprintPlanningDetails({
                 sprint={sprint}
                 isLoaded={isLoaded}
                 plannedTickets={plannedTickets}
-                totalCapacity={totalCapacity}
                 canManageSprints={canManageSprints}
                 canTogglePlanning={canTogglePlanning}
                 canDeleteSprint={canDeleteSprint}
@@ -100,10 +108,13 @@ export default function SprintPlanningDetails({
                 onEditSprint={onEditSprint}
                 onDeleteSprint={onDeleteSprint}
             />
-            <div className={canViewTeamDetails
-                ? styles.individualGrid
-                : `${styles.individualGrid} ${styles.individualGridSingleColumn}`}>
+            <div className={[
+                canViewTeamDetails ? styles.individualGrid : styles.individualGridSingleColumn,
+                isBacklogCollapsed ? styles.individualGridBacklogCollapsed : "",
+            ].filter(Boolean).join(" ")}>
                 <SprintBacklog
+                    isCollapsed={isBacklogCollapsed}
+                    onToggleCollapse={() => setIsBacklogCollapsed((collapsed) => !collapsed)}
                     displayedTickets={backlogTickets}
                     typeFilter={backlogTypeFilter}
                     onTypeFilterChange={onBacklogTypeFilterChange}
@@ -128,13 +139,38 @@ export default function SprintPlanningDetails({
                     onViewTicket={onViewTicket}
                     onOpenTeamAssignment={onOpenTeamAssignment}
                     onRemoveTeamAssignment={onRemoveTeamAssignment}
+                    onDragStart={(ticketId) => {
+                        setDraggedTicketId(ticketId);
+                    }}
+                    isDeveloper={isDeveloper}
+                    developerTeamId={developerTeamId}
+                    onDragEnd={() => {
+                        setDraggedTicketId(null);
+                    }}
                 />
                 {canViewTeamDetails && (
                     <TeamDetails
                         teams={activeTeams}
+                        allTeams={allTeams}
+                        myTeamId={developerTeamId}
                         plannedTickets={plannedTickets}
                         isLoaded={isLoaded}
                         planningLocked={planningLocked}
+                        sprintStatus={sprint.status}
+                        canEditTeams={canEditTeams}
+                        savingTicketIds={savingTicketIds}
+                        onViewTicket={onViewTicket}
+                        onRemoveTeamAssignment={onRemoveTeamAssignment}
+                        draggedTicketId={draggedTicketId}
+                        onDragStart={(ticketId) => {
+                            setDraggedTicketId(ticketId);
+                        }}
+                        onDragEnd={() => {
+                            setDraggedTicketId(null);
+                        }}
+                        onAssignTicketToTeam={onAssignTicketToTeam}
+                        isDeveloper={isDeveloper}
+                        developerTeamId={developerTeamId}
                     />
                 )}
             </div>

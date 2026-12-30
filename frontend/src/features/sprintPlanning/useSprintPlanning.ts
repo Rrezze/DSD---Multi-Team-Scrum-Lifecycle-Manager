@@ -72,11 +72,11 @@ export default function useSprintPlanning(
     // Keep permission checks here so UI actions and data updates use the same rules.
     const canEditTickets = Boolean(user);
     const canEditTicketTeams = Boolean(user);
+    const isDeveloper = user?.role === "DEVELOPER";
     const canTogglePlanning = user?.role === "PRODUCT_OWNER";
     const canManageSprints = permissions.canCreateSprints;
     const canCreateSprint = canManageSprints;
     const canPlanSprint = permissions.canPlanSprints;
-    const isDeveloper = user?.role === "DEVELOPER";
 
     // Keep source data and per-sprint plans separate so the overview can show several sprints at once.
     const [tickets, setTickets] = useState<BacklogTicket[]>([]);
@@ -430,25 +430,20 @@ export default function useSprintPlanning(
     const selectedDeveloperTeamId = selectedSprintId === null
         ? null
         : developerTeamBySprint[selectedSprintId] ?? null;
-    const visiblePlannedTickets = isDeveloper
-        ? plannedTickets.filter(({ teamIds }) =>
-            selectedDeveloperTeamId !== null && teamIds.includes(selectedDeveloperTeamId)
-        )
-        : plannedTickets;
+    const visiblePlannedTickets = plannedTickets;
     const backlogTickets = (hasBacklogFilters && filteredBacklog ? filteredBacklog : plannedTickets)
-        .filter(({ teamIds }) =>
-            !isDeveloper || (selectedDeveloperTeamId !== null && teamIds.includes(selectedDeveloperTeamId))
-        )
         .slice()
         .sort((a, b) => a.ticket.priority - b.ticket.priority || a.ticket.id - b.ticket.id);
     const overviewPlannedBySprint = plannedBySprint;
     const availableTeams = teams;
-    const activeTeams = availableTeams.filter((team) =>
-        team.is_active && (
-            !isDeveloper
-            || (selectedDeveloperTeamId !== null && team.id === selectedDeveloperTeamId)
-        )
-    );
+    const activeTeams = availableTeams
+        .filter((team) => team.is_active)
+        .sort((a, b) => {
+            if (selectedDeveloperTeamId === null) return 0;
+            if (a.id === selectedDeveloperTeamId) return -1;
+            if (b.id === selectedDeveloperTeamId) return 1;
+            return 0;
+        });
     const plannedTicketIds = new Set(plannedTickets.map(({ ticket }) => ticket.id));
     const overviewBacklogTickets = overviewTickets
         .filter((ticket) => !plannedTicketIds.has(ticket.id))
@@ -593,7 +588,8 @@ export default function useSprintPlanning(
 
     const updateTeamAssignments = async (
         ticketId: number,
-        getTeamIds: (ticket: BacklogTicket) => number[]
+        getTeamIds: (ticket: BacklogTicket) => number[],
+        notifyNoChange = false
     ) => {
         if (!canEditTicketTeams || savingTicketIdsRef.current.has(ticketId)) return false;
         setTicketSaving(ticketId, true);
@@ -601,8 +597,22 @@ export default function useSprintPlanning(
             // The ticket may have changed since the page was loaded.
             const ticket = await getSprintPlanningTicket(ticketId);
             const teamIds = getTeamIds(ticket);
+            if (isDeveloper && selectedDeveloperTeamId !== null) {
+                const ownsTicket = ticket.teams.includes(selectedDeveloperTeamId);
+                const unassignedToOwnTeam = ticket.teams.length === 0
+                    && teamIds.length === 1
+                    && teamIds[0] === selectedDeveloperTeamId;
+                if (!ownsTicket && !unassignedToOwnTeam) return false;
+            }
             const teamsChanged = teamIds.length !== ticket.teams.length
                 || teamIds.some((id) => !ticket.teams.includes(id));
+            if (!teamsChanged) {
+                updateTicketState(ticket);
+                if (notifyNoChange) {
+                    setNotification({ type: "success", message: "Team assignments updated." });
+                }
+                return true;
+            }
             if (teamsChanged) {
                 const confirmed = await confirmRemoval({
                     title: "Remove assignees?",
@@ -651,9 +661,42 @@ export default function useSprintPlanning(
         );
     };
 
+    const assignTicketToTeam = async (
+        ticketId: number,
+        targetTeamId: number,
+        sourceTeamId: number | null
+    ) => {
+        if (!canEditTicketTeams || planningLocked) return false;
+        if (
+            isDeveloper
+            && selectedDeveloperTeamId !== null
+            && sourceTeamId === null
+            && targetTeamId !== selectedDeveloperTeamId
+        ) return false;
+        return updateTeamAssignments(ticketId, (freshTicket) => {
+            if (sourceTeamId === null) {
+                return freshTicket.teams.includes(targetTeamId)
+                    ? freshTicket.teams
+                    : [...freshTicket.teams, targetTeamId];
+            }
+            if (
+                freshTicket.teams.includes(targetTeamId)
+                || !freshTicket.teams.includes(sourceTeamId)
+            ) return freshTicket.teams;
+            return [
+                ...freshTicket.teams.filter((teamId) => teamId !== sourceTeamId),
+                targetTeamId,
+            ];
+        });
+    };
+
     const saveTeamAssignments = async () => {
         if (!canEditTicketTeams || teamModalTicketId === null) return;
-        const succeeded = await updateTeamAssignments(teamModalTicketId, () => teamModalSelection);
+        const succeeded = await updateTeamAssignments(
+            teamModalTicketId,
+            () => teamModalSelection,
+            true
+        );
         if (succeeded) setTeamModalTicketId(null);
     };
 
@@ -860,7 +903,8 @@ export default function useSprintPlanning(
             canEditTickets,
             canEditTicketTeams,
             canTogglePlanning,
-            canViewTeamDetails: !isDeveloper,
+            canViewTeamDetails: true,
+            isDeveloper,
         },
         data: {
             teams,
@@ -890,6 +934,7 @@ export default function useSprintPlanning(
             setNotification,
             planningLocked,
             planningLockedBySprint,
+            selectedDeveloperTeamId,
             canDeleteSprint,
             isDeleting,
             deleteError,
@@ -944,6 +989,7 @@ export default function useSprintPlanning(
             updateTicketState,
             getSprintMoveError,
             removeTeamAssignment,
+            assignTicketToTeam,
             saveTeamAssignments,
             togglePlanningLock,
             retryLoad,

@@ -13,6 +13,7 @@ export const ticketCardStyles = {
     title: styles.title,
     cardFooter: styles.cardFooter,
     points: styles.points,
+    cardMeta: styles.cardMeta,
 };
 
 export const MAX_TICKET_TITLE_CHARACTERS = 70;
@@ -70,6 +71,7 @@ interface ButtonTicketCardProps extends TicketCardBaseProps {
     draggable: boolean;
     onClick: MouseEventHandler<HTMLButtonElement>;
     onDragStart?: DragEventHandler<HTMLButtonElement>;
+    onDragEnd?: DragEventHandler<HTMLButtonElement>;
 }
 
 interface ArticleTicketCardProps extends TicketCardBaseProps {
@@ -77,6 +79,7 @@ interface ArticleTicketCardProps extends TicketCardBaseProps {
     draggable?: boolean;
     onClick?: MouseEventHandler<HTMLElement>;
     onDragStart?: DragEventHandler<HTMLElement>;
+    onDragEnd?: DragEventHandler<HTMLElement>;
 }
 
 type TicketCardProps = ButtonTicketCardProps | ArticleTicketCardProps;
@@ -100,6 +103,7 @@ export default function TicketCard(props: TicketCardProps) {
                 draggable={props.draggable}
                 onClick={props.onClick}
                 onDragStart={props.onDragStart}
+                onDragEnd={props.onDragEnd}
                 aria-label={props.ariaLabel}
             >
                 {props.children}
