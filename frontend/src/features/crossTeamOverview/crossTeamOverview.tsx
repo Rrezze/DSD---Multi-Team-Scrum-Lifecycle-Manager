@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import Button from "../../components/button/Button";
-import Dropdown from "../../components/dropdown/dropdown";
+import SprintSelect from "../../components/sprintSelect/sprintSelect";
 import LoadingSpinner from "../../components/loadingSpinner/loadingSpinner";
 import { useAuth } from "../authentication/authContext";
 import SharedTickets from "./components/sharedTickets/sharedTickets";
@@ -28,13 +28,13 @@ export default function CrossTeamOverview() {
             <header className={styles.header}>
                 <h1 ref={headingRef} tabIndex={-1}>Cross-Team Overview</h1>
                 {sprints && sprint && (
-                    <Dropdown
+                    <SprintSelect
+                        id="overview-sprint"
                         label="Sprint"
+                        sprints={sprints}
+                        value={sprint.id}
                         placeholder="Choose sprint"
-                        className={styles.selector}
-                        options={sprints.map(({ id, name }) => ({ label: name, value: String(id) }))}
-                        value={[String(sprint.id)]}
-                        onChange={values => selectSprint(values[0])}
+                        onChange={selectSprint}
                     />
                 )}
             </header>

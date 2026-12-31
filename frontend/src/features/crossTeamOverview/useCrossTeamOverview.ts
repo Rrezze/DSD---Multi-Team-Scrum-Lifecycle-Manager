@@ -55,6 +55,6 @@ export default function useCrossTeamOverview() {
 
     return {
         sprints, sprint, overview, error, retry, isLoading, isUpdating,
-        selectSprint: (id: string) => setParams({ sprint: id }, { replace: true }),
+        selectSprint: (id: number) => setParams({ sprint: String(id) }, { replace: true }),
     };
 }

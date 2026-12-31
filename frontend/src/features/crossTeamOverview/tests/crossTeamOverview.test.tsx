@@ -20,8 +20,8 @@ function openOverview(path = "/overview") {
 }
 
 function selectSprint(name: string) {
-    fireEvent.click(screen.getByRole("button", { name: "Sprint" }));
-    fireEvent.click(screen.getByRole("button", { name }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Sprint" }));
+    fireEvent.click(screen.getByRole("option", { name: new RegExp(`^${name}`) }));
 }
 
 describe("Cross-Team Overview", () => {
@@ -109,7 +109,7 @@ describe("Cross-Team Overview", () => {
         expect(await screen.findByRole("heading", { name: "Team Board" })).toBeVisible();
         const ticket = await screen.findByRole("button", { name: /Other team's ticket/ });
         expect(screen.getByRole("combobox", { name: "Team" })).toHaveValue("2");
-        expect(screen.getByLabelText("Sprint")).toHaveValue("5");
+        expect(screen.getByLabelText("Sprint")).toHaveTextContent("Sprint 5");
         expect(ticket).toHaveAttribute("draggable", "false");
         fireEvent.click(ticket);
         expect(within(await screen.findByRole("dialog")).queryByRole("button", { name: "Edit Ticket" })).not.toBeInTheDocument();

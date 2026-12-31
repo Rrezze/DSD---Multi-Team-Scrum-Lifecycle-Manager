@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { getMemberships, getTeamCapacities, getTeams, getUserSprintTeams } from "../teams/teamsApi";
 import type { ApiMembership, ApiTeamCapacity, ApiTeamShort } from "../teams/teamsApi";
 import { getSprints } from "../sprintPlanning/sprintPlanningApi";
+import type { ApiSprint } from "../sprintPlanning/sprintPlanningTypes";
 import { getUsers } from "../users/usersApi";
 import type { ApiUser } from "../users/usersTypes";
 import ColumnGrid from "../../components/column/columnGrid";
@@ -34,6 +35,7 @@ import styles from "./teamBoards.module.css";
 import CapacityBar from "./components/capacityBar/capacityBar";
 import { LockIcon } from "../../components/icons/Icons";
 import LoadingSpinner from "../../components/loadingSpinner/loadingSpinner";
+import SprintSelect from "../../components/sprintSelect/sprintSelect";
 import { trackAction } from "../../services/pendingActions";
 
 interface TeamBoardsProps {
@@ -50,6 +52,8 @@ export default function TeamBoards({
     const [apiTeams, setApiTeams] = useState<ApiTeam[]>([]);
     const [allTeams, setAllTeams] = useState<ApiTeam[]>([]);
     const [sprints, setSprints] = useState<BoardSprint[]>([]);
+    // The same sprints as the backend returns them, for the sprint select.
+    const [sprintOptions, setSprintOptions] = useState<ApiSprint[]>([]);
     const [users, setUsers] = useState<ApiUser[]>([]);
     const [memberships, setMemberships] = useState<ApiMembership[]>([]);
     const [capacities, setCapacities] = useState<ApiTeamCapacity[]>([]);
@@ -149,6 +153,7 @@ export default function TeamBoards({
                 if (cancelled) return;
 
                 setSprints(apiSprints.map((sprint) => mapApiSprintToBoardSprint(sprint)));
+                setSprintOptions(apiSprints);
                 setUsers(loadedUsers);
                 setAllTeams(loadedTeams);
                 const initialSprint =
@@ -819,21 +824,15 @@ export default function TeamBoards({
                         <div className={styles.sprintHeaderLeft}>
                             <div className={styles.selectors}>
                                 {sprints.length > 0 ? (
-                                    <select
-                                        value={selectedSprintId ?? ""}
-                                        onChange={(event) =>
-                                            handleSprintChange(Number(event.target.value))
-                                        }
-                                        aria-label="Sprint"
+                                    <SprintSelect
+                                        id="board-sprint"
+                                        label="Sprint"
+                                        sprints={sprintOptions}
+                                        value={selectedSprintId}
+                                        placeholder=""
                                         disabled={isLoading && !hasLoadedBoard}
-                                        title={selectedSprint?.name || ""}
-                                    >
-                                        {sprints.map((sprint) => (
-                                            <option key={sprint.id} value={sprint.id} title={sprint.name}>
-                                                {truncate(sprint.name)}
-                                            </option>
-                                        ))}
-                                    </select>
+                                        onChange={handleSprintChange}
+                                    />
                                 ) : (
                                     <div className={`${styles.selectorDisplay} ${styles.teamSelector}`}>
                                         <span className={styles.noElementFound}>{isBoardLoading ? "" : "No sprints found"}</span>

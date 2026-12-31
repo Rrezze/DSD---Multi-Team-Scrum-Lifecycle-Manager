@@ -54,6 +54,12 @@ async function openTicketEditor(
     return screen.getByRole("dialog");
 }
 
+
+async function selectSprint(name: string) {
+    fireEvent.click(await screen.findByRole("combobox", { name: "Sprint" }));
+    fireEvent.click(screen.getByRole("option", { name: new RegExp(`^${name}`) }));
+}
+
 describe("Team Boards", () => {
     beforeEach(() => {
         server.resetHandlers();
@@ -85,7 +91,7 @@ describe("Team Boards", () => {
         ).toBeInTheDocument();
         expect(screen.getByText("Platform", { exact: true })).toBeInTheDocument();
         expect(screen.getByRole("combobox", { name: "Team" })).toHaveValue("10");
-        expect(screen.getByLabelText("Sprint")).toHaveValue("5");
+        expect(screen.getByLabelText("Sprint")).toHaveTextContent("Sprint 5");
         // expect(screen.getByText("0 / 21 pts")).toBeInTheDocument();
         // expect(screen.getByText("21 / 37 pts")).toBeInTheDocument();
         expect(screen.getByText("16/11/2026 – 29/11/2026")).toBeInTheDocument();
@@ -509,7 +515,7 @@ describe("Team Boards", () => {
         }
 
         async function selectSprintFour() {
-            fireEvent.change(screen.getByLabelText("Sprint"), { target: { value: "4" } });
+            await selectSprint("Sprint 4");
             await screen.findByRole("region", { name: "Sprint report" });
         }
 
@@ -524,7 +530,8 @@ describe("Team Boards", () => {
                 // Platform has tickets in sprint 4, QA has none.
                 expect(screen.queryByText("Add service health dashboard")).not.toBeInTheDocument();
 
-                fireEvent.change(screen.getByLabelText("Sprint"), { target: { value: "5" } });
+
+                await selectSprint("Sprint 5");
                 expect(await screen.findByText("Verify password reset email")).toBeInTheDocument();
                 expect(screen.getByLabelText("Team")).toHaveValue("20");
             }
@@ -577,9 +584,8 @@ describe("Team Boards", () => {
         expect(await screen.findByText("Fix token refresh error")).toBeInTheDocument();
         expect(screen.queryByText("Add service health dashboard")).not.toBeInTheDocument();
 
-        fireEvent.change(await screen.findByLabelText("Sprint"), {
-            target: { value: "4" },
-        });
+        await selectSprint("Sprint 4");
+
 
         await screen.findByRole("button", {
             name: "#201 Add service health dashboard, 8 points",
@@ -617,9 +623,7 @@ describe("Team Boards", () => {
 
         expect(await screen.findByText("Fix token refresh error")).toBeInTheDocument();
         const todoColumn = screen.getByRole("region", { name: "To Do" });
-        fireEvent.change(screen.getByLabelText("Sprint"), {
-            target: { value: "4" },
-        });
+        await selectSprint("Sprint 4");
         expect(screen.getByRole("region", { name: "To Do" })).toBe(todoColumn);
         expect(screen.getByText("Fix token refresh error")).toBeInTheDocument();
         await waitFor(() => expect(refreshStarted).toBe(true));
@@ -688,9 +692,8 @@ describe("Team Boards", () => {
     it("allows a developer without a team to view another team's board read-only", async () => {
         renderTeamBoards("DEVELOPER", 101);
         expect(await screen.findByText("Fix token refresh error")).toBeInTheDocument();
-        fireEvent.change(await screen.findByLabelText("Sprint"), {
-            target: { value: "4" },
-        });
+        await selectSprint("Sprint 4");
+
 
         expect(await screen.findByText("Add service health dashboard"))
             .toBeInTheDocument();
@@ -710,8 +713,9 @@ describe("Team Boards", () => {
     it("shows the board's sprint in View Ticket, but it can't be changed in Edit Ticket", async () => {
         renderTeamBoards();
         const boardSprint = (
-            await screen.findByRole("combobox", { name: "Sprint" }) as HTMLSelectElement
-        ).selectedOptions[0].title;
+            await screen.findByRole("combobox", { name: "Sprint" })
+        ).textContent ?? "";
+
 
         fireEvent.click(await screen.findByRole("button", {
             name: "#233 Fix token refresh error, 3 points",
@@ -867,7 +871,7 @@ describe("Team Boards", () => {
         renderTeamBoards("PRODUCT_OWNER");
         expect(await screen.findByText(/tickets running/)).toBeInTheDocument();
 
-        fireEvent.change(screen.getByLabelText("Sprint"), { target: { value: "4" } });
+        await selectSprint("Sprint 4");
         expect(await screen.findByText("Add service health dashboard")).toBeInTheDocument();
         expect(screen.queryByText(/tickets running/)).not.toBeInTheDocument();
     });
@@ -994,9 +998,7 @@ describe("Team Boards", () => {
             fireEvent.drop(done);
             await patchStarted;
 
-            fireEvent.change(await screen.findByLabelText("Sprint"), {
-                target: { value: "4" },
-            });
+            await selectSprint("Sprint 4");
             const todoRegion = await screen.findByRole("region", { name: "To Do" });
             expect(
                 await within(todoRegion).findByRole("button", {
@@ -1458,7 +1460,7 @@ describe("Team Boards", () => {
 
         async function openSprintFour() {
             await screen.findByText("Fix token refresh error");
-            fireEvent.change(screen.getByLabelText("Sprint"), { target: { value: "4" } });
+            await selectSprint("Sprint 4");
             return screen.findByRole("region", { name: "Sprint report" });
         }
 
