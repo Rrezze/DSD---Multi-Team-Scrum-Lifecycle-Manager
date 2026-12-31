@@ -696,16 +696,16 @@ describe("Team Boards", () => {
             .toBeInTheDocument();
     });
 
-    // it("shows an empty state when the sprints API returns no sprints", async () => {
-    //     server.use(
-    //         http.get(API_ENDPOINTS.SPRINTS, () => HttpResponse.json([]))
-    //     );
-    //     renderTeamBoards();
+    it.each([
+        ["sprints", API_ENDPOINTS.SPRINTS, "No sprints found"],
+        ["teams", API_ENDPOINTS.TEAMS, "No teams found"],
+    ])("says when there are no %s", async (_, endpoint, message) => {
+        server.use(http.get(endpoint, () => HttpResponse.json([])));
+        renderTeamBoards("PRODUCT_OWNER");
 
-    //     expect(
-    //         await screen.findByText("No sprints are available.")
-    //     ).toBeInTheDocument();
-    // });
+        expect(await screen.findByText(message)).toBeVisible();
+        expect(screen.queryByRole("alert")).toBeNull();
+    });
 
     it("shows the board's sprint in View Ticket, but it can't be changed in Edit Ticket", async () => {
         renderTeamBoards();
@@ -1349,11 +1349,28 @@ describe("Team Boards", () => {
 
         const dialog = await openTicketEditor();
         expect(within(dialog).getByText("Emma Rivera")).toBeInTheDocument();
-        expect(within(dialog).queryByRole("status")).not.toBeInTheDocument();
+        expect(within(dialog).queryByText(/will be removed/)).not.toBeInTheDocument();
+        fireEvent.change(within(dialog).getByLabelText("Title *"), { target: { value: "New title" } });
         fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
         await waitFor(() => expect(patches).toHaveLength(1));
         expect(patches[0].assignees).toContain(101);
+    });
+
+    it("saves when only the assignees changed, and sends nothing when nothing changed", async () => {
+        const patches = capturePatch();
+        renderTeamBoards();
+
+        let dialog = await openTicketEditor();
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+        expect(dialog).not.toBeInTheDocument();
+        expect(patches).toHaveLength(0);
+
+        dialog = await openTicketEditor();
+        fireEvent.click(within(dialog).getByRole("button", { name: "Remove Emma Rivera" }));
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(patches).toHaveLength(1));
+        expect(patches[0].assignees).not.toContain(101);
     });
 
     it("combines eligible developers from multiple teams without duplicate options", async () => {

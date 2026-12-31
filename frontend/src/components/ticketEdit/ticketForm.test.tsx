@@ -94,6 +94,30 @@ describe("TicketForm", () => {
         expect(onSave).not.toHaveBeenCalled();
     });
 
+    it("offers only the parents that the type allows, and clears one that no longer fits", () => {
+        renderForm({ type: "TASK", parent: 11 }, {
+            tickets: [
+                { id: 10, type: "EPIC", title: "Epic" },
+                { id: 11, type: "STORY", title: "Story" },
+                { id: 12, type: "TASK", title: "Task" },
+                { id: 13, type: "BUG", title: "Bug" },
+            ],
+        });
+        const parents = () => within(field("Parent"))
+            .getAllByRole<HTMLOptionElement>("option")
+            .map((option) => option.value).filter(Boolean);
+
+        expect(parents()).toEqual(["10", "11"]);
+        change("Type *", "BUG");
+        expect(parents()).toEqual(["10", "11"]);
+        expect(field("Parent")).toHaveValue("11");
+
+        change("Type *", "STORY");
+        expect(field("Parent")).toHaveValue("");
+        change("Type *", "EPIC");
+        expect(screen.queryByLabelText("Parent")).toBeNull();
+    });
+
     it("cuts long parent titles without changing their ID", () => {
         const title = "E".repeat(80);
         renderForm({}, { tickets: [{ id: 9, type: "EPIC", title }] });
@@ -123,15 +147,6 @@ describe("TicketForm", () => {
         expect(screen.queryByRole("checkbox", { name: /Legacy Team/ })).toBeNull();
     });
 
-    it("makes the title as tall as its text", () => {
-        renderForm();
-        const title = field("Title *");
-        expect(title).toHaveAttribute("rows", "1");
-        Object.defineProperty(title, "scrollHeight", { value: 100 });
-        change("Title *", "A".repeat(80));
-        expect(title).toHaveStyle({ height: "100px" });
-    });
-
     it("saves the description as it was typed, also from the preview", async () => {
         const { onSave, onStatusChange } = renderForm();
         change("Description", "- **one**");
@@ -155,6 +170,16 @@ describe("TicketForm", () => {
         change("Title *", "Typed");
         rerender(form("New"));
         expect(field("Title *")).toHaveValue("Typed");
+    });
+
+    it("sends nothing and closes when nothing changed", () => {
+        const onCancel = vi.fn();
+        const { onSave } = renderForm({}, { onCancel });
+        change("Title *", "Other");
+        change("Title *", ticket.title);
+        save();
+        expect(onSave).not.toHaveBeenCalled();
+        expect(onCancel).toHaveBeenCalledOnce();
     });
 
     it("tells if there are unsaved changes, and not when they are undone", async () => {
@@ -255,6 +280,7 @@ describe("TicketForm", () => {
 
         it("doesn't send the sprint when it wasn't changed", async () => {
             const { onSave } = renderForm({ sprint: 5 });
+            change("Title *", "New title");
             expect(await savedPayload(onSave)).not.toHaveProperty("sprint");
         });
 
@@ -295,6 +321,7 @@ describe("TicketForm", () => {
             await waitFor(() => expect(sprintSelect()).toBeEnabled());
             expect(sprintSelect()).toHaveTextContent("Sprint 5");
             expect(teamBox(teamTwo.name)).toBeChecked();
+            change("Title *", "New title");
             const payload = await savedPayload(onSave);
             expect(payload).toHaveProperty("teams", [teamOne.id, teamTwo.id]);
             expect(payload).not.toHaveProperty("sprint");

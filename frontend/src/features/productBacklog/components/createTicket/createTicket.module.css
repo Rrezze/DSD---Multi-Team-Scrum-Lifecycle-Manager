@@ -14,6 +14,8 @@
 }
 
 .formGroup {
+    /* Like the inputs */
+    --textarea-padding: 11px 12px;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -52,18 +54,6 @@
 .formGroup input,
 .formGroup select {
     height: 43px;
-}
-
-.formGroup textarea {
-    min-height: 110px;
-    resize: vertical;
-    line-height: 1.5;
-}
-
-.formGroup textarea.titleTextarea {
-    min-height: 63px;
-    overflow-y: hidden;
-    resize: none;
 }
 
 .formGroup input::placeholder,

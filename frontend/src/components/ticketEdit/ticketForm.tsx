@@ -8,6 +8,7 @@ import {
     type ReactNode,
 } from "react";
 
+import AutoGrowTextarea from "../autoGrowTextarea/autoGrowTextarea";
 import Button from "../button/Button";
 import { ChevronDownIcon } from "../icons/Icons";
 import { getRemovedAssigneeNames } from "../removalWarning/removedAssignees";
@@ -99,7 +100,8 @@ export interface TicketFormOptions {
     priorityRequiredMessage?: string;
     submitLabel?: string;
     additionalFields?: ReactNode;
-    additionalValidationError?: string;
+    // They have changes to save, which this form can't see
+    haveAdditionalFieldsChanged?: boolean;
 }
 
 interface TicketFormProps extends TicketFormOptions {
@@ -160,7 +162,7 @@ export default function TicketForm({
     priorityRequiredMessage = "Priority level is required.",
     submitLabel = "Save Changes",
     additionalFields,
-    additionalValidationError,
+    haveAdditionalFieldsChanged = false,
     header,
     layout,
     onSave,
@@ -193,12 +195,12 @@ export default function TicketForm({
     const [sprintChangeError, setSprintChangeError] = useState("");
     const { confirmRemoval, removalWarning } = useRemovalWarning();
     const form = useRef<HTMLFormElement>(null);
-    const titleTextarea = useRef<HTMLTextAreaElement>(null);
 
     // 2. Unsaved changes: compared with the values at the start, so undoing a
     // change by hand doesn't count
     const isDirty =
-        isChangingSprint
+        haveAdditionalFieldsChanged
+        || isChangingSprint
         || ticketType !== initial.type
         || priorityLevel !== initial.priorityLevel
         || title !== initial.title
@@ -227,16 +229,6 @@ export default function TicketForm({
             ?.querySelector(`.${apiError ? styles.apiError : styles.error}`)
             ?.scrollIntoView?.({ block: "nearest" });
     }, [apiError, errors]);
-
-    useLayoutEffect(() => {
-        const textarea = titleTextarea.current;
-        if (!textarea) return;
-
-        textarea.style.height = "auto";
-        // scrollHeight doesn't count the borders
-        const borders = textarea.offsetHeight - textarea.clientHeight;
-        textarea.style.height = `${textarea.scrollHeight + borders}px`;
-    }, [title]);
 
     const ticketId = ticket.id;
     const ticketSprint = ticket.sprint ?? null;
@@ -466,7 +458,13 @@ export default function TicketForm({
     ) => {
         event.preventDefault();
 
-        if (!validateForm() || additionalValidationError) {
+        // Nothing to save, so nothing is sent: it closes like Cancel
+        if (!isDirty) {
+            onCancel();
+            return;
+        }
+
+        if (!validateForm()) {
             return;
         }
 
@@ -547,12 +545,10 @@ export default function TicketForm({
                             Title <span>*</span>
                         </label>
 
-                        <textarea
+                        <AutoGrowTextarea
                             id="edit-title"
-                            ref={titleTextarea}
-                            className={styles.titleTextarea}
                             value={title}
-                            onChange={(event) => setTitle(event.target.value)}
+                            onChange={setTitle}
                             rows={1}
                             placeholder="Enter ticket title"
                         />
@@ -939,9 +935,9 @@ export default function TicketForm({
                 </div>
 
                 {/* API Error */}
-                {(apiError || additionalValidationError) && (
+                {apiError && (
                     <div className={styles.apiError} role="alert">
-                        {apiError || additionalValidationError}
+                        {apiError}
                     </div>
                 )}
             </div>
@@ -961,7 +957,6 @@ export default function TicketForm({
                     disabled={
                         isSubmitting
                         || isChangingSprint
-                        || !!additionalValidationError
                     }
                 >
                     {submitLabel}

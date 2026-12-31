@@ -6,6 +6,9 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from tickets.models import Ticket
+from users.models import User
+
 from .models import Sprint
 
 
@@ -274,11 +277,21 @@ class SprintDetailApiTests(APITestCase):
         sprint.refresh_from_db()
         self.assertEqual(sprint.name, "Past")
 
-    def test_future_sprint_can_be_deleted(self):
+    def test_future_sprint_can_be_deleted_and_its_tickets_go_to_the_backlog(self):
+        ticket = Ticket.objects.create(
+            type=Ticket.Type.STORY,
+            title="Planned ticket",
+            priority=1,
+            sprint=self.sprint,
+            created_by=User.objects.get(username="po"),
+        )
+
         response = self.client.delete(self.url)
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(Sprint.objects.filter(pk=self.sprint.pk).exists())
+        ticket.refresh_from_db()
+        self.assertIsNone(ticket.sprint)
 
     def test_patch_rejects_moving_start_date_into_the_past(self):
         response = self.client.patch(

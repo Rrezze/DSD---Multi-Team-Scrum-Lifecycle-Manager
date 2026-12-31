@@ -21,6 +21,7 @@ import {
 } from "./sprintPlanning.fixtures";
 import { createSprintPlanningHandlers } from "./sprintPlanning.handlers";
 import SprintPlanning from "../sprintPlanning";
+import detailsStyles from "../components/sprintPlanningDetails/sprintPlanningDetails.module.css";
 import { addCalendarDays, formatSprintDate, getTodayDateInputValue } from "../sprintPlanningUtils";
 
 const renderSprintPlanning = (element: ReactElement) =>
@@ -688,7 +689,7 @@ describe("Sprint Planning", () => {
                 estimate_points: 32767,
                 sprint: sprintFiveFixture.id,
                 status: "TODO",
-                teams: [],
+                teams: [1],
             },
         ];
 
@@ -744,6 +745,10 @@ describe("Sprint Planning", () => {
                 `${formatPoints.format(assignedPoints)} / ${formatPoints.format(plannedPoints)} pts`
             )
         ).toBeInTheDocument();
+
+        // only the team over its capacity is highlighted (UC-10)
+        expect(screen.getByText(`${assignedPoints}/30 pts`)).toHaveClass(detailsStyles.overCapacity);
+        expect(screen.getByText("0/25 pts")).not.toHaveClass(detailsStyles.overCapacity);
 
         // planning closed: the progress
         fireEvent.click(await screen.findByRole("button", { name: "Close Planning" }));
@@ -1368,6 +1373,7 @@ describe("Sprint Planning", () => {
         expect(await screen.findByDisplayValue(ticket.title)).toBeInTheDocument();
         // A required field would be labelled "Estimate Points *".
         expect(screen.getByLabelText("Estimate Points")).toHaveValue(null);
+        fireEvent.change(screen.getByLabelText("Title *"), { target: { value: "New title" } });
         fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 
         expect(await screen.findByText("Ticket updated successfully.")).toBeVisible();
@@ -2177,6 +2183,9 @@ describe("Sprint Planning", () => {
 
         await openOverview();
         fireEvent.click(await screen.findByRole("button", { name: "+ New Sprint" }));
+        // the day after the last sprint
+        expect(screen.getByLabelText(/^Start date/i))
+            .toHaveValue(addCalendarDays(existingEndDate, 1));
         fireEvent.change(screen.getByRole("textbox", { name: /Sprint name/i }), {
             target: { value: "Sprint 6" },
         });
@@ -2210,6 +2219,12 @@ describe("Sprint Planning", () => {
 
         expect(await screen.findByRole("heading", { name: "Sprint 6 Updated" })).toBeInTheDocument();
         expect(await screen.findByRole("status")).toHaveTextContent("Sprint updated successfully.");
+
+        fireEvent.click(screen.getByRole("button", { name: "Sprint options" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Delete sprint" }));
+        fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+        expect(screen.queryByRole("dialog")).toBeNull();
+        expect(screen.getByRole("heading", { name: "Sprint 6 Updated" })).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole("button", { name: "Sprint options" }));
         fireEvent.click(await screen.findByRole("button", { name: "Delete sprint" }));

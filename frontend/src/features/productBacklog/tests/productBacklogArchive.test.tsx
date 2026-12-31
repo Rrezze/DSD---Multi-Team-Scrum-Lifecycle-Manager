@@ -125,6 +125,11 @@ describe("Product backlog archive", () => {
             ).toBeNull();
         });
 
+        fireEvent.change(search, { target: { value: "Nothing like this" } });
+        expect(
+            await screen.findByText("No completed tickets found in the archive.")
+        ).toBeVisible();
+
         fireEvent.click(
             screen.getByRole("button", { name: "Product Backlog" })
         );

@@ -1,20 +1,19 @@
 import { useState } from "react";
-import type { ReactNode, TextareaHTMLAttributes } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
+import AutoGrowTextarea from "../autoGrowTextarea/autoGrowTextarea";
 import Button from "../button/Button";
 import { EditIcon, EyeIcon } from "../icons/Icons";
 import MarkdownText from "./markdownText";
 import styles from "./markdownEditor.module.css";
 
 interface MarkdownEditorProps
-    extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "onChange" | "className"> {
+    extends Omit<ComponentProps<typeof AutoGrowTextarea>, "className" | "hidden"> {
     // Shown next to the button, when the container doesn't have its own
     label?: ReactNode;
     // Inside an accordion: no border, and the button is on the row of its title.
     // The accordion needs position: relative.
     inAccordion?: boolean;
-    value: string;
-    onChange: (value: string) => void;
 }
 
 /** A textarea for Markdown, with a button to see how the text will look. */
@@ -41,20 +40,14 @@ export default function MarkdownEditor({
                     {isPreview ? "Write" : "Preview"}
                 </Button>
             </div>
-            {/* Always as tall as its text, see the CSS.
-                Only hidden in the preview, so Ctrl+Z still works after Write */}
-            <div
-                className={`${styles.grow} ${inAccordion ? styles.inAccordion : ""}`}
-                data-text={value}
+            {/* Only hidden in the preview, so Ctrl+Z still works after Write */}
+            <AutoGrowTextarea
+                {...textareaProps}
+                className={inAccordion ? `${styles.input} ${styles.inAccordion}` : ""}
                 hidden={isPreview}
-            >
-                <textarea
-                    {...textareaProps}
-                    className={styles.input}
-                    value={value}
-                    onChange={(event) => onChange(event.target.value)}
-                />
-            </div>
+                value={value}
+                onChange={onChange}
+            />
             {isPreview && (
                 <div
                     className={`${styles.preview} ${inAccordion ? styles.inAccordion : ""}`}

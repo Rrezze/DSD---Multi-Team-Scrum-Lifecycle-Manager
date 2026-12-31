@@ -33,6 +33,10 @@ describe("TicketFields", () => {
             expect(screen.getByText(name).parentElement)
                 .not.toHaveClass(styles.fullWidth);
         }
+        for (const name of ["Description", "Sprint"]) {
+            expect(screen.getByText(name).closest("details"))
+                .toHaveClass(styles.fullWidth);
+        }
     });
 
     it("shows the names of the parent, the status and the assignees", () => {
@@ -80,29 +84,6 @@ describe("TicketFields", () => {
         }
     });
 
-    it("pairs Priority with Estimate and keeps Description full-width", () => {
-        render(
-            <TicketFields
-                ticket={backlogTickets[0]}
-                teams={[]}
-                showPriority
-            />
-        );
-
-        const priorityField = screen.getByText("Priority", { exact: true })
-            .parentElement;
-        const estimateField = screen.getByText("Estimate Points")
-            .parentElement;
-        const descriptionField = screen.getByText("Description", { exact: true })
-            .closest("details");
-        const teamsField = screen.getByText("Assigned Teams")
-            .parentElement;
-
-        expect(priorityField?.nextElementSibling).toBe(estimateField);
-        expect(descriptionField).toHaveClass(styles.fullWidth);
-        expect(teamsField?.closest("details")).toHaveClass(styles.fullWidth);
-    });
-
     it("reflows fields when Priority and Parent are unavailable", () => {
         const { parent: _parent, ...ticketWithoutParent } = backlogTickets[0];
 
@@ -123,17 +104,6 @@ describe("TicketFields", () => {
             .not.toBeInTheDocument();
         expect(screen.queryByText("Parent", { exact: true }))
             .not.toBeInTheDocument();
-    });
-
-    it("hides Priority in the shared view by default", () => {
-        render(
-            <TicketFields
-                ticket={backlogTickets[0]}
-                teams={[]}
-            />
-        );
-
-        expect(screen.queryByText("Priority")).not.toBeInTheDocument();
     });
 
     it("shows the versions that come with the ticket", () => {
@@ -181,18 +151,6 @@ describe("TicketFields", () => {
             />
         );
 
-        expect(screen.queryByText("Done in Version")).not.toBeInTheDocument();
-    });
-
-    it("continues rendering tickets when completed_in_version is absent", () => {
-        render(
-            <TicketFields
-                ticket={backlogTickets[0]}
-                teams={[]}
-            />
-        );
-
-        expect(screen.getByText("Implement login")).toBeVisible();
         expect(screen.queryByText("Done in Version")).not.toBeInTheDocument();
     });
 

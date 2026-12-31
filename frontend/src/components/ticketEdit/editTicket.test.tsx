@@ -39,6 +39,7 @@ describe("EditTicket", () => {
         expect(
             screen.queryByLabelText(/^Priority/)
         ).not.toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText("Title *"), { target: { value: "New title" } });
         fireEvent.click(
             await screen.findByRole("button", { name: "Save Changes" })
         );

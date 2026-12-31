@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import AutoGrowTextarea from "../../../../components/autoGrowTextarea/autoGrowTextarea";
 import Button from "../../../../components/button/Button";
 import LoadingSpinner from "../../../../components/loadingSpinner/loadingSpinner";
 import MarkdownEditor from "../../../../components/markdown/markdownEditor";
@@ -49,7 +50,6 @@ export default function CreateTicket({
     const [foundIn, setFoundIn] = useState("");
     const [productVersions, setProductVersions] = useState<ProductVersion[]>([]);
     const [isLoadingVersions, setIsLoadingVersions] = useState(false);
-    const titleTextarea = useRef<HTMLTextAreaElement>(null);
     const estimateInput = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
@@ -88,10 +88,6 @@ export default function CreateTicket({
         setFoundIn("");
         setErrors({});
         setApiError("");
-
-        if (titleTextarea.current) {
-            titleTextarea.current.style.height = "auto";
-        }
     };
 
     const handleCloseModal = () => {
@@ -212,18 +208,12 @@ export default function CreateTicket({
                                 Title <span>*</span>
                             </label>
 
-                            <textarea
+                            <AutoGrowTextarea
                                 id="ticket-title"
-                                ref={titleTextarea}
-                                className={styles.titleTextarea}
                                 rows={2}
                                 placeholder="What needs to be done?"
                                 value={title}
-                                onChange={(event) => {
-                                    setTitle(event.target.value);
-                                    event.currentTarget.style.height = "auto";
-                                    event.currentTarget.style.height = `${event.currentTarget.scrollHeight}px`;
-                                }}
+                                onChange={setTitle}
                                 aria-invalid={!!errors.title}
                                 aria-describedby={errors.title ? "title-error" : undefined}
                             />

@@ -115,11 +115,6 @@
     border-color: var(--color-primary);
 }
 
-.formGroup textarea.titleTextarea {
-    overflow-y: hidden;
-    resize: none;
-}
-
 .error {
     color: #dc2626;
     font-size: 12px;

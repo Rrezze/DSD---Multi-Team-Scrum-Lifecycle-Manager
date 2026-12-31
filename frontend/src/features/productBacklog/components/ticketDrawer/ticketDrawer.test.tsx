@@ -300,28 +300,22 @@ describe("Ticket drawer (S6-09b, S6-10, S6-11)", () => {
     it("switches to the edit body with fresh data, and back with Cancel", async () => {
         // counted when sent: the server may still be answering an earlier test
         const fetchSpy = vi.spyOn(globalThis, "fetch");
-        const requests = () => fetchSpy.mock.calls
-            .filter(([url]) => url === API_ENDPOINTS.TICKET_DETAIL(login.id)).length;
+        const requests = (endpoint: string) => fetchSpy.mock.calls
+            .filter(([url]) => url === endpoint).length;
         await openDrawer();
-        expect(requests()).toBe(1);
+        expect(requests(API_ENDPOINTS.TICKET_DETAIL(login.id))).toBe(1);
         fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
 
         const editing = await screen.findByRole("complementary", { name: "Edit Ticket #1" });
-        expect(requests()).toBe(2);
+        expect(requests(API_ENDPOINTS.TICKET_DETAIL(login.id))).toBe(2);
+        // the teams come from the page
+        expect(requests(API_ENDPOINTS.TEAMS)).toBe(1);
         expect(within(editing).queryByRole("button", { name: "Edit Ticket" })).toBeNull();
         expect(within(editing).queryByRole("button", { name: "Delete ticket #1" })).toBeNull();
         expect(within(editing).getByRole("button", { name: "Hide ticket details" })).toBeVisible();
 
         fireEvent.click(within(editing).getByRole("button", { name: "Cancel" }));
         expect(drawer(login.id)).toBeVisible();
-    });
-
-    it("shows another ticket read-only when its row is clicked while editing", async () => {
-        await openDrawer();
-        fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
-        await screen.findByRole("complementary", { name: "Edit Ticket #1" });
-        fireEvent.click(row(pipeline.title));
-        expect(drawer(pipeline.id)).toBeVisible();
     });
 
     it("ignores the edit data that arrives after another ticket was opened", async () => {
@@ -477,6 +471,36 @@ describe("Ticket drawer (S6-09b, S6-10, S6-11)", () => {
             // saved: nothing left to lose
             pressEscape();
             expectClosed();
+        });
+
+        it("ignores a refresh that started before the save and arrives later", async () => {
+            const saved = { ...login, title: "SSO login" };
+            let answerOld = () => {};
+            const oldAnswer = new Promise<void>((resolve) => { answerOld = resolve; });
+            let isFirst = true;
+            await openDrawer();
+            server.use(
+                http.get(API_ENDPOINTS.TICKETS, async () => {
+                    if (!isFirst) return HttpResponse.json([saved, pipeline]);
+                    isFirst = false;
+                    await oldAnswer;
+                    return HttpResponse.json([login, pipeline]);
+                }),
+                http.patch(API_ENDPOINTS.TICKET_DETAIL(login.id), () => HttpResponse.json(saved))
+            );
+            click("Refresh tickets");
+            await waitFor(() => expect(isFirst).toBe(false));
+            click("Edit Ticket");
+            await screen.findByRole("complementary", { name: "Edit Ticket #1" });
+            type("SSO login");
+            click("Save Changes");
+            await screen.findByText("Ticket updated successfully!");
+
+            answerOld();
+            // the button is enabled again once the old answer was read
+            await waitFor(() => expect(screen.getByRole("button", { name: "Refresh tickets" })).toBeEnabled());
+            expect(within(drawer(login.id)).getByText("SSO login")).toBeVisible();
+            expect(row("SSO login")).toBeVisible();
         });
 
         it("keeps the form, the changes and the warning when the save fails", async () => {

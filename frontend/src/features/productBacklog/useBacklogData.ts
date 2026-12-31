@@ -317,7 +317,8 @@ export default function useBacklogData({
 
   // Callback to reload the lists in the background, with the current filters:
   // no spinner, and after an error (thrown) the page keeps what it has.
-  // Returns the unfiltered tickets, or null if the result was already too old.
+  // Returns the unfiltered tickets, or null if the result was already too old:
+  // the open ticket takes its data from there, and must not go back in time.
   const reloadTickets = useCallback(async () => {
     const reloadId = ++reloadRequest.current;
     const ticketRequestId = ticketRequest.current;
@@ -330,7 +331,8 @@ export default function useBacklogData({
     if (reloadRequest.current !== reloadId) return null;
 
     // Skipped if the same list was requested again in the meantime (new filter, saved ticket)
-    if (allTicketsRequest.current === allRequestId) {
+    const isLatest = allTicketsRequest.current === allRequestId;
+    if (isLatest) {
       setAllTickets(all);
       setAllTicketsFetchError("");
     }
@@ -339,7 +341,7 @@ export default function useBacklogData({
       setTicketFetchError("");
       setHasLoadedTickets(true);
     }
-    return all;
+    return isLatest ? all : null;
   }, [activeFilters, archiveMode, hasActiveFilters]);
 
   // Callback to keep the new order that the table saved after a drag

@@ -12,44 +12,6 @@
     font-size: 12px;
 }
 
-/* The textarea never scrolls: an invisible copy of the text, in the same cell,
-   makes it as tall as what is written. */
-.grow {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-}
-
-.grow[hidden] {
-    display: none;
-}
-
-.grow::after,
-.grow > textarea.input {
-    grid-area: 1 / 1;
-    box-sizing: border-box;
-    padding: 11px 14px;
-    font: inherit;
-    font-size: 13px;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
-}
-
-.grow::after {
-    /* The space gives its height to a last empty line */
-    content: attr(data-text) " ";
-    border: 1px solid transparent;
-    white-space: pre-wrap;
-    visibility: hidden;
-}
-
-.grow > textarea.input {
-    width: 100%;
-    min-width: 0;
-    margin: 0;
-    overflow: hidden;
-    resize: none;
-}
-
 .preview {
     min-height: 110px;
     box-sizing: border-box;
@@ -67,13 +29,12 @@
     right: 42px;
 }
 
-.inAccordion.grow::after,
-.inAccordion.grow > textarea.input {
-    padding: 0 14px 14px;
-    border: 0;
+.input.inAccordion {
+    --textarea-padding: 0 14px 14px;
+    --textarea-border: 0;
 }
 
-.inAccordion.grow > textarea.input {
+.input.inAccordion textarea {
     border-radius: 0 0 10px 10px;
     outline: none;
     background: transparent;

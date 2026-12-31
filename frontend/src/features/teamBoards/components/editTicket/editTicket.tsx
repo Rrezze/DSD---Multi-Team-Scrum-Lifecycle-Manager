@@ -142,6 +142,11 @@ export default function EditTicket({
             !availableAssigneeIds.has(id) &&
             (haveTeamsChanged || !ticket?.assigneeIds.includes(id))
     );
+    const haveAssigneesChanged = ticket !== null && (
+        removedAssignees.length > 0 ||
+        assigneeIds.length !== ticket.assigneeIds.length ||
+        assigneeIds.some((id) => !ticket.assigneeIds.includes(id))
+    );
     const assigneesToAdd = availableAssignees.filter(
         (user) => !assigneeIds.includes(user.id)
     );
@@ -306,6 +311,7 @@ export default function EditTicket({
             priorityRequiredMessage="Priority is required."
             submitLabel="Save"
             additionalFields={additionalFields}
+            haveAdditionalFieldsChanged={haveTeamsChanged || haveAssigneesChanged}
             onClose={onClose}
             onSave={handleSave}
         />

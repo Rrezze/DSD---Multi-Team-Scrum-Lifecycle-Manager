@@ -49,6 +49,18 @@ describe("useAutoReload", () => {
         expect(reload).toHaveBeenCalledTimes(1);
 
         await act(async () => finish());
+        await wait(30_000);
+        await comeBack();
+        expect(reload).toHaveBeenCalledTimes(2);
+    });
+
+    it("doesn't reload twice in 30 seconds when the user switches windows often", async () => {
+        const { reload } = renderAutoReload();
+        await comeBack();
+        await wait(29_999);
+        await comeBack();
+        expect(reload).toHaveBeenCalledTimes(1);
+        await wait(1);
         await comeBack();
         expect(reload).toHaveBeenCalledTimes(2);
     });
@@ -73,6 +85,7 @@ describe("useAutoReload", () => {
     it("tries again after a failed reload", async () => {
         const { reload } = renderAutoReload(vi.fn(async () => { throw new Error("offline"); }));
         await comeBack();
+        await wait(30_000);
         await comeBack();
         expect(reload).toHaveBeenCalledTimes(2);
     });

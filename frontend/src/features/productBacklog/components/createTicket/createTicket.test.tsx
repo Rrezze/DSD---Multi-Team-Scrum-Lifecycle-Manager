@@ -10,11 +10,11 @@ import { fieldLabels } from "../../../../tests/fieldLabels";
 import { server } from "../../../../tests/mocks/server";
 import { backlogTickets } from "../../tests/productBacklog.fixtures";
 
-const renderCreateTicket = () =>
+const renderCreateTicket = (tickets = backlogTickets) =>
     render(
         <CreateTicket
             isOpen
-            tickets={backlogTickets}
+            tickets={tickets}
             onClose={() => { }}
             onSuccess={() => { }}
         />
@@ -72,13 +72,27 @@ describe("CreateTicket", () => {
         ]);
     });
 
-    it("should hide the parent field when Epic is selected", () => {
-        renderCreateTicket();
+    it("offers only the parents that the type allows, and none for an epic", () => {
+        renderCreateTicket([
+            { ...backlogTickets[0], id: 10, type: "EPIC" },
+            { ...backlogTickets[0], id: 11, type: "STORY" },
+            { ...backlogTickets[0], id: 12, type: "TASK" },
+            { ...backlogTickets[0], id: 13, type: "BUG" },
+        ]);
+        const selectType = (value: string) =>
+            fireEvent.change(screen.getByLabelText("Type *"), { target: { value } });
+        const parents = () => within(screen.getByLabelText("Parent"))
+            .getAllByRole<HTMLOptionElement>("option")
+            .map((option) => option.value).filter(Boolean);
 
-        fireEvent.change(
-            screen.getByLabelText("Type *"),
-            { target: { value: "EPIC" } }
-        );
+        selectType("STORY");
+        expect(parents()).toEqual(["10"]);
+        for (const type of ["TASK", "BUG"]) {
+            selectType(type);
+            expect(parents()).toEqual(["10", "11"]);
+        }
+
+        selectType("EPIC");
 
         expect(
             screen.queryByLabelText("Parent")
