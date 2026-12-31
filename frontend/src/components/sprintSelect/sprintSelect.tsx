@@ -51,6 +51,14 @@ export default function SprintSelect<TValue extends number | null = number>({
         if (isOpen) menuRef.current?.scrollIntoView?.({ block: "nearest" });
     }, [isOpen]);
 
+    // Open the list scrolled to the selected sprint.
+    useEffect(() => {
+        const selected = isOpen
+            ? menuRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')
+            : null;
+        const list = selected?.parentElement;
+        if (selected && list) list.scrollTop = selected.offsetTop - list.offsetTop;
+    }, [isOpen]);
     const searchText = search.trim().toLowerCase();
     const filteredSprints = sprints.filter((sprint) =>
         sprint.name.toLowerCase().includes(searchText)
