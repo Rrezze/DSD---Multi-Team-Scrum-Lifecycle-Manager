@@ -19,6 +19,7 @@ import type { FormStatus } from "../unsavedChanges/useUnsavedChanges";
 import { getStatusLabel, truncateBacklogTitle } from "../../features/productBacklog/productBacklogUtils";
 import { getTeams } from "../../features/teams/teamsApi";
 import LoadingSpinner from "../loadingSpinner/loadingSpinner";
+import MarkdownEditor from "../markdown/markdownEditor";
 import { getProductVersions } from "../../features/settings/settingsApi";
 import type { ProductVersion } from "../../features/settings/settingsTypes";
 import type {
@@ -232,7 +233,9 @@ export default function TicketForm({
         if (!textarea) return;
 
         textarea.style.height = "auto";
-        textarea.style.height = `${textarea.scrollHeight}px`;
+        // scrollHeight doesn't count the borders
+        const borders = textarea.offsetHeight - textarea.clientHeight;
+        textarea.style.height = `${textarea.scrollHeight + borders}px`;
     }, [title]);
 
     const ticketId = ticket.id;
@@ -549,14 +552,8 @@ export default function TicketForm({
                             ref={titleTextarea}
                             className={styles.titleTextarea}
                             value={title}
-                            onChange={(event) => {
-                                setTitle(event.target.value);
-                                event.currentTarget.style.height =
-                                    "auto";
-                                event.currentTarget.style.height =
-                                    `${event.currentTarget.scrollHeight}px`;
-                            }}
-                            rows={2}
+                            onChange={(event) => setTitle(event.target.value)}
+                            rows={1}
                             placeholder="Enter ticket title"
                         />
 
@@ -790,14 +787,13 @@ export default function TicketForm({
                             <ChevronDownIcon size={16} />
                         </summary>
 
-                        <textarea
+                        <MarkdownEditor
+                            inAccordion
                             aria-label="Description"
                             value={description}
-                            onChange={(e) =>
-                                setDescription(e.target.value)
-                            }
+                            onChange={setDescription}
                             placeholder="Describe the ticket..."
-                            rows={7}
+                            rows={1}
                         />
                     </details>
 

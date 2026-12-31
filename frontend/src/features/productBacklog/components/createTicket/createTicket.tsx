@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import Button from "../../../../components/button/Button";
 import LoadingSpinner from "../../../../components/loadingSpinner/loadingSpinner";
+import MarkdownEditor from "../../../../components/markdown/markdownEditor";
 import Modal from "../../../../components/modal/Modal";
 import modalStyles from "../../../../components/modal/Modal.module.css";
 import Notification from "../../../../components/notification/notification";
@@ -407,18 +408,13 @@ export default function CreateTicket({
                         <div
                             className={`${styles.formGroup} ${styles.fullWidth}`}
                         >
-                            <label htmlFor="ticket-description">
-                                Description
-                            </label>
-
-                            <textarea
+                            <MarkdownEditor
+                                label={<label htmlFor="ticket-description">Description</label>}
                                 id="ticket-description"
                                 rows={5}
                                 placeholder="Describe the work, requirements and acceptance criteria..."
                                 value={description}
-                                onChange={(event) =>
-                                    setDescription(event.target.value)
-                                }
+                                onChange={setDescription}
                             />
                         </div>
                     </div>

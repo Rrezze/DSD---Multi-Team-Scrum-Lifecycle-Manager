@@ -196,6 +196,16 @@ describe("TicketFields", () => {
         expect(screen.queryByText("Done in Version")).not.toBeInTheDocument();
     });
 
+    it.each(["", "  ", null])("says when there is no description (%j)", (description) => {
+        render(<TicketFields ticket={{ ...backlogTickets[0], description }} teams={[]} />);
+        expect(screen.getByText("No description provided.")).toBeVisible();
+    });
+
+    it("shows the description formatted", () => {
+        render(<TicketFields ticket={{ ...backlogTickets[0], description: "**Bold**" }} teams={[]} />);
+        expect(screen.getByText("Bold").tagName).toBe("STRONG");
+    });
+
     it("opens and closes the description", () => {
         render(
             <TicketFields

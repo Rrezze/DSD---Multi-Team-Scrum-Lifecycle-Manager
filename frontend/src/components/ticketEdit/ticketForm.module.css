@@ -76,6 +76,7 @@
 
 /* Description and Sprint: they open and close, open by default */
 .accordion {
+    position: relative;
     min-width: 0;
     border: 1px solid var(--color-border-control);
     border-radius: 10px;
@@ -110,29 +111,11 @@
     padding: 4px 14px 14px;
 }
 
-.accordion:has(> textarea:focus) {
+.accordion:has(textarea:focus) {
     border-color: var(--color-primary);
 }
 
-.accordion > textarea {
-    display: block;
-    width: 100%;
-    min-height: 60px;
-    box-sizing: border-box;
-    padding: 0 14px 14px;
-    border: 0;
-    border-radius: 0 0 10px 10px;
-    outline: none;
-    background: transparent;
-    color: var(--color-text-primary);
-    font: inherit;
-    font-size: 13px;
-    line-height: 1.5;
-    resize: vertical;
-}
-
 .formGroup textarea.titleTextarea {
-    min-height: 63px;
     overflow-y: hidden;
     resize: none;
 }

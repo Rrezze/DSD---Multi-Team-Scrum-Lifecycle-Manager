@@ -126,10 +126,19 @@ describe("TicketForm", () => {
     it("makes the title as tall as its text", () => {
         renderForm();
         const title = field("Title *");
-        expect(title).toHaveAttribute("rows", "2");
+        expect(title).toHaveAttribute("rows", "1");
         Object.defineProperty(title, "scrollHeight", { value: 100 });
         change("Title *", "A".repeat(80));
         expect(title).toHaveStyle({ height: "100px" });
+    });
+
+    it("saves the description as it was typed, also from the preview", async () => {
+        const { onSave, onStatusChange } = renderForm();
+        change("Description", "- **one**");
+        fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+        expect(screen.getByText("one").tagName).toBe("STRONG");
+        expect(onStatusChange).toHaveBeenLastCalledWith("dirty");
+        expect(await savedPayload(onSave)).toHaveProperty("description", "- **one**");
     });
 
     it("keeps what the user typed when the page gives it newer data", () => {

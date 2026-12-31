@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from "react";
+import { useEffectEvent, useLayoutEffect } from "react";
 
 /**
  * Runs the action on Esc while `active`, and marks the key as used
@@ -7,7 +7,8 @@ import { useEffect, useEffectEvent } from "react";
 export default function useEscapeKey(active: boolean, onEscape: () => void) {
     const handleEscape = useEffectEvent(onEscape);
 
-    useEffect(() => {
+    // A layout effect, so Esc works from the moment the dialog is on the screen
+    useLayoutEffect(() => {
         if (!active) return;
 
         const handleKeyDown = (event: KeyboardEvent) => {

@@ -629,13 +629,13 @@ describe("Sprint Planning", () => {
         expect(within(card).getByText("Not estimated")).toBeInTheDocument();
     });
 
-    it("does not render an empty description for sprint tickets", async () => {
+    it("does not show the description on the sprint cards", async () => {
         server.use(
             ...createSprintPlanningHandlers({
                 sprints: [sprintFiveFixture],
                 tickets: [{
                     ...backlogTickets[0],
-                    description: "",
+                    description: "- **Long** description",
                     sprint: sprintFiveFixture.id,
                 }],
             })
@@ -644,7 +644,8 @@ describe("Sprint Planning", () => {
 
         await openSprintDetails();
 
-        expect(screen.queryByText("No description provided.")).not.toBeInTheDocument();
+        expect(await screen.findByText(backlogTickets[0].title)).toBeVisible();
+        expect(screen.queryByText(/description/)).not.toBeInTheDocument();
     });
 
     it("lists active teams in the ticket assignment dialog", async () => {

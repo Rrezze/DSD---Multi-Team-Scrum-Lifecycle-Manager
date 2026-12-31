@@ -3,6 +3,7 @@ import type {
     PriorityLevel,
     TicketType,
 } from "../../features/productBacklog/productBacklogTypes";
+import MarkdownText from "../markdown/markdownText";
 import type { ApiTeam } from "../../features/teams/teamsTypes";
 import { getStatusLabel, truncateBacklogTitle } from "../../features/productBacklog/productBacklogUtils";
 
@@ -141,9 +142,11 @@ export default function TicketFields({
                     Description
                     <ChevronDownIcon size={16} />
                 </summary>
-                <p className={`${styles.descriptionValue} ${!ticket.description ? styles.placeholder : ""}`}>
-                    {ticket.description || "No description provided."}
-                </p>
+                <div className={styles.descriptionValue}>
+                    {ticket.description?.trim()
+                        ? <MarkdownText text={ticket.description} />
+                        : <p className={styles.placeholder}>No description provided.</p>}
+                </div>
             </details>
 
             <details className={`${styles.accordion} ${styles.fullWidth}`} open>

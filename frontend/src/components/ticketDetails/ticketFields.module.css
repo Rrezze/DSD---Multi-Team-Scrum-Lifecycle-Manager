@@ -39,10 +39,8 @@
     align-items: center;
 }
 
-/* As tall as the two lines of the title in Edit Ticket */
+/* The same lines as the title in Edit Ticket */
 .titleValue {
-    align-items: flex-start;
-    min-height: 63px;
     line-height: 1.5;
 }
 
@@ -87,16 +85,12 @@
 }
 
 .descriptionValue {
-    margin: 0;
     padding: 0 14px 14px;
-    color: var(--color-text-primary);
-    font-size: 13px;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
-    white-space: pre-wrap;
 }
 
 .placeholder {
+    margin: 0;
+    font-size: 13px;
     color: var(--color-text-subtle);
 }
 

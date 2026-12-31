@@ -181,4 +181,15 @@ describe("CreateTicket", () => {
             screen.getByRole("button", { name: "Create ticket" })
         ).toBeEnabled();
     });
+
+    it("previews the description and goes back to the text", () => {
+        renderCreateTicket();
+        const description = screen.getByLabelText("Description");
+        fireEvent.change(description, { target: { value: "**Bold**" } });
+        fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+        expect(screen.getByText("Bold").tagName).toBe("STRONG");
+        fireEvent.click(screen.getByRole("button", { name: "Write" }));
+        expect(description).toBeVisible();
+        expect(description).toHaveValue("**Bold**");
+    });
 });
