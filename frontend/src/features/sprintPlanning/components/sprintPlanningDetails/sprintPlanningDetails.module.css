@@ -127,6 +127,14 @@
     font-size: 11px;
 }
 
+.assignedProgress {
+    font-size: 12px;
+}
+
+.assignedProgress .progressMetric strong {
+    color: #000;
+}
+
 .closePlanning,
 .openPlanning {
     min-height: 36px;
@@ -617,7 +625,7 @@
     border: 0;
     border-radius: 0;
     background: transparent;
-    margin: 0;
+    margin: 0 0 0 -6px;
 }
 
 .teamInfoContent {

@@ -72,7 +72,7 @@ export default function SprintPlanningHeader({
                 <div className={styles.headerRight}>
                     <div className={styles.sprintActions}>
                         {!planningLocked && (
-                            <div className={styles.headerProgress}>
+                            <div className={`${styles.headerProgress} ${styles.assignedProgress}`}>
                                 <div className={styles.progressMetric}>
                                     <span>Assigned/Planned</span>
                                     <strong>
