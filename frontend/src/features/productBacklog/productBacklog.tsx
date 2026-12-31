@@ -27,9 +27,12 @@ function ProductBacklogView({
 }: ProductBacklogViewProps) {
     const backlog = useProductBacklog({ archiveMode });
     const heading = useRef<HTMLHeadingElement>(null);
+    // The error is then the only thing under the title.
+    const hasLoadFailed = backlog.ticketFetchError !== "";
+
 
     return (
-        <main className={`${styles.page} ${backlog.isFirstLoad ? "page-loading" : ""}`}>
+        <main className={`${styles.page} ${backlog.isFirstLoad ? "page-loading" : ""} ${hasLoadFailed ? "page-failed" : ""}`}>
             <ProductBacklogHeader
                 headingRef={heading}
                 focusHeading={focusHeading}
@@ -43,22 +46,25 @@ function ProductBacklogView({
                 message={backlog.successMessage}
             />
 
-            <ProductBacklogFilters
-                archiveMode={archiveMode}
-                searchTerm={backlog.searchTerm}
-                selectedType={backlog.selectedType}
-                selectedStatus={backlog.selectedStatus}
-                selectedPriorityLevel={backlog.selectedPriorityLevel}
-                selectedTeam={backlog.selectedTeam}
-                teams={backlog.teams}
-                isLoadingTeams={backlog.isLoadingTeams}
-                teamFetchError={backlog.teamFetchError}
-                onSearchTermChange={backlog.setSearchTerm}
-                onTypeChange={backlog.setSelectedType}
-                onStatusChange={backlog.setSelectedStatus}
-                onPriorityLevelChange={backlog.setSelectedPriorityLevel}
-                onTeamChange={backlog.setSelectedTeam}
-            />
+            {!hasLoadFailed && (
+                <ProductBacklogFilters
+                    archiveMode={archiveMode}
+                    searchTerm={backlog.searchTerm}
+                    selectedType={backlog.selectedType}
+                    selectedStatus={backlog.selectedStatus}
+                    selectedPriorityLevel={backlog.selectedPriorityLevel}
+                    selectedTeam={backlog.selectedTeam}
+                    teams={backlog.teams}
+                    isLoadingTeams={backlog.isLoadingTeams}
+                    teamFetchError={backlog.teamFetchError}
+                    onSearchTermChange={backlog.setSearchTerm}
+                    onTypeChange={backlog.setSelectedType}
+                    onStatusChange={backlog.setSelectedStatus}
+                    onPriorityLevelChange={backlog.setSelectedPriorityLevel}
+                    onTeamChange={backlog.setSelectedTeam}
+                />
+            )}
+
 
             <ProductBacklogContent
                 tickets={backlog.tickets}

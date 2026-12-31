@@ -4,7 +4,7 @@ import Button from "../../../../components/button/Button";
 import LoadingSpinner from "../../../../components/loadingSpinner/loadingSpinner";
 import Modal from "../../../../components/modal/Modal";
 import modalStyles from "../../../../components/modal/Modal.module.css";
-import Notification from "../../../../components/notification/notification";
+import ServerError from "../../../../components/serverError/serverError";
 import { createTicket } from "../../productBacklogApi";
 import type {
     CreateTicketPayload,
@@ -422,11 +422,9 @@ export default function CreateTicket({
                             />
                         </div>
                     </div>
-                    <Notification
-                        type="error"
-                        message={apiError}
-                    />
                 </div>
+
+                {apiError && <ServerError message={apiError} />}
 
                 <footer className={modalStyles.footer}>
 

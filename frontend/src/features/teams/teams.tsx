@@ -21,6 +21,7 @@ import MemberPool from "../../components/memberPool/memberPool";
 import Notification from "../../components/notification/notification";
 import Button from "../../components/button/Button";
 import LoadingSpinner from "../../components/loadingSpinner/loadingSpinner";
+import ServerError from "../../components/serverError/serverError";
 import { trackAction } from "../../services/pendingActions";
 
 import {
@@ -214,6 +215,10 @@ export default function Teams() {
     // the page (locked) until the new data arrives, so nothing flashes.
     const [isSwitchingSprint, setIsSwitchingSprint] = useState(false);
 
+    // Why the page couldn't be loaded, and a counter that loads it again (Retry).
+    const [loadError, setLoadError] = useState("");
+    const [loadAttempt, setLoadAttempt] = useState(0);
+
     // Stores all application users.
     const [users, setUsers] = useState<User[]>([]);
     const [activeUser, setActiveUser] = useState<User | null>(null);
@@ -291,15 +296,20 @@ export default function Teams() {
                 setUsers(mappedUsers);
                 setApiUsers(apiUsers);
                 setSprints(loadedSprints);
-                setSelectedSprintId(defaultSprint(loadedSprints)?.id ?? null);
+                // After Retry, keep the selected sprint if it still exists.
+                setSelectedSprintId((current) =>
+                    loadedSprints.some((sprint) => sprint.id === current)
+                        ? current
+                        : defaultSprint(loadedSprints)?.id ?? null
+                );
             } catch (error) {
                 if (cancelled) return;
-                setNotification({
-                    type: "error",
-                    message: error instanceof Error
+                setLoadError(
+                    error instanceof Error
                         ? error.message
-                        : "Failed to load Teams data.",
-                });
+                        : "Failed to load Teams data."
+                );
+                setIsLoading(false);
             } finally {
                 if (!cancelled) {
                     setIsSprintsLoading(false);
@@ -312,7 +322,8 @@ export default function Teams() {
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [loadAttempt]);
+
 
 
     // Reloads the developers and sprints. New data makes the effect below
@@ -329,6 +340,7 @@ export default function Teams() {
             );
             setApiUsers(apiUsers);
             setSprints(loadedSprints);
+            setLoadError("");
             // If the first load failed, no sprint is selected yet.
             setSelectedSprintId((current) =>
                 current ?? defaultSprint(loadedSprints)?.id ?? null
@@ -412,17 +424,11 @@ export default function Teams() {
             } catch (error) {
                 // A failed background reload keeps the current data.
                 if (cancelled || isReload) return;
-                setNotification({
-                    type: "error",
-                    message: error instanceof Error
+                setLoadError(
+                    error instanceof Error
                         ? error.message
-                        : "Failed to load team members for this sprint.",
-                });
-                // Switching sprint failed: go back to the sprint still on
-                // the page, so the header and the teams match.
-                if (loadedSprintIdRef.current !== null) {
-                    setSelectedSprintId(loadedSprintIdRef.current);
-                }
+                        : "Failed to load team members for this sprint."
+                );
             } finally {
                 if (!cancelled) {
                     setIsLoading(false);
@@ -1212,7 +1218,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
 
 
     return (
-        <main className={`${styles.teamsPage} ${isLoading ? "page-loading" : ""}`}>
+        <main className={`${styles.teamsPage} ${isLoading ? "page-loading" : ""} ${loadError ? "page-failed" : ""}`}>
             {/* Page heading and actions */}
             <header className={styles.pageHeader}>
                 <div className="page-title">
@@ -1270,7 +1276,7 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                         label="Select sprint"
                         sprints={sprints}
                         value={selectedSprintId}
-                        placeholder={isSprintsLoading ? "" : "No sprints available"}
+                        placeholder={isSprintsLoading || loadError ? "" : "No sprints available"}
                         disabled={isSprintsLoading || sprints.length === 0}
                         onChange={(sprintId) => {
                             setSelectedSprintId(sprintId);
@@ -1293,15 +1299,27 @@ const handleAddMembersToTeam = async (addedMembers: User[]) => {
                     durationMs={notification.durationMs}
                 />
             )}
+            {loadError && (
+                <ServerError
+                    message={loadError}
+                    onRetry={() => {
+                        setLoadError("");
+                        setIsLoading(true);
+                        // Load like the first time, not as a background reload.
+                        loadedSprintIdRef.current = null;
+                        setLoadAttempt((current) => current + 1);
+                    }}
+                />
+            )}
             {(isLoading || isSwitchingSprint) && <LoadingSpinner page quick={!isLoading} label="Loading teams..." />}
-            {!isLoading && selectedSprintId === null && (
+            {!isLoading && !loadError && selectedSprintId === null && (
                 <p className={styles.loadingMessage} role="status">
                     No sprints available. Create a sprint to view team members.
                 </p>
             )}
 
             {/* Team list, team details and unassigned developers */}
-            {!isLoading && selectedSprintId !== null && (
+            {!isLoading && !loadError && selectedSprintId !== null && (
             <DndContext
                 onDragStart={handleDragStart}
                 onDragEnd={(event) => {

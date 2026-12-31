@@ -18,20 +18,10 @@
     font-family: inherit;
 }
 
-.errorBanner {
-    display: flex;
+.failedTitle,
+.loadError {
     flex: 0 0 auto;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    width: 100%;
-    padding: 14px 18px;
-    margin: 14px 0;
-    border: 1px solid #fecaca;
-    border-radius: 8px;
-    background: #fef2f2;
-    color: #991b1b;
-    font-size: 13px;
+    margin-bottom: 14px;
 }
 
 .emptyState {

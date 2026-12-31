@@ -38,6 +38,15 @@ async function apiRequest(
             headers,
         });
 
+        // When the backend is down, the proxy in front of it answers instead,
+        // with one of these and no JSON.
+        if (
+            [502, 503, 504].includes(response.status)
+            && !response.headers.get("Content-Type")?.includes("json")
+        ) {
+            throw new Error("The backend is not reachable.");
+        }
+
         return response;
     } catch {
         // Provide a consistent message for network-level failures.

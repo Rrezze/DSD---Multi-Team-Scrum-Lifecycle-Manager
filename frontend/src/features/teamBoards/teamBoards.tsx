@@ -35,6 +35,7 @@ import styles from "./teamBoards.module.css";
 import CapacityBar from "./components/capacityBar/capacityBar";
 import { LockIcon } from "../../components/icons/Icons";
 import LoadingSpinner from "../../components/loadingSpinner/loadingSpinner";
+import ServerError from "../../components/serverError/serverError";
 import SprintSelect from "../../components/sprintSelect/sprintSelect";
 import { trackAction } from "../../services/pendingActions";
 
@@ -88,7 +89,9 @@ export default function TeamBoards({
     const [statusError, setStatusError] = useState("");
     const [runningWarning, setRunningWarning] = useState("");
     const [parentError, setParentError] = useState("");
-    const error = loadError || statusError || parentError;
+    const actionError = statusError || parentError;
+    // The error is then the only thing under the title.
+    const hasLoadFailed = loadError !== "";
     const [resolvedParentTicket, setResolvedParentTicket] =
         useState<ApiBoardTicket | null>(null);
     const [updatingTicketIds, setUpdatingTicketIds] = useState<Set<number>>(
@@ -793,6 +796,7 @@ export default function TeamBoards({
                 <header className={styles.pageHeader}>
                     <div className={styles.teamHeader}>
                         <h1>Team Board</h1>
+                        {!hasLoadFailed && (
                         <div className={styles.selectors} >
                             {shownTeams.length > 0 ? (
                                 <select
@@ -819,7 +823,9 @@ export default function TeamBoards({
                                 </div>
                             )}
                         </div>
+                        )}
                     </div>
+                    {!hasLoadFailed && (
                     <div className={styles.sprintHeader}>
                         <div className={styles.sprintHeaderLeft}>
                             <div className={styles.selectors}>
@@ -909,9 +915,10 @@ export default function TeamBoards({
                             />
                         </div>
                     </div>
+                    )}
                 </header>
 
-                {shownSprint?.state === "Finished" && displayedMetrics && (
+                {!hasLoadFailed && shownSprint?.state === "Finished" && displayedMetrics && (
                     <section className={styles.sprintReport} aria-label="Sprint report">
                         <div className={styles.reportItem}>
                             <span>Completed</span>
@@ -932,10 +939,18 @@ export default function TeamBoards({
                         </span>
                     </section>
                 )}
-                {shownSprint?.state !== "Finished" && shownWarning && (
+                {!hasLoadFailed && shownSprint?.state !== "Finished" && shownWarning && (
                     <p className={styles.runningWarning} role="status"><strong>Warning:</strong> {shownWarning}</p>
                 )}
-                {error && <p className={styles.error} role="alert">{error}</p>}
+                {loadError ? (
+                    <ServerError
+                        message={loadError}
+                        onRetry={() => {
+                            setLoadError("");
+                            refreshData();
+                        }}
+                    />
+                ) : actionError && <ServerError message={actionError} />}
                 {isBoardLoading && <LoadingSpinner page quick={!isFirstLoad} label="Loading team board..." />}
                 {/* {!isLoading && !loadError && isDeveloper && selectedSprint && teamLookupSprintId === selectedSprintId && !selectedTeam && (
                     <p className={styles.message} role="status">
@@ -949,7 +964,7 @@ export default function TeamBoards({
                     <p className={styles.message} role="status">No sprints are available.</p>
                 )} */}
 
-                {shownSprint && (
+                {!hasLoadFailed && shownSprint && (
                     <ColumnGrid
                         ariaLabel={`${selectedTeam ? selectedTeam.name : 'No'} sprint board`}
                         ariaBusy={isLoading}

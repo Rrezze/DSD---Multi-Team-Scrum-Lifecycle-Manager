@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 
 import Button from "../../../../components/button/Button";
 import { KanbanIcon, UserIcon } from "../../../../components/icons/Icons";
-import Notification from "../../../../components/notification/notification";
+import ServerError from "../../../../components/serverError/serverError";
 import { login } from "../../authenticationApi";
 import { useAuth } from "../../authContext";
 import styles from "./authentication.module.css";
@@ -91,7 +91,11 @@ export default function Login() {
                         </Button>
                     </form>
                     <span role="status" className={styles.srOnly}>{isSubmitting ? "Checking username." : ""}</span>
-                    {submitError && <Notification type="error" message={submitError} />}
+                    {submitError && (
+                        <div className={styles.submitError}>
+                            <ServerError message={submitError} />
+                        </div>
+                    )}
                 </section>
             </div>
         </div>

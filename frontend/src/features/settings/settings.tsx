@@ -6,6 +6,7 @@ import Modal from "../../components/modal/Modal";
 import Notification from "../../components/notification/notification";
 import { CloseIcon, SearchIcon, TrashIcon } from "../../components/icons/Icons";
 import LoadingSpinner from "../../components/loadingSpinner/loadingSpinner";
+import ServerError from "../../components/serverError/serverError";
 import {
     createProductVersion,
     deleteProductVersion,
@@ -60,15 +61,17 @@ export default function Settings() {
         id: number;
         message: string;
     } | null>(null);
+    // Why the versions couldn't be loaded.
+    const [loadError, setLoadError] = useState("");
     const [refreshKey, setRefreshKey] = useState(0);
     const notificationId = useRef(0);
 
     const notifyError = useCallback((message: string) => {
+        notificationId.current += 1;
         if (!message) {
             setErrorNotification(null);
             return;
         }
-        notificationId.current += 1;
         setErrorNotification({ id: notificationId.current, message });
     }, []);
 
@@ -80,6 +83,7 @@ export default function Settings() {
     useEffect(() => {
         let isCurrentRequest = true;
         setIsLoading(true);
+        setLoadError("");
         notifyError("");
 
         if (dateRangeIsInvalid) {
@@ -109,7 +113,7 @@ export default function Settings() {
             })
             .catch((error: unknown) => {
                 if (isCurrentRequest) {
-                    notifyError(
+                    setLoadError(
                         error instanceof Error
                             ? error.message
                             : "Failed to load product versions."
@@ -139,6 +143,7 @@ export default function Settings() {
         setModalMode("view");
         setIsModalOpen(true);
         notifyError("");
+        const errorId = notificationId.current;
         // The window already shows the version, this only refreshes it.
         void getProductVersion(version.id)
             .then((details) => {
@@ -147,6 +152,8 @@ export default function Settings() {
                 );
             })
             .catch((error: unknown) => {
+                // The window was closed, or another one was opened, meanwhile.
+                if (notificationId.current !== errorId) return;
                 notifyError(
                     error instanceof Error
                         ? error.message
@@ -203,6 +210,8 @@ export default function Settings() {
         }
     };
 
+    // An open window shows the error itself, so the popup stays hidden.
+    const isWindowOpen = isModalOpen || deleteVersion !== null;
     const displayedVersions = dateRangeIsInvalid ? [] : versions;
     const sortedVersions = [...displayedVersions].sort((first, second) =>
         first.startDate.localeCompare(second.startDate)
@@ -216,9 +225,11 @@ export default function Settings() {
                     ? "invalid-date-range"
                     : errorNotification?.id ?? "no-error"}
                 type="error"
-                message={dateRangeIsInvalid
-                    ? "Release date must be on or after the start date."
-                    : errorNotification?.message ?? ""}
+                message={isWindowOpen
+                    ? ""
+                    : dateRangeIsInvalid
+                        ? "Release date must be on or after the start date."
+                        : errorNotification?.message ?? ""}
             />
             <div className={styles.pageHeader}>
                 <div className="page-title">
@@ -226,6 +237,16 @@ export default function Settings() {
                 </div>
             </div>
 
+            {loadError && (
+                <div className={styles.loadError}>
+                    <ServerError
+                        message={loadError}
+                        onRetry={() => setRefreshKey((current) => current + 1)}
+                    />
+                </div>
+            )}
+
+            {!loadError && (
             <section className={styles.section} aria-labelledby="product-version-title">
                 <div className={styles.sectionHeader}>
                     <h2 id="product-version-title">Product Version</h2>
@@ -371,6 +392,8 @@ export default function Settings() {
                     )}
                 </div>
             </section>
+            )}
+
 
             <VersionModal
                 mode={modalMode}
@@ -381,6 +404,7 @@ export default function Settings() {
                     notifyError("");
                 }}
                 onSave={handleSave}
+                error={errorNotification?.message ?? ""}
                 onError={notifyError}
                 onEdit={
                     canManageVersions && selectedVersion
@@ -403,6 +427,11 @@ export default function Settings() {
                     <p>
                         Are you sure you want to delete <strong>{deleteVersion?.name}</strong>?
                     </p>
+                    {errorNotification && (
+                        <div className={styles.deleteError}>
+                            <ServerError message={errorNotification.message} />
+                        </div>
+                    )}
                     <div className={styles.deleteFooter}>
                         <Button
                             type="button"

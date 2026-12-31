@@ -1,4 +1,3 @@
-import Button from "../../components/button/Button";
 import Notification from "../../components/notification/notification";
 import ViewTicket from "../../components/ticketDetails/viewTicket";
 import EditTicket from "../../components/ticketEdit/editTicket";
@@ -11,6 +10,8 @@ import useSprintPlanning from "./useSprintPlanning";
 import { toApiSprint } from "./sprintPlanningUtils";
 import styles from "./sprintPlanning.module.css";
 import LoadingSpinner from "../../components/loadingSpinner/loadingSpinner";
+import ServerError from "../../components/serverError/serverError";
+
 
 export default function SprintPlanning({
     initialSprintId = null,
@@ -30,6 +31,9 @@ export default function SprintPlanning({
         : sprint
             ? !data.isSprintPlanLoaded && !data.error
             : data.isSprintsLoading;
+    // The error is then the only thing under the title.
+    const hasLoadFailed = Boolean(data.error);
+
 
     const openTeamAssignment = (ticketId: number, teamIds: number[]) => {
         if (!permissions.canEditTicketTeams) return;
@@ -48,16 +52,18 @@ export default function SprintPlanning({
                     message={data.notification.message}
                 />
             )}
+            {hasLoadFailed && (
+                <div className={`page-title ${styles.failedTitle}`}>
+                    <h1>Sprint Planning</h1>
+                </div>
+            )}
             {data.error && (
-                <div className={styles.errorBanner} role="alert">
-                    <span>{data.error}</span>
-                    <Button type="button" variant="secondary" onClick={actions.retryLoad}>
-                        Retry
-                    </Button>
+                <div className={styles.loadError}>
+                    <ServerError message={data.error} onRetry={actions.retryLoad} />
                 </div>
             )}
 
-            {showOverview ? (
+            {hasLoadFailed ? null : showOverview ? (
                 <SprintPlanningOverview
                     isLoaded={data.isOverviewLoaded}
                     tickets={data.overviewBacklogTickets}

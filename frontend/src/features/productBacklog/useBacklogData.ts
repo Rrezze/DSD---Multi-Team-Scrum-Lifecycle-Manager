@@ -44,6 +44,9 @@ export default function useBacklogData({
 
   const [isLoadingTeams, setIsLoadingTeams] = useState(true);
   const [teamFetchError, setTeamFetchError] = useState("");
+  // Changes when the teams and sprints have to be loaded again (Retry).
+  const [retryCount, setRetryCount] = useState(0);
+
 
   /**
    * Fires on mount and every time searchTerm changes value
@@ -217,8 +220,9 @@ export default function useBacklogData({
     fetchUnfilteredBacklog
   ]);
 
+
   /**
-   * Fires only on mount
+   * Fires on mount and on Retry
    */
   useEffect(() => {
     let isMounted = true;
@@ -258,14 +262,15 @@ export default function useBacklogData({
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [retryCount]);
 
-  // Fires only on mount. Finished sprints are included: a Done ticket can be in one
+  // Fires on mount and on Retry. Finished sprints are included: a Done ticket can be in one
   useEffect(() => {
     let isMounted = true;
 
     void (async () => {
       try {
+        setSprintFetchError("");
         const data = await getSprints();
         if (isMounted) setSprints(data);
       } catch (error) {
@@ -282,7 +287,8 @@ export default function useBacklogData({
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [retryCount]);
+
 
   // Callback to refresh tickets after creating, editing or deleting one.
   // The old list stays on the page and the save spinner stays on until the
@@ -338,6 +344,9 @@ export default function useBacklogData({
     sprintFetchError,
     refreshTickets,
     refreshParentTickets,
-    retryTickets: () => refreshTickets(true),
+    retryTickets: () => {
+      if (teamFetchError || sprintFetchError) setRetryCount((current) => current + 1);
+      refreshTickets(true);
+    },
   };
 }

@@ -2,8 +2,9 @@ import { useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import Button from "../../components/button/Button";
-import SprintSelect from "../../components/sprintSelect/sprintSelect";
 import LoadingSpinner from "../../components/loadingSpinner/loadingSpinner";
+import ServerError from "../../components/serverError/serverError";
+import SprintSelect from "../../components/sprintSelect/sprintSelect";
 import { useAuth } from "../authentication/authContext";
 import SharedTickets from "./components/sharedTickets/sharedTickets";
 import SprintSummary from "./components/sprintSummary/sprintSummary";
@@ -27,7 +28,7 @@ export default function CrossTeamOverview() {
         <div className={`${styles.page} ${isLoading ? "page-loading" : ""}`}>
             <header className={styles.header}>
                 <h1 ref={headingRef} tabIndex={-1}>Cross-Team Overview</h1>
-                {sprints && sprint && (
+                {!error && sprints && sprint && (
                     <SprintSelect
                         id="overview-sprint"
                         label="Sprint"
@@ -42,10 +43,7 @@ export default function CrossTeamOverview() {
                 <LoadingSpinner page quick={!isLoading} label="Loading sprint overview..." />
             )}
             {error ? (
-                <div className={styles.empty} role="alert">
-                    <p>{error}</p>
-                    <Button variant="secondary" onClick={retry}>Retry</Button>
-                </div>
+                <ServerError message={error} onRetry={retry} />
             ) : overview ? (
                 <div className={styles.content} aria-busy={isUpdating} inert={isUpdating}>
                     <SprintSummary sprint={overview} />

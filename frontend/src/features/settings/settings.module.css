@@ -15,6 +15,10 @@
     margin-bottom: 14px;
 }
 
+.loadError {
+    margin-bottom: 14px;
+}
+
 .section {
     min-width: 0;
     min-height: 0;
@@ -312,6 +316,10 @@
     color: var(--color-text-primary);
     font-size: 14px;
     line-height: 1.5;
+}
+
+.deleteError {
+    margin: 16px 0;
 }
 
 .deleteFooter {

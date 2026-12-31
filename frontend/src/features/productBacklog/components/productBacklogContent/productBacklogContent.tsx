@@ -1,9 +1,9 @@
-import Button from "../../../../components/button/Button";
 import type { ApiTeam } from "../../../teams/teamsTypes";
 import type { BacklogTicket } from "../../productBacklogTypes";
 import styles from "../../productBacklog.module.css";
 import ProductBacklogTable from "../productBacklogTable/productBacklogTable";
 import LoadingSpinner from "../../../../components/loadingSpinner/loadingSpinner";
+import ServerError from "../../../../components/serverError/serverError";
 
 interface ProductBacklogContentProps {
     tickets: BacklogTicket[];
@@ -39,9 +39,13 @@ export default function ProductBacklogContent({
     /**
      * 1. create an array with the three possible errors, if an error is not active -> null
      * 2. Filter the array to keep only the non null elements
+     * When the server is down everything fails with the same message, so it's shown once.
      */
+    const ticketError = ticketFetchError || allTicketsFetchError;
     const fetchErrors = [
-        teamFetchError ? { id: "teams", message: teamFetchError, canRetry: false } : null,
+        teamFetchError && teamFetchError !== ticketError
+            ? { id: "teams", message: teamFetchError, canRetry: !ticketError }
+            : null,
         ticketFetchError ? { id: "tickets", message: ticketFetchError, canRetry: true } : null,
         allTicketsFetchError && !ticketFetchError // Show only if ticket correctly fetched, but allTickets is not.
             ? { id: "all-tickets", message: allTicketsFetchError, canRetry: true }
@@ -79,18 +83,11 @@ export default function ProductBacklogContent({
             {fetchErrors.length > 0 && (
                 <div className={styles.errorMessages}>
                     {fetchErrors.map((error) => (
-                        <div key={error.id} className={styles.fetchError} role="alert">
-                            <p>{error.message}</p>
-                            {error.canRetry && (
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    onClick={onRetryTickets}
-                                >
-                                    Retry
-                                </Button>
-                            )}
-                        </div>
+                        <ServerError
+                            key={error.id}
+                            message={error.message}
+                            onRetry={error.canRetry ? onRetryTickets : undefined}
+                        />
                     ))}
                 </div>
             )}

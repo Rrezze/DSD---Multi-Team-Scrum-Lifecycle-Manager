@@ -3,6 +3,7 @@ import { useLayoutEffect, useState, type FormEvent } from "react";
 import Button from "../../../../components/button/Button";
 import Modal from "../../../../components/modal/Modal";
 import modalStyles from "../../../../components/modal/Modal.module.css";
+import ServerError from "../../../../components/serverError/serverError";
 import type { ProductVersion, ProductVersionInput } from "../../settingsTypes";
 import styles from "./versionModal.module.css";
 
@@ -12,6 +13,7 @@ interface VersionModalProps {
     version: ProductVersion | null;
     onClose: () => void;
     onSave: (input: ProductVersionInput) => Promise<void>;
+    error: string;
     onError: (message: string) => void;
     onEdit?: () => void;
 }
@@ -29,6 +31,7 @@ export default function VersionModal({
     version,
     onClose,
     onSave,
+    error,
     onError,
     onEdit,
 }: VersionModalProps) {
@@ -73,10 +76,10 @@ export default function VersionModal({
                 releaseDate,
                 isCurrent,
             });
-        } catch (error) {
+        } catch (saveError) {
             onError(
-                error instanceof Error
-                    ? error.message
+                saveError instanceof Error
+                    ? saveError.message
                     : "Failed to save product version."
             );
         } finally {
@@ -138,6 +141,7 @@ export default function VersionModal({
                             </p>
                         </div>
                     </div>
+                    {error && <ServerError message={error} />}
                     <footer className={modalStyles.footer}>
                         <Button type="button" variant="secondary" onClick={onClose}>
                             Close
@@ -240,6 +244,7 @@ export default function VersionModal({
                         </div>
 
                     </div>
+                    {error && <ServerError message={error} />}
                     <footer className={modalStyles.footer}>
                         <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
                             Cancel

@@ -843,11 +843,14 @@ export default function useSprintPlanning(
     };
 
     const retryLoad = () => {
-        if (selectedSprintId === null) {
+        // Without the sprints, the saved sprint can't be opened either.
+        // The overview loads its tickets again when the sprints do.
+        if (viewMode === "overview" || selectedSprintId === null || sprints.length === 0) {
             void loadSprints();
         } else {
             void loadPlanningData(selectedSprintId);
         }
+        setOverviewRefreshKey((current) => current + 1);
         void loadDeveloperTeams();
         void loadAllTeams();
     };

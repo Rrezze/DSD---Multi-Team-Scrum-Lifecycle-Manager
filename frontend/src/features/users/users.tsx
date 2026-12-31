@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useAuth } from "../authentication/authContext";
-import Button from "../../components/button/Button";
 import { getAbsences, getUsers, type UserFilters } from "./usersApi";
 import CreateUser from "./components/createUser/createUser";
 import UserTable from "./components/userTable/userTable";
@@ -18,6 +17,8 @@ import {
 import styles from "./users.module.css";
 import { UsersIcon } from "../../components/icons/Icons";
 import LoadingSpinner from "../../components/loadingSpinner/loadingSpinner";
+import ServerError from "../../components/serverError/serverError";
+
 
 // Wait a moment after the last key press before searching.
 const SEARCH_DELAY_MS = 300;
@@ -27,7 +28,6 @@ export default function Users() {
     const [users, setUsers] = useState<User[]>([]);
     const [isLoadingUsers, setIsLoadingUsers] = useState(true);
     const [userFetchError, setUserFetchError] = useState("");
-    const [isLoadingAbsences, setIsLoadingAbsences] = useState(false);
     const [absenceFetchError, setAbsenceFetchError] = useState("");
     const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
     const [searchTerm, setSearchTerm] = useState("");
@@ -39,7 +39,6 @@ export default function Users() {
     const latestRequest = useRef(0);
 
     const fetchAbsencesForUsers = useCallback(async (usersToLoad: User[]) => {
-        setIsLoadingAbsences(true);
         setAbsenceFetchError("");
 
         // One request for all users instead of one per user.
@@ -64,10 +63,10 @@ export default function Users() {
                         : currentUser
                 )
             );
-        } catch {
-            setAbsenceFetchError("Failed to load absences.");
-        } finally {
-            setIsLoadingAbsences(false);
+        } catch (error) {
+            setAbsenceFetchError(
+                error instanceof Error ? error.message : "Failed to load absences."
+            );
         }
     }, []);
 
@@ -170,7 +169,7 @@ export default function Users() {
     };
 
     return (
-        <main className={`${styles.page} ${isLoadingUsers ? "page-loading" : ""}`}>
+        <main className={`${styles.page} ${isLoadingUsers ? "page-loading" : ""} ${userFetchError ? "page-failed" : ""}`}>
             <div className={styles.pageHeader}>
                 <div className="page-title">
                     <h1>Users</h1>
@@ -206,37 +205,24 @@ export default function Users() {
                 </div>
             </div>
 
-            {absenceFetchError && (
-                <div role="alert">
-                    <p>{absenceFetchError}</p>
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        disabled={isLoadingAbsences}
-                        onClick={() =>
-                            void fetchAbsencesForUsers(
-                                users.filter((user) => !user.upcomingLoaded)
-                            )
-                        }
-                    >
-                        Retry absences
-                    </Button>
-                </div>
+            {absenceFetchError && !userFetchError && (
+                <ServerError
+                    message={absenceFetchError}
+                    onRetry={() =>
+                        void fetchAbsencesForUsers(
+                            users.filter((user) => !user.upcomingLoaded)
+                        )
+                    }
+                />
             )}
 
             {isLoadingUsers ? (
                 <LoadingSpinner page label="Loading users..." />
             ) : userFetchError ? (
-                <div role="alert">
-                    <p>{userFetchError}</p>
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={() => void fetchUsers(currentFilters)}
-                    >
-                        Retry
-                    </Button>
-                </div>
+                <ServerError
+                    message={userFetchError}
+                    onRetry={() => void fetchUsers(currentFilters)}
+                />
             ) : (
                 <UserTable
                     users={users}

@@ -68,17 +68,11 @@
     border-color: var(--color-primary);
 }
 
-.error,
 .message {
     margin: 0;
     padding: 14px 16px;
     border-radius: 9px;
     font-size: 13px;
-}
-
-.error {
-    background: var(--color-danger-surface);
-    color: var(--color-danger);
 }
 
 .message {
