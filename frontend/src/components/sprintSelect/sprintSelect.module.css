@@ -19,6 +19,7 @@
     color: var(--color-text-heading);
     font: inherit;
     font-size: 12px;
+    font-weight: 650;
     cursor: pointer;
 }
 
@@ -139,6 +140,7 @@
     max-width: none;
     height: 43px;
     font-size: 13px;
+    font-weight: 400;
 }
 
 .fullWidth .sprintPickerMenu {
