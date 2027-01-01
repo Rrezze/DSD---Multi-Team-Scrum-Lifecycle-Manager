@@ -60,6 +60,7 @@ export default function SprintPlanning({
             {showOverview ? (
                 <SprintPlanningOverview
                     isLoaded={data.isOverviewLoaded}
+                    isFiltering={data.isFilteringTickets}
                     tickets={data.overviewBacklogTickets}
                     availableEstimateValues={data.availableEstimateValues}
                     sprints={data.sprints}
@@ -101,6 +102,7 @@ export default function SprintPlanning({
                 <SprintPlanningDetails
                     sprint={sprint}
                     isLoaded={data.isSprintPlanLoaded}
+                    isFiltering={data.isFilteringTickets}
                     plannedTickets={data.visiblePlannedTickets}
                     activeTeams={data.activeTeams}
                     availableTeams={data.availableTeams}

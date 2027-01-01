@@ -1,6 +1,7 @@
 import { useRef } from "react";
 
 import Column from "../../../../components/column/column";
+import LoadingSpinner from "../../../../components/loadingSpinner/loadingSpinner";
 import TicketCard, {
     getTicketCardPriorityClass,
     TicketCardTitle,
@@ -30,6 +31,8 @@ interface SprintBacklogProps {
     priorityFilter: string[];
     filterOpen: boolean;
     isLoaded: boolean;
+    // True while the tickets for changed filters load.
+    isFiltering: boolean;
     onCloseFilter: () => void;
     onStatusFilterChange: (value: string[]) => void;
     onTypeFilterChange: (value: string[]) => void;
@@ -57,6 +60,7 @@ export default function SprintBacklog({
     priorityFilter,
     filterOpen,
     isLoaded,
+    isFiltering,
     onCloseFilter,
     onStatusFilterChange,
     onTypeFilterChange,
@@ -144,6 +148,10 @@ export default function SprintBacklog({
                 statusFilter={statusFilter}
                 onStatusFilterChange={onStatusFilterChange}
             />
+            {/* Directly before the list, so it hides the old tickets. */}
+            {isLoaded && isFiltering && (
+                <LoadingSpinner page inBox quick label="Loading backlog tickets..." />
+            )}
             <div className={styles.individualTicketList}>
                 {displayedTickets.map(({ ticket, teamIds }) => (
                     <TicketCard

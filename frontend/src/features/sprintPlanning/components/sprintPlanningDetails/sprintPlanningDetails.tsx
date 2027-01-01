@@ -8,6 +8,7 @@ import styles from "./sprintPlanningDetails.module.css";
 interface SprintPlanningDetailsProps {
     sprint: SprintDraft;
     isLoaded: boolean;
+    isFiltering: boolean;
     plannedTickets: PlannedTicket[];
     activeTeams: PlanningTeam[];
     availableTeams: PlanningTeam[];
@@ -46,6 +47,7 @@ interface SprintPlanningDetailsProps {
 export default function SprintPlanningDetails({
     sprint,
     isLoaded,
+    isFiltering,
     plannedTickets,
     activeTeams,
     availableTeams,
@@ -115,6 +117,7 @@ export default function SprintPlanningDetails({
                     onPriorityFilterChange={onBacklogPriorityFilterChange}
                     plannedTickets={plannedTickets}
                     isLoaded={isLoaded}
+                    isFiltering={isFiltering}
                     availableTeams={availableTeams}
                     allTeams={allTeams}
                     canEditTeams={canEditTeams}

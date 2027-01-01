@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { delay, http, HttpResponse } from "msw";
 
 import API_ENDPOINTS from "../../../constants/apiEndPoints";
+import spinnerStyles from "../../../components/loadingSpinner/loadingSpinner.module.css";
 import { server } from "../../../tests/mocks/server";
 import { AuthProvider } from "../../authentication/authContext";
 import { saveSessionUser } from "../../authentication/authenticationSession";
@@ -2338,6 +2339,130 @@ describe("Sprint Planning", () => {
             clickIn(dialog, "Apply");
             await waitFor(() => expect(shownTitles()).toEqual(allTitles));
             expect(filtersButton()).toHaveAttribute("title", "Filter backlog");
+        });
+
+        describe("loading spinner", () => {
+            // Each filter request waits until the test answers it.
+            let answers: Array<(response?: Response) => void> = [];
+            const spinner = () => screen.queryByText("Loading backlog tickets...");
+            const applyMin = (min: string) => {
+                const dialog = openFilters();
+                openFilterDropdown(dialog, "Estimate points");
+                setPoints(dialog, min, "");
+                clickIn(dialog, "Apply");
+            };
+            const waitForRequests = (count: number) =>
+                waitFor(() => expect(answers).toHaveLength(count));
+
+            beforeEach(() => {
+                answers = [];
+                server.use(http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                    if (!new URL(request.url).searchParams.has("sprint")) return;
+                    return new Promise<Response | undefined>((resolve) => {
+                        answers.push(resolve);
+                    });
+                }));
+            });
+
+            it("shows while the filtered tickets load", async () => {
+                applyMin("5");
+                // Not during the wait before the request.
+                expect(spinner()).not.toBeInTheDocument();
+                await waitForRequests(1);
+                expect(spinner()).toBeInTheDocument();
+                expect(screen.queryByText("Loading sprint planning...")).not.toBeInTheDocument();
+                // In the box with the tickets. The CSS hides the element right
+                // after the spinner, which has to be the list with the old tickets.
+                expect(backlog).toContainElement(spinner());
+                const spinnerBox = spinner()!.closest(`.${spinnerStyles.inBox}`);
+                expect(spinnerBox).not.toBeNull();
+                const list = spinnerBox!.nextElementSibling as HTMLElement;
+                allTitles.forEach((title) =>
+                    expect(within(list).getByText(title)).toBeInTheDocument()
+                );
+
+                answers[0]();
+                await waitFor(() => expect(spinner()).not.toBeInTheDocument());
+                expect(shownTitles()).toEqual(["Five points", "Eight points"]);
+            });
+
+            it("disappears when the request fails", async () => {
+                applyMin("5");
+                await waitForRequests(1);
+                expect(spinner()).toBeInTheDocument();
+
+                answers[0](HttpResponse.json({ detail: "Filtering failed." }, { status: 500 }));
+                expect(await screen.findByRole("alert")).toBeInTheDocument();
+                await waitFor(() => expect(spinner()).not.toBeInTheDocument());
+            });
+
+            it("isn't turned off by an older request", async () => {
+                applyMin("5");
+                await waitForRequests(1);
+                applyMin("8");
+                await waitForRequests(2);
+                answers[0]();
+                await delay(100);
+                expect(spinner()).toBeInTheDocument();
+                expect(shownTitles()).toEqual(allTitles);
+
+                answers[1]();
+                await waitFor(() => expect(spinner()).not.toBeInTheDocument());
+                expect(shownTitles()).toEqual(["Eight points"]);
+            });
+
+            it("disappears when the filters are cleared during a request", async () => {
+                applyMin("5");
+                await waitForRequests(1);
+                expect(spinner()).toBeInTheDocument();
+
+                const dialog = openFilters();
+                clickIn(dialog, "Clear");
+                clickIn(dialog, "Apply");
+                expect(spinner()).not.toBeInTheDocument();
+                answers[0]();
+                // Longer than the wait. The overview loads all its tickets again.
+                await delay(400);
+                expect(answers).toHaveLength(isSprint ? 1 : 2);
+                answers[1]?.();
+                await waitFor(() => expect(spinner()).not.toBeInTheDocument());
+                expect(shownTitles()).toEqual(allTitles);
+            });
+
+            it.runIf(isSprint)("disappears when going back to the overview during a request", async () => {
+                applyMin("5");
+                await waitForRequests(1);
+                expect(spinner()).toBeInTheDocument();
+
+                fireEvent.click(screen.getByRole("button", { name: /Back to Planning Overview/ }));
+                expect(spinner()).not.toBeInTheDocument();
+                // The first load of the overview has its own spinner.
+                await waitForRequests(2);
+                expect(spinner()).not.toBeInTheDocument();
+                answers.forEach((answer) => answer());
+                await openOverview();
+                await delay(100);
+                expect(spinner()).not.toBeInTheDocument();
+            });
+
+            it.runIf(!isSprint)("shows for the search, but not when the same tickets are loaded again", async () => {
+                fireEvent.change(within(backlog).getByRole("textbox", { name: "Search backlog" }), {
+                    target: { value: "points" },
+                });
+                await waitForRequests(1);
+                expect(spinner()).toBeInTheDocument();
+                answers[0]();
+                await waitFor(() => expect(spinner()).not.toBeInTheDocument());
+
+                // Moving a ticket loads the backlog again, with the same filters.
+                const dataTransfer = createDataTransfer();
+                const card = within(backlog).getByText("Three points").closest("article")!;
+                fireEvent.dragStart(card, { dataTransfer });
+                fireEvent.drop(screen.getByRole("region", { name: "Sprint 5" }), { dataTransfer });
+                await waitForRequests(2);
+                expect(spinner()).not.toBeInTheDocument();
+                answers[1]();
+            });
         });
     });
 

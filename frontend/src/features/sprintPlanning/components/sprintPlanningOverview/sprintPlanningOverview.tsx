@@ -2,6 +2,7 @@ import { useRef, useState, type DragEvent } from "react";
 
 import Button from "../../../../components/button/Button";
 import Column from "../../../../components/column/column";
+import LoadingSpinner from "../../../../components/loadingSpinner/loadingSpinner";
 import TicketCard, {
     getTicketCardPriorityClass,
     TicketCardTitle,
@@ -23,6 +24,8 @@ import styles from "./sprintPlanningOverview.module.css";
 interface SprintPlanningOverviewProps {
     // False until the tickets arrive, so empty messages don't show too early.
     isLoaded: boolean;
+    // True while the tickets for changed filters load.
+    isFiltering: boolean;
     tickets: BacklogTicket[];
     availableEstimateValues: Array<number | null>;
     sprints: SprintDraft[];
@@ -74,6 +77,7 @@ function readDraggedTicket(event: DragEvent<HTMLElement>) {
 
 export default function SprintPlanningOverview({
     isLoaded,
+    isFiltering,
     tickets,
     availableEstimateValues,
     sprints,
@@ -238,6 +242,10 @@ export default function SprintPlanningOverview({
                             </button>
                         )}
                     </div>
+                    {/* Directly before the list, so it hides the old tickets. */}
+                    {isLoaded && isFiltering && (
+                        <LoadingSpinner page inBox quick label="Loading backlog tickets..." />
+                    )}
                     <div className={styles.overviewBacklogList}>
                         {backlogTickets.map((ticket) => (
                             <TicketCard

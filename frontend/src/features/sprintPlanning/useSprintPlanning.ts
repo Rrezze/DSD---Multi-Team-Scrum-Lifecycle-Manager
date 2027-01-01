@@ -149,6 +149,12 @@ export default function useSprintPlanning(
     const [backlogPriorityFilter, setBacklogPriorityFilter] = useState<string[]>([]);
     const [filteredBacklog, setFilteredBacklog] = useState<PlannedTicket[] | null>(null);
     const backlogRequestId = useRef(0);
+    // True while a request for changed filters (or search) is running.
+    const [isFilteringTickets, setIsFilteringTickets] = useState(false);
+    // The filters of the tickets on the page. Loading the same ones again, for
+    // example after moving a ticket, doesn't show the spinner.
+    const shownOverviewFilters = useRef("");
+    const shownBacklogFilters = useRef("");
 
     // Load the shared backlog and team list alongside this sprint's planned tickets.
     const loadPlanningData = useCallback(async (sprintId: number) => {
@@ -310,13 +316,19 @@ export default function useSprintPlanning(
             sprint: "none",
             done: false,
         };
+        const filtersKey = JSON.stringify(filters);
+        let cancelled = false;
 
         const timeoutId = window.setTimeout(() => {
+            if (isBacklogLoaded && filtersKey !== shownOverviewFilters.current) {
+                setIsFilteringTickets(true);
+            }
             void getSprintPlanningBacklog(filters)
                 .then((result) => {
                     // Ignore older responses if the user has changed filters.
                     if (overviewRequestId.current !== requestId) return;
                     setOverviewTickets(result);
+                    shownOverviewFilters.current = filtersKey;
                 })
                 .catch((loadError) => {
                     if (overviewRequestId.current !== requestId) return;
@@ -328,11 +340,14 @@ export default function useSprintPlanning(
                 })
                 .finally(() => {
                     if (overviewRequestId.current === requestId) setIsBacklogLoaded(true);
+                    if (!cancelled) setIsFilteringTickets(false);
                 });
         }, isBacklogLoaded ? 300 : 0);
 
         return () => {
+            cancelled = true;
             window.clearTimeout(timeoutId);
+            setIsFilteringTickets(false);
         };
     }, [
         viewMode,
@@ -382,27 +397,38 @@ export default function useSprintPlanning(
         const requestId = ++backlogRequestId.current;
         if (viewMode !== "planning" || selectedSprintId === null || !hasBacklogFilters) {
             setFilteredBacklog(null);
+            shownBacklogFilters.current = "";
             return;
         }
+        const filters: SprintPlanningBacklogFilters = {
+            sprint: selectedSprintId,
+            type: backlogTypeFilter,
+            status: backlogStatusFilter,
+            priorityLevel: backlogPriorityFilter,
+            estimate: backlogEstimateFilter,
+            team: backlogTeamFilter,
+        };
+        const filtersKey = JSON.stringify(filters);
         const timeoutId = window.setTimeout(() => {
-            void getSprintPlanningBacklog({
-                sprint: selectedSprintId,
-                type: backlogTypeFilter,
-                status: backlogStatusFilter,
-                priorityLevel: backlogPriorityFilter,
-                estimate: backlogEstimateFilter,
-                team: backlogTeamFilter,
-            })
+            if (filtersKey !== shownBacklogFilters.current) setIsFilteringTickets(true);
+            void getSprintPlanningBacklog(filters)
                 .then((result) => {
                     if (backlogRequestId.current !== requestId) return;
                     setFilteredBacklog(result.map((ticket) => ({ ticket, teamIds: ticket.teams })));
+                    shownBacklogFilters.current = filtersKey;
                 })
                 .catch((loadError) => {
                     if (backlogRequestId.current !== requestId) return;
                     setError(loadError instanceof Error ? loadError.message : "Failed to filter sprint tickets.");
+                })
+                .finally(() => {
+                    if (backlogRequestId.current === requestId) setIsFilteringTickets(false);
                 });
         }, 300);
-        return () => window.clearTimeout(timeoutId);
+        return () => {
+            window.clearTimeout(timeoutId);
+            setIsFilteringTickets(false);
+        };
     }, [
         viewMode, selectedSprintId, hasBacklogFilters,
         backlogTypeFilter, backlogStatusFilter, backlogTeamFilter,
@@ -885,6 +911,7 @@ export default function useSprintPlanning(
             isSprintsLoading,
             isSprintPlanLoaded,
             isOverviewLoaded,
+            isFilteringTickets,
             error,
             notification,
             setNotification,

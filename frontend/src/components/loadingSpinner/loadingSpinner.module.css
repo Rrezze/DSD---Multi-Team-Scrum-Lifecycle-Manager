@@ -34,6 +34,24 @@
   animation: showSpinner 1ms 400ms backwards;
 }
 
+/* In the middle of the nearest positioned box instead of the screen. */
+.inBox {
+  position: absolute;
+  z-index: 1;
+}
+
+/* The old content right after the spinner hides when the spinner shows (see
+   .quick), so nothing flashes when loading takes less than 200 ms. */
+.inBox + * {
+  animation: hideOldContent 1ms 200ms forwards;
+}
+
+@keyframes hideOldContent {
+  to {
+    visibility: hidden;
+  }
+}
+
 .quick {
   animation-delay: 200ms;
 }
