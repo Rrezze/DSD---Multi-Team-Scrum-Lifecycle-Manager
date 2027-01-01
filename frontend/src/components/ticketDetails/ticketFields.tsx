@@ -74,55 +74,59 @@ export default function TicketFields({
                 </p>
             </div>
 
-            <div className={`${styles.field} ${ticket.type === "BUG" ? "" : styles.fullWidth}`}>
-                <label>Type</label>
-                <p className={styles.fieldValue}>
-                    {formatLabel(ticket.type)}
-                </p>
-            </div>
-
-            {ticket.type === "BUG" && (
+            <div className={styles.row}>
                 <div className={styles.field}>
-                    <label>Found in Version</label>
+                    <label>Type</label>
                     <p className={styles.fieldValue}>
-                        {ticket.found_in_name ?? "-"}
+                        {formatLabel(ticket.type)}
                     </p>
                 </div>
-            )}
 
-            {showPriority && (
-                <div className={styles.field}>
-                    <label>Priority</label>
-                    <p className={styles.fieldValue}>
-                        {ticket.priority_level ? formatLabel(ticket.priority_level) : "-"}
-                    </p>
-                </div>
-            )}
+                {ticket.type === "BUG" && (
+                    <div className={`${styles.field} ${styles.version}`}>
+                        <label>Found in Version</label>
+                        <p className={styles.fieldValue}>
+                            {ticket.found_in_name ?? "-"}
+                        </p>
+                    </div>
+                )}
 
-            <div className={`${styles.field} ${showPriority ? "" : styles.fullWidth}`}>
-                <label>Estimate Points</label>
-                <p className={styles.fieldValue}>
-                    {ticket.estimate_points !== null
-                        ? `${ticket.estimate_points} pts`
-                        : emptyEstimateLabel}
-                </p>
+                {showPriority && (
+                    <div className={styles.field}>
+                        <label>Priority</label>
+                        <p className={styles.fieldValue}>
+                            {ticket.priority_level ? formatLabel(ticket.priority_level) : "-"}
+                        </p>
+                    </div>
+                )}
             </div>
 
-            <div className={`${styles.field} ${ticket.status === "DONE" ? "" : styles.fullWidth}`}>
-                <label>Status</label>
-                <p className={styles.fieldValue}>
-                    {getStatusLabel(ticket.status)}
-                </p>
-            </div>
-
-            {ticket.status === "DONE" && (
+            <div className={styles.row}>
                 <div className={styles.field}>
-                    <label>Done in Version</label>
+                    <label>Status</label>
                     <p className={styles.fieldValue}>
-                        {ticket.completed_in_version_name ?? "-"}
+                        {getStatusLabel(ticket.status)}
                     </p>
                 </div>
-            )}
+
+                {ticket.status === "DONE" && (
+                    <div className={`${styles.field} ${styles.version}`}>
+                        <label>Done in Version</label>
+                        <p className={styles.fieldValue}>
+                            {ticket.completed_in_version_name ?? "-"}
+                        </p>
+                    </div>
+                )}
+
+                <div className={styles.field}>
+                    <label>Estimate Points</label>
+                    <p className={styles.fieldValue}>
+                        {ticket.estimate_points !== null
+                            ? `${ticket.estimate_points} pts`
+                            : emptyEstimateLabel}
+                    </p>
+                </div>
+            </div>
 
             {ticket.type !== "EPIC" && ticket.parent !== undefined && (
                 <div className={`${styles.field} ${styles.fullWidth}`}>

@@ -24,14 +24,13 @@ describe("TicketFields", () => {
         );
 
         expect(fieldLabels(container)).toEqual([
-            "Title", "Type", "Found in Version", "Priority", "Estimate Points",
-            "Status", "Done in Version", "Parent", "Description", "Sprint",
+            "Title", "Type", "Found in Version", "Priority",
+            "Status", "Done in Version", "Estimate Points", "Parent", "Description", "Sprint",
             "Assigned Sprint", "Assigned Teams", "Assignees",
         ]);
-        // next to a version, the field takes half of the row
-        for (const name of ["Type", "Status"]) {
-            expect(screen.getByText(name).parentElement)
-                .not.toHaveClass(styles.fullWidth);
+        // the versions are wider than the fields next to them
+        for (const name of ["Found in Version", "Done in Version"]) {
+            expect(screen.getByText(name).parentElement).toHaveClass(styles.version);
         }
         for (const name of ["Description", "Sprint"]) {
             expect(screen.getByText(name).closest("details"))
@@ -75,12 +74,12 @@ describe("TicketFields", () => {
 
         // an epic can't have a parent
         expect(fieldLabels(container)).toEqual([
-            "Title", "Type", "Priority", "Estimate Points", "Status", "Description",
+            "Title", "Type", "Priority", "Status", "Estimate Points", "Description",
             "Sprint", "Assigned Teams",
         ]);
-        for (const name of ["Type", "Status"]) {
-            expect(screen.getByText(name).parentElement)
-                .toHaveClass(styles.fullWidth);
+        for (const [first, second] of [["Type", "Priority"], ["Status", "Estimate Points"]]) {
+            expect(screen.getByText(first).parentElement?.parentElement)
+                .toBe(screen.getByText(second).parentElement?.parentElement);
         }
     });
 
@@ -99,7 +98,7 @@ describe("TicketFields", () => {
         const statusField = screen.getByText("Status", { exact: true })
             .parentElement;
 
-        expect(estimateField?.nextElementSibling).toBe(statusField);
+        expect(statusField?.nextElementSibling).toBe(estimateField);
         expect(screen.queryByText("Priority", { exact: true }))
             .not.toBeInTheDocument();
         expect(screen.queryByText("Parent", { exact: true }))

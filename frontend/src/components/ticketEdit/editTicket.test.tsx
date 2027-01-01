@@ -4,7 +4,6 @@ import "@testing-library/jest-dom/vitest";
 import { http, HttpResponse } from "msw";
 
 import EditTicket from "./editTicket";
-import styles from "./ticketForm.module.css";
 import API_ENDPOINTS from "../../constants/apiEndPoints";
 import { saveSessionUser } from "../../features/authentication/authenticationSession";
 import { loginUser } from "../../features/authentication/tests/authentication.fixtures";
@@ -59,20 +58,17 @@ describe("EditTicket", () => {
             />
         );
 
-        const type = screen.getByLabelText("Type *").parentElement;
         expect(screen.getByText("Assigned Teams")).toBeInTheDocument();
         expect(screen.queryByText("Assignees", { exact: true })).not.toBeInTheDocument();
         expect(fieldLabels()).toEqual([
-            "Title", "Type", "Priority", "Estimate Points", "Status",
+            "Title", "Type", "Priority", "Status", "Estimate Points",
             "Parent", "Description", "Sprint", "Assigned Teams",
         ]);
-        expect(type).toHaveClass(styles.fullWidth);
 
         fireEvent.change(screen.getByLabelText("Type *"), { target: { value: "BUG" } });
         expect(fieldLabels().slice(0, 4)).toEqual([
             "Title", "Type", "Found in Version", "Priority",
         ]);
-        expect(type).not.toHaveClass(styles.fullWidth);
     });
 
     it("saves the edited description even when it is closed", async () => {

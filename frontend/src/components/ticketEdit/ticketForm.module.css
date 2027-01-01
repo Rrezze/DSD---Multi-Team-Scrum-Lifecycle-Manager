@@ -19,6 +19,22 @@
     grid-column: 1 / -1;
 }
 
+/* Short fields side by side. The ones that are there fill the row */
+.row {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 18px;
+}
+
+.row > * {
+    flex: 1 1 0;
+}
+
+/* Half of the row: version names can be long */
+.row > .version {
+    flex-grow: 2;
+}
+
 .formGroup label {
     color: var(--color-text-secondary);
     font-size: 13px;
@@ -142,6 +158,13 @@
 }
 
 @media (max-width: 600px) {
+    .row {
+        flex-direction: column;
+    }
+
+    .row > * {
+        flex: none;
+    }
 
     .formGrid {
         grid-template-columns: 1fr;

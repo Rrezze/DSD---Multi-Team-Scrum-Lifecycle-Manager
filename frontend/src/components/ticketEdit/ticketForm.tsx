@@ -560,177 +560,181 @@ export default function TicketForm({
                         )}
                     </div>
 
-                    {/* Ticket Type */}
-                    <div className={`${styles.formGroup} ${ticketType === "BUG" ? "" : styles.fullWidth}`}>
-                        <label htmlFor="edit-type">
-                            Type <span>*</span>
-                        </label>
-
-                        <select
-                            id="edit-type"
-                            value={ticketType}
-                            onChange={(e) =>
-                                handleTicketTypeChange(
-                                    e.target.value as TicketType
-                                )
-                            }
-                        >
-                            <option value="EPIC">Epic</option>
-                            <option value="STORY">Story</option>
-                            <option value="TASK">Task</option>
-                            <option value="BUG">Bug</option>
-                        </select>
-                    </div>
-
-                    {ticketType === "BUG" && (
+                    <div className={styles.row}>
+                        {/* Ticket Type */}
                         <div className={styles.formGroup}>
-                            <label htmlFor="edit-found-in">
-                                Found in Version
-                            </label>
-                            <select
-                                id="edit-found-in"
-                                value={foundInVersion}
-                                onChange={(event) =>
-                                    setFoundIn(event.target.value)
-                                }
-                                disabled={isLoadingVersions}
-                                hidden={isLoadingVersions && productVersions.length === 0}
-                            >
-                                {productVersions.length === 0 && (
-                                    <option value="">Versions unavailable</option>
-                                )}
-                                {productVersions.map((version) => (
-                                    <option key={version.id} value={version.id}>
-                                        {version.name}{version.isCurrent ? " (Active)" : ""}
-                                    </option>
-                                ))}
-                            </select>
-                            {isLoadingVersions && productVersions.length === 0 && (
-                                <div style={{ minHeight: 43, display: "flex", alignItems: "center" }}>
-                                    <LoadingSpinner label="Loading versions..." />
-                                </div>
-                            )}
-                        </div>
-                    )}
-
-                    {showPriority && (
-                        <div className={styles.formGroup}>
-                            <label htmlFor="edit-priority-level">
-                                Priority <span aria-hidden="true">*</span>
+                            <label htmlFor="edit-type">
+                                Type <span>*</span>
                             </label>
 
                             <select
-                                id="edit-priority-level"
-                                aria-label="Priority"
-                                value={priorityLevel}
+                                id="edit-type"
+                                value={ticketType}
                                 onChange={(e) =>
-                                    setPriorityLevel(
-                                        e.target.value as PriorityLevel | ""
+                                    handleTicketTypeChange(
+                                        e.target.value as TicketType
                                     )
                                 }
-                                aria-invalid={!!errors.priorityLevel}
-                                aria-describedby={
-                                    errors.priorityLevel
-                                        ? "edit-priority-level-error"
-                                        : undefined
-                                }
                             >
-                                <option value="">Select priority</option>
-                                <option value="HIGH">High</option>
-                                <option value="MEDIUM">Medium</option>
-                                <option value="LOW">Low</option>
+                                <option value="EPIC">Epic</option>
+                                <option value="STORY">Story</option>
+                                <option value="TASK">Task</option>
+                                <option value="BUG">Bug</option>
                             </select>
-
-                            {errors.priorityLevel && (
-                                <span
-                                    id="edit-priority-level-error"
-                                    className={styles.error}
-                                    role="alert"
-                                >
-                                    {errors.priorityLevel}
-                                </span>
-                            )}
                         </div>
-                    )}
 
-                    {/* Estimate Points */}
-                    <div className={`${styles.formGroup} ${showPriority ? "" : styles.fullWidth}`}>
-                        <label htmlFor="edit-estimate">
-                            Estimate Points
-                            {estimateRequired && <span> *</span>}
-                        </label>
+                        {ticketType === "BUG" && (
+                            <div className={`${styles.formGroup} ${styles.version}`}>
+                                <label htmlFor="edit-found-in">
+                                    Found in Version
+                                </label>
+                                <select
+                                    id="edit-found-in"
+                                    value={foundInVersion}
+                                    onChange={(event) =>
+                                        setFoundIn(event.target.value)
+                                    }
+                                    disabled={isLoadingVersions}
+                                    hidden={isLoadingVersions && productVersions.length === 0}
+                                >
+                                    {productVersions.length === 0 && (
+                                        <option value="">Versions unavailable</option>
+                                    )}
+                                    {productVersions.map((version) => (
+                                        <option key={version.id} value={version.id}>
+                                            {version.name}{version.isCurrent ? " (Active)" : ""}
+                                        </option>
+                                    ))}
+                                </select>
+                                {isLoadingVersions && productVersions.length === 0 && (
+                                    <div style={{ minHeight: 43, display: "flex", alignItems: "center" }}>
+                                        <LoadingSpinner label="Loading versions..." />
+                                    </div>
+                                )}
+                            </div>
+                        )}
 
-                        <input
-                            id="edit-estimate"
-                            type="number"
-                            min="1"
-                            step="1"
-                            value={estimatePoints}
-                            onChange={(e) =>
-                                setEstimatePoints(e.target.value)
-                            }
-                            placeholder="e.g. 5"
-                        />
+                        {showPriority && (
+                            <div className={styles.formGroup}>
+                                <label htmlFor="edit-priority-level">
+                                    Priority <span aria-hidden="true">*</span>
+                                </label>
 
-                        {errors.estimatePoints && (
-                            <span className={styles.error}>
-                                {errors.estimatePoints}
-                            </span>
+                                <select
+                                    id="edit-priority-level"
+                                    aria-label="Priority"
+                                    value={priorityLevel}
+                                    onChange={(e) =>
+                                        setPriorityLevel(
+                                            e.target.value as PriorityLevel | ""
+                                        )
+                                    }
+                                    aria-invalid={!!errors.priorityLevel}
+                                    aria-describedby={
+                                        errors.priorityLevel
+                                            ? "edit-priority-level-error"
+                                            : undefined
+                                    }
+                                >
+                                    <option value="">Select priority</option>
+                                    <option value="HIGH">High</option>
+                                    <option value="MEDIUM">Medium</option>
+                                    <option value="LOW">Low</option>
+                                </select>
+
+                                {errors.priorityLevel && (
+                                    <span
+                                        id="edit-priority-level-error"
+                                        className={styles.error}
+                                        role="alert"
+                                    >
+                                        {errors.priorityLevel}
+                                    </span>
+                                )}
+                            </div>
                         )}
                     </div>
 
-                    {showStatus && (
-                        <div
-                            className={`${styles.formGroup} ${styles.statusField} ${styles.fullWidth}`}
-                            title="Editable only in Team Boards"
-                        >
-                            <label htmlFor="edit-status">Status</label>
-                            {editableStatus ? (
-                                <>
-                                    <select
-                                        id="edit-status"
-                                        value={status}
-                                        onChange={(event) => {
-                                            setStatus(event.target.value);
-                                            setStatusError("");
-                                        }}
-                                        aria-invalid={!!statusError}
-                                        aria-describedby={
-                                            statusError
-                                                ? "edit-status-error"
-                                                : undefined
-                                        }
-                                        required
-                                    >
-                                        {statusOptions?.map((option) => (
-                                            <option
-                                                key={option.value}
-                                                value={option.value}
-                                            >
-                                                {option.label}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    {statusError && (
-                                        <span
-                                            id="edit-status-error"
-                                            className={styles.error}
-                                            role="alert"
+                    <div className={styles.row}>
+                        {showStatus && (
+                            <div
+                                className={`${styles.formGroup} ${styles.statusField}`}
+                                title="Editable only in Team Boards"
+                            >
+                                <label htmlFor="edit-status">Status</label>
+                                {editableStatus ? (
+                                    <>
+                                        <select
+                                            id="edit-status"
+                                            value={status}
+                                            onChange={(event) => {
+                                                setStatus(event.target.value);
+                                                setStatusError("");
+                                            }}
+                                            aria-invalid={!!statusError}
+                                            aria-describedby={
+                                                statusError
+                                                    ? "edit-status-error"
+                                                    : undefined
+                                            }
+                                            required
                                         >
-                                            {statusError}
-                                        </span>
-                                    )}
-                                </>
-                            ) : (
-                                <input
-                                    id="edit-status"
-                                    type="text"
-                                    value={getStatusLabel(ticket.status)}
-                                    disabled
-                                />
+                                            {statusOptions?.map((option) => (
+                                                <option
+                                                    key={option.value}
+                                                    value={option.value}
+                                                >
+                                                    {option.label}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        {statusError && (
+                                            <span
+                                                id="edit-status-error"
+                                                className={styles.error}
+                                                role="alert"
+                                            >
+                                                {statusError}
+                                            </span>
+                                        )}
+                                    </>
+                                ) : (
+                                    <input
+                                        id="edit-status"
+                                        type="text"
+                                        value={getStatusLabel(ticket.status)}
+                                        disabled
+                                    />
+                                )}
+                            </div>
+                        )}
+
+                        {/* Estimate Points */}
+                        <div className={styles.formGroup}>
+                            <label htmlFor="edit-estimate">
+                                Estimate Points
+                                {estimateRequired && <span> *</span>}
+                            </label>
+
+                            <input
+                                id="edit-estimate"
+                                type="number"
+                                min="1"
+                                step="1"
+                                value={estimatePoints}
+                                onChange={(e) =>
+                                    setEstimatePoints(e.target.value)
+                                }
+                                placeholder="e.g. 5"
+                            />
+
+                            {errors.estimatePoints && (
+                                <span className={styles.error}>
+                                    {errors.estimatePoints}
+                                </span>
                             )}
                         </div>
-                    )}
+                    </div>
 
                     {/* Parent Ticket */}
                     {showParentField && (

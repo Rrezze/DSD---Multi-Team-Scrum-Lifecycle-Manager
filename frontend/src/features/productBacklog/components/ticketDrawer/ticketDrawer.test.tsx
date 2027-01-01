@@ -504,7 +504,7 @@ describe("Ticket drawer (S6-09b, S6-10, S6-11)", () => {
 
             expect(screen.queryByRole("dialog")).toBeNull();
             expect(fieldLabels(editing())).toEqual([
-                "Title", "Type", "Priority", "Estimate Points", "Status", "Parent",
+                "Title", "Type", "Priority", "Status", "Estimate Points", "Parent",
                 "Description", "Sprint", "Assigned Sprint", "Assigned Teams", "Assignees",
             ]);
             const status = within(editing()).getByLabelText("Status");

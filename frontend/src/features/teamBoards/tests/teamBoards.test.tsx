@@ -1093,7 +1093,7 @@ describe("Team Boards", () => {
         ).toHaveValue("IN_PROGRESS");
         expect(
             status.parentElement?.nextElementSibling
-        ).toBe(within(dialog).getByLabelText("Parent").parentElement);
+        ).toBe(within(dialog).getByLabelText("Estimate Points").parentElement);
         fireEvent.change(priority, { target: { value: "LOW" } });
         fireEvent.change(status, { target: { value: "IN_PROGRESS" } });
         fireEvent.change(within(dialog).getByLabelText("Title *"), {

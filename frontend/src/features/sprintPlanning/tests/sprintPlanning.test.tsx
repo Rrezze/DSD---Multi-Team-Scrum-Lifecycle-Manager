@@ -960,7 +960,7 @@ describe("Sprint Planning", () => {
         expect(screen.queryByText("Assignees", { exact: true })).not.toBeInTheDocument();
         expect(
             screen.getByLabelText("Status").parentElement?.nextElementSibling
-        ).toBe(screen.getByLabelText("Parent").parentElement);
+        ).toBe(screen.getByLabelText("Estimate Points").parentElement);
     });
 
     it("knows a finished parent in Edit, and clears it when the new type doesn't allow it", async () => {
