@@ -507,9 +507,11 @@ def create_demo_data(today):
         return ticket
 
     def active_status():
+        # the order matters with the fixed seed: like this every team has
+        # tickets in all columns and only Aurora has too many running (PB-27)
         return rng.choice(
-            [Status.TODO, Status.IN_PROGRESS, Status.IN_PROGRESS, Status.WAITING_FOR_QA,
-             Status.WAITING_FOR_QA, Status.IN_QA, Status.IN_QA, Status.DONE, Status.DONE]
+            [Status.TODO, Status.DONE, Status.TODO, Status.DONE, Status.DONE,
+             Status.WAITING_FOR_QA, Status.IN_PROGRESS, Status.WAITING_FOR_QA, Status.IN_QA]
         )
 
     flow = list(Status.values)  # TODO ... DONE, in the order work goes
@@ -554,6 +556,8 @@ def create_demo_data(today):
             if start is not None and start not in sprints:
                 start = end = None  # the slot doesn't exist here: backlog
                 path = [None]
+            elif end is not None and end not in sprints:
+                path[-1] = end = None  # where it ended up doesn't exist here
             carried = len(path) > 1
             qa = ["Pulsar"] if team_name != "Pulsar" and rng.random() < 0.15 else []
 
@@ -613,14 +617,13 @@ def create_demo_data(today):
                 story.save(update_fields=["status"])
             epic_statuses.append(story.status)
 
-        epic.estimate_points = sum(
-            child.estimate_points or 0 for child in epic.children.all()
-        )
-        if epic_statuses and all(s == Status.DONE for s in epic_statuses):
-            epic.status = Status.DONE
-        elif any(s != Status.TODO for s in epic_statuses):
-            epic.status = Status.IN_PROGRESS
-        epic.save(update_fields=["status", "estimate_points"])
+        # an epic with started stories is in the active sprint, the others stay
+        # in the backlog. It has no points: its stories already count them.
+        if "A" in sprints and any(s != Status.TODO for s in epic_statuses):
+            done = all(s == Status.DONE for s in epic_statuses)
+            epic.status = Status.DONE if done else Status.IN_PROGRESS
+            epic.sprint = sprints["A"]
+            epic.save(update_fields=["status", "sprint"])
 
     for ticket_type, title, team_name, level, label, points in LOOSE:
         if label is not None and label not in sprints:

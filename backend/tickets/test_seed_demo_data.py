@@ -92,12 +92,25 @@ class SeedDemoDataTests(APITestCase):
         )
         self.assertEqual(close_ended_sprints(today=TODAY), 0)
 
-    def test_tickets_in_the_backlog_are_not_started(self):
-        seed()
-        backlog = demo_tickets().filter(sprint__isnull=True).exclude(type=Ticket.Type.EPIC)
+    def assert_backlog_not_started(self):
+        backlog = demo_tickets().filter(sprint__isnull=True)
         self.assertTrue(backlog.exists())
         for ticket in backlog:
             self.assertEqual(ticket.status, Ticket.Status.TODO, ticket.title)
+
+    def test_tickets_in_the_backlog_are_not_started(self):
+        seed()
+        self.assert_backlog_not_started()
+
+    def test_started_epics_are_in_the_active_sprint_without_points(self):
+        seed()
+        epics = demo_tickets().filter(type=Ticket.Type.EPIC)
+        started = epics.exclude(status=Ticket.Status.TODO)
+        self.assertTrue(started.exists())
+        for epic in started:
+            self.assertTrue(epic.sprint.start_date <= TODAY <= epic.sprint.end_date, epic.title)
+        # the stories already count the points
+        self.assertFalse(epics.filter(estimate_points__isnull=False).exists())
 
     def test_statuses_only_go_forward(self):
         seed()
@@ -151,3 +164,4 @@ class SeedDemoDataTests(APITestCase):
         seed()
         self.assertEqual(Sprint.objects.filter(start_date=date(2026, 12, 14)).count(), 0)
         self.assertEqual(close_ended_sprints(today=TODAY), 0)
+        self.assert_backlog_not_started()
