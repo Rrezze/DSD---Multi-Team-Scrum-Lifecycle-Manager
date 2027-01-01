@@ -1008,6 +1008,7 @@ describe("ProductBacklog", () => {
 
         it("refreshes parent ticket options when opening Create Ticket without resetting active table filters", async () => {
             let currentTickets = [...backlogTickets];
+            const requestedTypes: (string | null)[] = [];
             const newlyAddedParent = {
                 ...backlogTickets[0],
                 id: 99,
@@ -1017,9 +1018,10 @@ describe("ProductBacklog", () => {
 
             server.use(
                 http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
-                    const status = new URL(request.url).searchParams.get("status");
+                    const params = new URL(request.url).searchParams;
+                    requestedTypes.push(params.get("type"));
                     return HttpResponse.json(
-                        status === "TODO"
+                        params.get("status") === "TODO"
                             ? currentTickets.filter((t) => t.status === "TODO")
                             : currentTickets
                     );
@@ -1038,6 +1040,7 @@ describe("ProductBacklog", () => {
             });
 
             currentTickets = [...backlogTickets, newlyAddedParent];
+            requestedTypes.length = 0;
 
             openModal();
 
@@ -1049,6 +1052,8 @@ describe("ProductBacklog", () => {
                     })
                 ).toBeInTheDocument();
             });
+            // only the possible parents, not the whole backlog
+            expect(requestedTypes).toEqual(["EPIC,STORY"]);
 
             expect(
                 screen.queryByText("Set up CI pipeline")

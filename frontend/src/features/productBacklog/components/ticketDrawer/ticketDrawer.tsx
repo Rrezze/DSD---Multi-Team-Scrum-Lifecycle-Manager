@@ -8,6 +8,7 @@ import { EditIcon, PanelRightCloseIcon, TrashIcon } from "../../../../components
 import LoadingSpinner from "../../../../components/loadingSpinner/loadingSpinner";
 import { useTuckedSidebar } from "../../../../layouts/mainLayout/sidebarContext";
 import TicketEditBody, { type TicketEditOptions } from "./ticketEditBody";
+import { belongsToView } from "../../productBacklogUtils";
 import TicketViewBody from "./ticketViewBody";
 import styles from "./ticketDrawer.module.css";
 
@@ -18,6 +19,8 @@ interface TicketDrawerProps {
     teams: ApiTeam[];
     sprints: ApiSprint[];
     mode: TicketDetailMode;
+    // The page shows the archive (Done tickets) instead of the backlog
+    archiveMode: boolean;
     edit: TicketEditOptions;
     error: string;
     // False while a pop-up is open over the page
@@ -34,6 +37,7 @@ export default function TicketDrawer({
     teams,
     sprints,
     mode,
+    archiveMode,
     edit,
     error,
     closeOnEscape,
@@ -42,6 +46,8 @@ export default function TicketDrawer({
     onDelete,
 }: TicketDrawerProps) {
     const isEditing = mode === "edit";
+    // Someone changed its status while it was open: its row is not in this page anymore
+    const hasMoved = detail !== null && !belongsToView(detail, archiveMode);
     useTuckedSidebar(true);
 
     useEffect(() => {
@@ -105,6 +111,11 @@ export default function TicketDrawer({
             </header>
 
             {error && <p className={styles.error} role="alert">{error}</p>}
+            {hasMoved && !error && (
+                <p className={styles.notice} role="status">
+                    This ticket has been moved {archiveMode ? "back to the product backlog" : "to the archive"}.
+                </p>
+            )}
 
             {/* A new key starts every ticket from the top. */}
             {isEditing && detail && (

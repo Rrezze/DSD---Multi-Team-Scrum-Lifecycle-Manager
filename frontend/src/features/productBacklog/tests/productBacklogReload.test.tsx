@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
@@ -11,12 +11,19 @@ import { loginUser } from "../../authentication/tests/authentication.fixtures";
 import ProductBacklog from "../productBacklog";
 import useBacklogData from "../useBacklogData";
 import { backlogTickets } from "./productBacklog.fixtures";
+import { sprintFixtures } from "../../sprintPlanning/tests/sprintPlanning.fixtures";
+import { teamOne } from "../../teams/tests/teams.fixtures";
 
 const [login, pipeline] = backlogTickets;
 const added = { ...login, id: 50, title: "Added by someone else" };
 const refreshButton = () => screen.getByRole("button", { name: "Refresh tickets" });
 const inTable = (title: string) => within(screen.getByRole("table")).queryByText(title);
-const comeBack = () => act(async () => { window.dispatchEvent(new Event("focus")); });
+// 30 seconds later: before that the page doesn't reload by itself
+const comeBack = () => act(async () => {
+    const later = Date.now() + 30_000;
+    vi.spyOn(Date, "now").mockReturnValue(later);
+    window.dispatchEvent(new Event("focus"));
+});
 
 describe("Product Backlog reload", () => {
     let requests: URLSearchParams[];
@@ -45,7 +52,10 @@ describe("Product Backlog reload", () => {
         await screen.findByText(login.title);
         requests = [];
     });
-    afterEach(() => sessionStorage.clear());
+    afterEach(() => {
+        vi.restoreAllMocks();
+        sessionStorage.clear();
+    });
 
     it("shows the changes of other people when the user comes back to the page", async () => {
         tickets = [pipeline, added];
@@ -68,6 +78,24 @@ describe("Product Backlog reload", () => {
         fireEvent.click(refreshButton());
         await waitFor(() => expect(requests).toHaveLength(1));
         expect(requests[0].get("done")).toBe("true");
+    });
+
+    it("shows a sprint and a team created in the meantime", async () => {
+        const sprint = { ...sprintFixtures[4], name: "New sprint" };
+        const planned = { ...login, sprint: sprint.id, teams: [teamOne.id] };
+        tickets = [planned];
+        server.use(
+            http.get(API_ENDPOINTS.TEAMS, () => HttpResponse.json([teamOne])),
+            http.get(API_ENDPOINTS.SPRINTS, () => HttpResponse.json([sprint])),
+            http.get(API_ENDPOINTS.TICKET_DETAIL(login.id), () => HttpResponse.json(planned))
+        );
+        fireEvent.click(refreshButton());
+        await waitFor(() => expect(refreshButton()).toBeEnabled());
+
+        fireEvent.click(inTable(login.title)!);
+        const drawer = within(screen.getByRole("complementary"));
+        expect(await drawer.findByText("New sprint")).toBeVisible();
+        expect(drawer.getByTitle(teamOne.name)).toBeVisible();
     });
 
     it("keeps the search", async () => {
@@ -118,7 +146,7 @@ describe("useBacklogData", () => {
         await waitFor(() => expect(result.current.tickets).toHaveLength(2));
 
         await act(async () => {
-            const reload = result.current.reloadTickets();
+            const reload = result.current.reloadAll();
             result.current.showReorderedTickets([pipeline, login]);
             expect(await reload).toBeNull();
         });

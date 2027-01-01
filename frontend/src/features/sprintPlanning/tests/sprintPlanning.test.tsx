@@ -963,6 +963,28 @@ describe("Sprint Planning", () => {
         ).toBe(screen.getByLabelText("Parent").parentElement);
     });
 
+    it("knows a finished parent in Edit, and clears it when the new type doesn't allow it", async () => {
+        const ticket: BacklogTicket = {
+            ...backlogTickets[0], type: "TASK", sprint: null,
+            parent: 142, parent_title: "Finished story", parent_type: "STORY",
+        };
+        // the parent is Done, so it isn't in the lists of the page
+        server.use(...createSprintPlanningHandlers({ tickets: [ticket] }));
+        renderSprintPlanning(<SprintPlanning />);
+        await openOverview();
+
+        const backlog = await screen.findByRole("region", { name: "Product Backlog" });
+        fireEvent.click(await within(backlog).findByText(ticket.title));
+        const details = await screen.findByRole("dialog", { name: /View Ticket/i });
+        fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
+        const editor = within(await screen.findByRole("dialog", { name: /Edit Ticket/i }));
+        const parent = await editor.findByLabelText("Parent");
+        expect(parent).toHaveDisplayValue("(#142 - Story) Finished story");
+
+        fireEvent.change(editor.getByLabelText("Type *"), { target: { value: "STORY" } });
+        expect(parent).toHaveValue("");
+    });
+
     it.each(allRoles)("lets %s edit a ticket and its teams (BL-2, BL-8)", async (role) => {
         const ticket = { ...backlogTickets[0], sprint: null, teams: [1] };
         let receivedPayload: Partial<BacklogTicket> | undefined;
@@ -1047,14 +1069,13 @@ describe("Sprint Planning", () => {
             teams = [1, 2],
             otherTickets: BacklogTicket[] = []
         ) => {
-            const ticket = { ...backlogTickets[0], sprint, teams, assignees: [101, 102] };
+            const ticket = {
+                ...backlogTickets[0], sprint, teams,
+                assignees: [101, 102], assignee_names: ["Ana", "Marko"],
+            };
             const patches: unknown[] = [];
             const membership = (id: number, user: number, team: number, sprintId: number) =>
                 ({ id, user, team, sprint: sprintId, role: "DEVELOPER" as const });
-            const user = (id: number, first_name: string) => ({
-                id, username: first_name, email: "", first_name, last_name: "",
-                role: "DEVELOPER", is_active: true,
-            });
             server.use(...createSprintPlanningHandlers({
                 capacities: capacityFixtures,
                 tickets: [ticket, ...otherTickets],
@@ -1068,10 +1089,7 @@ describe("Sprint Planning", () => {
                     new URL(request.url).searchParams.get("sprint") === "6"
                         ? [teamFixtures[0]]
                         : teamFixtures
-                )),
-                http.get(API_ENDPOINTS.USERS, () =>
-                    HttpResponse.json([user(101, "Ana"), user(102, "Marko")])
-                )
+                ))
             );
             renderSprintPlanning(<SprintPlanning />);
             await openOverview();
@@ -1151,11 +1169,15 @@ describe("Sprint Planning", () => {
         it("warns about someone assigned after the page was opened", async () => {
             const { ticket, column, drag } = await setUp(5);
             server.use(http.get("/api/tickets/:ticketId/", () =>
-                HttpResponse.json({ ...ticket, assignees: [101, 102, 103] })
+                HttpResponse.json({
+                    ...ticket,
+                    assignees: [101, 102, 103],
+                    assignee_names: ["Ana", "Marko", "Ivan"],
+                })
             ));
             await drag("Sprint 6");
             const moveWarning = await screen.findByRole("dialog", { name: "Change sprint?" });
-            expect(removed(moveWarning)).toEqual(["Integration", "Marko", "User #103"]);
+            expect(removed(moveWarning)).toEqual(["Integration", "Marko", "Ivan"]);
             fireEvent.click(within(moveWarning).getByRole("button", { name: "Cancel" }));
 
             const chip = within(column("Sprint 5")).getByRole("button", {
@@ -1164,7 +1186,7 @@ describe("Sprint Planning", () => {
             await waitFor(() => expect(chip).toBeEnabled());
             fireEvent.click(chip);
             const teamWarning = await screen.findByRole("dialog", { name: "Remove assignees?" });
-            expect(removed(teamWarning)).toEqual(["Marko", "User #103"]);
+            expect(removed(teamWarning)).toEqual(["Marko", "Ivan"]);
         });
 
         it("asks about each ticket when two are moved in a row", async () => {

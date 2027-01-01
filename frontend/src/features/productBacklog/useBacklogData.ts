@@ -158,9 +158,11 @@ export default function useBacklogData({
         // Empties all ticket error
         setAllTicketsFetchError("");
 
-        // Retrieves tickets for the active view mode.
+        // Retrieves tickets for the active view mode. When only allTickets needs them,
+        // just the possible parents (BR-9): the table doesn't use the others.
         const data = await getBacklogTickets({
           done: archiveMode,
+          type: syncFilteredTickets ? undefined : "EPIC,STORY",
         });
 
         if (allTicketsRequest.current === allRequestId) {
@@ -315,20 +317,28 @@ export default function useBacklogData({
     fetchUnfilteredBacklog
   ]);
 
-  // Callback to reload the lists in the background, with the current filters:
+  // Callback to reload everything in the background (tickets with the current
+  // filters, teams and sprints):
   // no spinner, and after an error (thrown) the page keeps what it has.
   // Returns the unfiltered tickets, or null if the result was already too old:
   // the open ticket takes its data from there, and must not go back in time.
-  const reloadTickets = useCallback(async () => {
+  const reloadAll = useCallback(async () => {
     const reloadId = ++reloadRequest.current;
     const ticketRequestId = ticketRequest.current;
     const allRequestId = allTicketsRequest.current;
 
-    const [all, filtered] = await Promise.all([
+    const [all, filtered, latestTeams, latestSprints] = await Promise.all([
       getBacklogTickets({ done: archiveMode }),
       hasActiveFilters ? getBacklogTickets(activeFilters) : null,
+      getTeams({ includeInactive: true }),
+      getSprints(),
     ]);
     if (reloadRequest.current !== reloadId) return null;
+
+    setTeams(latestTeams);
+    setTeamFetchError("");
+    setSprints(latestSprints);
+    setSprintFetchError("");
 
     // Skipped if the same list was requested again in the meantime (new filter, saved ticket)
     const isLatest = allTicketsRequest.current === allRequestId;
@@ -387,7 +397,7 @@ export default function useBacklogData({
     refreshTickets,
     refreshParentTickets,
     updateTicketRow,
-    reloadTickets,
+    reloadAll,
     showReorderedTickets,
     retryTickets: () => refreshTickets(true),
   };

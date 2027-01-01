@@ -1136,7 +1136,13 @@ describe("Team Boards", () => {
             .toBeInTheDocument();
     });
 
-    it("loads an external parent title and keeps the original parent selectable", async () => {
+    it("shows a parent that isn't on the board and keeps it selectable, without loading it", async () => {
+        const parent201 = {
+            parent: 201,
+            parent_title: "Add service health dashboard",
+            parent_type: "STORY",
+        };
+        const fetchSpy = vi.spyOn(globalThis, "fetch");
         server.use(
             http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
                 const url = new URL(request.url);
@@ -1151,13 +1157,13 @@ describe("Team Boards", () => {
                         )
                         .map((ticket) =>
                             ticket.id === 233
-                                ? { ...ticket, parent: 201 }
+                                ? { ...ticket, ...parent201 }
                                 : ticket
                         )
                 );
             }),
             http.get(API_ENDPOINTS.TICKET_DETAIL(233), () =>
-                HttpResponse.json({ ...ticketsFixture[0], parent: 201 })
+                HttpResponse.json({ ...ticketsFixture[0], ...parent201 })
             )
         );
         renderTeamBoards();
@@ -1197,6 +1203,9 @@ describe("Team Boards", () => {
 
         fireEvent.change(parent, { target: { value: "201" } });
         expect(parent).toHaveValue("201");
+        expect(fetchSpy.mock.calls.map(([url]) => url))
+            .not.toContain(API_ENDPOINTS.TICKET_DETAIL(201));
+        fetchSpy.mockRestore();
     });
 
     it("discards unsaved edits when reopening the same ticket", async () => {

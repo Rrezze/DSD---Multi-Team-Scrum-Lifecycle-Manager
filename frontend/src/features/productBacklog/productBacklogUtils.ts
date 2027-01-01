@@ -28,6 +28,11 @@ export const PRIORITY_LEVEL_OPTIONS: { value: PriorityLevel; label: string }[] =
     { value: "LOW", label: "Low" },
 ];
 
+/** The archive shows the Done tickets, the backlog all the others. */
+export function belongsToView(ticket: { status: string }, archiveMode: boolean): boolean {
+    return (ticket.status === "DONE") === archiveMode;
+}
+
 export function getAllowedParentTypes(type: TicketType): TicketType[] {
     if (type === "STORY") return ["EPIC"];
     if (type === "TASK" || type === "BUG") return ["EPIC", "STORY"];

@@ -9,6 +9,8 @@ import ProductBacklogFilters from "./components/productBacklogFilters/productBac
 import ProductBacklogHeader from "./components/productBacklogHeader/productBacklogHeader";
 import TicketDrawer from "./components/ticketDrawer/ticketDrawer";
 import styles from "./productBacklog.module.css";
+import type { BacklogTicket } from "./productBacklogTypes";
+import { belongsToView } from "./productBacklogUtils";
 import useProductBacklog from "./useProductBacklog";
 
 interface ProductBacklogProps {
@@ -17,18 +19,27 @@ interface ProductBacklogProps {
 
 interface ProductBacklogViewProps extends ProductBacklogProps {
     archiveMode: boolean;
-    onToggleArchive: () => void;
+    initialTicket: BacklogTicket | null;
+    // With the ticket to keep open, if any
+    onToggleArchive: (openTicket: BacklogTicket | null) => void;
 }
 
 function ProductBacklogView({
     focusHeading = false,
     archiveMode,
+    initialTicket,
     onToggleArchive,
 }: ProductBacklogViewProps) {
-    const backlog = useProductBacklog({ archiveMode });
+    const backlog = useProductBacklog({ archiveMode, initialTicket });
     // Everything that closes the edit form goes through leave
     const { leave, setFormStatus, discardWarning } = useUnsavedChanges();
     const heading = useRef<HTMLHeadingElement>(null);
+
+    // The drawer stays open only if its ticket is in the other page
+    const toggleArchive = () => {
+        const ticket = backlog.ticketDetail;
+        onToggleArchive(ticket && belongsToView(ticket, !archiveMode) ? ticket : null);
+    };
 
     return (
         <div className={styles.layout}>
@@ -37,7 +48,7 @@ function ProductBacklogView({
                     headingRef={heading}
                     focusHeading={focusHeading}
                     archiveMode={archiveMode}
-                    onToggleArchive={() => leave(onToggleArchive)}
+                    onToggleArchive={() => leave(toggleArchive)}
                     isRefreshing={backlog.isRefreshing}
                     onRefresh={() => void backlog.refreshNow()}
                     onCreateTicket={backlog.openCreateTicket}
@@ -121,6 +132,7 @@ function ProductBacklogView({
                     teams={backlog.teams}
                     sprints={backlog.sprints}
                     mode={backlog.detailMode}
+                    archiveMode={archiveMode}
                     edit={{
                         tickets: backlog.allTickets,
                         isLoadingSprints: backlog.isLoadingSprints,
@@ -155,15 +167,18 @@ export default function ProductBacklog({
     focusHeading = false,
 }: ProductBacklogProps) {
     const [archiveMode, setArchiveMode] = useState(false);
+    const [openTicket, setOpenTicket] = useState<BacklogTicket | null>(null);
 
     return (
         <ProductBacklogView
             key={archiveMode ? "archive" : "backlog"}
             focusHeading={focusHeading && !archiveMode}
             archiveMode={archiveMode}
-            onToggleArchive={() =>
-                setArchiveMode((currentMode) => !currentMode)
-            }
+            initialTicket={openTicket}
+            onToggleArchive={(ticket) => {
+                setOpenTicket(ticket);
+                setArchiveMode((currentMode) => !currentMode);
+            }}
         />
     );
 }

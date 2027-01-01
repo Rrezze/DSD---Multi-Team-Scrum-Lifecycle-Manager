@@ -93,12 +93,22 @@
     border-top: 1px solid var(--color-border);
 }
 
-.error {
+.error,
+.notice {
     margin: 0 20px 16px;
     padding: 12px 14px;
     border: 1px solid #fecaca;
     border-radius: 8px;
+    font-size: 13px;
+}
+
+.notice {
+    border-color: #bfdbfe;
+    background: var(--color-primary-surface);
+    color: #1e40af;
+}
+
+.error {
     background: #fef2f2;
     color: #991b1b;
-    font-size: 13px;
 }

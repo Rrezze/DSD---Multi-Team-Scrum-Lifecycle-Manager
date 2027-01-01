@@ -5,8 +5,9 @@ const MIN_GAP_MS = 30_000;
 
 /**
  * Reloads a page's data every `intervalMs` and when the user comes back to the
- * tab or window, but not twice in 30 seconds. Skipped while the page is hidden, while `paused`, or while the
- * last reload is still running.
+ * tab or window, but not twice in 30 seconds, nor in the first 30 of the page.
+ * Skipped while the page is hidden, while `paused`, or while the last reload is
+ * still running.
  */
 export default function useAutoReload(
     reload: () => Promise<unknown>,
@@ -20,7 +21,8 @@ export default function useAutoReload(
 
     useEffect(() => {
         let isRunning = false;
-        let lastRun = -Infinity;
+        // The page has just loaded its data
+        let lastRun = Date.now();
         const run = async () => {
             if (isRunning || latest.current.paused || document.visibilityState !== "visible") return;
             if (Date.now() - lastRun < MIN_GAP_MS) return;

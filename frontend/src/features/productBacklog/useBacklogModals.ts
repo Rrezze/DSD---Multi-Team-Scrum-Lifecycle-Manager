@@ -1,16 +1,19 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { deleteTicket, getTicketDetail, TicketNotFoundError, updateTicket } from "./productBacklogApi";
 import type { BacklogTicket, TicketDetailMode, UpdateTicketPayload } from "./productBacklogTypes";
 import { trackAction } from "../../services/pendingActions";
 
 interface UseBacklogModalsOptions {
+  // Already open in the drawer when the page appears
+  initialTicket?: BacklogTicket | null;
   onRefreshTickets: () => void;
   onRefreshParentTickets: () => void;
   onTicketLoaded: (ticket: BacklogTicket) => void;
 }
 
 export default function useBacklogModals({
+  initialTicket = null,
   onRefreshTickets,
   onRefreshParentTickets,
   onTicketLoaded,
@@ -18,10 +21,10 @@ export default function useBacklogModals({
 
   // The row of the ticket in the drawer: null while the drawer is closed
   const [selectedTicket, setSelectedTicket] =
-    useState<BacklogTicket | null>(null);
+    useState<BacklogTicket | null>(initialTicket);
   // Its details from the server: null until they arrive
   const [ticketDetail, setTicketDetail] =
-    useState<BacklogTicket | null>(null);
+    useState<BacklogTicket | null>(initialTicket);
   const [detailMode, setDetailMode] =
     useState<TicketDetailMode>("view");
   const [ticketToDelete, setTicketToDelete] =
@@ -33,6 +36,12 @@ export default function useBacklogModals({
 
   const [isCreateTicketModalOpen, setIsCreateTicketModalOpen] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
+
+  // What is open now, for the answers that arrive after the user did something else
+  const openDrawer = useRef({ selectedTicket, detailMode });
+  useEffect(() => {
+    openDrawer.current = { selectedTicket, detailMode };
+  });
 
   const closeTicketDetails = useCallback(() => {
     ++detailRequest.current;
@@ -91,12 +100,33 @@ export default function useBacklogModals({
 
   // After a reload of the list, the open ticket takes its data from there.
   // Not in edit mode: the form must not change while the user types.
-  const syncTicketDetail = useCallback((tickets: BacklogTicket[]) => {
-    if (detailMode === "edit") return;
-    setTicketDetail((current) =>
-      current && (tickets.find(({ id }) => id === current.id) ?? current)
-    );
-  }, [detailMode]);
+  const syncTicketDetail = useCallback(async (tickets: BacklogTicket[]) => {
+    const ticketId = openDrawer.current.selectedTicket?.id;
+    const isStillViewed = () =>
+      openDrawer.current.selectedTicket?.id === ticketId
+      && openDrawer.current.detailMode === "view";
+    if (ticketId === undefined || !isStillViewed()) return;
+
+    const showLatest = (latest: BacklogTicket) =>
+      setTicketDetail((current) => (current?.id === latest.id ? latest : current));
+    const listed = tickets.find(({ id }) => id === ticketId);
+    if (listed) {
+      showLatest(listed);
+      return;
+    }
+
+    // Not in the list anymore: it was deleted, or it moved to the archive (or back).
+    // The drawer stays open and tells the user.
+    try {
+      const latest = await getTicketDetail(ticketId);
+      if (isStillViewed()) showLatest(latest);
+    } catch (error) {
+      // After any other error the drawer keeps what it has: the next reload tries again
+      if (error instanceof TicketNotFoundError && isStillViewed()) {
+        setTicketDetailsError(error.message);
+      }
+    }
+  }, []);
 
   const openTicketDetails = useCallback(
     (ticket: BacklogTicket) => loadTicket(ticket, "view"),

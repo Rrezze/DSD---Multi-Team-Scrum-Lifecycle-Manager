@@ -1,6 +1,4 @@
 import { getMemberships } from "../../features/teams/teamsApi";
-import { getUsers } from "../../features/users/usersApi";
-import { getUserName } from "../../features/users/usersTypes";
 
 /**
  * Names of the assignees the backend will remove when a ticket gets these
@@ -8,10 +6,12 @@ import { getUserName } from "../../features/users/usersTypes";
  * backlog (sprint null) nobody is removed.
  */
 export async function getRemovedAssigneeNames(
-    assigneeIds: number[],
+    ticket: { assignees?: number[]; assignee_names?: string[] },
     teamIds: number[],
     sprintId: number | null
 ): Promise<string[]> {
+    // The API sends the names in the same order as the IDs
+    const { assignees: assigneeIds = [], assignee_names: names = [] } = ticket;
     if (sprintId === null || assigneeIds.length === 0) return [];
 
     const memberships = await getMemberships(undefined, sprintId);
@@ -20,12 +20,8 @@ export async function getRemovedAssigneeNames(
             .filter((item) => teamIds.includes(item.team) && item.user_is_active !== false)
             .map((item) => item.user)
     );
-    const removedIds = assigneeIds.filter((id) => !eligibleIds.has(id));
-    if (removedIds.length === 0) return [];
-
-    const users = await getUsers();
-    return removedIds.map((id) => {
-        const user = users.find((item) => item.id === id);
-        return user ? getUserName(user) : `User #${id}`;
-    });
+    return assigneeIds
+        .map((id, index) => ({ id, name: names[index] ?? `User #${id}` }))
+        .filter(({ id }) => !eligibleIds.has(id))
+        .map(({ name }) => name);
 }

@@ -199,6 +199,7 @@ describe("Ticket drawer (S6-09b, S6-10, S6-11)", () => {
                 teams={[]}
                 sprints={[]}
                 mode="view"
+                archiveMode={false}
                 error=""
                 closeOnEscape
                 onClose={() => { }}
@@ -383,6 +384,84 @@ describe("Ticket drawer (S6-09b, S6-10, S6-11)", () => {
         await within(table()).findByText("Renamed again");
         fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
         // the data loaded for the form
+        expect(within(drawer(login.id)).getByText(login.title)).toBeVisible();
+    });
+
+    it.each([
+        ["TODO", "DONE", "This ticket has been moved to the archive.", "Done"],
+        ["DONE", "TODO", "This ticket has been moved back to the product backlog.", "To Do"],
+    ])("stays open and tells when its ticket goes from %s to %s", async (before, after, message, label) => {
+        let status = before;
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                const done = new URL(request.url).searchParams.get("done") === "true";
+                return HttpResponse.json(
+                    [{ ...login, status }, pipeline].filter((ticket) => (ticket.status === "DONE") === done)
+                );
+            }),
+            http.get(API_ENDPOINTS.TICKET_DETAIL(login.id), () => HttpResponse.json({ ...login, status }))
+        );
+        render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/productbacklog"] })} />);
+        await screen.findByText(pipeline.title);
+        if (before === "DONE") fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+        fireEvent.click(await within(await screen.findByRole("table")).findByText(login.title));
+        await within(drawer(login.id)).findByText(login.title);
+        expect(screen.queryByText(message)).toBeNull();
+
+        status = after;
+        fireEvent.click(screen.getByRole("button", { name: "Refresh tickets" }));
+        expect(await within(drawer(login.id)).findByText(message)).toBeVisible();
+        expect(within(drawer(login.id)).getByText("Status").parentElement).toHaveTextContent(label);
+        expect(screen.queryByRole("row", { current: true })).toBeNull();
+
+        // it stays open in the page where the ticket is now
+        fireEvent.click(screen.getByRole("button", {
+            name: before === "DONE" ? "Product Backlog" : "Archive",
+        }));
+        await waitFor(() => expect(row(login.title)).toHaveAttribute("aria-current", "true"));
+        expect(within(drawer(login.id)).getByText(login.title)).toBeVisible();
+        expect(screen.queryByText(message)).toBeNull();
+    });
+
+    it("says that its ticket was deleted by someone else, after a refresh", async () => {
+        await openDrawer();
+        await within(drawer(login.id)).findByText(login.title);
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, () => HttpResponse.json([pipeline])),
+            http.get(API_ENDPOINTS.TICKET_DETAIL(login.id), () =>
+                HttpResponse.json({ detail: "Not found." }, { status: 404 })
+            )
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Refresh tickets" }));
+        expect(await within(drawer(login.id)).findByRole("alert"))
+            .toHaveTextContent("It may have been deleted.");
+        expect(within(table()).queryByText(login.title)).toBeNull();
+    });
+
+    it("keeps the data loaded for the form when an older answer arrives", async () => {
+        let answer = () => {};
+        const answered = new Promise<void>((resolve) => { answer = resolve; });
+        let detailRequests = 0;
+        await openDrawer();
+        await within(drawer(login.id)).findByText(login.title);
+        server.use(
+            http.get(API_ENDPOINTS.TICKETS, () => HttpResponse.json([pipeline])),
+            http.get(API_ENDPOINTS.TICKET_DETAIL(login.id), async () => {
+                // the first one is from the refresh, the second one from Edit
+                if (++detailRequests > 1) return HttpResponse.json(login);
+                await answered;
+                return HttpResponse.json({ ...login, title: "Older answer" });
+            })
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Refresh tickets" }));
+        await waitFor(() => expect(detailRequests).toBe(1));
+        fireEvent.click(screen.getByRole("button", { name: "Edit Ticket" }));
+        await screen.findByRole("complementary", { name: "Edit Ticket #1" });
+
+        answer();
+        // the button is enabled again once the answer was read
+        await waitFor(() => expect(screen.getByRole("button", { name: "Refresh tickets" })).toBeEnabled());
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
         expect(within(drawer(login.id)).getByText(login.title)).toBeVisible();
     });
 

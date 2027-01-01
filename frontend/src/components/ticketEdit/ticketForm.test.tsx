@@ -208,10 +208,7 @@ describe("TicketForm", () => {
     });
 
     it("doesn't lose the changes when 'Remove assignees?' is cancelled", async () => {
-        server.use(
-            http.get("/api/memberships/", () => HttpResponse.json([])),
-            http.get(API_ENDPOINTS.USERS, () => HttpResponse.json([]))
-        );
+        server.use(http.get("/api/memberships/", () => HttpResponse.json([])));
         const { onSave, onStatusChange } = renderForm({
             sprint: 5,
             assignees: [101],
@@ -220,6 +217,7 @@ describe("TicketForm", () => {
         fireEvent.click(await screen.findByRole("checkbox", { name: teamTwo.name }));
         save();
         const warning = await screen.findByRole("dialog", { name: "Remove assignees?" });
+        expect(within(warning).getByText("Ana Horvat")).toBeVisible();
         // nothing was sent yet: leaving must still ask
         expect(onStatusChange).toHaveBeenLastCalledWith("dirty");
         fireEvent.click(within(warning).getByRole("button", { name: "Cancel" }));

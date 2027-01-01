@@ -42,6 +42,7 @@ describe("useAutoReload", () => {
         const { reload } = renderAutoReload(
             vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }))
         );
+        await wait(30_000);
         await act(async () => {
             window.dispatchEvent(new Event("focus"));
             document.dispatchEvent(new Event("visibilitychange"));
@@ -54,8 +55,12 @@ describe("useAutoReload", () => {
         expect(reload).toHaveBeenCalledTimes(2);
     });
 
-    it("doesn't reload twice in 30 seconds when the user switches windows often", async () => {
+    it("doesn't reload in the first 30 seconds, nor twice in 30 seconds", async () => {
         const { reload } = renderAutoReload();
+        await wait(29_999);
+        await comeBack();
+        expect(reload).not.toHaveBeenCalled();
+        await wait(1);
         await comeBack();
         await wait(29_999);
         await comeBack();
@@ -84,6 +89,7 @@ describe("useAutoReload", () => {
 
     it("tries again after a failed reload", async () => {
         const { reload } = renderAutoReload(vi.fn(async () => { throw new Error("offline"); }));
+        await wait(30_000);
         await comeBack();
         await wait(30_000);
         await comeBack();

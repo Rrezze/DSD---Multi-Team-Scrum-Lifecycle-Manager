@@ -508,7 +508,7 @@ export default function TicketForm({
                     title: "Remove assignees?",
                     confirmLabel: "Save Changes",
                     assigneeNames: await getRemovedAssigneeNames(
-                        ticket.assignees ?? [],
+                        ticket,
                         selectedTeamIds,
                         newSprintId
                     ),
