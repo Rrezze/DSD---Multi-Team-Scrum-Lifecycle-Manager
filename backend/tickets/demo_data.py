@@ -637,6 +637,9 @@ def create_demo_data(today):
         author = rng.choice(team_devs(None, team_name)) if team_name else None
         make(ticket_type, title, team_name, level, label, status, points=points, author=author)
 
+    # the app sets this when a ticket is moved to Done
+    demo_tickets().filter(status=Status.DONE).update(completed_in_version=active_version)
+
     return {
         "users": len(users),
         "teams": len(teams),

@@ -112,6 +112,19 @@ class SeedDemoDataTests(APITestCase):
         # the stories already count the points
         self.assertFalse(epics.filter(estimate_points__isnull=False).exists())
 
+    def test_only_done_tickets_have_a_done_in_version(self):
+        seed()
+        done = demo_tickets().filter(status=Ticket.Status.DONE)
+        self.assertTrue(done.exists())
+        active_version = Version.objects.get(is_current=True)
+        self.assertFalse(done.exclude(completed_in_version=active_version).exists())
+        self.assertFalse(
+            demo_tickets()
+            .exclude(status=Ticket.Status.DONE)
+            .filter(completed_in_version__isnull=False)
+            .exists()
+        )
+
     def test_statuses_only_go_forward(self):
         seed()
         flow = list(Ticket.Status.values)
