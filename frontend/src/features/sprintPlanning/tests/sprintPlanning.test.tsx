@@ -21,6 +21,7 @@ import {
 } from "./sprintPlanning.fixtures";
 import { createSprintPlanningHandlers } from "./sprintPlanning.handlers";
 import SprintPlanning from "../sprintPlanning";
+import filterStyles from "../components/sprintPlanningFilters/sprintPlanningFilters.module.css";
 import { addCalendarDays, formatSprintDate, getTodayDateInputValue } from "../sprintPlanningUtils";
 
 const renderSprintPlanning = (element: ReactElement) =>
@@ -43,6 +44,11 @@ const openFilterDropdown = (dialog: HTMLElement, label: string) => {
     fireEvent.click(within(dialog).getByRole("button", {
         name: new RegExp(`^${label}`),
     }));
+};
+
+const setPoints = (dialog: HTMLElement, min: string, max: string) => {
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Min" }), { target: { value: min } });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Max" }), { target: { value: max } });
 };
 
 function createDataTransfer() {
@@ -1738,7 +1744,7 @@ describe("Sprint Planning", () => {
         openFilterDropdown(filters, "Ticket type");
         fireEvent.click(within(filters).getByRole("checkbox", { name: "Task" }));
         openFilterDropdown(filters, "Estimate points");
-        fireEvent.click(within(filters).getByRole("checkbox", { name: "3 points" }));
+        setPoints(filters, "3", "3");
         openFilterDropdown(filters, "Status");
         fireEvent.click(within(filters).getByRole("checkbox", { name: "In progress" }));
         openFilterDropdown(filters, "Priority");
@@ -1896,7 +1902,7 @@ describe("Sprint Planning", () => {
         fireEvent.click(within(filterDialog).getByRole("checkbox", { name: "Story" }));
 
         openFilterDropdown(filterDialog, "Estimate points");
-        fireEvent.click(within(filterDialog).getByRole("checkbox", { name: "5 points" }));
+        setPoints(filterDialog, "5", "5");
         fireEvent.click(within(filterDialog).getByRole("button", { name: "Apply" }));
 
         expect(within(backlog).getByRole("button", { name: "Filters" }))
@@ -1908,7 +1914,7 @@ describe("Sprint Planning", () => {
         fireEvent.click(within(backlog).getByRole("button", { name: "Filters" }));
         const revisedFilters = screen.getByRole("dialog", { name: "Filter backlog" });
         openFilterDropdown(revisedFilters, "Estimate points");
-        fireEvent.click(within(revisedFilters).getByRole("checkbox", { name: "5 points" }));
+        setPoints(revisedFilters, "", "");
         fireEvent.click(within(revisedFilters).getByRole("checkbox", { name: "Not estimated" }));
         fireEvent.click(within(revisedFilters).getByRole("button", { name: "Apply" }));
         // Wait for the API-filtered backlog to display the unestimated ticket.
@@ -2038,6 +2044,301 @@ describe("Sprint Planning", () => {
 
         fireEvent.pointerDown(screen.getByRole("heading", { name: "Sprint Planning Overview" }));
         expect(screen.queryByRole("dialog", { name: "Filter backlog" })).not.toBeInTheDocument();
+    });
+
+    // The Filters window works the same in the overview and inside a sprint.
+    describe.each(["overview", "sprint"] as const)("Filters window in the %s", (place) => {
+        const isSprint = place === "sprint";
+        const allTitles = ["Three points", "Five points", "Eight points", "No points"];
+        let backlog: HTMLElement;
+        let requests: URLSearchParams[] = [];
+
+        const filtersButton = () => within(backlog).getByRole("button", { name: "Filters" });
+        const openFilters = () => {
+            fireEvent.click(filtersButton());
+            return screen.getByRole("dialog");
+        };
+        const clickIn = (dialog: HTMLElement, name: string) =>
+            fireEvent.click(within(dialog).getByRole("button", { name }));
+        const check = (dialog: HTMLElement, name: string) =>
+            fireEvent.click(within(dialog).getByRole("checkbox", { name }));
+        const shownTitles = () =>
+            allTitles.filter((title) => within(backlog).queryByText(title) !== null);
+        // Longer than the delay before the tickets are requested.
+        const expectNothingRequested = async () => {
+            await delay(400);
+            expect(requests).toHaveLength(0);
+            expect(shownTitles()).toEqual(allTitles);
+        };
+
+        beforeEach(async () => {
+            const sprint = isSprint ? sprintFiveFixture.id : null;
+            server.use(...createSprintPlanningHandlers({
+                sprints: [sprintFiveFixture],
+                teams: teamFixtures,
+                tickets: [3, 5, 8, null].map((estimate_points, index) => ({
+                    ...backlogTickets[0],
+                    id: index + 1,
+                    title: allTitles[index],
+                    estimate_points,
+                    sprint,
+                })),
+            }));
+            // Opened directly: from the overview, the sprint is loaded twice and
+            // the second time could still be running during the test.
+            renderSprintPlanning(<SprintPlanning initialSprintId={isSprint ? sprintFiveFixture.id : null} />);
+            if (isSprint) {
+                backlog = await screen.findByRole("region", { name: "Sprint Backlog" });
+            } else {
+                await openOverview();
+                backlog = screen.getByRole("region", { name: "Product Backlog" });
+            }
+            await waitFor(() => {
+                expect(document.querySelector(".page-loading")).toBeNull();
+                expect(shownTitles()).toEqual(allTitles);
+            });
+
+            requests = [];
+            server.use(http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
+                requests.push(new URL(request.url).searchParams);
+            }));
+        });
+
+        it.each([
+            { name: "min only", min: "5", max: "", label: "From 5 pts", titles: ["Five points", "Eight points"] },
+            { name: "max only", min: "", max: "5", label: "Up to 5 pts", titles: ["Three points", "Five points"] },
+            { name: "min and max", min: "3", max: "5", label: "3–5 pts", titles: ["Three points", "Five points"] },
+            { name: "equal min and max", min: "5", max: "5", label: "5 pts", titles: ["Five points"] },
+            { name: "only digits", min: "a03", max: "-5.", label: "3–5 pts", titles: ["Three points", "Five points"] },
+            { name: "Not estimated", min: "", max: "", notEstimated: true, label: "Not estimated", titles: ["No points"] },
+            {
+                name: "a range with Not estimated", min: "3", max: "5", notEstimated: true,
+                label: "3–5 pts, Not estimated", titles: ["Three points", "Five points", "No points"], count: 2,
+            },
+        ])("filters by estimate: $name", async ({ min, max, notEstimated, label, titles, count = 1 }) => {
+            const dialog = openFilters();
+            expect(within(dialog).getByText("All estimates")).toBeInTheDocument();
+            openFilterDropdown(dialog, "Estimate points");
+            setPoints(dialog, min, max);
+            if (notEstimated) check(dialog, "Not estimated");
+            openFilterDropdown(dialog, "Estimate points");
+            expect(within(dialog).getByText(label)).toBeInTheDocument();
+            clickIn(dialog, "Apply");
+
+            await waitFor(() => expect(shownTitles()).toEqual(titles));
+            // The second request is only for "Not estimated" with a range.
+            expect(requests).toHaveLength(count);
+            expect(filtersButton()).toHaveAttribute("title", `${count} filters applied`);
+        });
+
+        describe("slider", () => {
+            const openSlider = () => {
+                const dialog = openFilters();
+                openFilterDropdown(dialog, "Estimate points");
+                return {
+                    dialog,
+                    minField: within(dialog).getByRole("textbox", { name: "Min" }),
+                    maxField: within(dialog).getByRole("textbox", { name: "Max" }),
+                    minHandle: within(dialog).getByRole("slider", { name: "Min points" }),
+                    maxHandle: within(dialog).getByRole("slider", { name: "Max points" }),
+                };
+            };
+            const change = (element: HTMLElement, value: string) =>
+                fireEvent.change(element, { target: { value } });
+
+            it("updates the field of the moved handle", async () => {
+                const { dialog, minField, maxField, minHandle, maxHandle } = openSlider();
+                // Without limits, from 0 to the highest estimate.
+                expect(minField).toHaveValue("0");
+                expect(maxField).toHaveValue("8");
+                expect(minHandle).toHaveValue("0");
+                expect(maxHandle).toHaveValue("8");
+                expect(maxHandle).toHaveAttribute("max", "8");
+
+                change(minHandle, "4");
+                expect(minField).toHaveValue("4");
+                expect(maxField).toHaveValue("8");
+                change(maxHandle, "6");
+                expect(minField).toHaveValue("4");
+                expect(maxField).toHaveValue("6");
+
+                clickIn(dialog, "Apply");
+                await waitFor(() => expect(shownTitles()).toEqual(["Five points"]));
+                expect(requests).toHaveLength(1);
+                expect(requests[0].get("points_min")).toBe("4");
+                expect(requests[0].get("points_max")).toBe("6");
+            });
+
+            it("moves the handle while typing", () => {
+                const { minField, maxField, minHandle, maxHandle } = openSlider();
+                change(minField, "3");
+                change(maxField, "5");
+                expect(minHandle).toHaveValue("3");
+                expect(maxHandle).toHaveValue("5");
+
+                // Higher than the highest estimate: the handle stays at the end.
+                change(maxField, "13");
+                expect(maxField).toHaveValue("13");
+                expect(maxHandle).toHaveValue("8");
+            });
+
+            it("shows the end value when an empty field loses focus", () => {
+                const { minField, maxField, minHandle, maxHandle } = openSlider();
+                change(minField, "3");
+                change(maxField, "5");
+                change(minField, "");
+                expect(minField).toHaveValue("");
+                expect(minHandle).toHaveValue("0");
+                fireEvent.blur(minField);
+                expect(minField).toHaveValue("0");
+
+                change(maxField, "");
+                expect(maxField).toHaveValue("");
+                expect(maxHandle).toHaveValue("8");
+                fireEvent.blur(maxField);
+                expect(maxField).toHaveValue("8");
+            });
+
+            it("doesn't let the handles cross", () => {
+                const { dialog, minField, maxField, minHandle, maxHandle } = openSlider();
+                change(maxHandle, "5");
+                change(minHandle, "7");
+                expect(minHandle).toHaveValue("5");
+                expect(minField).toHaveValue("5");
+                change(maxHandle, "2");
+                expect(maxHandle).toHaveValue("5");
+                expect(maxField).toHaveValue("5");
+                expect(within(dialog).getByRole("button", { name: "Apply" })).toBeEnabled();
+
+                // Both at the right end: Min is on top and can be moved back.
+                change(maxHandle, "8");
+                change(minHandle, "8");
+                expect(minHandle).toHaveClass(filterStyles.topHandle);
+                change(minHandle, "6");
+                expect(minField).toHaveValue("6");
+                expect(minHandle).not.toHaveClass(filterStyles.topHandle);
+            });
+
+            it.each(["8", "13"])("sends no points filter for the full range (max %s)", async (max) => {
+                const { dialog, minField, maxField, minHandle, maxHandle } = openSlider();
+                change(minHandle, "3");
+                change(minHandle, "0");
+                change(maxHandle, "5");
+                change(maxField, max);
+                expect(within(dialog).getByText("All estimates")).toBeInTheDocument();
+                expect(minField).toHaveValue("0");
+                // Another filter, so there is a request to look at.
+                openFilterDropdown(dialog, "Ticket type");
+                check(dialog, "Story");
+                clickIn(dialog, "Apply");
+
+                expect(filtersButton()).toHaveAttribute("title", "1 filters applied");
+                await waitFor(() => expect(requests).toHaveLength(1));
+                expect(requests[0].has("points_min")).toBe(false);
+                expect(requests[0].has("points_max")).toBe(false);
+                // Tickets without an estimate aren't hidden either.
+                expect(shownTitles()).toEqual(allTitles);
+            });
+        });
+
+        it("disables Apply while min is higher than max", () => {
+            const message = "Min can't be higher than max.";
+            const dialog = openFilters();
+            openFilterDropdown(dialog, "Estimate points");
+            // Compared as numbers, not as text.
+            setPoints(dialog, "8", "13");
+            expect(within(dialog).getByRole("button", { name: "Apply" })).toBeEnabled();
+
+            setPoints(dialog, "8", "3");
+            expect(within(dialog).getByText(message)).toBeInTheDocument();
+            expect(within(dialog).getByRole("button", { name: "Apply" })).toBeDisabled();
+            // The reason stays visible when the dropdown is closed.
+            openFilterDropdown(dialog, "Estimate points");
+            expect(within(dialog).getByText(message)).toBeInTheDocument();
+
+            clickIn(dialog, "Clear");
+            expect(within(dialog).queryByText(message)).not.toBeInTheDocument();
+            expect(within(dialog).getByRole("button", { name: "Apply" })).toBeEnabled();
+        });
+
+        it("changes nothing before Apply, then everything with one request", async () => {
+            const dialog = openFilters();
+            if (isSprint) {
+                openFilterDropdown(dialog, "Team");
+                check(dialog, "Platform");
+            }
+            openFilterDropdown(dialog, "Ticket type");
+            check(dialog, "Story");
+            openFilterDropdown(dialog, "Estimate points");
+            setPoints(dialog, "5", "");
+            await expectNothingRequested();
+            expect(filtersButton()).toHaveAttribute("title", "Filter backlog");
+
+            clickIn(dialog, "Apply");
+            expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+            expect(filtersButton()).toHaveAttribute("title", `${isSprint ? 3 : 2} filters applied`);
+            await waitFor(() => expect(shownTitles()).toEqual(["Five points", "Eight points"]));
+            expect(requests).toHaveLength(1);
+            expect(requests[0].get("type")).toBe("STORY");
+            expect(requests[0].get("points_min")).toBe("5");
+            expect(requests[0].get("points_max")).toBeNull();
+            expect(requests[0].get("team")).toBe(isSprint ? "1" : null);
+        });
+
+        it.each([
+            { name: "clicking outside", close: () => fireEvent.pointerDown(document.body) },
+            { name: "Escape", close: () => fireEvent.keyDown(document.body, { key: "Escape" }) },
+            { name: "the Filters button", close: () => fireEvent.click(filtersButton()) },
+        ])("keeps the old filters after closing with $name", async ({ close }) => {
+            let dialog = openFilters();
+            openFilterDropdown(dialog, "Estimate points");
+            setPoints(dialog, "3", "");
+            clickIn(dialog, "Apply");
+            const applied = ["Three points", "Five points", "Eight points"];
+            await waitFor(() => expect(shownTitles()).toEqual(applied));
+            requests = [];
+
+            dialog = openFilters();
+            clickIn(dialog, "Clear");
+            openFilterDropdown(dialog, "Priority");
+            check(dialog, "Low");
+            close();
+            expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+            await delay(400);
+            expect(requests).toHaveLength(0);
+            expect(shownTitles()).toEqual(applied);
+            expect(filtersButton()).toHaveAttribute("title", "1 filters applied");
+
+            dialog = openFilters();
+            expect(within(dialog).getByText("From 3 pts")).toBeInTheDocument();
+            expect(within(dialog).getByText("All priorities")).toBeInTheDocument();
+        });
+
+        it("clears the filters only after Apply", async () => {
+            let dialog = openFilters();
+            if (isSprint) {
+                openFilterDropdown(dialog, "Team");
+                check(dialog, "Platform");
+            }
+            openFilterDropdown(dialog, "Estimate points");
+            setPoints(dialog, "", "3");
+            clickIn(dialog, "Apply");
+            await waitFor(() => expect(shownTitles()).toEqual(["Three points"]));
+            requests = [];
+
+            dialog = openFilters();
+            clickIn(dialog, "Clear");
+            expect(within(dialog).getByText("All estimates")).toBeInTheDocument();
+            if (isSprint) expect(within(dialog).getByText("All teams")).toBeInTheDocument();
+            await delay(400);
+            expect(requests).toHaveLength(0);
+            expect(shownTitles()).toEqual(["Three points"]);
+            expect(filtersButton()).toHaveAttribute("title", `${isSprint ? 2 : 1} filters applied`);
+
+            clickIn(dialog, "Apply");
+            await waitFor(() => expect(shownTitles()).toEqual(allTitles));
+            expect(filtersButton()).toHaveAttribute("title", "Filter backlog");
+        });
     });
 
     it("keeps the backlog filters next to the sidebar, not over it (S5-U7)", async () => {

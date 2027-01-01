@@ -18,6 +18,7 @@ export interface SprintPlanningBacklogFilters {
     type?: string[];
     status?: string[];
     priorityLevel?: string[];
+    // At most one range ("3-8", "3-" or "-8") and "not-estimated".
     estimate?: string[];
     sprint?: number | "none";
     team?: string[];
@@ -134,35 +135,27 @@ export async function getSprintPlanningBacklog(
     const selectedEstimates = filters.estimate ?? [];
     const includeUnestimated = selectedEstimates.includes("not-estimated");
 
-    // Convert selected numeric estimates into valid whole numbers.
-    const estimateValues = selectedEstimates
-        .filter((value) => value !== "not-estimated")
-        .map(Number);
-
-    if (estimateValues.some((value) =>
-        !Number.isInteger(value) || value < 0
-    )) {
+    // The points range: "3-8", "3-" or "-8".
+    const range = selectedEstimates.find((value) => value !== "not-estimated");
+    if (range !== undefined && !/^(\d+-\d*|-\d+)$/.test(range)) {
         throw new Error("Invalid estimate filter.");
     }
+    const [pointsMin = "", pointsMax = ""] = range?.split("-") ?? [];
 
-    // Without an estimate selection, fetch the backlog once.
-    // With "Not estimated", fetch the matching backlog and select null estimates.
-    const requests: Array<number | null> = estimateValues.length
-        ? [...estimateValues]
-        : [null];
-
-    if (includeUnestimated && estimateValues.length) {
-        requests.push(null);
-    }
+    // One request is enough, unless "Not estimated" is used together with a
+    // range: the range leaves those tickets out, so they need a second one.
+    const requests = range === undefined
+        ? [{ withRange: false }]
+        : includeUnestimated
+            ? [{ withRange: true }, { withRange: false }]
+            : [{ withRange: true }];
 
     const ticketResults = await Promise.all(
-        requests.map(async (estimate) => {
+        requests.map(async ({ withRange }) => {
             const params = new URLSearchParams(baseParams);
 
-            if (estimate !== null) {
-                params.set("points_min", String(estimate));
-                params.set("points_max", String(estimate));
-            }
+            if (withRange && pointsMin) params.set("points_min", pointsMin);
+            if (withRange && pointsMax) params.set("points_max", pointsMax);
 
             const query = params.toString();
             const endpoint = query
@@ -182,7 +175,7 @@ export async function getSprintPlanningBacklog(
 
             // The backend has no null-estimate filter, so select those
             // tickets from the server response on the frontend.
-            return estimate === null && includeUnestimated
+            return !withRange && includeUnestimated
                 ? data.filter((ticket) =>
                     (ticket as BacklogTicket).estimate_points === null
                 ) as BacklogTicket[]

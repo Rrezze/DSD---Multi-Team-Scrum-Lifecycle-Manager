@@ -5,6 +5,7 @@ import {
     useState,
     useId,
     type CSSProperties,
+    type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 
@@ -19,6 +20,7 @@ interface SprintPlanningFiltersProps {
     onClose: () => void;
     typeFilter: string[];
     onTypeFilterChange: (value: string[]) => void;
+    // At most one range ("3-8", "3-" or "-8") and "not-estimated".
     estimateFilter: string[];
     onEstimateFilterChange: (value: string[]) => void;
     estimateValues: Array<number | null>;
@@ -36,6 +38,51 @@ interface CheckboxFilterOption {
     label: string;
 }
 
+function FilterDropdown({
+    label,
+    selectedLabel,
+    wrapSelectedLabel = false,
+    collapsedMessage,
+    children,
+}: {
+    label: string;
+    selectedLabel: string;
+    wrapSelectedLabel?: boolean;
+    // Shown under the closed dropdown.
+    collapsedMessage?: ReactNode;
+    children: ReactNode;
+}) {
+    const [isExpanded, setIsExpanded] = useState(false);
+    const optionsId = useId();
+
+    return (
+        <div className={styles.filterDropdown}>
+            <button
+                type="button"
+                className={styles.dropdownTrigger}
+                aria-expanded={isExpanded}
+                aria-controls={optionsId}
+                onClick={() => setIsExpanded((expanded) => !expanded)}
+            >
+                <span className={styles.dropdownLabel}>{label}</span>
+                <span className={`${styles.dropdownValue} ${wrapSelectedLabel ? styles.wrappedValue : ""}`}>
+                    {selectedLabel}
+                </span>
+                <span className={styles.dropdownChevron} aria-hidden="true" />
+            </button>
+            {isExpanded ? (
+                <fieldset
+                    id={optionsId}
+                    className={styles.dropdownOptions}
+                    aria-label={label}
+                >
+                    {children}
+                </fieldset>
+            ) : collapsedMessage}
+        </div>
+    );
+}
+
 function CheckboxFilter({
     label,
     options,
@@ -49,8 +96,6 @@ function CheckboxFilter({
     value: string[];
     onChange: (value: string[]) => void;
 }) {
-    const [isExpanded, setIsExpanded] = useState(false);
-    const optionsId = useId();
     const selectedLabel = value.length === 1
         ? options.find((option) => option.value === value[0])?.label ?? value[0]
         : value.length > 1
@@ -58,47 +103,186 @@ function CheckboxFilter({
             : placeholder;
 
     return (
-        <div className={styles.filterDropdown}>
-            <button
-                type="button"
-                className={styles.dropdownTrigger}
-                aria-expanded={isExpanded}
-                aria-controls={optionsId}
-                onClick={() => setIsExpanded((expanded) => !expanded)}
-            >
-                <span className={styles.dropdownLabel}>{label}</span>
-                <span className={styles.dropdownValue}>{selectedLabel}</span>
-                <span className={styles.dropdownChevron} aria-hidden="true" />
-            </button>
-            {isExpanded && (
-                <fieldset
-                    id={optionsId}
-                    className={styles.dropdownOptions}
-                    aria-label={label}
-                >
-                    {options.map((option) => (
-                        <label className={styles.checkboxOption} key={option.value}>
-                            <input
-                                type="checkbox"
-                                checked={value.includes(option.value)}
-                                onChange={() => onChange(
-                                    value.includes(option.value)
-                                        ? value.filter((selected) => selected !== option.value)
-                                        : [...value, option.value]
-                                )}
-                            />
-                            {option.label}
-                        </label>
-                    ))}
-                </fieldset>
-            )}
-        </div>
+        <FilterDropdown label={label} selectedLabel={selectedLabel}>
+            {options.map((option) => (
+                <label className={styles.checkboxOption} key={option.value}>
+                    <input
+                        type="checkbox"
+                        checked={value.includes(option.value)}
+                        onChange={() => onChange(
+                            value.includes(option.value)
+                                ? value.filter((selected) => selected !== option.value)
+                                : [...value, option.value]
+                        )}
+                    />
+                    {option.label}
+                </label>
+            ))}
+        </FilterDropdown>
     );
 }
 
-export default function SprintPlanningFilters({
+const NOT_ESTIMATED = "not-estimated";
+
+// The fields show 0 and the highest estimate when there is no limit.
+function getPointsRange(estimateFilter: string[], highest: number) {
+    const range = estimateFilter.find((value) => value !== NOT_ESTIMATED);
+    const [min = "", max = ""] = range?.split("-") ?? [];
+    const shownMin = min || "0";
+    const shownMax = max || String(highest);
+    return { min, max, shownMin, shownMax, isInvalid: Number(shownMin) > Number(shownMax) };
+}
+
+function toEstimateFilter(min: string, max: string, isNotEstimated: boolean) {
+    return [
+        ...(min || max ? [`${min}-${max}`] : []),
+        ...(isNotEstimated ? [NOT_ESTIMATED] : []),
+    ];
+}
+
+// A min of 0 and a max at the end of the slider are no limits.
+function withoutEndLimits(estimateFilter: string[], highest: number) {
+    const { min, max } = getPointsRange(estimateFilter, highest);
+    return toEstimateFilter(
+        Number(min) === 0 ? "" : min,
+        Number(max) >= highest ? "" : max,
+        estimateFilter.includes(NOT_ESTIMATED)
+    );
+}
+
+function getPointsLabel(min: string, max: string) {
+    if (min && max) return min === max ? `${min} pts` : `${min}–${max} pts`;
+    if (min) return `From ${min} pts`;
+    return max ? `Up to ${max} pts` : "";
+}
+
+function EstimateFilter({
+    value,
+    highest,
+    onChange,
+}: {
+    value: string[];
+    highest: number;
+    onChange: (value: string[]) => void;
+}) {
+    const errorId = useId();
+    // The field that was emptied while typing. It shows its end value again
+    // when it loses focus.
+    const [emptyField, setEmptyField] = useState<"min" | "max" | null>(null);
+    const { min, max, shownMin, shownMax, isInvalid } = getPointsRange(value, highest);
+    const isNotEstimated = value.includes(NOT_ESTIMATED);
+
+    const applied = getPointsRange(withoutEndLimits(value, highest), highest);
+    const selectedLabel = [
+        getPointsLabel(applied.min, applied.max),
+        isNotEstimated ? "Not estimated" : "",
+    ].filter(Boolean).join(", ") || "All estimates";
+
+    // The handles stay on the slider and never cross, whatever is typed.
+    const maxHandle = Math.min(Number(shownMax), highest);
+    const minHandle = Math.min(Number(shownMin), maxHandle);
+
+    const changeMin = (nextMin: string) => {
+        setEmptyField(nextMin ? null : "min");
+        onChange(toEstimateFilter(nextMin, max, isNotEstimated));
+    };
+    const changeMax = (nextMax: string) => {
+        setEmptyField(nextMax ? null : "max");
+        onChange(toEstimateFilter(min, nextMax, isNotEstimated));
+    };
+    // Only digits, without zeros in front ("03").
+    const toDigits = (text: string) => text.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+    const error = isInvalid && (
+        <p id={errorId} className={styles.rangeError} role="alert">
+            Min can't be higher than max.
+        </p>
+    );
+    const fieldProps = {
+        type: "text",
+        inputMode: "numeric",
+        maxLength: 5,
+        "aria-invalid": isInvalid,
+        "aria-describedby": isInvalid ? errorId : undefined,
+        onBlur: () => setEmptyField(null),
+    } as const;
+
+    return (
+        <FilterDropdown
+            label="Estimate points"
+            selectedLabel={selectedLabel}
+            wrapSelectedLabel
+            collapsedMessage={error}
+        >
+            <div className={styles.rangeFields}>
+                <label>
+                    Min
+                    <input
+                        {...fieldProps}
+                        value={emptyField === "min" ? "" : shownMin}
+                        onChange={(event) => changeMin(toDigits(event.target.value))}
+                    />
+                </label>
+                <span className={styles.rangeDash} aria-hidden="true">–</span>
+                <label>
+                    Max
+                    <input
+                        {...fieldProps}
+                        value={emptyField === "max" ? "" : shownMax}
+                        onChange={(event) => changeMax(toDigits(event.target.value))}
+                    />
+                </label>
+            </div>
+            <div className={styles.slider}>
+                <div className={styles.sliderLine}>
+                    <div
+                        className={styles.sliderRange}
+                        style={{
+                            left: `${(minHandle / highest) * 100}%`,
+                            right: `${100 - (maxHandle / highest) * 100}%`,
+                        }}
+                    />
+                </div>
+                <input
+                    type="range"
+                    aria-label="Min points"
+                    // At the right end Min is on top, so it can be dragged back.
+                    className={minHandle === highest ? styles.topHandle : undefined}
+                    min={0}
+                    max={highest}
+                    value={minHandle}
+                    onChange={(event) =>
+                        changeMin(String(Math.min(Number(event.target.value), maxHandle)))}
+                />
+                <input
+                    type="range"
+                    aria-label="Max points"
+                    min={0}
+                    max={highest}
+                    value={maxHandle}
+                    onChange={(event) =>
+                        changeMax(String(Math.max(Number(event.target.value), minHandle)))}
+                />
+            </div>
+            {error}
+            <label className={styles.checkboxOption}>
+                <input
+                    type="checkbox"
+                    checked={isNotEstimated}
+                    onChange={() => onChange(toEstimateFilter(min, max, !isNotEstimated))}
+                />
+                Not estimated
+            </label>
+        </FilterDropdown>
+    );
+}
+
+// The window exists only while it's open, so closing it throws the draft away.
+export default function SprintPlanningFilters({ isOpen, ...props }: SprintPlanningFiltersProps) {
+    return isOpen ? <FiltersWindow {...props} /> : null;
+}
+
+function FiltersWindow({
     variant,
-    isOpen,
     anchorElement,
     onClose,
     typeFilter,
@@ -113,16 +297,17 @@ export default function SprintPlanningFilters({
     teams = [],
     statusFilter,
     onStatusFilterChange,
-}: SprintPlanningFiltersProps) {
+}: Omit<SprintPlanningFiltersProps, "isOpen">) {
     const popoverRef = useRef<HTMLDivElement>(null);
     const [position, setPosition] = useState<CSSProperties | null>(null);
+    // The choices in the window, which are used only after Apply.
+    const [draftTypes, setDraftTypes] = useState(typeFilter);
+    const [draftEstimate, setDraftEstimate] = useState(estimateFilter);
+    const [draftPriorities, setDraftPriorities] = useState(priorityFilter);
+    const [draftTeams, setDraftTeams] = useState(teamFilter);
+    const [draftStatuses, setDraftStatuses] = useState(statusFilter);
 
     useLayoutEffect(() => {
-        if (!isOpen) {
-            setPosition(null);
-            return;
-        }
-
         const updatePosition = () => {
             if (!anchorElement) return;
 
@@ -152,11 +337,9 @@ export default function SprintPlanningFilters({
             window.removeEventListener("resize", updatePosition);
             window.removeEventListener("scroll", updatePosition, true);
         };
-    }, [anchorElement, isOpen]);
+    }, [anchorElement]);
 
     useEffect(() => {
-        if (!isOpen) return;
-
         const handlePointerDown = (event: PointerEvent) => {
             if (!(event.target instanceof Node)) return;
             if (popoverRef.current?.contains(event.target)) return;
@@ -164,25 +347,23 @@ export default function SprintPlanningFilters({
             onClose();
         };
 
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape") onClose();
+        };
+
         document.addEventListener("pointerdown", handlePointerDown);
-        return () => document.removeEventListener("pointerdown", handlePointerDown);
-    }, [anchorElement, isOpen, onClose]);
+        document.addEventListener("keydown", handleKeyDown);
+        return () => {
+            document.removeEventListener("pointerdown", handlePointerDown);
+            document.removeEventListener("keydown", handleKeyDown);
+        };
+    }, [anchorElement, onClose]);
 
-    if (!isOpen || !position) return null;
+    if (!position) return null;
 
+    // The right end of the slider.
+    const highestEstimate = Math.max(1, ...estimateValues.map((estimate) => estimate ?? 0));
     const isOverview = variant === "overview";
-    const currentEstimates = estimateFilter.map((estimate) =>
-        estimate === "not-estimated" ? null : Number(estimate)
-    );
-    const availableEstimates = [...new Set([
-        ...estimateValues,
-        ...currentEstimates,
-    ])].sort((left, right) => {
-        if (left === right) return 0;
-        if (left === null) return -1;
-        if (right === null) return 1;
-        return left - right;
-    });
     const filterTitle = variant === "overview"
         ? "Filter backlog"
         : variant === "backlog"
@@ -210,8 +391,8 @@ export default function SprintPlanningFilters({
                                 label: team.name,
                             })),
                         ]}
-                        value={teamFilter}
-                        onChange={(value) => onTeamFilterChange?.(value)}
+                        value={draftTeams}
+                        onChange={setDraftTeams}
                     />
                 )}
                 <CheckboxFilter
@@ -223,19 +404,13 @@ export default function SprintPlanningFilters({
                         { value: "TASK", label: "Task" },
                         { value: "BUG", label: "Bug" },
                     ]}
-                    value={typeFilter}
-                    onChange={onTypeFilterChange}
+                    value={draftTypes}
+                    onChange={setDraftTypes}
                 />
-                <CheckboxFilter
-                    label="Estimate points"
-                    placeholder="All estimates"
-                    options={availableEstimates.map((estimate) => (
-                        estimate === null
-                            ? { value: "not-estimated", label: "Not estimated" }
-                            : { value: String(estimate), label: `${estimate} points` }
-                    ))}
-                    value={estimateFilter}
-                    onChange={onEstimateFilterChange}
+                <EstimateFilter
+                    value={draftEstimate}
+                    highest={highestEstimate}
+                    onChange={setDraftEstimate}
                 />
                 <CheckboxFilter
                     label="Priority"
@@ -245,8 +420,8 @@ export default function SprintPlanningFilters({
                         { value: "MEDIUM", label: "Medium" },
                         { value: "LOW", label: "Low" },
                     ]}
-                    value={priorityFilter}
-                    onChange={onPriorityFilterChange}
+                    value={draftPriorities}
+                    onChange={setDraftPriorities}
                 />
                 <CheckboxFilter
                     label="Status"
@@ -258,8 +433,8 @@ export default function SprintPlanningFilters({
                         { value: "IN_QA", label: "In QA" },
                         { value: "DONE", label: "Done" },
                     ]}
-                    value={statusFilter}
-                    onChange={onStatusFilterChange}
+                    value={draftStatuses}
+                    onChange={setDraftStatuses}
                 />
             </div>
             <div className={styles.filterActions}>
@@ -267,16 +442,29 @@ export default function SprintPlanningFilters({
                     type="button"
                     variant="secondary"
                     onClick={() => {
-                        onTypeFilterChange([]);
-                        onEstimateFilterChange([]);
-                        onPriorityFilterChange([]);
-                        if (!isOverview) onTeamFilterChange?.([]);
-                        onStatusFilterChange([]);
+                        setDraftTypes([]);
+                        setDraftEstimate([]);
+                        setDraftPriorities([]);
+                        setDraftTeams([]);
+                        setDraftStatuses([]);
                     }}
                 >
                     Clear
                 </Button>
-                <Button type="button" onClick={onClose}>Apply</Button>
+                <Button
+                    type="button"
+                    disabled={getPointsRange(draftEstimate, highestEstimate).isInvalid}
+                    onClick={() => {
+                        onTypeFilterChange(draftTypes);
+                        onEstimateFilterChange(withoutEndLimits(draftEstimate, highestEstimate));
+                        onPriorityFilterChange(draftPriorities);
+                        if (!isOverview) onTeamFilterChange?.(draftTeams);
+                        onStatusFilterChange(draftStatuses);
+                        onClose();
+                    }}
+                >
+                    Apply
+                </Button>
             </div>
         </div>,
         document.body
