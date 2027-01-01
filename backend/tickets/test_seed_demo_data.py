@@ -92,6 +92,13 @@ class SeedDemoDataTests(APITestCase):
         )
         self.assertEqual(close_ended_sprints(today=TODAY), 0)
 
+    def test_tickets_in_the_backlog_are_not_started(self):
+        seed()
+        backlog = demo_tickets().filter(sprint__isnull=True).exclude(type=Ticket.Type.EPIC)
+        self.assertTrue(backlog.exists())
+        for ticket in backlog:
+            self.assertEqual(ticket.status, Ticket.Status.TODO, ticket.title)
+
     def test_statuses_only_go_forward(self):
         seed()
         flow = list(Ticket.Status.values)

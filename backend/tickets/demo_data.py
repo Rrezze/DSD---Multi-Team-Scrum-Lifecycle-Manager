@@ -580,8 +580,10 @@ def create_demo_data(today):
                 if is_finished(start) and not carried:
                     status = Status.DONE
                 elif carried:
-                    # the first tasks were done in time, the rest moved on
-                    status = Status.DONE if position < len(tasks) // 2 else None
+                    # the first tasks were done in time, the rest moved on;
+                    # a story that went back to the backlog was never started
+                    done_in_time = end is not None and position < len(tasks) // 2
+                    status = Status.DONE if done_in_time else None
                 elif end == "A":
                     status = active_status()
                 else:
@@ -591,8 +593,6 @@ def create_demo_data(today):
                         final_status = Status.DONE  # finished in a later sprint
                     elif end == "A":
                         final_status = active_status()
-                    elif end is None:
-                        final_status = Status.IN_PROGRESS  # back in the backlog as it was
                     else:
                         final_status = Status.TODO
                     task = make(task_type, task_title, team_name, level, start, final_status,
