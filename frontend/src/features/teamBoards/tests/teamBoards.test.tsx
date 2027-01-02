@@ -1339,9 +1339,9 @@ describe("Team Boards", () => {
         renderTeamBoards();
 
         const dialog = await openTicketEditor();
-        expect(within(dialog).queryByRole("status")).not.toBeInTheDocument();
+        expect(within(dialog).queryByText(/will be removed/)).not.toBeInTheDocument();
         fireEvent.click(within(dialog).getByRole("button", { name: "Remove Platform" }));
-        expect(await within(dialog).findByRole("status"))
+        expect(await within(dialog).findByText(/will be removed/))
             .toHaveTextContent("Emma Rivera will be removed from the ticket when you save");
 
         fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));

@@ -9,7 +9,7 @@
 .overviewGrid {
     display: grid;
     flex: 1 1 0;
-    grid-template-columns: var(--board-column-width, 200px) minmax(0, 1fr);
+    grid-template-columns: 270px minmax(0, 1fr);
     gap: 16px;
     min-width: 0;
     min-height: 0;
@@ -51,9 +51,10 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 0;
     min-height: 36px;
-    padding: 8px 12px;
+    width: 36px;
+    padding: 8px;
     border: 1px solid var(--color-border-control);
     border-radius: 8px;
     background: var(--color-surface);
@@ -121,6 +122,17 @@
 
 .overviewCardTop {
     flex-wrap: wrap;
+}
+
+.overviewCardMeta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.overviewCardMeta .points {
+    color: var(--color-text-primary);
 }
 
 .statusBadge {
@@ -237,7 +249,7 @@
 }
 
 .statusBadge {
-    margin-left: auto;
+    margin-left: 0;
 }
 
 .addTeamButton {
@@ -412,7 +424,8 @@
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
         "title actions"
-        "date date";
+        "date date"
+        "capacity capacity";
     align-items: center;
     column-gap: 6px;
     row-gap: 4px;
@@ -423,6 +436,50 @@
     color: var(--color-text-heading);
     cursor: pointer;
     text-align: left;
+}
+
+.sprintCapacityMetric {
+    display: flex;
+    grid-area: capacity;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+    color: var(--color-text-muted);
+    font-size: 11px;
+}
+
+.sprintCapacityMetric > div:first-child {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.sprintCapacityMetric strong {
+    color: var(--color-text-heading);
+    font-size: 10px;
+}
+
+.sprintCapacityMetric strong.overCapacity {
+    color: var(--color-danger);
+}
+
+.sprintCapacityTrack {
+    overflow: hidden;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--color-border-control);
+}
+
+.sprintCapacityTrack > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-primary);
+}
+
+.sprintCapacityTrack > .overCapacityBar {
+    background: var(--color-danger);
 }
 
 .sprintColumnTitle .sprintColumnInfo {
@@ -445,6 +502,10 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: 16px;
+}
+
+.sprintColumnTitle .sprintCapacityMetric strong {
+    font-size: 14px;
 }
 
 .sprintColumnTitle span {

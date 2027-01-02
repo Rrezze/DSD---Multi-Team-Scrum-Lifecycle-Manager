@@ -34,6 +34,7 @@ interface SprintPlanningOverviewProps {
     // Their teams can't be changed until the save is done.
     savingTicketIds: number[];
     planningLockedBySprint: Record<number, boolean>;
+    capacityBySprint: Record<number, number>;
     search: string;
     onSearchChange: (value: string) => void;
     typeFilter: string[];
@@ -84,6 +85,7 @@ export default function SprintPlanningOverview({
     canEditTeams,
     savingTicketIds,
     planningLockedBySprint,
+    capacityBySprint,
     search,
     onSearchChange,
     typeFilter,
@@ -201,6 +203,7 @@ export default function SprintPlanningOverview({
                             ref={filterButtonRef}
                             type="button"
                             className={styles.filterButton}
+                            aria-label="Filter backlog"
                             title={overviewFilterCount > 0
                                 ? `${overviewFilterCount} filters applied`
                                 : "Filter backlog"}
@@ -212,7 +215,6 @@ export default function SprintPlanningOverview({
                                     <span className={styles.filterCountBadge}>{overviewFilterCount}</span>
                                 )}
                             </span>
-                            Filters
                         </button>
                     </div>
                     <div className={`${styles.sprintSearchContainer} ${styles.panelSearchContainer}`}>
@@ -254,6 +256,7 @@ export default function SprintPlanningOverview({
                                 onClick={() => onViewTicket(ticket)}
                             >
                                 <div className={`${ticketCardStyles.cardTop} ${styles.overviewCardTop}`}>
+                                    <span className={ticketCardStyles.ticketId}>#{ticket.id}</span>
                                     <span className={`${ticketCardStyles.typeBadge} ${styles[ticket.type.toLowerCase()]}`}>
                                         {ticket.type}
                                     </span>
@@ -264,18 +267,24 @@ export default function SprintPlanningOverview({
                                             {formatLabel(ticket.priority_level)}
                                         </span>
                                     ) : "-"}
-                                    <span className={ticketCardStyles.ticketId}>#{ticket.id}</span>
+                                    {canPlanSprint && (
+                                        <span className={styles.dragIcon} aria-hidden="true">
+                                            <GripVerticalIcon size={15} />
+                                        </span>
+                                    )}
+                                </div>
+                                <div className={ticketCardStyles.cardMeta}>
+                                    <strong className={ticketCardStyles.points}>
+                                        {ticket.estimate_points === null
+                                            ? "Not estimated"
+                                            : `${ticket.estimate_points} pts`}
+                                    </strong>
                                     <span className={[
                                         styles.statusBadge,
                                         canPlanSprint ? styles.statusBadgeBeforeDrag : "",
                                     ].filter(Boolean).join(" ")}>
                                         {ticket.status.replace(/_/g, " ")}
                                     </span>
-                                    {canPlanSprint && (
-                                        <span className={styles.dragIcon} aria-hidden="true">
-                                            <GripVerticalIcon size={15} />
-                                        </span>
-                                    )}
                                 </div>
                                 <TicketCardTitle title={ticket.title} />
                                 <div className={ticketCardStyles.cardFooter}>
@@ -321,11 +330,6 @@ export default function SprintPlanningOverview({
                                             })
                                             : <span title="Unassigned">Unassigned</span>}
                                     </div>
-                                    <strong className={ticketCardStyles.points}>
-                                        {ticket.estimate_points === null
-                                            ? "Not estimated"
-                                            : `${ticket.estimate_points} pts`}
-                                    </strong>
                                 </div>
                             </TicketCard>
                         ))}
@@ -409,6 +413,11 @@ export default function SprintPlanningOverview({
                     <div className={styles.sprintCarousel} aria-label="Sprint carousel">
                         {filteredSprints.map((sprint) => {
                         const planned = plannedBySprint[sprint.id] ?? [];
+                        const plannedPoints = planned.reduce(
+                            (total, item) => total + (item.ticket.estimate_points ?? 0),
+                            0
+                        );
+                        const capacity = capacityBySprint[sprint.id] ?? 0;
                         const planningLocked = planningLockedBySprint[sprint.id] === true;
                         const showSprintLifecycleStatus = sprint.status !== "Planning";
                         const canDragSprintTickets = canPlanSprint && !planningLocked;
@@ -430,18 +439,38 @@ export default function SprintPlanningOverview({
                                             <strong title={sprint.name}>{sprint.name}</strong>
                                             <span>{formatSprintDate(sprint.startDate)} - {formatSprintDate(sprint.endDate)}</span>
                                         </div>
+                                        <div className={styles.sprintCapacityMetric}>
+                                            <div>
+                                                <span>Planned/Capacity</span>
+                                                <strong className={plannedPoints > capacity ? styles.overCapacity : ""}>
+                                                    {isLoaded
+                                                        ? `${plannedPoints} / ${capacity} pts`
+                                                        : "–"}
+                                                </strong>
+                                            </div>
+                                            <div className={styles.sprintCapacityTrack}>
+                                                <span
+                                                    className={plannedPoints > capacity ? styles.overCapacityBar : ""}
+                                                    style={{
+                                                        width: `${capacity
+                                                            ? Math.min(plannedPoints / capacity * 100, 100)
+                                                            : plannedPoints ? 100 : 0}%`,
+                                                    }}
+                                                />
+                                            </div>
+                                        </div>
                                         <div className={styles.sprintColumnActions}>
                                             <div className={styles.sprintStatusChips}>
-                                                {showSprintLifecycleStatus && (
-                                                    <span className={`${styles.sprintStatusChip} ${styles.sprintLifecycleStatus}`}>
-                                                        {sprint.status}
-                                                    </span>
-                                                )}
                                                 <span className={`${styles.sprintStatusChip} ${planningLocked
                                                     ? styles.planningClosedStatus
                                                     : styles.planningOpenStatus}`}>
                                                     {planningLocked ? "Planning Closed" : "Planning"}
                                                 </span>
+                                                {showSprintLifecycleStatus && (
+                                                    <span className={`${styles.sprintStatusChip} ${styles.sprintLifecycleStatus}`}>
+                                                        {sprint.status}
+                                                    </span>
+                                                )}
                                             </div>
                                             <span aria-hidden="true">›</span>
                                         </div>
@@ -470,6 +499,7 @@ export default function SprintPlanningOverview({
                                         onClick={() => onViewTicket(ticket)}
                                     >
                                         <div className={`${ticketCardStyles.cardTop} ${styles.overviewCardTop}`}>
+                                            <span className={ticketCardStyles.ticketId}>#{ticket.id}</span>
                                             <span className={`${ticketCardStyles.typeBadge} ${styles[ticket.type.toLowerCase()]}`}>
                                                 {ticket.type}
                                             </span>
@@ -480,18 +510,24 @@ export default function SprintPlanningOverview({
                                                     {formatLabel(ticket.priority_level)}
                                                 </span>
                                             ) : "-" }
-                                            <span className={ticketCardStyles.ticketId}>#{ticket.id}</span>
+                                            {canDragSprintTickets && (
+                                                <span className={styles.dragIcon} aria-hidden="true">
+                                                    <GripVerticalIcon size={15} />
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div className={ticketCardStyles.cardMeta}>
+                                            <strong className={ticketCardStyles.points}>
+                                                {ticket.estimate_points === null
+                                                    ? "Not estimated"
+                                                    : `${ticket.estimate_points} pts`}
+                                            </strong>
                                             <span className={[
                                                 styles.statusBadge,
                                                 canDragSprintTickets ? styles.statusBadgeBeforeDrag : "",
                                             ].filter(Boolean).join(" ")}>
                                                 {ticket.status.replace(/_/g, " ")}
                                             </span>
-                                            {canDragSprintTickets && (
-                                                <span className={styles.dragIcon} aria-hidden="true">
-                                                    <GripVerticalIcon size={15} />
-                                                </span>
-                                            )}
                                         </div>
                                         <TicketCardTitle title={ticket.title} />
                                         <div className={ticketCardStyles.cardFooter}>
@@ -522,11 +558,6 @@ export default function SprintPlanningOverview({
                                                     })
                                                     : <span title="Unassigned">Unassigned</span>}
                                             </div>
-                                            <strong className={ticketCardStyles.points}>
-                                                {ticket.estimate_points === null
-                                                    ? "Not estimated"
-                                                    : `${ticket.estimate_points} pts`}
-                                            </strong>
                                         </div>
                                     </TicketCard>
                                 ))}

@@ -15,6 +15,8 @@ import SprintPlanningFilters from "../sprintPlanningFilters/sprintPlanningFilter
 import styles from "./sprintPlanningDetails.module.css";
 
 interface SprintBacklogProps {
+    isCollapsed: boolean;
+    onToggleCollapse: () => void;
     plannedTickets: PlannedTicket[];
     displayedTickets: PlannedTicket[];
     availableTeams: PlanningTeam[];
@@ -40,9 +42,15 @@ interface SprintBacklogProps {
     onViewTicket: (ticket: BacklogTicket) => void;
     onOpenTeamAssignment: (ticketId: number, teamIds: number[]) => void;
     onRemoveTeamAssignment: (ticketId: number, teamId: number) => void;
+    isDeveloper: boolean;
+    developerTeamId: number | null;
+    onDragStart: (ticketId: number, sourceTeamId: number | null) => void;
+    onDragEnd: () => void;
 }
 
 export default function SprintBacklog({
+    isCollapsed,
+    onToggleCollapse,
     plannedTickets,
     displayedTickets,
     availableTeams,
@@ -67,6 +75,10 @@ export default function SprintBacklog({
     onViewTicket,
     onOpenTeamAssignment,
     onRemoveTeamAssignment,
+    isDeveloper,
+    developerTeamId,
+    onDragStart,
+    onDragEnd,
 }: SprintBacklogProps) {
     // const [typeFilter, setTypeFilter] = useState<string[]>([]);
     // const [teamFilter, setTeamFilter] = useState<string[]>([]);
@@ -78,6 +90,7 @@ export default function SprintBacklog({
         + teamFilter.length
         + estimateFilter.length
         + priorityFilter.length;
+    const unassignedCount = plannedTickets.filter(({ teamIds }) => teamIds.length === 0).length;
     
     // const filteredTickets = plannedTickets.filter(({ ticket, teamIds }) =>
     //     (!statusFilter.length || statusFilter.includes(ticket.status))
@@ -106,24 +119,43 @@ export default function SprintBacklog({
             headingId="backlog-heading"
             className={styles.sprintBacklogPanel}
             contentClassName={styles.sprintBacklogContent}
-            headerActions={
-                <button
-                    ref={filterButtonRef}
-                    type="button"
-                    className={styles.filterButton}
-                    title={backlogFilterCount > 0
-                        ? `${backlogFilterCount} filters applied`
-                        : "Filter backlog"}
-                    onClick={filterOpen ? onCloseFilter : onOpenFilter}
+            headerContent={
+                <div
+                    className={styles.backlogHeader}
+                    data-ticket-count={String(plannedTickets.length)}
                 >
-                    <span className={styles.filterIconWrapper} aria-hidden="true">
-                        <FilterIcon size={16} />
-                        {backlogFilterCount > 0 && (
-                            <span className={styles.filterCountBadge}>{backlogFilterCount}</span>
-                        )}
-                    </span>
-                    Filters
-                </button>
+                    <div className={isCollapsed ? styles.collapsedBacklogHeading : ""}>
+                        <h2 id="backlog-heading">Sprint Backlog</h2>
+                        <span>{plannedTickets.length} tickets · {unassignedCount} unassigned</span>
+                    </div>
+                    <button
+                        ref={filterButtonRef}
+                        type="button"
+                        className={styles.filterButton}
+                        aria-label="Filter backlog"
+                        title={backlogFilterCount > 0
+                            ? `${backlogFilterCount} filters applied`
+                            : "Filter backlog"}
+                        onClick={filterOpen ? onCloseFilter : onOpenFilter}
+                    >
+                        <span className={styles.filterIconWrapper} aria-hidden="true">
+                            <FilterIcon size={16} />
+                            {backlogFilterCount > 0 && (
+                                <span className={styles.filterCountBadge}>{backlogFilterCount}</span>
+                            )}
+                        </span>
+                    </button>
+                    <button
+                        type="button"
+                        className={styles.collapseButton}
+                        aria-label={isCollapsed ? "Expand sprint backlog" : "Collapse sprint backlog"}
+                        title={isCollapsed ? "Expand sprint backlog" : "Collapse sprint backlog"}
+                        aria-expanded={!isCollapsed}
+                        onClick={onToggleCollapse}
+                    >
+                        {isCollapsed ? "›" : "‹"}
+                    </button>
+                </div>
             }
         >
             <SprintPlanningFilters
@@ -144,15 +176,33 @@ export default function SprintBacklog({
                 statusFilter={statusFilter}
                 onStatusFilterChange={onStatusFilterChange}
             />
-            <div className={styles.individualTicketList}>
+            <div className={`${styles.individualTicketList} ${isCollapsed ? styles.collapsedTicketList : ""}`}>
                 {displayedTickets.map(({ ticket, teamIds }) => (
                     <TicketCard
                         as="article"
                         key={ticket.id}
                         className={styles.detailedTicket}
+                        draggable={
+                            canEditTeams
+                            && !planningLocked
+                            && !savingTicketIds.includes(ticket.id)
+                            && (
+                                !isDeveloper
+                                || teamIds.length === 0
+                                || teamIds.includes(developerTeamId ?? -1)
+                            )
+                        }
                         onClick={() => onViewTicket(ticket)}
+                        onDragStart={(event) => {
+                            event.dataTransfer.setData("text/plain", String(ticket.id));
+                            event.dataTransfer.setData("application/x-scrumflow-source-team-id", "");
+                            event.dataTransfer.effectAllowed = "move";
+                            onDragStart(ticket.id, null);
+                        }}
+                        onDragEnd={onDragEnd}
                     >
                         <div className={ticketCardStyles.cardTop}>
+                            <span className={ticketCardStyles.ticketId}>#{ticket.id}</span>
                             <span className={`${ticketCardStyles.typeBadge} ${styles[ticket.type.toLowerCase()]}`}>
                                 {ticket.type}
                             </span>
@@ -163,13 +213,23 @@ export default function SprintBacklog({
                                     {formatLabel(ticket.priority_level)}
                                 </span>
                             ) : "-"}
-                            <span className={ticketCardStyles.ticketId}>#{ticket.id}</span>
+                        </div>
+                        <div className={ticketCardStyles.cardMeta}>
+                            <strong className={ticketCardStyles.points}>
+                                {ticket.estimate_points === null
+                                    ? "Not estimated"
+                                    : `${ticket.estimate_points} pts`}
+                            </strong>
                             <span className={styles.statusBadge}>{ticket.status.replace(/_/g, " ")}</span>
                         </div>
                         <TicketCardTitle title={ticket.title} />
                         <div className={ticketCardStyles.cardFooter}>
                             <div className={styles.teamChips}>
                                 {canEditTeams && (
+                                    !isDeveloper
+                                    || teamIds.length === 0
+                                    || teamIds.includes(developerTeamId ?? -1)
+                                ) && (
                                     <button
                                         type="button"
                                         className={styles.addTeamButton}
@@ -188,8 +248,16 @@ export default function SprintBacklog({
                                     const teamName = getTeamName(teamId, allTeams);
                                     return (
                                         <span className={styles.teamChip} key={teamId}>
-                                            {teamName}
-                                            {canEditTeams && !planningLocked && (
+                                            <span className={styles.teamChipName} title={teamName}>
+                                                {teamName}
+                                            </span>
+                                            {canEditTeams
+                                                && !planningLocked
+                                                && (
+                                                    !isDeveloper
+                                                    || teamId === developerTeamId
+                                                    || teamIds.includes(developerTeamId ?? -1)
+                                                ) && (
                                                 <button
                                                     type="button"
                                                     aria-label={`Remove ${teamName} from ${ticket.title}`}
@@ -206,11 +274,6 @@ export default function SprintBacklog({
                                     );
                                 })}
                             </div>
-                            <strong className={ticketCardStyles.points}>
-                                {ticket.estimate_points === null
-                                    ? "Not estimated"
-                                    : `${ticket.estimate_points} pts`}
-                            </strong>
                         </div>
                     </TicketCard>
                 ))}

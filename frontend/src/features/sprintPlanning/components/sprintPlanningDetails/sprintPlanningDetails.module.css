@@ -1,6 +1,6 @@
 .individualHeader {
     flex: 0 0 auto;
-    margin-bottom: 12px;
+    margin-bottom: 8px;
 }
 
 .backButton {
@@ -17,8 +17,9 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
+    justify-content: start;
     gap: 10px;
-    margin-top: 8px;
+    margin-top: 4px;
 }
 
 .individualTitleRow h1 {
@@ -36,6 +37,29 @@
     margin: 3px 0 0;
     color: var(--color-text-muted);
     font-size: 13px;
+}
+
+.sprintIdentity {
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-areas:
+        "title statuses"
+        "date date";
+    align-items: center;
+    column-gap: 10px;
+    justify-content: start;
+}
+
+.sprintIdentity h1 {
+    grid-area: title;
+}
+
+.sprintIdentity p {
+    grid-area: date;
+}
+
+.sprintIdentity .headerStatusActions {
+    grid-area: statuses;
 }
 
 .sprintStatus {
@@ -78,6 +102,37 @@
     display: flex;
     align-items: center;
     gap: 8px;
+}
+
+.headerRight {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 18px;
+    min-width: 0;
+}
+
+.headerStatusActions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.headerProgress {
+    display: flex;
+    width: 180px;
+    flex-direction: column;
+    gap: 5px;
+    color: var(--color-text-muted);
+    font-size: 11px;
+}
+
+.assignedProgress {
+    font-size: 12px;
+}
+
+.assignedProgress .progressMetric strong {
+    color: #000;
 }
 
 .closePlanning,
@@ -194,7 +249,7 @@
 .progressTrack {
     grid-column: 1 / -1;
     overflow: hidden;
-    height: 7px;
+    height: 6px;
     border-radius: 20px;
     background: var(--color-border-control);
 }
@@ -209,7 +264,7 @@
 .individualGrid {
     display: grid;
     flex: 1 1 0;
-    grid-template-columns: minmax(0, 1.65fr) minmax(280px, 0.75fr);
+    grid-template-columns: 270px minmax(0, 1fr);
     gap: 12px;
     min-height: 0;
 }
@@ -218,8 +273,46 @@
     grid-template-columns: minmax(0, 1fr);
 }
 
+.individualGridBacklogCollapsed {
+    grid-template-columns: 48px minmax(0, 1fr);
+}
+
 .sprintBacklogPanel {
     position: relative;
+}
+
+.backlogHeader {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px;
+}
+
+.backlogHeader h2 {
+    margin: 0;
+}
+
+.backlogHeader > div {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 10px;
+    margin-right: auto;
+}
+
+.backlogHeader > div > span {
+    color: var(--color-text-muted);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.collapsedBacklogHeading {
+    display: none !important;
+}
+
+.collapsedTicketList {
+    display: none;
 }
 
 .sprintBacklogContent {
@@ -239,9 +332,10 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    min-height: 36px;
-    padding: 8px 12px;
+    gap: 0;
+    min-height: 32px;
+    width: 32px;
+    padding: 6px;
     border: 1px solid var(--color-border-control);
     border-radius: 8px;
     background: var(--color-surface);
@@ -249,6 +343,61 @@
     cursor: pointer;
     font: inherit;
     font-size: 13px;
+}
+
+.collapseButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid var(--color-border-control);
+    border-radius: 8px;
+    background: var(--color-surface);
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 18px;
+}
+
+.collapseButton:hover {
+    background: var(--color-surface-subtle);
+}
+
+.individualGridBacklogCollapsed .sprintBacklogPanel {
+    width: 48px;
+}
+
+.individualGridBacklogCollapsed .backlogHeader {
+    position: relative;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.individualGridBacklogCollapsed .backlogHeader > div {
+    display: none;
+}
+
+.individualGridBacklogCollapsed .backlogHeader::after {
+    position: absolute;
+    top: 54px;
+    left: 50%;
+    translate: -50% 0;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    transform-origin: center;
+    color: var(--color-text-secondary);
+    content: "SPRINT BACKLOG · " attr(data-ticket-count);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.individualGridBacklogCollapsed .filterButton {
+    display: none;
 }
 
 .filterButton:hover {
@@ -286,18 +435,133 @@
     line-height: 1;
 }
 
-.teamSearch {
+.assignedTicketsHeader {
+    position: relative;
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0;
+    min-height: 38px;
+    box-sizing: border-box;
+}
+
+.assignedTicketsHeader h2 {
     flex: 0 0 auto;
+    margin: 0;
+    padding-left: 12px;
+}
+
+.assignedTicketsHeading {
+    display: flex;
+    min-width: 0;
+    align-items: baseline;
+    gap: 12px;
+}
+
+.assignedTicketsHeader p {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 11px;
+    text-align: right;
+}
+
+.assignedTicketsHeader .assignedTicketsHeading {
+    margin-left: auto;
+    padding-right: 8px;
+}
+
+.assignedTicketsHeader .searchContainer {
+    position: relative;
+    flex: 0 0 196px;
+    width: 196px;
+    margin: 0 2px;
+}
+
+.assignedTicketsHeader .assignedTicketsHeading {
+    flex: 1 1 auto;
+    justify-content: space-between;
+    margin-left: 16px;
+    padding-right: 8px;
+}
+
+.assignedTicketsHeader .assignedTicketsHeading {
+    align-items: baseline;
+}
+
+.teamDetailsPanel {
+    position: relative;
+}
+
+.teamDetailsPanel::before {
+    position: absolute;
+    z-index: 0;
+    top: 0;
+    bottom: 0;
+    left: 220px;
+    width: 1px;
+    background: var(--color-border);
+    content: "";
+    pointer-events: none;
+}
+
+.teamDetailsLayout {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    overflow-y: auto;
+}
+
+.teamSwimlane {
+    position: relative;
+    display: grid;
+    flex: 0 0 150px;
+    grid-template-columns: 220px minmax(0, 1fr);
+    min-width: 0;
+    min-height: 150px;
+    border-bottom: 0;
+}
+
+.teamSwimlaneDisabled {
+    background: color-mix(in srgb, var(--color-surface-subtle) 65%, var(--color-surface));
+    cursor: not-allowed;
+}
+
+.teamSwimlaneDragOver {
+    background: color-mix(in srgb, var(--color-primary) 7%, var(--color-surface));
+    outline: 2px dashed var(--color-primary);
+    outline-offset: -2px;
+    opacity: 1;
+}
+
+.teamSwimlaneDragOver .teamDetailCard,
+.teamSwimlaneDragOver .teamLane {
+    background: transparent;
+    opacity: 1;
+}
+
+.teamSwimlane::after {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 4;
+    height: 1px;
+    background: var(--color-border);
+    content: "";
+    pointer-events: none;
 }
 
 .searchContainer {
     display: flex;
     align-items: center;
     gap: 10px;
-    width: calc(100% - 20px);
+    width: 190px;
     min-width: 0;
-    padding: 11px 14px;
-    margin: 10px;
+    padding: 8px 10px;
+    margin: 0;
     border: 1px solid #cbd5e1;
     border-radius: 9px;
     background: var(--color-surface, #fff);
@@ -344,8 +608,7 @@
     color: #dc2626;
 }
 
-.individualTicketList,
-.teamDetailsList {
+.individualTicketList {
     flex: 1 1 0;
     min-height: 0;
     padding: 8px;
@@ -354,13 +617,77 @@
 }
 
 .teamDetailCard {
-    border: 1px solid var(--color-border);
-    border-radius: 9px;
-    background: var(--color-surface);
+    position: relative;
+    width: 100%;
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 10px 0 8px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    margin: 0 0 0 -6px;
+}
+
+.teamInfoContent {
+    width: 100%;
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 0 12px;
+    margin: 0;
+}
+
+.teamInfoContent > strong {
+    display: block;
+    color: var(--color-text-heading);
+    font-size: 14px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    overflow: hidden;
+}
+
+.myTeamLabel {
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.teamInfoContent > strong,
+.teamInfoContent > span,
+.teamInfoContent .teamMetric,
+.teamInfoContent > .progressTrack {
+    width: 100%;
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: 0;
+}
+
+.teamInfoContent > .progressTrack {
+    height: 6px;
+}
+
+.teamInfoContent > span {
+    display: block;
+    margin-top: 2px;
+    color: var(--color-text-muted);
+    font-size: 12px;
+}
+
+.teamDetailCard > strong,
+.teamDetailCard > span {
+    padding: 0;
 }
 
 .detailedTicket {
-    margin-bottom: 8px;
+    width: 100%;
+    min-height: 126px;
+    box-sizing: border-box;
+    gap: 6px;
+    padding: 8px;
+    margin-bottom: 6px;
+    border-width: 1px;
 }
 
 .teamChips {
@@ -369,10 +696,11 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-start;
-    gap: 6px;
+    gap: 4px;
     min-width: 0;
     width: auto;
     margin: 0;
+    overflow: visible;
 }
 
 .statusBadge,
@@ -385,8 +713,8 @@
 }
 
 .statusBadge {
-    padding: 4px 8px;
-    margin-left: auto;
+    padding: 3px 7px;
+    margin-left: 0;
     background: var(--color-surface-hover);
     color: var(--color-text-tertiary);
 }
@@ -412,16 +740,31 @@
 }
 
 .teamChip {
+    display: inline-flex;
+    align-items: center;
     gap: 3px;
-    padding: 3px 5px 3px 7px;
+    min-width: 0;
+    max-width: 100%;
+    padding: 3px 7px;
     border: 1px solid var(--color-border);
     border-radius: 12px;
     background: var(--color-surface-subtle);
     color: var(--color-text-secondary);
-    font-size: 12px;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.2;
+}
+
+.teamChipName {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .teamChip button {
+    flex: 0 0 auto;
     width: 16px;
     height: 16px;
     padding: 0;
@@ -433,9 +776,9 @@
 
 .addTeamButton {
     display: grid;
-    flex: 0 0 36px;
-    width: 36px;
-    height: 36px;
+    flex: 0 0 22px;
+    width: 22px;
+    height: 22px;
     padding: 0;
     place-items: center;
     border: 1px solid var(--color-border);
@@ -443,7 +786,7 @@
     background: var(--color-surface-subtle);
     color: var(--color-text-heading);
     cursor: pointer;
-    font-size: 24px;
+    font-size: 20px;
     line-height: 1;
 }
 
@@ -453,24 +796,22 @@
     opacity: 0.5;
 }
 
-.teamDetailCard {
-    padding: 10px;
-    margin-bottom: 8px;
-}
-
-.teamDetailCard > strong {
-    display: block;
-    margin-bottom: 8px;
-    color: var(--color-text-heading);
-    font-size: 13px;
-}
-
 .teamMetric {
     display: flex;
     justify-content: space-between;
-    margin: 6px 0 5px;
+    gap: 6px;
+    margin: 8px 0 5px;
     color: var(--color-text-muted);
-    font-size: 12px;
+    font-size: 11px;
+    line-height: 1.2;
+}
+
+.teamMetric span {
+    min-width: 0;
+}
+
+.teamMetric span:last-child {
+    flex: 0 0 auto;
 }
 
 .teamMetric span:last-child {
@@ -484,6 +825,136 @@
 
 .overCapacityBar {
     background: var(--color-danger) !important;
+}
+
+.teamLane {
+    display: flex;
+    height: 150px;
+    min-width: 0;
+    min-height: 0;
+    align-items: stretch;
+    box-sizing: border-box;
+    padding: 8px 0 0;
+    overflow: hidden;
+}
+
+.teamLaneCards {
+    display: grid;
+    position: relative;
+    width: 100%;
+    height: 142px;
+    box-sizing: border-box;
+    grid-auto-columns: 187px;
+    grid-auto-flow: column;
+    gap: 8px;
+    min-width: 0;
+    align-items: start;
+    padding: 0 8px 12px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-gutter: stable;
+}
+
+.teamLaneCards {
+    scrollbar-width: thin;
+    scrollbar-color: #d4d8df transparent;
+}
+
+.teamLaneCards::-webkit-scrollbar {
+    height: 6px;
+}
+
+.teamLaneCards::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.teamLaneCards::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: #d4d8df;
+}
+
+.laneTicket {
+    width: 187px;
+    height: 115px;
+    max-height: 115px;
+    min-width: 187px;
+    padding: 8px;
+    gap: 6px;
+    cursor: pointer;
+}
+
+.laneTicketMeta {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+}
+
+.laneTicketMeta .statusBadge {
+    margin-left: 0;
+}
+
+.sharedTicketMarker {
+    color: rgb(29, 78, 216);
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 10px;
+    padding-top: 8px;
+    cursor: help;
+}
+
+.laneRemoveButton {
+    display: grid;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    margin-left: auto;
+    place-items: center;
+    border: 0;
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    font: inherit;
+    line-height: 1;
+}
+
+.laneRemoveButton:hover:not(:disabled) {
+    color: var(--color-danger);
+}
+
+.laneRemoveButton:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.emptyLane {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    width: auto;
+    min-height: 0;
+    place-items: center;
+    margin: 0;
+    text-align: center;
+    color: var(--color-text-muted);
+    font-size: 13px;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.detailedTicketMeta {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+}
+
+.detailedTicketMeta .statusBadge {
+    margin-left: 0;
 }
 
 .emptyState {
@@ -506,6 +977,14 @@
 
     .individualGridSingleColumn {
         grid-template-rows: minmax(220px, 1fr);
+    }
+
+    .teamDetailsLayout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .teamSwimlane {
+        grid-template-columns: 150px minmax(0, 1fr);
     }
 
     .individualTitleRow {

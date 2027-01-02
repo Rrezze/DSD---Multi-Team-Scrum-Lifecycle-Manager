@@ -412,7 +412,9 @@ describe("Ticket drawer (S6-09b, S6-10, S6-11)", () => {
         fireEvent.click(screen.getByRole("button", { name: "Refresh tickets" }));
         expect(await within(drawer(login.id)).findByText(message)).toBeVisible();
         expect(within(drawer(login.id)).getByText("Status").parentElement).toHaveTextContent(label);
-        expect(screen.queryByRole("row", { current: true })).toBeNull();
+        await waitFor(() =>
+            expect(screen.queryByRole("row", { current: true })).toBeNull()
+        );
 
         // it stays open in the page where the ticket is now
         fireEvent.click(screen.getByRole("button", {

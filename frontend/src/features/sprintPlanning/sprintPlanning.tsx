@@ -70,6 +70,7 @@ export default function SprintPlanning({
                     canEditTeams={permissions.canEditTicketTeams}
                     savingTicketIds={data.savingTicketIds}
                     planningLockedBySprint={data.planningLockedBySprint}
+                    capacityBySprint={data.overviewCapacityBySprint}
                     search={view.search}
                     onSearchChange={view.setSearch}
                     typeFilter={view.overviewTypeFilter}
@@ -134,6 +135,9 @@ export default function SprintPlanning({
                     onViewTicket={actions.openViewTicket}
                     onOpenTeamAssignment={openTeamAssignment}
                     onRemoveTeamAssignment={actions.removeTeamAssignment}
+                    onAssignTicketToTeam={actions.assignTicketToTeam}
+                    developerTeamId={data.selectedDeveloperTeamId}
+                    isDeveloper={permissions.isDeveloper}
                     onEditSprint={actions.openEditForm}
                     onDeleteSprint={actions.openDeleteDialog}
                 />
