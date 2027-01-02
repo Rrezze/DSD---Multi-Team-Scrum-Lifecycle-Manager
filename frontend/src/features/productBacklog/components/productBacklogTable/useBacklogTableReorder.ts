@@ -38,11 +38,14 @@ export interface ReorderNotification {
 interface UseBacklogTableReorderOptions {
   tickets: BacklogTicket[];
   canReorder: boolean;
+  // Gives the saved order to the owner of the tickets, or its next update would undo it
+  onReordered?: (tickets: BacklogTicket[]) => void;
 }
 
 export default function useBacklogTableReorder({
   tickets,
   canReorder,
+  onReordered,
 }: UseBacklogTableReorderOptions) {
 
   const latestTickets = useRef(tickets);
@@ -56,6 +59,7 @@ export default function useBacklogTableReorder({
     new Map<number, HTMLTableRowElement>()
   );
 
+  const isDraggingRef = useRef(false);
   const isSavingOrderRef = useRef(false);
   const reorderRequestIdRef = useRef(0);
   const [reorderNotification, setReorderNotification] =
@@ -64,7 +68,9 @@ export default function useBacklogTableReorder({
   // Synchronize local state with tickets fetched from the backend.
   useEffect(() => {
     latestTickets.current = tickets;
-    setOrderedTickets(tickets);
+    // The rows don't change during a drag or while its order is being saved:
+    // these tickets are shown at the end of it
+    if (!isDraggingRef.current && !isSavingOrderRef.current) setOrderedTickets(tickets);
   }, [tickets]);
 
   // Configure mouse and keyboard dragging.
@@ -90,12 +96,15 @@ export default function useBacklogTableReorder({
   );
 
   const clearActiveDrag = useCallback(() => {
+    isDraggingRef.current = false;
+    if (!isSavingOrderRef.current) setOrderedTickets(latestTickets.current);
     setActiveTicket(null);
     setActiveColumnWidths([]);
   }, []);
 
   const handleDragStart = useCallback(
     (event: DragStartEvent) => {
+      isDraggingRef.current = true;
       const current =
         orderedTickets.find(
           (ticket) => ticket.id === event.active.id
@@ -166,14 +175,15 @@ export default function useBacklogTableReorder({
         const savedTicketsById = new Map(
           savedTickets.map((ticket) => [ticket.id, ticket] as const)
         );
-        setOrderedTickets(
-          latestTickets.current
-            .map(
-              (ticket) =>
-                savedTicketsById.get(ticket.id) ?? ticket
-            )
-            .sort((a, b) => a.priority - b.priority)
-        );
+        const savedOrder = latestTickets.current
+          .map(
+            (ticket) =>
+              savedTicketsById.get(ticket.id) ?? ticket
+          )
+          .sort((a, b) => a.priority - b.priority);
+        latestTickets.current = savedOrder;
+        setOrderedTickets(savedOrder);
+        onReordered?.(savedOrder);
         setReorderNotification({
           type: "success",
           message: `"${movedTicket.title}" moved ${placement === "before" ? "above" : "below"
@@ -194,7 +204,7 @@ export default function useBacklogTableReorder({
         }
       }
     },
-    [canReorder, clearActiveDrag, orderedTickets]
+    [canReorder, clearActiveDrag, onReordered, orderedTickets]
   );
 
   return {

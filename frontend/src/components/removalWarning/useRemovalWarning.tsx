@@ -7,6 +7,7 @@
 
 import { useState } from "react";
 
+import useEscapeKey from "../../hooks/useEscapeKey";
 import Button from "../button/Button";
 import Modal from "../modal/Modal";
 import modalStyles from "../modal/Modal.module.css";
@@ -45,6 +46,8 @@ export default function useRemovalWarning() {
         question?.resolve(confirmed);
         setQuestions((current) => current.filter((item) => item !== question));
     };
+
+    useEscapeKey(question !== undefined, () => answer(false));
 
     const removalWarning = question && (
         <Modal

@@ -163,7 +163,12 @@ export default function SprintPlanning({
             />
             {permissions.canEditTickets && (
                 <EditTicket
-                    ticket={view.ticketToEdit}
+                    // The parent can be missing in the list, e.g. when it's Done.
+                    ticket={view.ticketToEdit && {
+                        ...view.ticketToEdit,
+                        parentTitle: view.ticketToEdit.parent_title,
+                        parentType: view.ticketToEdit.parent_type,
+                    }}
                     tickets={data.editingTickets}
                     showPriority
                     showSprint

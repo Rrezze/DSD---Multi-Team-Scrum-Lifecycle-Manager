@@ -15,9 +15,10 @@ interface SharedTicketsProps {
     isUpdating: boolean;
     tickets: OverviewTicket[];
     teams: OverviewTeam[];
+    sprints: { id: number; name: string }[];
 }
 
-export default function SharedTickets({ tickets, teams, finished, isUpdating }: SharedTicketsProps) {
+export default function SharedTickets({ tickets, teams, sprints, finished, isUpdating }: SharedTicketsProps) {
     const [selected, setSelected] = useState<OverviewTicket | null>(null);
     const [openingId, setOpeningId] = useState<number | null>(null);
     const [error, setError] = useState("");
@@ -99,6 +100,7 @@ export default function SharedTickets({ tickets, teams, finished, isUpdating }: 
                 <TicketDetails
                     ticket={{ ...selected, teamNames: selected.teams.map(teamName) }}
                     teams={[]}
+                    sprints={sprints}
                     showPriority
                     onClose={() => setSelected(null)}
                     onEdit={() => {}}

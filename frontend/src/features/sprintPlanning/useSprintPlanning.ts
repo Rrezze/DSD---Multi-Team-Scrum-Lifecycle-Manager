@@ -625,7 +625,7 @@ export default function useSprintPlanning(
                     confirmLabel: "Change Teams",
                     ticketTitle: ticket.title,
                     assigneeNames: await getRemovedAssigneeNames(
-                        ticket.assignees, teamIds, ticket.sprint
+                        ticket, teamIds, ticket.sprint
                     ),
                 });
                 if (!confirmed) return false;
@@ -758,7 +758,7 @@ export default function useSprintPlanning(
                         .filter((id) => !isInSprint(id))
                         .map((id) => getTeamName(id, allTeams)),
                     assigneeNames: await getRemovedAssigneeNames(
-                        ticket.assignees, ticket.teams.filter(isInSprint), destinationSprintId
+                        ticket, ticket.teams.filter(isInSprint), destinationSprintId
                     ),
                 });
                 if (!confirmed) return;

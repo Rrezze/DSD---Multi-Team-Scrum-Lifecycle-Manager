@@ -1,49 +1,59 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import { deleteTicket, getTicketDetail } from "./productBacklogApi";
-import type { BacklogTicket, TicketDetailMode } from "./productBacklogTypes";
-import useDelayedFlag from "../../hooks/useDelayedFlag";
+import { deleteTicket, getTicketDetail, TicketNotFoundError, updateTicket } from "./productBacklogApi";
+import type { BacklogTicket, TicketDetailMode, UpdateTicketPayload } from "./productBacklogTypes";
 import { trackAction } from "../../services/pendingActions";
 
 interface UseBacklogModalsOptions {
+  // Already open in the drawer when the page appears
+  initialTicket?: BacklogTicket | null;
   onRefreshTickets: () => void;
   onRefreshParentTickets: () => void;
+  onTicketLoaded: (ticket: BacklogTicket) => void;
 }
 
 export default function useBacklogModals({
+  initialTicket = null,
   onRefreshTickets,
   onRefreshParentTickets,
+  onTicketLoaded,
 }: UseBacklogModalsOptions) {
 
-  const [detailMode, setDetailMode] =
-    useState<TicketDetailMode>(null);
+  // The row of the ticket in the drawer: null while the drawer is closed
   const [selectedTicket, setSelectedTicket] =
-    useState<BacklogTicket | null>(null);
+    useState<BacklogTicket | null>(initialTicket);
+  // Its details from the server: null until they arrive
+  const [ticketDetail, setTicketDetail] =
+    useState<BacklogTicket | null>(initialTicket);
+  const [detailMode, setDetailMode] =
+    useState<TicketDetailMode>("view");
   const [ticketToDelete, setTicketToDelete] =
     useState<BacklogTicket | null>(null);
   const [isDeletingTicket, setIsDeletingTicket] = useState(false);
   const [deleteTicketError, setDeleteTicketError] = useState("");
-  const [ticketToEdit, setTicketToEdit] =
-    useState<BacklogTicket | null>(null);
-  const [isLoadingTicketDetails, setIsLoadingTicketDetails] =
-    useState(false);
-  const showTicketDetailsLoading = useDelayedFlag(isLoadingTicketDetails);
   const [ticketDetailsError, setTicketDetailsError] = useState("");
   const detailRequest = useRef(0);
 
   const [isCreateTicketModalOpen, setIsCreateTicketModalOpen] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
 
+  // What is open now, for the answers that arrive after the user did something else
+  const openDrawer = useRef({ selectedTicket, detailMode });
+  useEffect(() => {
+    openDrawer.current = { selectedTicket, detailMode };
+  });
+
   const closeTicketDetails = useCallback(() => {
     ++detailRequest.current;
-    setDetailMode(null);
     setSelectedTicket(null);
-    setTicketToEdit(null);
+    setTicketDetail(null);
     setTicketDetailsError("");
-    setIsLoadingTicketDetails(false);
   }, []);
 
-  const openTicketModal = useCallback(
+  // Back to the read-only details
+  const closeTicketEdit = useCallback(() => setDetailMode("view"), []);
+
+  const loadTicket = useCallback(
     async (ticket: BacklogTicket, mode: "view" | "edit") => {
       const isEdit = mode === "edit";
       const requestId = ++detailRequest.current;
@@ -51,57 +61,81 @@ export default function useBacklogModals({
       setTicketDetailsError("");
       if (!isEdit) {
         setDetailMode(mode);
-        // Populates with old data while waiting to fetch new data
         setSelectedTicket(ticket);
-        setTicketToEdit(null);
-        setIsLoadingTicketDetails(true);
+        // Another ticket starts empty, the same one stays visible while it refreshes
+        setTicketDetail((current) => (current?.id === ticket.id ? current : null));
       } else {
+        // The same message shows again after every save
+        setSuccessMessage("");
         // EDIT only: refresh allTickets parent list for select
         onRefreshParentTickets();
       }
 
       try {
         // Fetches fresh ticket details
-        // EDIT: the ticket window stays open under the spinner until then
+        // EDIT: the drawer stays read-only until then, so the form never starts from old data
         const request = getTicketDetail(ticket.id);
-        const ticketDetail = await (isEdit ? trackAction(request) : request);
+        const freshDetail = await (isEdit ? trackAction(request) : request);
         if (detailRequest.current === requestId) {
-          if (isEdit) {
-            setSelectedTicket(null);
-            setTicketToEdit(ticketDetail);
-            setDetailMode("edit");
-          } else {
-            setSelectedTicket(ticketDetail);
-          }
+          setTicketDetail(freshDetail);
+          setDetailMode(mode);
+          // The table must not contradict the drawer
+          onTicketLoaded(freshDetail);
         }
       } catch (error) {
         if (detailRequest.current === requestId) {
-          // Empties the data in case of error
-          setSelectedTicket(null);
-          setTicketToEdit(null);
+          // The drawer shows the error, above the details if it already had them
           setTicketDetailsError(
             error instanceof Error
               ? error.message
               : "Failed to load ticket details."
           );
-        }
-      } finally {
-        if (detailRequest.current === requestId) {
-          setIsLoadingTicketDetails(false);
+          // Its row is still in the table: the new list doesn't have it
+          if (error instanceof TicketNotFoundError) onRefreshTickets();
         }
       }
     },
-    [onRefreshParentTickets]
+    [onRefreshParentTickets, onRefreshTickets, onTicketLoaded]
   );
 
+  // After a reload of the list, the open ticket takes its data from there.
+  // Not in edit mode: the form must not change while the user types.
+  const syncTicketDetail = useCallback(async (tickets: BacklogTicket[]) => {
+    const ticketId = openDrawer.current.selectedTicket?.id;
+    const isStillViewed = () =>
+      openDrawer.current.selectedTicket?.id === ticketId
+      && openDrawer.current.detailMode === "view";
+    if (ticketId === undefined || !isStillViewed()) return;
+
+    const showLatest = (latest: BacklogTicket) =>
+      setTicketDetail((current) => (current?.id === latest.id ? latest : current));
+    const listed = tickets.find(({ id }) => id === ticketId);
+    if (listed) {
+      showLatest(listed);
+      return;
+    }
+
+    // Not in the list anymore: it was deleted, or it moved to the archive (or back).
+    // The drawer stays open and tells the user.
+    try {
+      const latest = await getTicketDetail(ticketId);
+      if (isStillViewed()) showLatest(latest);
+    } catch (error) {
+      // After any other error the drawer keeps what it has: the next reload tries again
+      if (error instanceof TicketNotFoundError && isStillViewed()) {
+        setTicketDetailsError(error.message);
+      }
+    }
+  }, []);
+
   const openTicketDetails = useCallback(
-    (ticket: BacklogTicket) => openTicketModal(ticket, "view"),
-    [openTicketModal]
+    (ticket: BacklogTicket) => loadTicket(ticket, "view"),
+    [loadTicket]
   );
 
   const openTicketEdit = useCallback(
-    (ticket: BacklogTicket) => openTicketModal(ticket, "edit"),
-    [openTicketModal]
+    (ticket: BacklogTicket) => loadTicket(ticket, "edit"),
+    [loadTicket]
   );
 
   const openCreateTicket = useCallback(() => {
@@ -143,6 +177,8 @@ export default function useBacklogModals({
       try {
         await deleteTicket(ticketToDelete.id);
         setTicketToDelete(null);
+        // With the drawer open, only its own ticket can be deleted
+        closeTicketDetails();
         setSuccessMessage("Ticket deleted successfully!");
         onRefreshTickets();
         onSuccess?.();
@@ -157,23 +193,31 @@ export default function useBacklogModals({
     [
       ticketToDelete,
       isDeletingTicket,
+      closeTicketDetails,
       onRefreshTickets
     ]
   );
 
-  const handleTicketUpdated = useCallback(() => {
-    setSuccessMessage("Ticket updated successfully!");
-    // Refresh tickets list
-    onRefreshTickets();
-  }, [onRefreshTickets]);
+  // If it fails, the error goes to the form, which stays open
+  const saveTicketEdit = useCallback(
+    async (ticketId: number, payload: UpdateTicketPayload) => {
+      // The answer is the whole ticket, so the details don't need another call
+      const savedTicket = await updateTicket(ticketId, payload);
+      setTicketDetail(savedTicket);
+      setDetailMode("view");
+      onTicketLoaded(savedTicket);
+      setSuccessMessage("Ticket updated successfully!");
+      // Refresh tickets list: the ticket may not match the filters anymore
+      onRefreshTickets();
+    },
+    [onRefreshTickets, onTicketLoaded]
+  );
 
   return {
     detailMode,
     selectedTicket,
-    ticketToEdit,
+    ticketDetail,
     ticketToDelete,
-    isLoadingTicketDetails,
-    showTicketDetailsLoading,
     ticketDetailsError,
     isCreateTicketModalOpen,
     successMessage,
@@ -181,13 +225,15 @@ export default function useBacklogModals({
     deleteTicketError,
     openCreateTicket,
     closeCreateTicket,
+    syncTicketDetail,
     openTicketDetails,
     openTicketEdit,
     closeTicketDetails,
+    closeTicketEdit,
     openDeleteTicket,
     closeDeleteTicket,
     handleDeleteTicket,
     handleTicketCreated,
-    handleTicketUpdated,
+    saveTicketEdit,
   };
 }

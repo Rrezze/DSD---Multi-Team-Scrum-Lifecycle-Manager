@@ -390,13 +390,19 @@ describe("Settings", () => {
         );
     });
 
-    it("opens delete confirmation without opening the version modal", async () => {
+    it("deletes a version only after the confirmation, without opening its modal", async () => {
         renderSettings();
 
         fireEvent.click(await screen.findByRole("button", { name: "Delete MVP" }));
 
         expect(await screen.findByRole("heading", { name: "Delete product version" })).toBeVisible();
         expect(screen.queryByRole("heading", { name: "View Version" })).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        expect(screen.queryByRole("heading", { name: "Delete product version" })).toBeNull();
+        expect(screen.getByText("MVP")).toBeVisible();
+
+        fireEvent.click(screen.getByRole("button", { name: "Delete MVP" }));
         fireEvent.click(screen.getByRole("button", { name: "Delete" }));
         expect(await screen.findByText("Alpha")).toBeVisible();
         await waitFor(() => expect(screen.queryAllByText("MVP")).toHaveLength(0));

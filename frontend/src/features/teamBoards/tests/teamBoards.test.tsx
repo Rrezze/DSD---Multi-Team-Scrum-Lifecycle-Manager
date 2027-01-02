@@ -696,16 +696,16 @@ describe("Team Boards", () => {
             .toBeInTheDocument();
     });
 
-    // it("shows an empty state when the sprints API returns no sprints", async () => {
-    //     server.use(
-    //         http.get(API_ENDPOINTS.SPRINTS, () => HttpResponse.json([]))
-    //     );
-    //     renderTeamBoards();
+    it.each([
+        ["sprints", API_ENDPOINTS.SPRINTS, "No sprints found"],
+        ["teams", API_ENDPOINTS.TEAMS, "No teams found"],
+    ])("says when there are no %s", async (_, endpoint, message) => {
+        server.use(http.get(endpoint, () => HttpResponse.json([])));
+        renderTeamBoards("PRODUCT_OWNER");
 
-    //     expect(
-    //         await screen.findByText("No sprints are available.")
-    //     ).toBeInTheDocument();
-    // });
+        expect(await screen.findByText(message)).toBeVisible();
+        expect(screen.queryByRole("alert")).toBeNull();
+    });
 
     it("shows the board's sprint in View Ticket, but it can't be changed in Edit Ticket", async () => {
         renderTeamBoards();
@@ -717,12 +717,12 @@ describe("Team Boards", () => {
             name: "#233 Fix token refresh error, 3 points",
         }));
         const details = await screen.findByRole("dialog");
-        expect(within(details).getByText("Sprint", { exact: true }).parentElement)
+        expect(within(details).getByText("Assigned Sprint").parentElement)
             .toHaveTextContent(boardSprint);
 
         fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
         const editor = await screen.findByRole("dialog", { name: "Edit Ticket" });
-        expect(within(editor).queryByRole("combobox", { name: "Sprint" }))
+        expect(within(editor).queryByRole("combobox", { name: "Assigned Sprint" }))
             .not.toBeInTheDocument();
     });
 
@@ -748,8 +748,8 @@ describe("Team Boards", () => {
         expect(within(dialog).queryByLabelText("Status")).not.toBeInTheDocument();
         expect(within(dialog).getByText("Status")).toBeInTheDocument();
         expect(within(dialog).queryByLabelText("Status is read only")).not.toBeInTheDocument();
-        expect(within(dialog).getByText("Todo", { exact: true })).toBeInTheDocument();
-        expect(within(dialog).getByText("Found in version")).toBeInTheDocument();
+        expect(within(dialog).getByText("To Do", { exact: true })).toBeInTheDocument();
+        expect(within(dialog).getByText("Found in Version")).toBeInTheDocument();
         expect(within(dialog).getByText("Priority")).toBeInTheDocument();
         expect(within(dialog).getByText("High")).toBeInTheDocument();
         expect(within(dialog).getByText("No parent")).toBeInTheDocument();
@@ -767,7 +767,7 @@ describe("Team Boards", () => {
         const storyDialog = screen.getByRole("dialog");
         expect(
             within(storyDialog).getByText(
-                "EPIC #250 · Consolidate platform services"
+                "(#250 - Epic) Consolidate platform services"
             )
         ).toBeInTheDocument();
     });
@@ -1061,18 +1061,18 @@ describe("Team Boards", () => {
         ).toHaveClass(buttonStyles.secondary);
         expect(within(dialog).queryByRole("button", { name: "Delete Ticket" }))
             .not.toBeInTheDocument();
-        expect(within(dialog).getByLabelText("Estimate (optional)"))
+        expect(within(dialog).getByLabelText("Estimate Points"))
             .toBeInTheDocument();
-        expect(within(dialog).getByLabelText("Parent ticket"))
+        expect(within(dialog).getByLabelText("Parent"))
             .toHaveValue("");
-        const teamsField = within(dialog).getByText("Teams", { exact: true })
+        const teamsField = within(dialog).getByText("Assigned Teams")
             .parentElement;
         const assigneesField = within(dialog).getByText("Assignees", { exact: true })
             .parentElement;
-        expect(teamsField?.parentElement).toBe(assigneesField?.parentElement);
+        expect(teamsField?.nextElementSibling).toBe(assigneesField);
         const priority = within(dialog).getByLabelText("Priority");
         expect(priority).toHaveValue("HIGH");
-        expect(within(dialog).getByLabelText("Found in version")).toBeInTheDocument();
+        expect(within(dialog).getByLabelText("Found in Version")).toBeInTheDocument();
         const status = within(dialog).getByLabelText("Status");
         expect(status.tagName).toBe("SELECT");
         expect(status).toHaveValue("TODO");
@@ -1093,7 +1093,7 @@ describe("Team Boards", () => {
         ).toHaveValue("IN_PROGRESS");
         expect(
             status.parentElement?.nextElementSibling
-        ).toBe(within(dialog).getByLabelText("Parent ticket").parentElement);
+        ).toBe(within(dialog).getByLabelText("Estimate Points").parentElement);
         fireEvent.change(priority, { target: { value: "LOW" } });
         fireEvent.change(status, { target: { value: "IN_PROGRESS" } });
         fireEvent.change(within(dialog).getByLabelText("Title *"), {
@@ -1132,11 +1132,17 @@ describe("Team Boards", () => {
         fireEvent.click(updatedCard);
         const details = await screen.findByRole("dialog");
         expect(within(details).getByText("Low")).toBeInTheDocument();
-        expect(within(details).getByText("In progress", { exact: true }))
+        expect(within(details).getByText("In Progress", { exact: true }))
             .toBeInTheDocument();
     });
 
-    it("loads an external parent title and keeps the original parent selectable", async () => {
+    it("shows a parent that isn't on the board and keeps it selectable, without loading it", async () => {
+        const parent201 = {
+            parent: 201,
+            parent_title: "Add service health dashboard",
+            parent_type: "STORY",
+        };
+        const fetchSpy = vi.spyOn(globalThis, "fetch");
         server.use(
             http.get(API_ENDPOINTS.TICKETS, ({ request }) => {
                 const url = new URL(request.url);
@@ -1151,13 +1157,13 @@ describe("Team Boards", () => {
                         )
                         .map((ticket) =>
                             ticket.id === 233
-                                ? { ...ticket, parent: 201 }
+                                ? { ...ticket, ...parent201 }
                                 : ticket
                         )
                 );
             }),
             http.get(API_ENDPOINTS.TICKET_DETAIL(233), () =>
-                HttpResponse.json({ ...ticketsFixture[0], parent: 201 })
+                HttpResponse.json({ ...ticketsFixture[0], ...parent201 })
             )
         );
         renderTeamBoards();
@@ -1168,7 +1174,7 @@ describe("Team Boards", () => {
         const details = await screen.findByRole("dialog");
         expect(
             await within(details).findByText(
-                "STORY #201 · Add service health dashboard"
+                "(#201 - Story) Add service health dashboard"
             )
         ).toBeInTheDocument();
         fireEvent.click(within(details).getByRole("button", { name: "Edit Ticket" }));
@@ -1176,10 +1182,10 @@ describe("Team Boards", () => {
         await waitFor(() => {
             expect(screen.getByLabelText("Title *"))
                 .toHaveValue("Fix token refresh error");
-            expect(screen.getByLabelText("Parent ticket")).toHaveValue("201");
+            expect(screen.getByLabelText("Parent")).toHaveValue("201");
         });
         const editor = screen.getByRole("dialog");
-        const parent = within(editor).getByLabelText("Parent ticket");
+        const parent = within(editor).getByLabelText("Parent");
         expect(parent).toHaveValue("201");
         expect(
             within(parent).getByRole("option", {
@@ -1197,6 +1203,9 @@ describe("Team Boards", () => {
 
         fireEvent.change(parent, { target: { value: "201" } });
         expect(parent).toHaveValue("201");
+        expect(fetchSpy.mock.calls.map(([url]) => url))
+            .not.toContain(API_ENDPOINTS.TICKET_DETAIL(201));
+        fetchSpy.mockRestore();
     });
 
     it("discards unsaved edits when reopening the same ticket", async () => {
@@ -1248,7 +1257,7 @@ describe("Team Boards", () => {
         renderTeamBoards();
 
         const dialog = await openTicketEditor();
-        fireEvent.change(within(dialog).getByLabelText("Estimate (optional)"), {
+        fireEvent.change(within(dialog).getByLabelText("Estimate Points"), {
             target: { value: "" },
         });
         fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -1265,7 +1274,7 @@ describe("Team Boards", () => {
         renderTeamBoards();
 
         const dialog = await openTicketEditor();
-        const estimate = within(dialog).getByLabelText("Estimate (optional)");
+        const estimate = within(dialog).getByLabelText("Estimate Points");
         fireEvent.change(estimate, { target: { value: "0" } });
 
         // The browser doesn't submit an invalid field, and neither does the form.
@@ -1330,9 +1339,9 @@ describe("Team Boards", () => {
         renderTeamBoards();
 
         const dialog = await openTicketEditor();
-        expect(within(dialog).queryByRole("status")).not.toBeInTheDocument();
+        expect(within(dialog).queryByText(/will be removed/)).not.toBeInTheDocument();
         fireEvent.click(within(dialog).getByRole("button", { name: "Remove Platform" }));
-        expect(await within(dialog).findByRole("status"))
+        expect(await within(dialog).findByText(/will be removed/))
             .toHaveTextContent("Emma Rivera will be removed from the ticket when you save");
 
         fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -1349,11 +1358,28 @@ describe("Team Boards", () => {
 
         const dialog = await openTicketEditor();
         expect(within(dialog).getByText("Emma Rivera")).toBeInTheDocument();
-        expect(within(dialog).queryByRole("status")).not.toBeInTheDocument();
+        expect(within(dialog).queryByText(/will be removed/)).not.toBeInTheDocument();
+        fireEvent.change(within(dialog).getByLabelText("Title *"), { target: { value: "New title" } });
         fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
         await waitFor(() => expect(patches).toHaveLength(1));
         expect(patches[0].assignees).toContain(101);
+    });
+
+    it("saves when only the assignees changed, and sends nothing when nothing changed", async () => {
+        const patches = capturePatch();
+        renderTeamBoards();
+
+        let dialog = await openTicketEditor();
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+        expect(dialog).not.toBeInTheDocument();
+        expect(patches).toHaveLength(0);
+
+        dialog = await openTicketEditor();
+        fireEvent.click(within(dialog).getByRole("button", { name: "Remove Emma Rivera" }));
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(patches).toHaveLength(1));
+        expect(patches[0].assignees).not.toContain(101);
     });
 
     it("combines eligible developers from multiple teams without duplicate options", async () => {

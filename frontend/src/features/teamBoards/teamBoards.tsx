@@ -83,10 +83,7 @@ export default function TeamBoards({
     const [loadError, setLoadError] = useState("");
     const [statusError, setStatusError] = useState("");
     const [runningWarning, setRunningWarning] = useState("");
-    const [parentError, setParentError] = useState("");
-    const error = loadError || statusError || parentError;
-    const [resolvedParentTicket, setResolvedParentTicket] =
-        useState<ApiBoardTicket | null>(null);
+    const error = loadError || statusError;
     const [updatingTicketIds, setUpdatingTicketIds] = useState<Set<number>>(
         () => new Set()
     );
@@ -442,41 +439,6 @@ export default function TeamBoards({
     const shownTeams = isSwitchingSprint ? previousBoard.teams : apiTeams;
     const shownTeamId = isSwitchingSprint ? previousBoard.teamId : selectedTeamId;
     const selectedTicket = tickets.find((ticket) => ticket.id === selectedTicketId) ?? null;
-    const unresolvedParentId =
-        selectedTicket?.parent !== null &&
-            selectedTicket?.parent !== undefined &&
-            !tickets.some((ticket) => ticket.id === selectedTicket.parent)
-            ? selectedTicket.parent
-            : null;
-
-    useEffect(() => {
-        if (unresolvedParentId === null) {
-            setResolvedParentTicket(null);
-            setParentError("");
-            return;
-        }
-
-        let cancelled = false;
-        setResolvedParentTicket(null);
-        setParentError("");
-
-        void getTeamBoardTicket(unresolvedParentId)
-            .then((parentTicket) => {
-                if (!cancelled) setResolvedParentTicket(parentTicket);
-            })
-            .catch((parentLoadError: unknown) => {
-                if (cancelled) return;
-                setParentError(
-                    parentLoadError instanceof Error
-                        ? parentLoadError.message
-                        : "Failed to load the parent ticket."
-                );
-            });
-
-        return () => {
-            cancelled = true;
-        };
-    }, [unresolvedParentId]);
 
     // A ticket moved on from a finished sprint is shown as it was there, so
     // it isn't refreshed from its current state.
@@ -496,36 +458,6 @@ export default function TeamBoards({
             cancelled = true;
         };
     }, [selectedTicketId, isEditingTicket, selectedIsHistory, applyFreshTicket]);
-
-    const ticketWithParentTitle = useMemo(
-        () => {
-            if (!selectedTicket) return null;
-            const parentTicket = selectedTicket.parent === null
-                ? null
-                : tickets.find((ticket) => ticket.id === selectedTicket.parent) ??
-                (resolvedParentTicket?.id === selectedTicket.parent
-                    ? resolvedParentTicket
-                    : null);
-            return {
-                ...selectedTicket,
-                parentTitle: parentTicket?.title ?? null,
-                parentType: parentTicket?.type ?? null,
-            };
-        },
-        [selectedTicket, tickets, resolvedParentTicket]
-    );
-    const editTicketCandidates = useMemo(() => {
-        if (
-            !resolvedParentTicket ||
-            tickets.some((ticket) => ticket.id === resolvedParentTicket.id)
-        ) {
-            return tickets;
-        }
-        return [
-            ...tickets,
-            mapApiTicketToBoardTicket(resolvedParentTicket, allTeams, users),
-        ];
-    }, [allTeams, resolvedParentTicket, tickets, users]);
 
     // After a status change the team can go over or back under its limit (SPR-9).
     const refreshRunningWarning = async (teamId: number, sprintId: number) => {
@@ -643,7 +575,6 @@ export default function TeamBoards({
         setIsLoading(true);
         setLoadError("");
         setStatusError("");
-        setParentError("");
         setSelectedTicketId(null);
         setIsEditingTicket(false);
         setDraggedTicketId(null);
@@ -978,7 +909,7 @@ export default function TeamBoards({
                 )}
 
                 <TicketDetails
-                    ticket={isEditingTicket ? null : ticketWithParentTitle}
+                    ticket={isEditingTicket ? null : selectedTicket}
                     teams={allTeams}
                     sprint={selectedSprint}
                     canEdit={canMoveTickets}
@@ -989,8 +920,8 @@ export default function TeamBoards({
                     onEdit={() => handleEditClick()}
                 />
                 <EditTicket
-                    ticket={canMoveTickets && isEditingTicket ? ticketWithParentTitle : null}
-                    tickets={editTicketCandidates}
+                    ticket={canMoveTickets && isEditingTicket ? selectedTicket : null}
+                    tickets={tickets}
                     teams={allTeams}
                     availableTeams={apiTeams}
                     users={users}

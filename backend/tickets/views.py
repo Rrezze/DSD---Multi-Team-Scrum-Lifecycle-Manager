@@ -163,7 +163,7 @@ class TicketListCreateView(generics.ListCreateAPIView):
     def filter_by_details(self, queryset, params):
         """Filters on the ticket itself: type, priority level and points."""
         queryset = queryset.select_related(
-            "created_by", "found_in", "completed_in_version"
+            "created_by", "found_in", "completed_in_version", "parent"
         ).prefetch_related("assignees", "teams").annotate(
             carried_over_count=Count("sprint_history", distinct=True)
         )
@@ -393,6 +393,7 @@ class BacklogReorderView(generics.GenericAPIView):
             ordered = list(
                 Ticket.objects.select_for_update()
                 .exclude(status=Ticket.Status.DONE)
+                .prefetch_related("parent")
                 .order_by("priority", "id")
             )
             ticket_index = next(

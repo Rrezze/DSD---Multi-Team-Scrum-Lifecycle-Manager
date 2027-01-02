@@ -1,0 +1,185 @@
+.fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 18px;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.field label {
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.fieldValue {
+    width: 100%;
+    min-width: 0;
+    min-height: 43px;
+    margin: 0;
+    padding: 11px 14px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 8px;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: normal;
+    overflow-wrap: anywhere;
+}
+
+.fieldValue {
+    display: flex;
+    align-items: center;
+}
+
+/* The same lines as the title in Edit Ticket */
+.titleValue {
+    line-height: 1.5;
+}
+
+.fullWidth {
+    grid-column: 1 / -1;
+}
+
+/* Short fields side by side. The ones that are there fill the row */
+.row {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 18px;
+}
+
+.row > * {
+    flex: 1 1 0;
+}
+
+/* Half of the row: version names can be long */
+.row > .version {
+    flex-grow: 2;
+}
+
+/* Description and Sprint: they open and close, open by default */
+.accordion {
+    min-width: 0;
+    border: 1px solid var(--color-border-control);
+    border-radius: 10px;
+    background: var(--color-surface);
+}
+
+.accordion summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 10px;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.accordion summary:focus-visible {
+    outline: 3px solid rgb(37 99 235 / 20%);
+}
+
+.accordion[open] summary svg {
+    transform: rotate(180deg);
+}
+
+.accordionFields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding: 4px 14px 14px;
+}
+
+.descriptionValue {
+    padding: 0 14px 14px;
+}
+
+.placeholder {
+    margin: 0;
+    font-size: 13px;
+    color: var(--color-text-subtle);
+}
+
+.teamList {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+    min-height: 43px;
+}
+
+.assigneeList {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+    min-height: 43px;
+}
+
+.teamBadge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 8px 16px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 8px;
+    background: var(--color-surface-subtle);
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.assigneeBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 8px 16px;
+    border: 1px solid var(--color-border-control);
+    border-radius: 8px;
+    background: var(--color-surface-subtle);
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.avatar {
+    display: inline-grid;
+    width: 23px;
+    height: 23px;
+    flex: 0 0 23px;
+    place-items: center;
+    border: 1px solid var(--color-border-control);
+    border-radius: 50%;
+    background: var(--color-surface);
+    color: var(--color-text-secondary);
+    font-size: 8px;
+    font-weight: 700;
+}
+
+@media (max-width: 600px) {
+    .row {
+        flex-direction: column;
+    }
+
+    .row > * {
+        flex: none;
+    }
+
+    .fields {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+
+    .fullWidth {
+        grid-column: auto;
+    }
+}

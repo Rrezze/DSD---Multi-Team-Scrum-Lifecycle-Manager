@@ -1,6 +1,7 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useState, type RefObject } from "react";
 
 import Button from "../../../../components/button/Button";
+import { RefreshIcon } from "../../../../components/icons/Icons";
 import styles from "../../productBacklog.module.css";
 
 interface ProductBacklogHeaderProps {
@@ -8,6 +9,8 @@ interface ProductBacklogHeaderProps {
     focusHeading: boolean;
     archiveMode: boolean;
     onToggleArchive: () => void;
+    isRefreshing: boolean;
+    onRefresh: () => void;
     onCreateTicket: () => void;
 }
 
@@ -16,8 +19,13 @@ export default function ProductBacklogHeader({
     focusHeading,
     archiveMode,
     onToggleArchive,
+    isRefreshing,
+    onRefresh,
     onCreateTicket,
 }: ProductBacklogHeaderProps) {
+    // The icon always finishes its turn, so a fast refresh is visible too
+    const [isTurning, setIsTurning] = useState(false);
+
     useEffect(() => {
         document.title = `${archiveMode ? "Archive" : "Product Backlog"} | Multi-Team Scrum`;
         if (focusHeading) headingRef.current?.focus();
@@ -26,9 +34,27 @@ export default function ProductBacklogHeader({
     return (
         <div className={styles.pageHeader}>
             <div className="page-title">
-                <h1 ref={headingRef} tabIndex={-1}>
-                    {archiveMode ? "Archive" : "Product Backlog"}
-                </h1>
+                <div className={styles.titleRow}>
+                    <h1 ref={headingRef} tabIndex={-1}>
+                        {archiveMode ? "Archive" : "Product Backlog"}
+                    </h1>
+                    <button
+                        type="button"
+                        className={`${styles.refreshButton} ${isTurning ? styles.turning : ""}`}
+                        aria-label="Refresh tickets"
+                        title="Refresh tickets"
+                        disabled={isRefreshing}
+                        onClick={() => {
+                            setIsTurning(true);
+                            onRefresh();
+                        }}
+                        onAnimationIteration={() => {
+                            if (!isRefreshing) setIsTurning(false);
+                        }}
+                    >
+                        <RefreshIcon size={18} />
+                    </button>
+                </div>
                 <p className="page-description">
                     {archiveMode
                         ? "Browse completed product backlog tickets."

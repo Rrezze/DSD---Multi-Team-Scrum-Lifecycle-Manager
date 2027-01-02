@@ -16,11 +16,22 @@ export const TICKET_STATUS_OPTIONS: { value: string; label: string }[] = [
     { value: "IN_QA", label: "In QA" },
 ];
 
+/** The name of a status as the user reads it, e.g. "In QA" for IN_QA. */
+export function getStatusLabel(status: string): string {
+    if (status === "DONE") return "Done";
+    return TICKET_STATUS_OPTIONS.find(({ value }) => value === status)?.label ?? status;
+}
+
 export const PRIORITY_LEVEL_OPTIONS: { value: PriorityLevel; label: string }[] = [
     { value: "HIGH", label: "High" },
     { value: "MEDIUM", label: "Medium" },
     { value: "LOW", label: "Low" },
 ];
+
+/** The archive shows the Done tickets, the backlog all the others. */
+export function belongsToView(ticket: { status: string }, archiveMode: boolean): boolean {
+    return (ticket.status === "DONE") === archiveMode;
+}
 
 export function getAllowedParentTypes(type: TicketType): TicketType[] {
     if (type === "STORY") return ["EPIC"];

@@ -1,0 +1,40 @@
+/* The textarea never scrolls: an invisible copy of the text, in the same cell,
+   makes it as tall as what is written. */
+.grow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.grow[hidden] {
+    display: none;
+}
+
+/* The copy must have the same size as the textarea */
+.grow::after,
+.grow > textarea.input {
+    grid-area: 1 / 1;
+    box-sizing: border-box;
+    padding: var(--textarea-padding, 11px 14px);
+    border-width: var(--textarea-border, 1px);
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.grow::after {
+    /* The space gives its height to a last empty line */
+    content: attr(data-text) " ";
+    border-style: solid;
+    white-space: pre-wrap;
+    visibility: hidden;
+}
+
+.grow > textarea.input {
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    overflow: hidden;
+    resize: none;
+}
