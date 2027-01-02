@@ -68,6 +68,15 @@ export function EditIcon(props: IconProps) {
   );
 }
 
+export function EyeIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7" />
+      <circle cx="12" cy="12" r="3" />
+    </BaseIcon>
+  );
+}
+
 export function TrashIcon(props: IconProps) {
   return (
     <BaseIcon {...props}>
@@ -132,6 +141,36 @@ export function KanbanIcon(props: IconProps) {
       <path d="M8 7v7" />
       <path d="M12 7v4" />
       <path d="M16 7v9" />
+    </BaseIcon>
+  );
+}
+
+export function PanelCloseIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <rect width="16" height="16" x="4" y="4" />
+      <path d="M9 4v16" />
+      <path d="m16 9-3 3 3 3" />
+    </BaseIcon>
+  );
+}
+
+export function PanelOpenIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <rect width="16" height="16" x="4" y="4" />
+      <path d="M9 4v16" />
+      <path d="m13 9 3 3-3 3" />
+    </BaseIcon>
+  );
+}
+
+export function PanelRightCloseIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <rect width="16" height="16" x="4" y="4" />
+      <path d="M15 4v16" />
+      <path d="m8 9 3 3-3 3" />
     </BaseIcon>
   );
 }
@@ -251,6 +290,17 @@ export function LockIcon(props: IconProps) {
     <BaseIcon {...props}>
       <rect x="5" y="11" width="14" height="10" rx="2" />
       <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </BaseIcon>
+  );
+}
+
+export function RefreshIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M20 11a8 8 0 0 0-14-4.5L4 9" />
+      <path d="M4 4v5h5" />
+      <path d="M4 13a8 8 0 0 0 14 4.5L20 15" />
+      <path d="M20 20v-5h-5" />
     </BaseIcon>
   );
 }

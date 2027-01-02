@@ -17,6 +17,8 @@ export interface ApiBoardTicket {
     description: string;
     estimate_points: number | null;
     parent: number | null;
+    parent_title?: string | null;
+    parent_type?: BoardTicketType | null;
     priority: number;
     priority_level?: BoardPriorityLevel | null;
     status: BoardTicketStatus;

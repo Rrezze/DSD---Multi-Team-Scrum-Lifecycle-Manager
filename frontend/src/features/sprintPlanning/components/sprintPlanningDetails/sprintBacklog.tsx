@@ -167,9 +167,6 @@ export default function SprintBacklog({
                             <span className={styles.statusBadge}>{ticket.status.replace(/_/g, " ")}</span>
                         </div>
                         <TicketCardTitle title={ticket.title} />
-                        {ticket.description?.trim() && (
-                            <p className={styles.description}>{ticket.description}</p>
-                        )}
                         <div className={ticketCardStyles.cardFooter}>
                             <div className={styles.teamChips}>
                                 {canEditTeams && (

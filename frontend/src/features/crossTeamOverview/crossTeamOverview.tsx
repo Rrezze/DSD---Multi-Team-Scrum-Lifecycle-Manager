@@ -59,6 +59,7 @@ export default function CrossTeamOverview() {
                         key={overview.id}
                         tickets={overview.tickets}
                         teams={overview.teams}
+                        sprints={sprints ?? []}
                         finished={overview.status === "Finished"}
                         isUpdating={isUpdating}
                     />

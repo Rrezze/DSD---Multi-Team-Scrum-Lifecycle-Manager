@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 
 import SharedEditTicket from "../../../../components/ticketEdit/editTicket";
 import type {
     EditTicketData,
     EditTicketFormPayload,
     EditTicketStatusOption,
-} from "../../../../components/ticketEdit/editTicket";
+} from "../../../../components/ticketEdit/ticketForm";
 import type { ApiMembership } from "../../../teams/teamsApi";
 import type { ApiTeam } from "../../../teams/teamsTypes";
 import { UserRole, type ApiUser } from "../../../users/usersTypes";
@@ -88,7 +88,8 @@ export default function EditTicket({
         [statusOptions]
     );
 
-    useEffect(() => {
+    // Before the form is shown, so the teams don't appear after the other fields
+    useLayoutEffect(() => {
         if (!ticket) return;
         setTeamIds(ticket.teamIds);
         setAssigneeIds(ticket.assigneeIds);
@@ -141,6 +142,11 @@ export default function EditTicket({
             !availableAssigneeIds.has(id) &&
             (haveTeamsChanged || !ticket?.assigneeIds.includes(id))
     );
+    const haveAssigneesChanged = ticket !== null && (
+        removedAssignees.length > 0 ||
+        assigneeIds.length !== ticket.assigneeIds.length ||
+        assigneeIds.some((id) => !ticket.assigneeIds.includes(id))
+    );
     const assigneesToAdd = availableAssignees.filter(
         (user) => !assigneeIds.includes(user.id)
     );
@@ -168,7 +174,7 @@ export default function EditTicket({
     const additionalFields = (
         <>
             <div className={styles.field}>
-                <label>Teams</label>
+                <label>Assigned Teams</label>
                 <div className={styles.chipBox}>
                     {teamIds.map((id) => {
                         const name =
@@ -302,11 +308,10 @@ export default function EditTicket({
             statusOptions={sharedStatusOptions}
             showTeams={false}
             estimateRequired={false}
-            estimateLabel="Estimate (optional)"
-            parentLabel="Parent ticket"
             priorityRequiredMessage="Priority is required."
             submitLabel="Save"
             additionalFields={additionalFields}
+            haveAdditionalFieldsChanged={haveTeamsChanged || haveAssigneesChanged}
             onClose={onClose}
             onSave={handleSave}
         />

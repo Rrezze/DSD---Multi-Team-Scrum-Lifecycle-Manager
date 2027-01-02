@@ -108,7 +108,7 @@ describe("Product backlog archive", () => {
         expect(
             screen.getByRole("button", { name: "Edit Ticket" })
         ).toBeVisible();
-        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        fireEvent.click(screen.getByRole("button", { name: "Hide ticket details" }));
 
         const search = screen.getByRole("textbox", {
             name: "Search tickets by title or description",
@@ -124,6 +124,11 @@ describe("Product backlog archive", () => {
                 )
             ).toBeNull();
         });
+
+        fireEvent.change(search, { target: { value: "Nothing like this" } });
+        expect(
+            await screen.findByText("No completed tickets found in the archive.")
+        ).toBeVisible();
 
         fireEvent.click(
             screen.getByRole("button", { name: "Product Backlog" })

@@ -113,7 +113,7 @@ function createTicket(
         | "sprint"
         | "assignees"
         | "teams"
-    > & Partial<Pick<ApiBoardTicket, "parent" | "priority_level">>
+    > & Partial<Pick<ApiBoardTicket, "parent" | "parent_title" | "parent_type" | "priority_level">>
 ): ApiBoardTicket {
     return {
         description: `${ticket.title} description`,
@@ -155,6 +155,8 @@ export const ticketsFixture: ApiBoardTicket[] = [
         type: "STORY",
         title: "Implement SSO authentication flow",
         parent: 250,
+        parent_title: "Consolidate platform services",
+        parent_type: "EPIC",
         estimate_points: 8,
         status: "IN_PROGRESS",
         sprint: 5,

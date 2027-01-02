@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import useEscapeKey from "../../hooks/useEscapeKey";
 import { formatSprintDate } from "../../features/sprintPlanning/sprintPlanningUtils";
 import type { ApiSprint } from "../../features/sprintPlanning/sprintPlanningTypes";
 import styles from "./sprintSelect.module.css";
@@ -45,6 +46,9 @@ export default function SprintSelect<TValue extends number | null = number>({
         document.addEventListener("mousedown", handlePointerDown);
         return () => document.removeEventListener("mousedown", handlePointerDown);
     }, []);
+
+    // Only the menu closes, not also the ticket drawer.
+    useEscapeKey(isOpen, () => setIsOpen(false));
 
     // Inside a dialog that scrolls, the menu can open below the visible part.
     useEffect(() => {

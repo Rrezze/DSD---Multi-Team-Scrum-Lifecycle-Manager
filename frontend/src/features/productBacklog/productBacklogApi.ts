@@ -118,6 +118,9 @@ export async function getBacklogTickets(
     );
 }
 
+/** The ticket was deleted, probably by someone else. */
+export class TicketNotFoundError extends Error { }
+
 export async function getTicketDetail(
     ticketId: number
 ): Promise<BacklogTicket> {
@@ -141,12 +144,13 @@ export async function getTicketDetail(
     }
 
     if (!response.ok) {
-        throw new Error(
-            getApiErrorMessage(
-                data as ApiErrorResponse,
-                response.status
-            )
+        const message = getApiErrorMessage(
+            data as ApiErrorResponse,
+            response.status
         );
+        throw response.status === 404
+            ? new TicketNotFoundError(`${message} It may have been deleted.`)
+            : new Error(message);
     }
 
     if (!data || typeof data !== "object" || !("id" in data)) {

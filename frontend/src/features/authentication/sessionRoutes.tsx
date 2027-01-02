@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import type { ReactNode } from "react";
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "./authContext";
@@ -7,6 +8,14 @@ import Login from "./components/login/authentication";
 export function LoginRoute() {
     const { user } = useAuth();
     return user ? <Navigate to="/overview" replace state={{ fromLogin: true }} /> : <Login />;
+}
+
+// Log out is a page, so an unsaved form can ask for confirmation before it,
+// like before any other page.
+export function LogoutRoute() {
+    const { user, signOut } = useAuth();
+    useEffect(() => signOut());
+    return user ? null : <Navigate to="/login" replace />;
 }
 
 export function ProtectedRoute() {

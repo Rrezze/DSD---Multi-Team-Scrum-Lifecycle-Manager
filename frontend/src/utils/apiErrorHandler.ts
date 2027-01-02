@@ -1,9 +1,12 @@
 import type { ApiErrorResponse } from "../types/apiTypes";
 
 export function getApiErrorMessage(
-    data: ApiErrorResponse,
+    // null when the response is empty or isn't valid JSON
+    response: ApiErrorResponse | null,
     status: number
 ): string {
+    const data = response ?? {};
+
     if (typeof data.detail === "string") {
         return data.detail;
     }

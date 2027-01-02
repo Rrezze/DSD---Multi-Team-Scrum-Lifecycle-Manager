@@ -20,10 +20,13 @@ import styles from "./productBacklogTable.module.css";
 
 interface ProductBacklogTableProps {
     tickets: BacklogTicket[];
+    onReordered?: (tickets: BacklogTicket[]) => void;
     canReorder: boolean;
     parentTickets: BacklogTicket[];
     teams: ApiTeam[];
     emptyMessage?: string;
+    // The ticket in the drawer. While there is one, some columns are hidden
+    selectedTicketId?: number;
     onTicketClick: (ticket: BacklogTicket) => void;
     onDelete?: (ticket: BacklogTicket) => void;
 }
@@ -31,6 +34,8 @@ interface ProductBacklogTableProps {
 interface SortableTicketRowProps {
     ticket: BacklogTicket;
     canReorder: boolean;
+    isSelected: boolean;
+    isCompact: boolean;
     parentTicketsById: ReadonlyMap<number, BacklogTicket>;
     teams: ApiTeam[];
     onTicketClick: (ticket: BacklogTicket) => void;
@@ -89,6 +94,8 @@ function renderParentTicket(
 function SortableTicketRow({
     ticket,
     canReorder,
+    isSelected,
+    isCompact,
     parentTicketsById,
     teams,
     onTicketClick,
@@ -122,7 +129,8 @@ function SortableTicketRow({
                 onRowRef(ticket.id, row);
             }}
             style={rowStyle}
-            className={styles.clickableRow}
+            className={`${styles.clickableRow} ${isSelected ? styles.selectedRow : ""}`}
+            aria-current={isSelected ? "true" : undefined}
             onClick={() => onTicketClick(ticket)}>
             {/* Ticket ID and drag handle */}
             <td>
@@ -179,12 +187,10 @@ function SortableTicketRow({
             </td>
 
             {/* Parent ticket */}
-            <td>{renderParentTicket(ticket.parent, parentTicketsById)}</td>
+            {!isCompact && <td>{renderParentTicket(ticket.parent, parentTicketsById)}</td>}
 
             {/* Assigned team names */}
-            <td>
-                {renderTeamNames(ticket, teams)}
-            </td>
+            {!isCompact && <td>{renderTeamNames(ticket, teams)}</td>}
 
             {/* Estimate points */}
             <td className={styles.pointsCell}>
@@ -198,7 +204,7 @@ function SortableTicketRow({
                 </span>
             </td>
 
-            {onDelete && (
+            {!isCompact && onDelete && (
                 <td className={styles.actionsCell}>
                     <button
                         type="button"
@@ -220,13 +226,16 @@ function SortableTicketRow({
 
 export default function ProductBacklogTable({
     tickets,
+    onReordered,
     canReorder,
     parentTickets,
     teams,
     emptyMessage = "No tickets found in the product backlog.",
+    selectedTicketId,
     onTicketClick,
     onDelete,
 }: ProductBacklogTableProps) {
+    const isCompact = selectedTicketId !== undefined;
     const {
         orderedTickets,
         activeTicket,
@@ -238,7 +247,7 @@ export default function ProductBacklogTable({
         handleDragStart,
         handleDragEnd,
         handleDragCancel,
-    } = useBacklogTableReorder({ tickets, canReorder });
+    } = useBacklogTableReorder({ tickets, canReorder, onReordered });
 
     // Creates a hashmap with parents for direct O(1) access 
     const parentTicketsById = React.useMemo(
@@ -278,18 +287,20 @@ export default function ProductBacklogTable({
                 onDragEnd={handleDragEnd}
                 onDragCancel={handleDragCancel}
             >
-                <table className={styles.table}>
+                <table className={`${styles.table} ${isCompact ? styles.compact : ""}`}>
                     <thead>
                         <tr>
-                            <th>ID</th>
-                            <th>TYPE</th>
+                            <th className={styles.idColumn}>ID</th>
+                            <th className={styles.typeColumn}>TYPE</th>
                             <th>TITLE</th>
-                            <th>PRIORITY</th>
-                            <th>PARENT</th>
-                            <th>TEAM</th>
-                            <th>PTS</th>
-                            <th>STATUS</th>
-                            {onDelete && <th className={styles.actionsCell}>ACTIONS</th>}
+                            <th className={styles.priorityColumn}>PRIORITY</th>
+                            {!isCompact && <th>PARENT</th>}
+                            {!isCompact && <th className={styles.teamColumn}>TEAM</th>}
+                            <th className={styles.pointsColumn}>PTS</th>
+                            <th className={styles.statusColumn}>STATUS</th>
+                            {!isCompact && onDelete && (
+                                <th className={`${styles.actionsCell} ${styles.actionsColumn}`}>ACTIONS</th>
+                            )}
                         </tr>
                     </thead>
 
@@ -304,6 +315,8 @@ export default function ProductBacklogTable({
                                 <SortableTicketRow
                                     key={ticket.id}
                                     canReorder={canReorder}
+                                    isSelected={ticket.id === selectedTicketId}
+                                    isCompact={isCompact}
                                     ticket={ticket}
                                     parentTicketsById={parentTicketsById}
                                     teams={teams}
@@ -369,15 +382,19 @@ export default function ProductBacklogTable({
                                     </span>
                                 ) : "-"}
                             </div>
-                            <div className={styles.dragOverlayCell}>
-                                {renderParentTicket(
-                                    activeTicket.parent,
-                                    parentTicketsById
-                                )}
-                            </div>
-                            <div className={styles.dragOverlayCell}>
-                                {renderTeamNames(activeTicket, teams)}
-                            </div>
+                            {!isCompact && (
+                                <>
+                                    <div className={styles.dragOverlayCell}>
+                                        {renderParentTicket(
+                                            activeTicket.parent,
+                                            parentTicketsById
+                                        )}
+                                    </div>
+                                    <div className={styles.dragOverlayCell}>
+                                        {renderTeamNames(activeTicket, teams)}
+                                    </div>
+                                </>
+                            )}
                             <div className={`${styles.dragOverlayCell} ${styles.pointsCell}`}>
                                 {activeTicket.estimate_points !== null
                                     ? `${activeTicket.estimate_points} pts`
@@ -388,7 +405,7 @@ export default function ProductBacklogTable({
                                     {activeTicket.status.replace(/_/g, " ")}
                                 </span>
                             </div>
-                            {onDelete && <div className={styles.dragOverlayCell} />}
+                            {!isCompact && onDelete && <div className={styles.dragOverlayCell} />}
                         </div>
                     ) : null}
                 </DragOverlay>

@@ -81,8 +81,8 @@ export function mapApiTicketToBoardTicket(
         completedInVersionName: ticket.completed_in_version_name,
         foundIn: ticket.found_in,
         foundInName: ticket.found_in_name,
-        parentTitle: null,
-        parentType: null,
+        parentTitle: ticket.parent_title ?? null,
+        parentType: ticket.parent_type ?? null,
         assigneeIds: ticket.assignees,
         assigneeNames: ticket.assignees.map((id) => getUserName(id, users)),
         assignee: ticket.assignees.length

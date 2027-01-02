@@ -375,6 +375,19 @@ describe("getTicketDetail", () => {
             getTicketDetail(backlogTickets[0].id)
         ).rejects.toThrow("Unable to load ticket details.");
     });
+
+    it("shows a readable message when the error response is empty", async () => {
+        server.use(
+            http.get(
+                API_ENDPOINTS.TICKET_DETAIL(backlogTickets[0].id),
+                () => new HttpResponse(null, { status: 500 })
+            )
+        );
+
+        await expect(
+            getTicketDetail(backlogTickets[0].id)
+        ).rejects.toThrow("Something went wrong on the server. Please try again.");
+    });
 });
 
 describe("updateTicket", () => {

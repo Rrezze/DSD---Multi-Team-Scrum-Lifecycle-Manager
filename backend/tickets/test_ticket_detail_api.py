@@ -1,6 +1,8 @@
 from datetime import date
 
 from django.contrib.auth import get_user_model
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -54,6 +56,31 @@ class TicketDetailApiTests(APITestCase):
         data = self.client.get(self.url(self.story.pk)).data
         self.assertIsNone(data["found_in_name"])
         self.assertIsNone(data["completed_in_version_name"])
+
+    def test_ticket_has_the_names_of_its_parent_and_assignees(self):
+        dev = get_user_model().objects.create(
+            username="ana", first_name="Ana", last_name="Horvat", role="DEVELOPER"
+        )
+        self.story.assignees.add(dev)
+        data = self.client.get(self.url(self.story.pk)).data
+        self.assertEqual(data["parent_title"], "Epic")
+        self.assertEqual(data["parent_type"], "EPIC")
+        self.assertEqual(data["assignee_names"], ["Ana Horvat"])
+
+        data = self.client.get(self.url(self.epic.pk)).data
+        self.assertIsNone(data["parent_title"])
+        self.assertIsNone(data["parent_type"])
+        self.assertEqual(data["assignee_names"], [])
+
+    def test_the_list_loads_the_parents_in_one_query(self):
+        url = "/api/tickets/"
+        with CaptureQueriesContext(connection) as few:
+            self.client.get(url)
+        for number in range(3, 8):
+            epic = self.make_ticket(f"Epic {number}", number * 2, type=Ticket.Type.EPIC)
+            self.make_ticket(f"Story {number}", number * 2 + 1, parent=epic)
+        with self.assertNumQueries(len(few)):
+            self.client.get(url)
 
     def test_ticket_in_a_sprint_can_be_viewed(self):
         sprint = Sprint.objects.create(name="Sprint 1", start_date="2026-11-02",
